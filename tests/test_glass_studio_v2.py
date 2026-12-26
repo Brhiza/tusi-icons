@@ -629,6 +629,20 @@ class GlassStudioV2Tests(unittest.TestCase):
     def test_models_and_recipe_v3_roundtrip_universal_pack(self):
         self._run_harness('toast', True, False)
 
+    def test_no_raw_set_shader_alpha_leak(self):
+        import re
+        pattern = re.compile(r'\b\w+\.setShader\s*\(([^;]+)\)')
+        offenders = []
+        for rel in ('src/com/alice/toast/BackdropRenderer.java', 'src/com/alice/toast/StylizedPlateRenderer.java'):
+            text = (ROOT / rel).read_text(encoding='utf-8')
+            for m in pattern.finditer(text):
+                arg = m.group(1).strip()
+                if arg in ('null', 'shader'):
+                    continue
+                line = text.count('\n', 0, m.start()) + 1
+                offenders.append(f'{rel}:{line}: {m.group(0)}')
+        self.assertEqual(offenders, [], f'Found raw non-null setShader calls prone to Paint alpha leak:\n' + '\n'.join(offenders))
+
 
 if __name__ == '__main__':
     unittest.main()
