@@ -193,8 +193,7 @@ final class StylizedPlateRenderer {
         try {
             canvas.clipPath(clip);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.WHITE);
-            paint.setShader(new LinearGradient(
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
                     inner.left, inner.top, inner.centerX() + inner.width() * 0.2f, inner.centerY() + inner.height() * 0.1f,
                     new int[]{BackdropRenderer.scaledAlpha(0xF0F8FF, 68, sweep), 0x00FFFFFF},
                     new float[]{0f, 1f}, Shader.TileMode.CLAMP));
@@ -249,17 +248,17 @@ final class StylizedPlateRenderer {
 
         // Concave top dish fill + radial finger scoop
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(dish.centerX(), dish.top, dish.centerX(), dish.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(dish.centerX(), dish.top, dish.centerX(), dish.bottom,
                 dishTop, dishBot, Shader.TileMode.CLAMP));
         canvas.drawPath(dishPath, paint);
-        paint.setShader(new RadialGradient(dish.centerX(), dish.centerY() - dish.height() * 0.08f,
+        BackdropRenderer.setOpaqueShader(paint, new RadialGradient(dish.centerX(), dish.centerY() - dish.height() * 0.08f,
                 dish.width() * 0.62f, variant == 1 ? 0x208C8272 : 0x2605080F, 0x00000000, Shader.TileMode.CLAMP));
         canvas.drawPath(dishPath, paint);
 
         // Crisp chamfer rim around top dish
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1.2f, card.width() * 0.011f));
-        paint.setShader(BackdropRenderer.directional(dish, b.lightAngle,
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(dish, b.lightAngle,
                 new int[]{BackdropRenderer.scaledAlpha(rimColor, variant == 1 ? 235 : 185, b.rim / 100f),
                         0x00FFFFFF,
                         BackdropRenderer.scaledAlpha(0x0B0E14, variant == 1 ? 65 : 120, b.rim / 100f)},
@@ -274,7 +273,7 @@ final class StylizedPlateRenderer {
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(null);
         if (variant == 0 && b.ambientGlow > 0) {
-            paint.setShader(new RadialGradient(dish.centerX(), dish.bottom - dish.height() * 0.1f,
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(dish.centerX(), dish.bottom - dish.height() * 0.1f,
                     dish.width() * 0.6f, BackdropRenderer.scaledAlpha(brand, 26, b.ambientGlow / 100f),
                     0x00000000, Shader.TileMode.CLAMP));
             canvas.drawPath(dishPath, paint);
@@ -307,7 +306,7 @@ final class StylizedPlateRenderer {
         }
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(BackdropRenderer.directional(card, b.lightAngle, bezelColors, null));
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(card, b.lightAngle, bezelColors, null));
         canvas.drawPath(outer, paint);
 
         // Dark outer lip for separation on white wallpaper
@@ -319,12 +318,12 @@ final class StylizedPlateRenderer {
 
         // Obsidian lacquer recessed dial
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(dial.centerX(), dial.top, dial.centerX(), dial.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(dial.centerX(), dial.top, dial.centerX(), dial.bottom,
                 dialTop, dialBot, Shader.TileMode.CLAMP));
         canvas.drawPath(dialPath, paint);
 
         // Subtle warm center radial glow inside lacquer dial
-        paint.setShader(new RadialGradient(dial.centerX(), dial.centerY() - dial.height() * 0.14f,
+        BackdropRenderer.setOpaqueShader(paint, new RadialGradient(dial.centerX(), dial.centerY() - dial.height() * 0.14f,
                 dial.width() * 0.62f, b.plateVariant == 0 ? 0x24D4A853 : 0x1AFFFFFF, 0x00000000, Shader.TileMode.CLAMP));
         canvas.drawPath(dialPath, paint);
 
@@ -376,7 +375,7 @@ final class StylizedPlateRenderer {
         }
         int hi = IconForegroundPipeline.mixRgb(bg, Color.WHITE, 0.22f, 255);
         int lo = IconForegroundPipeline.mixRgb(bg, Color.BLACK, 0.14f, 255);
-        paint.setShader(BackdropRenderer.directional(pop, b.lightAngle, new int[]{hi, lo}, new float[]{0f, 1f}));
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(pop, b.lightAngle, new int[]{hi, lo}, new float[]{0f, 1f}));
         canvas.drawPath(popPath, paint);
         paint.setShader(null);
 
@@ -417,7 +416,7 @@ final class StylizedPlateRenderer {
         int botPaper = darkMat ? 0xFF1C1F26 : 0xFFECE5D9;
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
                 topPaper, botPaper, Shader.TileMode.CLAMP));
         canvas.drawPath(outer, paint);
         paint.setShader(null);
@@ -434,7 +433,7 @@ final class StylizedPlateRenderer {
                 : IconForegroundPipeline.mixRgb(0xFFE1DBD0, desat, 0.28f, 255);
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(win.centerX(), win.centerY(), win.width() * 0.78f,
+        BackdropRenderer.setOpaqueShader(paint, new RadialGradient(win.centerX(), win.centerY(), win.width() * 0.78f,
                 IconForegroundPipeline.mixRgb(winBase, Color.WHITE, darkMat ? 0.06f : 0.14f, 255),
                 IconForegroundPipeline.mixRgb(winBase, Color.BLACK, 0.10f, 255), Shader.TileMode.CLAMP));
         canvas.drawPath(winPath, paint);
@@ -443,7 +442,7 @@ final class StylizedPlateRenderer {
         // Recessed cutout border shadow
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1.2f, card.width() * 0.011f));
-        paint.setShader(BackdropRenderer.directional(win, b.lightAngle,
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(win, b.lightAngle,
                 new int[]{darkMat ? 0x99000000 : 0x48524A3E, 0x00000000, darkMat ? 0x26FFFFFF : 0x55FFFFFF},
                 new float[]{0f, 0.5f, 1f}));
         canvas.drawPath(winPath, paint);
@@ -497,10 +496,10 @@ final class StylizedPlateRenderer {
 
         paint.setStyle(Paint.Style.FILL);
         if (fullRim) {
-            paint.setShader(new LinearGradient(card.left, card.top, card.right, card.bottom,
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(card.left, card.top, card.right, card.bottom,
                     brightBrand, brand, Shader.TileMode.CLAMP));
         } else {
-            paint.setShader(new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
                     new int[]{0xFF202A3F, IconForegroundPipeline.mixRgb(0xFF1A2233, brand, 0.35f, 255),
                             IconForegroundPipeline.mixRgb(brand, Color.WHITE, 0.32f, 255)},
                     new float[]{0f, 0.56f, 1f}, Shader.TileMode.CLAMP));
@@ -508,7 +507,7 @@ final class StylizedPlateRenderer {
         canvas.drawPath(outer, paint);
 
         // Smoked dark interior cavity
-        paint.setShader(new LinearGradient(inner.centerX(), inner.top, inner.centerX(), inner.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(inner.centerX(), inner.top, inner.centerX(), inner.bottom,
                 0xFF1C2333, 0xFF0A0E17, Shader.TileMode.CLAMP));
         canvas.drawPath(cavPath, paint);
 
@@ -526,7 +525,7 @@ final class StylizedPlateRenderer {
                 canvas.restoreToCount(cp);
                 paint.setStyle(Paint.Style.FILL);
             } else {
-                paint.setShader(new RadialGradient(inner.centerX(), inner.bottom + inner.height() * 0.04f,
+                BackdropRenderer.setOpaqueShader(paint, new RadialGradient(inner.centerX(), inner.bottom + inner.height() * 0.04f,
                         inner.width() * 0.68f, BackdropRenderer.scaledAlpha(brand, 138, strength),
                         0x00000000, Shader.TileMode.CLAMP));
                 canvas.drawPath(cavPath, paint);
@@ -537,7 +536,7 @@ final class StylizedPlateRenderer {
         // Crisp cool-white top-left bevel catchlight on thick acrylic edge
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1.2f, card.width() * 0.014f));
-        paint.setShader(BackdropRenderer.directional(card, b.lightAngle,
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(card, b.lightAngle,
                 new int[]{0xDCFFFFFF, 0x00FFFFFF, BackdropRenderer.scaledAlpha(brightBrand, 195, b.rim / 100f)},
                 new float[]{0f, 0.48f, 1f}));
         canvas.drawPath(outer, paint);
@@ -564,7 +563,7 @@ final class StylizedPlateRenderer {
         }
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
                 shellTop, shellBot, Shader.TileMode.CLAMP));
         canvas.drawPath(outer, paint);
         paint.setShader(null);
@@ -583,7 +582,7 @@ final class StylizedPlateRenderer {
             float gy = card.top + card.height() * ry;
             RectF groove = new RectF(card.centerX() - gw * 0.5f, gy - gh * 0.5f,
                     card.centerX() + gw * 0.5f, gy + gh * 0.5f);
-            paint.setShader(new LinearGradient(groove.centerX(), groove.top, groove.centerX(), groove.bottom,
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(groove.centerX(), groove.top, groove.centerX(), groove.bottom,
                     b.plateVariant == 1 ? 0xFF15181F : 0xFF827C71,
                     b.plateVariant == 1 ? 0xFF4C5361 : 0xFFF0EDE6, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(groove, gh * 0.5f, gh * 0.5f, paint);
@@ -597,7 +596,7 @@ final class StylizedPlateRenderer {
         RectF win = new RectF(card.left + card.width() * sx, card.top + card.height() * 0.220f,
                 card.right - card.width() * sx, card.bottom - card.height() * 0.130f);
 
-        paint.setShader(new LinearGradient(win.centerX(), win.top, win.centerX(), win.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(win.centerX(), win.top, win.centerX(), win.bottom,
                 IconForegroundPipeline.mixRgb(0xFF282D38, brand, 0.06f, 255),
                 IconForegroundPipeline.mixRgb(0xFF161921, brand, 0.04f, 255), Shader.TileMode.CLAMP));
         canvas.drawPath(winPath, paint);
@@ -653,13 +652,13 @@ final class StylizedPlateRenderer {
         }
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(BackdropRenderer.directional(card, b.lightAngle, new int[]{baseTop, baseBot}, new float[]{0f, 1f}));
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(card, b.lightAngle, new int[]{baseTop, baseBot}, new float[]{0f, 1f}));
         canvas.drawPath(outer, paint);
 
         // Smooth recessed inner bowl via wide soft bevel ring + inverted inner gradient
         RectF bowl = foregroundRect(card, b);
         Path bowlPath = BackdropRenderer.buildPlatePath(bowl, 30, true);
-        paint.setShader(BackdropRenderer.directional(bowl, b.lightAngle,
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(bowl, b.lightAngle,
                 new int[]{IconForegroundPipeline.mixRgb(bowlTint, Color.BLACK, dark ? 0.34f : 0.10f, 255),
                         IconForegroundPipeline.mixRgb(bowlTint, Color.WHITE, dark ? 0.08f : 0.24f, 255)},
                 new float[]{0f, 1f}));
@@ -668,7 +667,7 @@ final class StylizedPlateRenderer {
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(2.5f, card.width() * 0.048f));
-        paint.setShader(BackdropRenderer.directional(bowl, b.lightAngle,
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(bowl, b.lightAngle,
                 new int[]{dark ? 0x6606080C : 0x56A89E8E, 0x00FFFFFF, dark ? 0x26FFFFFF : 0x99FFFFFF},
                 new float[]{0f, 0.48f, 1f}));
         canvas.drawPath(bowlPath, paint);
@@ -702,7 +701,7 @@ final class StylizedPlateRenderer {
         }
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(BackdropRenderer.directional(card, b.lightAngle, rimColors, null));
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(card, b.lightAngle, rimColors, null));
         canvas.drawCircle(cx, cy, rOuter, paint);
         paint.setShader(null);
 
@@ -732,13 +731,13 @@ final class StylizedPlateRenderer {
         int brand = boostBrand(BackdropRenderer.resolveTintColor(b, analysis));
         int enamel = b.plateVariant == 2 ? IconForegroundPipeline.mixRgb(0xFF141820, brand, 0.24f, 255) : tuneEnamelColor(brand);
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(cx, cy - enamelR, cx, cy + enamelR,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(cx, cy - enamelR, cx, cy + enamelR,
                 IconForegroundPipeline.mixRgb(enamel, Color.WHITE, 0.16f, 255),
                 IconForegroundPipeline.mixRgb(enamel, Color.BLACK, 0.42f, 255), Shader.TileMode.CLAMP));
         canvas.drawCircle(cx, cy, enamelR, paint);
 
         // Glossy dome center highlight
-        paint.setShader(new RadialGradient(cx - enamelR * 0.22f, cy - enamelR * 0.25f, enamelR * 0.85f,
+        BackdropRenderer.setOpaqueShader(paint, new RadialGradient(cx - enamelR * 0.22f, cy - enamelR * 0.25f, enamelR * 0.85f,
                 0x2AFFFFFF, 0x00000000, Shader.TileMode.CLAMP));
         canvas.drawCircle(cx, cy, enamelR, paint);
         paint.setShader(null);
@@ -761,7 +760,7 @@ final class StylizedPlateRenderer {
         int crtTint = b.plateVariant == 1 ? 0xFF1A4226 : (b.plateVariant == 2 ? 0xFF42280E : IconForegroundPipeline.mixRgb(0xFF0E1718, brand, 0.22f, 255));
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
                 0xFF3E4450, 0xFF1A1E25, Shader.TileMode.CLAMP));
         canvas.drawPath(outer, paint);
         paint.setShader(null);
@@ -779,7 +778,7 @@ final class StylizedPlateRenderer {
         canvas.drawPath(scrPath, paint);
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(scr.centerX(), scr.centerY(), scr.width() * 0.72f,
+        BackdropRenderer.setOpaqueShader(paint, new RadialGradient(scr.centerX(), scr.centerY(), scr.width() * 0.72f,
                 crtTint, 0xFF05080A, Shader.TileMode.CLAMP));
         canvas.drawPath(scrPath, paint);
         paint.setShader(null);
@@ -788,7 +787,7 @@ final class StylizedPlateRenderer {
         float ledX = scr.right - card.width() * 0.025f;
         float ledY = (scr.bottom + card.bottom) * 0.5f;
         float ledR = Math.max(1.4f, card.width() * 0.011f);
-        paint.setShader(new RadialGradient(ledX, ledY, ledR * 2.8f,
+        BackdropRenderer.setOpaqueShader(paint, new RadialGradient(ledX, ledY, ledR * 2.8f,
                 IconForegroundPipeline.withAlpha(ledColor, 155), 0x00000000, Shader.TileMode.CLAMP));
         canvas.drawCircle(ledX, ledY, ledR * 2.8f, paint);
         paint.setShader(null);
@@ -815,7 +814,7 @@ final class StylizedPlateRenderer {
         }
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
+        BackdropRenderer.setOpaqueShader(paint, new LinearGradient(card.centerX(), card.top, card.centerX(), card.bottom,
                 topPaper, botPaper, Shader.TileMode.CLAMP));
         canvas.drawPath(stamp, paint);
         paint.setShader(null);
@@ -876,10 +875,10 @@ final class StylizedPlateRenderer {
 
         // Optical crystal inner chamber + off-center brand caustic focus
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(BackdropRenderer.directional(table, b.lightAngle, new int[]{tblTop, tblBot}, new float[]{0f, 1f}));
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(table, b.lightAngle, new int[]{tblTop, tblBot}, new float[]{0f, 1f}));
         canvas.drawPath(tablePath, paint);
         if (b.caustics > 0) {
-            paint.setShader(new RadialGradient(table.centerX() + table.width() * 0.16f,
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(table.centerX() + table.width() * 0.16f,
                     table.centerY() + table.height() * 0.24f, table.width() * 0.65f,
                     BackdropRenderer.scaledAlpha(brand, 140, b.caustics / 100f), 0x00000000, Shader.TileMode.CLAMP));
             canvas.drawPath(tablePath, paint);
@@ -888,7 +887,7 @@ final class StylizedPlateRenderer {
         // Chromatic prism dispersion rim (cyan top-left -> magenta bottom-right)
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1.4f, card.width() * 0.018f));
-        paint.setShader(BackdropRenderer.directional(card, b.lightAngle,
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(card, b.lightAngle,
                 new int[]{BackdropRenderer.scaledAlpha(dispCyan, 200, b.chromatic / 100f),
                         0x00FFFFFF,
                         BackdropRenderer.scaledAlpha(dispPink, 210, b.chromatic / 100f)},
@@ -897,7 +896,7 @@ final class StylizedPlateRenderer {
 
         // Crisp white-ice inner table rim
         paint.setStrokeWidth(Math.max(1.1f, card.width() * 0.011f));
-        paint.setShader(BackdropRenderer.directional(table, b.lightAngle,
+        BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(table, b.lightAngle,
                 new int[]{0xE8FFFFFF, 0x22FFFFFF, BackdropRenderer.scaledAlpha(dispCyan, 128, b.rim / 100f)},
                 new float[]{0f, 0.55f, 1f}));
         canvas.drawPath(tablePath, paint);
@@ -916,7 +915,7 @@ final class StylizedPlateRenderer {
             paint.setStyle(Paint.Style.FILL);
             // Solid opaque base fill eliminates corner holes behind the rounded inner dish/table
             // and prevents anti-aliasing seam cracks between adjacent miter wedges.
-            paint.setShader(new LinearGradient(outer.centerX(), outer.top, outer.centerX(), outer.bottom,
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(outer.centerX(), outer.top, outer.centerX(), outer.bottom,
                     topB, botA, Shader.TileMode.CLAMP));
             canvas.drawPath(outerClip, paint);
 
@@ -929,7 +928,7 @@ final class StylizedPlateRenderer {
             p.lineTo(outer.right, outer.top);
             p.lineTo(cx, cy);
             p.close();
-            paint.setShader(new LinearGradient(outer.centerX(), outer.top, outer.centerX(), inner.top,
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(outer.centerX(), outer.top, outer.centerX(), inner.top,
                     topA, topB, Shader.TileMode.CLAMP));
             canvas.drawPath(p, paint);
 
@@ -939,7 +938,7 @@ final class StylizedPlateRenderer {
             p.lineTo(outer.left, outer.bottom);
             p.lineTo(cx, cy);
             p.close();
-            paint.setShader(new LinearGradient(outer.centerX(), inner.bottom, outer.centerX(), outer.bottom,
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(outer.centerX(), inner.bottom, outer.centerX(), outer.bottom,
                     botA, botB, Shader.TileMode.CLAMP));
             canvas.drawPath(p, paint);
 
@@ -949,7 +948,7 @@ final class StylizedPlateRenderer {
             p.lineTo(outer.left, outer.top);
             p.lineTo(cx, cy);
             p.close();
-            paint.setShader(new LinearGradient(outer.left, outer.centerY(), inner.left, outer.centerY(),
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(outer.left, outer.centerY(), inner.left, outer.centerY(),
                     IconForegroundPipeline.mixRgb(leftCol, Color.BLACK, 0.22f, 255), leftCol, Shader.TileMode.CLAMP));
             canvas.drawPath(p, paint);
 
@@ -959,23 +958,25 @@ final class StylizedPlateRenderer {
             p.lineTo(outer.right, outer.bottom);
             p.lineTo(cx, cy);
             p.close();
-            paint.setShader(new LinearGradient(inner.right, outer.centerY(), outer.right, outer.centerY(),
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(inner.right, outer.centerY(), outer.right, outer.centerY(),
                     rightCol, IconForegroundPipeline.mixRgb(rightCol, Color.BLACK, 0.26f, 255), Shader.TileMode.CLAMP));
             canvas.drawPath(p, paint);
 
-            // Crisp subtle diagonal corner miter crease highlights meeting seamlessly at (cx, cy).
+            // Crisp subtle diagonal corner miter crease highlights confined to the beveled skirt.
             paint.setShader(null);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(0.9f, outer.width() * 0.008f));
             paint.setColor(0x45FFFFFF);
-            canvas.drawLine(outer.left, outer.top, cx, cy, paint);
-            canvas.drawLine(outer.right, outer.top, cx, cy, paint);
+            canvas.drawLine(outer.left, outer.top, inner.left, inner.top, paint);
+            canvas.drawLine(outer.right, outer.top, inner.right, inner.top, paint);
             paint.setColor(0x28FFFFFF);
-            canvas.drawLine(outer.left, outer.bottom, cx, cy, paint);
-            canvas.drawLine(outer.right, outer.bottom, cx, cy, paint);
+            canvas.drawLine(outer.left, outer.bottom, inner.left, inner.bottom, paint);
+            canvas.drawLine(outer.right, outer.bottom, inner.right, inner.bottom, paint);
             paint.setStyle(Paint.Style.FILL);
         } finally {
             paint.setShader(null);
+            paint.setColor(Color.WHITE);
+            paint.setStyle(Paint.Style.FILL);
             canvas.restoreToCount(cp);
         }
     }
@@ -1256,7 +1257,7 @@ final class StylizedPlateRenderer {
         paint.setStyle(Paint.Style.FILL);
         if (isResin) {
             // Glossy curved epoxy dome: diagonal veil + crisp top-left crescent + bottom bounce.
-            paint.setShader(new LinearGradient(
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
                     card.left, card.top, card.right, card.bottom,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xFFFDF8, Math.round(92 * s)),
@@ -1280,7 +1281,7 @@ final class StylizedPlateRenderer {
             paint.setStyle(Paint.Style.FILL);
         } else if (isJade) {
             // Milky-translucent jade glaze so the icon sits organically beneath the stone.
-            paint.setShader(new RadialGradient(
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(
                     cx - r * 0.25f, cy - r * 0.35f, r * 1.15f,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xF2FAF6, Math.round(94 * s)),
@@ -1292,7 +1293,7 @@ final class StylizedPlateRenderer {
             canvas.drawRect(card, paint);
         } else if (isAgate) {
             // Warm luminous Southern Red Agate dome glow so gold gleams from within the stone.
-            paint.setShader(new RadialGradient(
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(
                     cx - r * 0.24f, cy - r * 0.34f, r * 1.15f,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xFFF4E8, Math.round(86 * s)),
@@ -1312,7 +1313,7 @@ final class StylizedPlateRenderer {
             paint.setStyle(Paint.Style.FILL);
         } else if (isEmerald) {
             // Cool translucent emerald-jade dome glow.
-            paint.setShader(new RadialGradient(
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(
                     cx - r * 0.24f, cy - r * 0.34f, r * 1.15f,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xE8FBF2, Math.round(84 * s)),
@@ -1345,7 +1346,7 @@ final class StylizedPlateRenderer {
             paint.setStyle(Paint.Style.FILL);
         } else if (isRoseQuartz) {
             // Delicate blush-rose dome glow (kept light so foregrounds remain crisp).
-            paint.setShader(new RadialGradient(
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(
                     cx - r * 0.25f, cy - r * 0.35f, r * 1.15f,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xFFF4F8, Math.round(68 * s)),
@@ -1357,7 +1358,7 @@ final class StylizedPlateRenderer {
             canvas.drawRect(card, paint);
         } else if (isLacquer) {
             // Sleek diagonal crimson piano-lacquer specular band.
-            paint.setShader(new LinearGradient(
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
                     card.left, card.top, card.right, card.bottom,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xFFF6EC, Math.round(72 * s)),
@@ -1381,7 +1382,7 @@ final class StylizedPlateRenderer {
             paint.setColor(IconForegroundPipeline.withAlpha(0xD870EC, Math.round(56 * s)));
             canvas.drawArc(mgRect, 20f, 60f, false, paint);
             paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(
                     cx - r * 0.24f, cy - r * 0.28f, r * 0.42f,
                     IconForegroundPipeline.withAlpha(0xF0F8FF, Math.round(38 * s)),
                     IconForegroundPipeline.withAlpha(0xF0F8FF, 0),
@@ -1389,7 +1390,7 @@ final class StylizedPlateRenderer {
             canvas.drawCircle(cx - r * 0.24f, cy - r * 0.28f, r * 0.42f, paint);
         } else if (isJelly) {
             // Soft translucent blush-white jelly dome crescent sheen (rim-focused so center stays vivid).
-            paint.setShader(new RadialGradient(
+            BackdropRenderer.setOpaqueShader(paint, new RadialGradient(
                     cx, cy - r * 0.36f, r * 0.96f,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xFFF6FC, Math.round(46 * s)),
@@ -1407,7 +1408,7 @@ final class StylizedPlateRenderer {
             canvas.drawArc(arcRect, 198f, 62f, false, paint);
             paint.setStyle(Paint.Style.FILL);
         } else if (isCeramic) {
-            paint.setShader(new LinearGradient(
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
                     card.left, card.top, card.right, card.bottom,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xFFFBF0, Math.round(62 * s)),
@@ -1418,7 +1419,7 @@ final class StylizedPlateRenderer {
             canvas.drawRect(card, paint);
         } else {
             // Subtle satin oil / clearcoat lacquer sheen for dark leather / carbon / vinyl / walnut.
-            paint.setShader(new LinearGradient(
+            BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
                     card.left, card.top, card.right, card.bottom,
                     new int[]{
                         IconForegroundPipeline.withAlpha(0xF4F6FA, Math.round(58 * s)),
@@ -1646,7 +1647,7 @@ final class StylizedPlateRenderer {
             }
             case IconBackdrop.OVERLAY_HOLO_FOIL: {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setShader(new LinearGradient(
+                BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
                         card.left, card.top, card.right, card.bottom,
                         new int[]{
                             IconForegroundPipeline.withAlpha(0x38BDF8, Math.round(92 * s)),
@@ -1658,7 +1659,7 @@ final class StylizedPlateRenderer {
                         new float[]{0f, 0.30f, 0.58f, 0.82f, 1f},
                         Shader.TileMode.CLAMP));
                 canvas.drawRect(card, paint);
-                paint.setShader(new LinearGradient(
+                BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
                         card.left, card.top, card.right, card.bottom,
                         new int[]{
                             IconForegroundPipeline.withAlpha(0xFFFFFF, 0),
