@@ -42,6 +42,12 @@ final class BackdropRenderer {
 
     private BackdropRenderer() {}
 
+    /** Assigns a Shader with full 255 alpha so prior translucent setColor() calls never dim gradients. */
+    static void setOpaqueShader(Paint paint, Shader shader) {
+        paint.setColor(Color.WHITE);
+        paint.setShader(shader);
+    }
+
     static RectF cardRect(RectF bounds, IconBackdrop b) {
         float side = Math.min(bounds.width(), bounds.height());
         float inset = side * (b.outerInset / 100f);
@@ -552,11 +558,10 @@ final class BackdropRenderer {
             paint.setColor(scaledAlpha(0x0B1424, 60, strength));
             canvas.drawPath(plate, paint);
         }
-        paint.setColor(Color.WHITE);
         if (auroraColors != null) {
-            paint.setShader(directional(card, b.lightAngle, auroraColors, new float[]{0f, 0.34f, 0.68f, 1f}));
+            setOpaqueShader(paint, directional(card, b.lightAngle, auroraColors, new float[]{0f, 0.34f, 0.68f, 1f}));
         } else {
-            paint.setShader(directional(card, b.lightAngle, new int[]{top, center, bottom}, new float[]{0, .55f, 1}));
+            setOpaqueShader(paint, directional(card, b.lightAngle, new int[]{top, center, bottom}, new float[]{0, .55f, 1}));
         }
         canvas.drawPath(plate, paint);
         paint.setShader(null);
@@ -607,8 +612,7 @@ final class BackdropRenderer {
 
     private static void drawSolidFill(Canvas canvas, RectF card, Path plate, Paint paint,
                                       IconBackdrop b, int top, int bottom) {
-        paint.setColor(Color.WHITE);
-        paint.setShader(directional(card, b.lightAngle, new int[]{top, bottom}, new float[]{0, 1}));
+        setOpaqueShader(paint, directional(card, b.lightAngle, new int[]{top, bottom}, new float[]{0, 1}));
         canvas.drawPath(plate, paint);
         float gradient = b.plateGradient / 100f;
         float[] lv = IconForegroundPipeline.lightVector(b.lightAngle);
@@ -631,7 +635,7 @@ final class BackdropRenderer {
         paint.setColor(Color.WHITE);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(card.width() * .055f);
-        paint.setShader(directional(card, b.lightAngle, new int[]{scaledAlpha(Color.WHITE, 117, strength), 0x00FFFFFF,
+        setOpaqueShader(paint, directional(card, b.lightAngle, new int[]{scaledAlpha(Color.WHITE, 117, strength), 0x00FFFFFF,
                 IconForegroundPipeline.withAlpha(bottom, 0), scaledAlpha(bottom, light ? 31 : 87, strength)},
                 new float[]{0, .28f, .72f, 1}));
         int checkpoint = canvas.save();
@@ -657,12 +661,12 @@ final class BackdropRenderer {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(offset);
         fringe.offset(ox, oy);
-        paint.setShader(directional(card, b.lightAngle,
+        setOpaqueShader(paint, directional(card, b.lightAngle,
                 new int[]{scaledAlpha(0x91F2FF, Math.round(126 * boost), strength), 0x0091F2FF},
                 new float[]{0, .68f}));
         canvas.drawPath(fringe, paint);
         fringe.offset(-2f * ox, -2f * oy);
-        paint.setShader(directional(card, b.lightAngle,
+        setOpaqueShader(paint, directional(card, b.lightAngle,
                 new int[]{0x00FFC2EF, scaledAlpha(0xFFC2EF, Math.round(113 * boost), strength)},
                 new float[]{.32f, 1}));
         canvas.drawPath(fringe, paint);
@@ -679,7 +683,7 @@ final class BackdropRenderer {
 
     static void drawGlow(Canvas canvas, RectF card, Path plate, Paint paint,
                          float x, float y, float radius, int color) {
-        paint.setShader(new RadialGradient(card.left + card.width() * x, card.top + card.height() * y,
+        setOpaqueShader(paint, new RadialGradient(card.left + card.width() * x, card.top + card.height() * y,
                 card.width() * radius, color, IconForegroundPipeline.withAlpha(color, 0), Shader.TileMode.CLAMP));
         canvas.drawPath(plate, paint);
     }
@@ -697,8 +701,7 @@ final class BackdropRenderer {
         try {
             canvas.clipPath(plate);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.WHITE);
-            paint.setShader(new RadialGradient(cx, cy, card.width() * 0.62f,
+            setOpaqueShader(paint, new RadialGradient(cx, cy, card.width() * 0.62f,
                     scaledAlpha(causticColor, 128, strength), IconForegroundPipeline.withAlpha(causticColor, 0),
                     Shader.TileMode.CLAMP));
             canvas.drawPath(plate, paint);
@@ -706,7 +709,7 @@ final class BackdropRenderer {
             float coreY = card.centerY() - lv[1] * card.height() * 0.35f;
             int brightCore = IconForegroundPipeline.mixRgb(causticColor, Color.WHITE, 0.38f,
                     IconForegroundPipeline.limit(Math.round(98 * strength), 0, 255));
-            paint.setShader(new RadialGradient(coreX, coreY, card.width() * 0.32f,
+            setOpaqueShader(paint, new RadialGradient(coreX, coreY, card.width() * 0.32f,
                     brightCore, IconForegroundPipeline.withAlpha(brightCore, 0), Shader.TileMode.CLAMP));
             canvas.drawPath(plate, paint);
         } finally {
@@ -726,8 +729,7 @@ final class BackdropRenderer {
             RectF oval = new RectF(card.centerX() - w * 0.78f, card.top - h * 0.42f,
                     card.centerX() + w * 0.78f, card.top + h * 0.46f);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.WHITE);
-            paint.setShader(new LinearGradient(
+            setOpaqueShader(paint, new LinearGradient(
                     card.centerX(), card.top, card.centerX(), card.top + h * 0.44f,
                     new int[]{scaledAlpha(Color.WHITE, 126, strength), scaledAlpha(0xE8F7FF, 44, strength), 0x00FFFFFF},
                     new float[]{0f, 0.56f, 1f}, Shader.TileMode.CLAMP));
@@ -767,7 +769,7 @@ final class BackdropRenderer {
                 int gAlpha = IconForegroundPipeline.limit(Math.round(165 * (b.ambientGlow / 100f) * strength), 0, 255);
                 paint.setMaskFilter(new BlurMaskFilter(glowRadius, BlurMaskFilter.Blur.NORMAL));
                 if (dualOutline) {
-                    paint.setShader(directional(card, b.lightAngle,
+                    setOpaqueShader(paint, directional(card, b.lightAngle,
                             new int[]{IconForegroundPipeline.withAlpha(baseColor, gAlpha),
                                     IconForegroundPipeline.withAlpha(secColor, gAlpha)},
                             new float[]{0f, 1f}));
@@ -782,23 +784,24 @@ final class BackdropRenderer {
                 int lit = IconForegroundPipeline.mixRgb(baseColor, Color.WHITE, 0.36f, IconForegroundPipeline.limit(Math.round(244 * strength), 0, 255));
                 int mid = IconForegroundPipeline.mixRgb(baseColor, secColor, 0.5f, IconForegroundPipeline.limit(Math.round(170 * strength), 0, 255));
                 int tail = IconForegroundPipeline.mixRgb(secColor, Color.WHITE, 0.28f, IconForegroundPipeline.limit(Math.round(230 * strength), 0, 255));
-                paint.setShader(directional(card, b.lightAngle,
+                setOpaqueShader(paint, directional(card, b.lightAngle,
                         new int[]{lit, mid, tail}, new float[]{0f, 0.5f, 1f}));
             } else {
                 int lit = IconForegroundPipeline.mixRgb(baseColor, Color.WHITE, 0.42f, IconForegroundPipeline.limit(Math.round(244 * strength), 0, 255));
                 int mid = IconForegroundPipeline.withAlpha(baseColor, IconForegroundPipeline.limit(Math.round(138 * strength), 0, 255));
                 int tail = IconForegroundPipeline.mixRgb(baseColor, Color.WHITE, 0.22f, IconForegroundPipeline.limit(Math.round(204 * strength), 0, 255));
-                paint.setShader(directional(card, b.lightAngle,
+                setOpaqueShader(paint, directional(card, b.lightAngle,
                         new int[]{lit, mid, scaledAlpha(baseColor, 76, strength), mid, tail},
                         new float[]{0f, 0.25f, 0.5f, 0.75f, 1f}));
             }
             canvas.drawPath(rim, paint);
             paint.setShader(null);
+            paint.setColor(Color.WHITE);
             return;
         }
         if (!glass) {
             if (b.style == IconBackdrop.STYLE_DARK && b.ambientGlow > 0) {
-                paint.setShader(directional(card, b.lightAngle,
+                setOpaqueShader(paint, directional(card, b.lightAngle,
                         new int[]{scaledAlpha(0xEEF5FF, 228, strength),
                                 scaledAlpha(0xA8B8D2, 92, strength),
                                 scaledAlpha(0xBECFE8, 52, strength)},
@@ -809,19 +812,19 @@ final class BackdropRenderer {
             int top = scaledAlpha(b.style == IconBackdrop.STYLE_DARK ? 0xD7E8FF : Color.WHITE, 172, strength);
             int bottom = scaledAlpha(b.style == IconBackdrop.STYLE_DARK ? 0x08101B : 0x182233,
                     brandColor ? 106 : 85, strength);
-            paint.setShader(directional(card, b.lightAngle,
+            setOpaqueShader(paint, directional(card, b.lightAngle,
                     new int[]{top, IconForegroundPipeline.withAlpha(top, 0), bottom}, new float[]{0, .54f, 1}));
             canvas.drawPath(rim, paint);
             return;
         }
         paint.setStrokeWidth(width);
-        paint.setShader(directional(card, b.lightAngle,
+        setOpaqueShader(paint, directional(card, b.lightAngle,
                 new int[]{scaledAlpha(0xFFFFFF, 250, strength), scaledAlpha(0xE8F8FF, 105, strength),
                         scaledAlpha(0xD7F0FF, 19, strength), scaledAlpha(0xD2F2FF, 84, strength), scaledAlpha(0xF8FDFF, 217, strength)},
                 new float[]{0, .24f, .5f, .76f, 1}));
         canvas.drawPath(rim, paint);
         paint.setStrokeWidth(width * .62f);
-        paint.setShader(directional(card, (b.lightAngle + 90) % 360,
+        setOpaqueShader(paint, directional(card, (b.lightAngle + 90) % 360,
                 new int[]{scaledAlpha(0xE1F6FF, 91, strength), 0x00E1F6FF, scaledAlpha(0xE1F6FF, 80, strength)},
                 new float[]{0, .5f, 1}));
         canvas.drawPath(rim, paint);
