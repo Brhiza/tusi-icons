@@ -9179,6 +9179,8 @@
   <item component="ComponentInfo{com.alice.toast.dotmatrix/com.alice.toast.MainActivity}" drawable="app_toast_dotmatrix" />
   <item component="ComponentInfo{com.alice.toast.sketch/com.alice.toast.MainActivity}" drawable="app_toast_sketch" />
   <item component="ComponentInfo{com.alice.toast.sticker/com.alice.toast.MainActivity}" drawable="app_toast_sticker" />
+  <item component="ComponentInfo{com.alice.toast.assistant/com.alice.toast.assistant.MainActivity}" drawable="app_toast_assistant" />
+  <package name="com.alice.toast.assistant" drawable="app_toast_assistant" />
   <item component="ComponentInfo{com.jsmcc/com.mc10086.cmcc.base.StartPageActivity}" drawable="icon3a45b501" />
   <item component="ComponentInfo{com.nurke.perfectone/cn.ommiao.iconpacktemplate.MainActivity}" drawable="toast_mail_87a9e937af" />
   <item component="ComponentInfo{com.sukisu.nova/com.sukisu.nova.ui.ipqdroujjxmActivityAliasDefaultStatic}" drawable="toast_root_sukisu_nova" />
