@@ -446,7 +446,7 @@ def _pixel_wifi_grid(level: int, double_wifi: bool = False, unavailable: bool = 
         rows = ["".join(r) for r in r_list]
     elif double_wifi:
         r_list = [list(r) for r in rows]
-        for gx, gy in ((0, 8), (0, 9), (1, 9), (13, 8), (13, 9), (12, 9)):
+        for gx, gy in ((0, 7), (0, 8), (0, 9), (1, 9), (2, 9)):
             r_list[gy][gx] = "#"
         rows = ["".join(r) for r in r_list]
     return tuple(rows)
@@ -476,39 +476,6 @@ def _pixel_signal_grid(level: int, total_bars: int = 4, combine: bool = False) -
 
 
 _PX_GLYPHS: dict[str, tuple[str, ...]] = {
-    "wifi_in": (
-        ".......",
-        "...#...",
-        "...#...",
-        "...#...",
-        "#..#..#",
-        ".#.#.#.",
-        "..###..",
-        "...#...",
-        ".......",
-    ),
-    "wifi_out": (
-        ".......",
-        "...#...",
-        "..###..",
-        ".#.#.#.",
-        "#..#..#",
-        "...#...",
-        "...#...",
-        "...#...",
-        ".......",
-    ),
-    "wifi_inout": (
-        "...........",
-        "..#........",
-        ".###....#..",
-        "#.#.#...#..",
-        "..#.....#..",
-        "..#...#.#.#",
-        "..#....###.",
-        "........#..",
-        "...........",
-    ),
     "wifi_6": (
         "...........",
         "...#####...",
@@ -1154,8 +1121,8 @@ def render_wifi(level: int, style: str = "toast", dark: bool = False,
                 dy_a = cy - py
                 if dy_a < -0.5:
                     return 0.0
-                d_left = _sd_segment_butt(px, py, cx, cy - r_arc, cx - r_arc * 0.76, cy - r_arc * 0.34, thick * 0.96)
-                d_right = _sd_segment_butt(px, py, cx, cy - r_arc, cx + r_arc * 0.76, cy - r_arc * 0.34, thick * 0.96)
+                d_left = _sd_segment_butt(px, py, cx, cy - r_arc, cx - r_arc * 0.66, cy - r_arc * 0.46, thick * 0.96)
+                d_right = _sd_segment_butt(px, py, cx, cy - r_arc, cx + r_arc * 0.66, cy - r_arc * 0.46, thick * 0.96)
                 d = min(d_left, d_right)
             else:
                 d = _sd_ring_arc(px, py, cx, cy, r_arc, thick, half_ang, butt=butt)
@@ -1198,10 +1165,10 @@ def render_wifi(level: int, style: str = "toast", dark: bool = False,
             _sd_segment(px, py, x_cx - x_r, x_cy + x_r, x_cx + x_r, x_cy - x_r) - 1.15,
         ), 0.22), fg)
     elif double_wifi:
-        # Compact dual-band chevron tick at both lower flanks
+        # Compact dual-band ticks tucked bottom-left so bottom-right stays free for traffic arrows
         cv.paint_fn(lambda px, py: _cov_aa(min(
-            _sd_round_box(px, py, 2.5, 19.5, 5.2, 25.0, 1.1),
-            _sd_round_box(px, py, w - 5.2, 19.5, w - 2.5, 25.0, 1.1),
+            _sd_round_box(px, py, 2.0, 19.0, 4.4, 26.5, 1.0),
+            _sd_round_box(px, py, 5.8, 22.0, 8.2, 26.5, 1.0),
         ), 0.22), fg)
     return cv.to_png()
 
@@ -1286,42 +1253,43 @@ def render_signal(level: int, style: str = "toast", dark: bool = False,
 
 
 def render_wifi_activity(mode: str, style: str = "toast", dark: bool = False,
-                         w: int = 24, h: int = BAR_H) -> bytes:
-    """Render compact Wi-Fi traffic arrows (in / out / inout)."""
+                         w: int = 42, h: int = BAR_H) -> bytes:
+    """Render compact Wi-Fi traffic arrows (in / out / inout) as 42x30 bottom-right overlays."""
     fam = style_family(style)
     fg = _fg_color(dark)
     cv = _Canvas(w, h)
-    key = "wifi_" + mode
-    if fam == "pixel" and key in _PX_GLYPHS:
-        g = _PX_GLYPHS[key]
-        gw = len(g[0]) * 2
-        gh = len(g) * 2
-        cv.paint_pixel_grid(g, max(0, (w - gw) // 2), max(0, (h - gh) // 2), 2, fg)
+    draw_out = mode != "in"
+    draw_in = mode != "out"
+    if fam == "pixel":
+        if draw_out:
+            cv.paint_pixel_grid(
+                ("...#...", "..###..", ".#####.", "#######"),
+                33, 17, 1, fg,
+            )
+        if draw_in:
+            cv.paint_pixel_grid(
+                ("#######", ".#####.", "..###..", "...#..."),
+                33, 24, 1, fg,
+            )
         return cv.to_png()
 
-    sw = 1.15 if fam != "soft" else 1.45
-
-    def up_arrow(cx: float, cy: float, half_len: float) -> None:
-        cv.paint_fn(lambda px, py: _cov_aa(min(
-            _sd_segment(px, py, cx, cy - half_len, cx, cy + half_len) - sw,
-            _sd_segment(px, py, cx - 3.6, cy - half_len + 3.6, cx, cy - half_len) - sw,
-            _sd_segment(px, py, cx + 3.6, cy - half_len + 3.6, cx, cy - half_len) - sw,
-        ), 0.22), fg)
-
-    def dn_arrow(cx: float, cy: float, half_len: float) -> None:
-        cv.paint_fn(lambda px, py: _cov_aa(min(
-            _sd_segment(px, py, cx, cy - half_len, cx, cy + half_len) - sw,
-            _sd_segment(px, py, cx - 3.6, cy + half_len - 3.6, cx, cy + half_len) - sw,
-            _sd_segment(px, py, cx + 3.6, cy + half_len - 3.6, cx, cy + half_len) - sw,
-        ), 0.22), fg)
-
-    if mode == "in":
-        dn_arrow(w * 0.5, 15.0, 6.2)
-    elif mode == "out":
-        up_arrow(w * 0.5, 15.0, 6.2)
+    if fam == "soft":
+        r = 0.65
+        out_pts = ((36.0, 16.5), (38.8, 20.6), (33.2, 20.6))
+        out_bbox = (31.5, 15.0, 40.5, 22.0)
+        in_pts = ((36.0, 28.5), (38.8, 24.4), (33.2, 24.4))
+        in_bbox = (31.5, 23.0, 40.5, 30.0)
     else:
-        up_arrow(w * 0.5 - 4.5, 15.0, 5.6)
-        dn_arrow(w * 0.5 + 4.5, 15.0, 5.6)
+        r = 0.25 if fam == "sleek" else 0.0
+        out_pts = ((36.0, 15.8), (39.5, 21.0), (32.5, 21.0))
+        out_bbox = (31.5, 14.8, 40.5, 22.0)
+        in_pts = ((36.0, 29.2), (39.5, 24.0), (32.5, 24.0))
+        in_bbox = (31.5, 23.0, 40.5, 30.0)
+
+    if draw_out:
+        cv.paint_fn(lambda px, py: _cov_aa(_sd_poly(px, py, out_pts) - r, 0.22), fg, bbox=out_bbox)
+    if draw_in:
+        cv.paint_fn(lambda px, py: _cov_aa(_sd_poly(px, py, in_pts) - r, 0.22), fg, bbox=in_bbox)
     return cv.to_png()
 
 
@@ -1630,9 +1598,9 @@ def render_vivo_statusbar_icons(m: dict) -> dict[str, bytes]:
         out[f"vivo_wifi_signal_{lvl}.png"] = render_wifi(lvl, style, dark=False, double_wifi=False)
         out[f"vivo_double_wifi_signal_{lvl}.png"] = render_wifi(lvl, style, dark=False, double_wifi=True)
     out["vivo_wifi_unavailable.png"] = render_wifi(2, style, dark=False, unavailable=True)
-    out["vivo_wifi_activity_in.png"] = render_wifi_activity("in", style, dark=False)
-    out["vivo_wifi_activity_out.png"] = render_wifi_activity("out", style, dark=False)
-    out["vivo_wifi_activity_inout.png"] = render_wifi_activity("inout", style, dark=False)
+    out["vivo_wifi_activity_in.png"] = render_wifi_activity("in", style, dark=False, w=42)
+    out["vivo_wifi_activity_out.png"] = render_wifi_activity("out", style, dark=False, w=42)
+    out["vivo_wifi_activity_inout.png"] = render_wifi_activity("inout", style, dark=False, w=42)
     out["vivo_wifi_6_white.png"] = render_companion("wifi_6", style, dark=False, w=30)
     out["vivo_wifi_hotspot_white.png"] = render_companion("hotspot", style, dark=False, w=30)
 
