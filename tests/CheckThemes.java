@@ -189,13 +189,36 @@ class CheckThemes {
                 out.write(new byte[]{13, 14, 15, 16});
             }
         };
-        check(ThemeArchive.Format.ITZ.canvas() == 320 && ThemeArchive.Format.ITZ.inset() == 34, "ITZ 画布异常");
+        check(ThemeArchive.Format.ITZ.canvas() == 320 && ThemeArchive.Format.ITZ.inset() == 30, "ITZ 画布异常");
         check(ThemeArchive.Format.ITZ_COMPAT.canvas() == 192 && ThemeArchive.Format.ITZ_COMPAT.inset() == 0, "ITZ_COMPAT 画布异常");
         check(ThemeArchive.Format.MTZ.canvas() == 256 && ThemeArchive.Format.MTZ.supportsActivityNames(), "MTZ 参数异常");
         check(ThemeArchive.Format.MAGISK.canvas() == 256 && ThemeArchive.Format.MAGISK.inset() == 0
                 && ThemeArchive.Format.MAGISK.magisk() && ThemeArchive.Format.MAGISK.supportsActivityNames(), "MAGISK 参数异常");
-        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 320 && ThemeArchive.Format.MAGISK_VIVO.inset() == 34
+        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 320 && ThemeArchive.Format.MAGISK_VIVO.inset() == 30
                 && ThemeArchive.Format.MAGISK_VIVO.magisk() && ThemeArchive.Format.MAGISK_VIVO.supportsActivityNames(), "MAGISK_VIVO 参数异常");
+        check(iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 10
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MAGISK_VIVO) == 10
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HNT) == 10
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HWT) == 0
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MTZ) == 0
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.COLOR) == 0,
+                "plateInset 异常");
+        check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 260
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 275
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 317
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 317
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 178
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 188
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 217
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 238
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 252
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 290
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 162
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 172
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 198
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 178
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 217,
+                "packDrawSide 归一化尺寸异常");
         check(!ThemeArchive.Format.COLOR.supportsActivityNames() && !ThemeArchive.Format.ZIP.supportsActivityNames(),
                 "COLOR/ZIP 不应启用 Activity 名导出");
         check(ThemeArchive.Format.HNT.maxBytes() == 96L * 1024 * 1024, "HNT 体积上限异常");
@@ -783,6 +806,10 @@ class CheckThemes {
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/thundershowers.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/unknown.png"),
                 "HWT 全套动态文件缺失");
+        check(hwtFullInner.get("dynamic_icons/com.huawei.calendar/ic_calendar_background.png")[3] == 2,
+                "HWT 动态图标 hw_inset 应为 2");
+        check(mtzFullInner.get("fancy_icons/com.android.calendar/icon_bg.png")[3] == 2,
+                "MTZ 动态图标 inset 应为 2");
 
         ByteArrayOutputStream hntFullOut = new ByteArrayOutputStream();
         ThemeArchive.write(hntFullOut, ThemeArchive.Format.HNT, "Full", "Full",
@@ -823,6 +850,7 @@ class CheckThemes {
         String itzClkManifest = new String(itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/manifest.xml"), StandardCharsets.UTF_8);
         String itzWeatherManifest = new String(itzFullOuter.get("icons/dynamic_icon/com.vivo.weather/manifest.xml"), StandardCharsets.UTF_8);
         check(itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg.png")
+                && itzFullOuter.get("icons/dynamic_icon/com.bbk.calendar/calendar_bg.png")[3] == 4
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_1.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png")
