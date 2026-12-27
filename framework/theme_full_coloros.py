@@ -491,12 +491,12 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             96, 96, card, _with_alpha_hex(m["indicatorInactive"], "80"), 48
         )[1],
     }
-    for lvl in range(5):
-        _put_img_if_present(sysui_files, apk, f"theme/status_signal_{lvl}.png", f"res/drawable-xxhdpi/stat_sys_signal_{lvl}.png", 64, 64)
-        _put_img_if_present(sysui_files, apk, f"theme/status_wifi_{lvl}.png", f"res/drawable-xxhdpi/stat_sys_wifi_signal_{lvl}.png", 64, 64)
-    _put_img_if_present(sysui_files, apk, "theme/status_alarm.png", "res/drawable-xxhdpi/stat_sys_alarm.png", 64, 64)
-    _put_img_if_present(sysui_files, apk, "theme/status_silent.png", "res/drawable-xxhdpi/stat_sys_ringer_silent.png", 64, 64)
-    _put_img_if_present(sysui_files, apk, "theme/status_vibrate.png", "res/drawable-xxhdpi/stat_sys_ringer_vibrate.png", 64, 64)
+    try:
+        import theme_statusbar as _tsb
+    except ImportError:
+        from . import theme_statusbar as _tsb
+    for st_name, st_bytes in _tsb.render_generic_statusbar_icons(m).items():
+        sysui_files[f"res/drawable-xxhdpi/{st_name}"] = st_bytes
     _put_img_if_present(sysui_files, apk, f"theme/vol/vol_media_{vol_sfx}.png", "res/drawable-xxhdpi/ic_volume_media.png", 84, 84)
     _put_img_if_present(sysui_files, apk, f"theme/vol/vol_media_mute_{vol_sfx}.png", "res/drawable-xxhdpi/ic_volume_media_mute.png", 84, 84)
     _put_img_if_present(sysui_files, apk, f"theme/vol/vol_ring_{vol_sfx}.png", "res/drawable-xxhdpi/ic_volume_ringer.png", 84, 84)
