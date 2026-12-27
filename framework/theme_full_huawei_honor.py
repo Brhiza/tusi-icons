@@ -660,9 +660,25 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     return modules
 
 
+def _hn_accent_pair(m: dict, night: bool) -> tuple[str, str]:
+    if night:
+        return m["accentDark"], m["accentPressedDark"]
+    return m["accent"], m["accentPressed"]
+
+
+def _hn_on_accent(m: dict, night: bool, acc: str) -> str:
+    if night and acc != m["accent"]:
+        h = acc.lstrip("#")
+        rgb = h[2:] if len(h) == 8 else h
+        r, g, b = int(rgb[0:2], 16), int(rgb[2:4], 16), int(rgb[4:6], 16)
+        if 0.2126 * r + 0.7152 * g + 0.0722 * b > 155.0:
+            return "#FF000000"
+    return "#FFFFFFFF"
+
+
 def _hn_framework_colors(m: dict, night: bool = False, extras: tuple[str, ...] = ()) -> list[tuple[str, str]]:
     """All 66 official Honor MagicOS 8.1 framework-res-hnext/theme.xml magic_* keys (+ optional module extras)."""
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     bg = m["surfaceDark"] if night else m["surfaceLight"]
     card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
@@ -764,7 +780,7 @@ def _hn_framework_colors(m: dict, night: bool = False, extras: tuple[str, ...] =
 
 def _hn_sysui_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 40 official Honor MagicOS 8.1 com.android.systemui/theme.xml color keys."""
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     bg = m["surfaceDark"] if night else m["surfaceLight"]
     card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
@@ -817,7 +833,7 @@ def _hn_sysui_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
 
 def _hn_launcher_colors(m: dict, dyn_meta: dict | None, night: bool = False) -> list[tuple[str, str]]:
     """All 27 official Honor MagicOS 8.1 com.hihonor.android.launcher/theme.xml color keys."""
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     bg = m["surfaceDark"] if night else m["surfaceLight"]
     card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     dk_card = m["surfaceCardDark"]
@@ -861,8 +877,8 @@ def _hn_launcher_colors(m: dict, dyn_meta: dict | None, night: bool = False) -> 
 
 def _hn_contacts_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 88 official Honor MagicOS 8.1 com.hihonor.contacts/theme.xml color keys."""
-    acc = m["accent"]
-    acc_p = m["accentPressed"]
+    acc, acc_p = _hn_accent_pair(m, night)
+    fab_fg = _hn_on_accent(m, night, acc)
     bg = m["surfaceDark"] if night else m["surfaceLight"]
     card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
@@ -888,10 +904,10 @@ def _hn_contacts_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
         ("dial_fab_backgrounp_focue", call),
         ("dial_hwfab_shadow_start", _with_alpha_hex(call, "4D")),
         ("dial_hwfab_shadow_end", _with_alpha_hex(call, "4D")),
-        ("hwfab_icon_start", "#FFFFFFFF"),
-        ("emui_fab_icon_start", "#FFFFFFFF"),
-        ("hwfab_icon_end", "#FFFFFFFF"),
-        ("emui_fab_icon_end", "#FFFFFFFF"),
+        ("hwfab_icon_start", fab_fg),
+        ("emui_fab_icon_start", fab_fg),
+        ("hwfab_icon_end", fab_fg),
+        ("emui_fab_icon_end", fab_fg),
         ("contact_svg_icon_base_green_color_a", call),
         ("contact_svg_icon_base_grey_color_c", _blend_hex(bg, pri, 0.16)),
         ("bottom_tab_bg", card),
@@ -911,8 +927,8 @@ def _hn_contacts_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
         ("hwsubtab_magic_subtab_text_off", pri),
         ("magic_accent", acc),
         ("hwsubtab_magic_subtab_text_on", acc),
-        ("magic_fab_icon_start", "#FFFFFFFF"),
-        ("magic_fab_icon_end", "#FFFFFFFF"),
+        ("magic_fab_icon_start", fab_fg),
+        ("magic_fab_icon_end", fab_fg),
         ("magic_fab_bg_normal", acc),
         ("magic_fab_shadow_start", sh),
         ("magic_fab_shadow_end", _with_alpha_hex(acc, "4D")),
@@ -968,8 +984,8 @@ def _hn_contacts_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
 
 def _hn_mms_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 44 official Honor MagicOS 8.1 com.hihonor.mms/theme.xml color keys."""
-    acc = m["accent"]
-    acc_p = m["accentPressed"]
+    acc, acc_p = _hn_accent_pair(m, night)
+    fab_fg = _hn_on_accent(m, night, acc)
     bg = m["surfaceDark"] if night else m["surfaceLight"]
     card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
@@ -989,8 +1005,8 @@ def _hn_mms_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
         ("messaeg_pop_text_color_send_rcs_theme_adapter", out_txt),
         ("message_pop_send_bg_color", out_bg),
         ("duoqu_rcs_url_bg_color", card),
-        ("magic_fab_icon_start", "#FFFFFFFF"),
-        ("magic_fab_icon_end", "#FFFFFFFF"),
+        ("magic_fab_icon_start", fab_fg),
+        ("magic_fab_icon_end", fab_fg),
         ("magic_fab_bg_normal", acc),
         ("magic_fab_bg_pressed", acc_p),
         ("magic_fab_shadow_start", sh),
@@ -1014,8 +1030,8 @@ def _hn_mms_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
         ("magic_bottombar_icon_off", pri),
         ("magic_color_bg_cardview", _TRANSPARENT),
         ("magic_functional_red", _HN_RED),
-        ("hwfab_icon_start", "#FFFFFFFF"),
-        ("hwfab_icon_end", "#FFFFFFFF"),
+        ("hwfab_icon_start", fab_fg),
+        ("hwfab_icon_end", fab_fg),
         ("hwfab_bg", acc),
         ("magic_color_primary_translucent", card),
         ("magic_listcard_bg_translucent", card),
@@ -1054,7 +1070,7 @@ def _hn_incallui_hnext_colors(m: dict, night: bool = False) -> list[tuple[str, s
 
 def _hn_phone_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 18 official Honor MagicOS 8.1 com.android.phone/theme.xml keys."""
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     bg = m["surfaceDark"] if night else m["surfaceLight"]
     card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
@@ -1094,7 +1110,7 @@ def _hn_telecom_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
 
 def _hn_recorder_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 13 official Honor MagicOS 8.1 com.hihonor.phone.recorder/theme.xml keys."""
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     bg = m["surfaceDark"] if night else m["surfaceLight"]
     card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
@@ -1116,7 +1132,7 @@ def _hn_recorder_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_filemanager_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_filemanager_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 6 official Honor MagicOS 8.1 com.hihonor.filemanager/theme.xml keys."""
     dk = m["surfaceDark"]
     dk_card = m["surfaceCardDark"]
@@ -1131,7 +1147,7 @@ def _hn_filemanager_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_deskclock_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_deskclock_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 2 official Honor MagicOS 8.1 com.hihonor.deskclock/theme.xml keys."""
     txt_d = m["textPrimaryDark"]
     return [
@@ -1140,13 +1156,13 @@ def _hn_deskclock_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_calendar_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_calendar_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 33 official Honor MagicOS 8.1 com.hihonor.calendar/theme.xml custom-theme keys."""
     dk = m["surfaceDark"]
     dk_card = m["surfaceCardDark"]
     dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.06)
     txt_d = m["textPrimaryDark"]
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     sec = m["accentSecondary"]
     light_acc = _blend_hex(txt_d, acc, 0.22)
     return [
@@ -1181,17 +1197,17 @@ def _hn_calendar_colors(m: dict) -> list[tuple[str, str]]:
         ("tomorrow_card_simple_icon_bg_start_color_custom_theme", dk_card),
         ("tomorrow_card_simple_icon_bg_end_color_custom_theme", dk_hi),
         ("magic_color_fg_inverse_dark_custom_theme", dk),
-        ("magic_accent_dark_custom_theme", acc),
+        ("magic_accent_dark_custom_theme", m["accentDark"]),
         ("magic_clickeffic_default_color_custom_theme", acc),
     ]
 
 
-def _hn_notepad_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_notepad_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 15 official Honor MagicOS 8.1 com.hihonor.notepad/theme.xml keys."""
     dk = m["surfaceDark"]
     dk_card = m["surfaceCardDark"]
     txt_d = m["textPrimaryDark"]
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     head_end = _blend_hex(acc, m["accentSecondary"], 0.35)
     row_dot = _blend_hex(dk_card, txt_d, 0.32)
     return [
@@ -1213,26 +1229,27 @@ def _hn_notepad_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_notification_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_notification_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """Official Honor MagicOS 8.1 com.android.systemui.notification/theme.xml key."""
+    acc = m["accentDark"] if night else m["accent"]
     return [
-        ("hnnotification_center_theme_color", m["accent"]),
+        ("hnnotification_center_theme_color", acc),
     ]
 
 
-def _hn_photos_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_photos_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """Official Honor MagicOS 8.1 com.hihonor.photos/theme.xml key."""
     return [
         ("widget_main_text", _with_alpha_hex(m["textPrimaryDark"], "99")),
     ]
 
 
-def _hn_systemmanager_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_systemmanager_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 13 official Honor MagicOS 8.1 com.hihonor.systemmanager/theme.xml keys."""
     dk_card = m["surfaceCardDark"]
     dk_end = _blend_hex(dk_card, m["textPrimaryDark"], 0.14)
     txt_d = m["textPrimaryDark"]
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     btn_txt = _blend_hex(m["surfaceDark"], acc, 0.25)
     return [
         ("card_space_bg_start", dk_card),
@@ -1251,13 +1268,13 @@ def _hn_systemmanager_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_phoneservice_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_phoneservice_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 15 official Honor MagicOS 8.1 com.hihonor.phoneservice/theme.xml keys."""
     dk = m["surfaceDark"]
     dk_card = m["surfaceCardDark"]
     dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
     txt_d = m["textPrimaryDark"]
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     region_bg = _blend_hex(dk_card, acc, 0.18)
     return [
         ("magic_myhonor_widget_bg_start_color", dk_hi),
@@ -1278,7 +1295,7 @@ def _hn_phoneservice_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_health_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_health_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 16 official Honor MagicOS 8.1 com.hihonor.health/theme.xml keys."""
     dk_card = m["surfaceCardDark"]
     dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
@@ -1303,12 +1320,12 @@ def _hn_health_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_magichome_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_magichome_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 16 official Honor MagicOS 8.1 com.hihonor.magichome/theme.xml keys."""
     dk_card = m["surfaceCardDark"]
     dk_end = _blend_hex(dk_card, m["textPrimaryDark"], 0.14)
     txt_d = m["textPrimaryDark"]
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     btn_txt = _blend_hex(m["surfaceDark"], acc, 0.25)
     return [
         ("magic_launchercard_bg_aispace_start", dk_card),
@@ -1330,7 +1347,7 @@ def _hn_magichome_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_parentcontrol_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_parentcontrol_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 6 official Honor MagicOS 8.1 com.hihonor.parentcontrol/theme.xml keys."""
     dk_card = m["surfaceCardDark"]
     dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
@@ -1345,14 +1362,14 @@ def _hn_parentcontrol_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_assistant_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_assistant_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 55 official Honor MagicOS 8.1 com.hihonor.assistant/theme.xml keys."""
     dk = m["surfaceDark"]
     dk_card = m["surfaceCardDark"]
     dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
     dk_end = _blend_hex(dk_card, m["textPrimaryDark"], 0.14)
     txt_d = m["textPrimaryDark"]
-    acc = m["accent"]
+    acc = m["accentDark"] if night else m["accent"]
     sec = m["accentSecondary"]
     light_acc = _blend_hex(txt_d, acc, 0.22)
     btn_txt = _blend_hex(dk, acc, 0.25)
@@ -1642,13 +1659,13 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
 
     # 10. com.hihonor.filemanager (6 keys day/night)
     fm_files: dict[str, bytes] = {}
-    _hn_pair_xml(fm_files, _hn_filemanager_colors(m))
+    _hn_pair_xml(fm_files, _hn_filemanager_colors(m, False), _hn_filemanager_colors(m, True))
     _put_nested_zip(outer, "com.hihonor.filemanager", work_dir, zip_cls, fm_files)
     modules += 1
 
     # 11. com.hihonor.deskclock (2 keys day/night + optional 360x360 clock widget dial/second drawables)
     hn_dc_files: dict[str, bytes] = {}
-    _hn_pair_xml(hn_dc_files, _hn_deskclock_colors(m))
+    _hn_pair_xml(hn_dc_files, _hn_deskclock_colors(m, False), _hn_deskclock_colors(m, True))
     if _has_asset(apk, "theme/clock_dial_day.png"):
         dial_l = render_theme_image(apk, "theme/clock_dial_day.png", 360, 360, png=True)
         dial_d = (
@@ -1668,20 +1685,20 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     modules += 1
 
     # 12–21. Official MagicOS 8.1 card/system modules (all with theme.xml + night/theme.xml)
-    for mod, colors in (
-        ("com.hihonor.calendar", _hn_calendar_colors(m)),
-        ("com.hihonor.notepad", _hn_notepad_colors(m)),
-        ("com.android.systemui.notification", _hn_notification_colors(m)),
-        ("com.hihonor.photos", _hn_photos_colors(m)),
-        ("com.hihonor.systemmanager", _hn_systemmanager_colors(m)),
-        ("com.hihonor.phoneservice", _hn_phoneservice_colors(m)),
-        ("com.hihonor.health", _hn_health_colors(m)),
-        ("com.hihonor.magichome", _hn_magichome_colors(m)),
-        ("com.hihonor.parentcontrol", _hn_parentcontrol_colors(m)),
-        ("com.hihonor.assistant", _hn_assistant_colors(m)),
+    for mod, day_cols, night_cols in (
+        ("com.hihonor.calendar", _hn_calendar_colors(m, False), _hn_calendar_colors(m, True)),
+        ("com.hihonor.notepad", _hn_notepad_colors(m, False), _hn_notepad_colors(m, True)),
+        ("com.android.systemui.notification", _hn_notification_colors(m, False), _hn_notification_colors(m, True)),
+        ("com.hihonor.photos", _hn_photos_colors(m, False), _hn_photos_colors(m, True)),
+        ("com.hihonor.systemmanager", _hn_systemmanager_colors(m, False), _hn_systemmanager_colors(m, True)),
+        ("com.hihonor.phoneservice", _hn_phoneservice_colors(m, False), _hn_phoneservice_colors(m, True)),
+        ("com.hihonor.health", _hn_health_colors(m, False), _hn_health_colors(m, True)),
+        ("com.hihonor.magichome", _hn_magichome_colors(m, False), _hn_magichome_colors(m, True)),
+        ("com.hihonor.parentcontrol", _hn_parentcontrol_colors(m, False), _hn_parentcontrol_colors(m, True)),
+        ("com.hihonor.assistant", _hn_assistant_colors(m, False), _hn_assistant_colors(m, True)),
     ):
         mod_files: dict[str, bytes] = {}
-        _hn_pair_xml(mod_files, colors)
+        _hn_pair_xml(mod_files, day_cols, night_cols)
         _put_nested_zip(outer, mod, work_dir, zip_cls, mod_files)
         modules += 1
     return modules

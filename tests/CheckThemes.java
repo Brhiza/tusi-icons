@@ -1371,6 +1371,70 @@ class CheckThemes {
                 && liuliXml.contains("name=\"vivo_qs_battery_merge_dark_fill_color\">#FFB5D7E4</color>"),
                 "v9.0 派生电池配色异常: " + liuliXml);
 
+        // Verify v12.2 accentDark / accentPressedDark parsing, fallback, and dark XML output (mac84 B/W high contrast).
+        byte[] macMeta = ("{\"schemaVersion\":1,\"style\":\"mac84\",\"displayName\":\"Mac84\","
+                + "\"palette\":{\"accent\":\"#000000\",\"accentPressed\":\"#222222\","
+                + "\"accentDark\":\"#FFFFFF\",\"accentPressedDark\":\"#CCCCCC\","
+                + "\"surfaceLight\":\"#FFFFFF\",\"surfaceDark\":\"#000000\","
+                + "\"surfaceCardLight\":\"#FFFFFF\",\"surfaceCardDark\":\"#000000\","
+                + "\"textPrimaryLight\":\"#000000\",\"textPrimaryDark\":\"#FFFFFF\","
+                + "\"textSecondaryLight\":\"#000000\",\"textSecondaryDark\":\"#FFFFFF\","
+                + "\"qsActiveBg\":\"#000000\",\"qsIconActive\":\"#FFFFFF\",\"mmsBubbleOut\":\"#000000\",\"mmsBubbleOutText\":\"#FFFFFF\"}}")
+                .getBytes(StandardCharsets.UTF_8);
+        ThemeArchive.FullThemeMeta macParsed = ThemeArchive.FullThemeMeta.parse(macMeta);
+        check("#FF000000".equals(macParsed.accent) && "#FFFFFFFF".equals(macParsed.accentDark)
+                && "#FFCCCCCC".equals(macParsed.accentPressedDark), "mac84 accentDark/accentPressedDark 解析异常");
+        ThemeArchive.FullThemeMeta legacyParsed = ThemeArchive.FullThemeMeta.parse(lightMeta);
+        check(legacyParsed.accent.equals(legacyParsed.accentDark)
+                && legacyParsed.accentPressed.equals(legacyParsed.accentPressedDark),
+                "缺省 accentDark/accentPressedDark 应回退到 accent/accentPressed");
+        byte[] partialDarkMeta = ("{\"palette\":{\"accent\":\"#0284C7\",\"accentPressed\":\"#0369A1\",\"accentDark\":\"#38BDF8\"}}")
+                .getBytes(StandardCharsets.UTF_8);
+        ThemeArchive.FullThemeMeta partialParsed = ThemeArchive.FullThemeMeta.parse(partialDarkMeta);
+        check("#FF38BDF8".equals(partialParsed.accentDark) && !partialParsed.accentPressedDark.equals(partialParsed.accentPressed),
+                "仅提供 accentDark 时 accentPressedDark 应基于 accentDark 压暗");
+
+        ThemeArchive.Renderer macRenderer = new ThemeArchive.Renderer() {
+            public void icon(String key, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4}); }
+            public void preview(int i, int c, int r, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{5, 6}); }
+            public boolean hasFullThemeAsset(String relPath) { return fullThemeFiles.contains(relPath); }
+            public byte[] readFullThemeMeta() { return macMeta; }
+            public void themeImage(String relPath, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{11, 22, 33, 44}); }
+            public void renderFullPreview(String kind, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{55, 66, 77, 88}); }
+        };
+        ByteArrayOutputStream macItz = new ByteArrayOutputStream();
+        ThemeArchive.write(macItz, ThemeArchive.Format.ITZ, "Mac84", "Mac84", "Brhiza", "1.0", "16000", sampleIcons, macRenderer, null, null, false, true);
+        Map<String, byte[]> macItzOuter = entries(macItz.toByteArray(), "MAC84-ITZ");
+        Map<String, String> macVivoCols = xmlColorMap(parseXml(entries(macItzOuter.get("vivo"), "MAC84:vivo").get("theme_values.xml")).getDocumentElement());
+        check("#FF000000".equals(macVivoCols.get("dialog_btn_text_normal_light"))
+                && "#FFFFFFFF".equals(macVivoCols.get("dialog_btn_text_normal_dark")),
+                "mac84 ITZ 深浅弹窗按钮强调色异常");
+        ByteArrayOutputStream macMtz = new ByteArrayOutputStream();
+        ThemeArchive.write(macMtz, ThemeArchive.Format.MTZ, "Mac84", "Mac84", "Brhiza", "1.0", "16000", sampleIcons, macRenderer, null, null, false, true);
+        Map<String, byte[]> macSet = entries(entries(macMtz.toByteArray(), "MAC84-MTZ").get("com.android.settings"), "MAC84:settings");
+        Map<String, String> macSetDay = xmlColorMap(parseXml(macSet.get("theme_values.xml")).getDocumentElement());
+        Map<String, String> macSetNight = xmlColorMap(parseXml(macSet.get("nightmode/theme_values.xml")).getDocumentElement());
+        check("#FF000000".equals(macSetDay.get("miuix_color_blue_light_primary_default"))
+                && "#FFFFFFFF".equals(macSetNight.get("miuix_color_blue_light_primary_default"))
+                && "#FFCCCCCC".equals(macSetNight.get("miuix_color_blue_light_primary_pressed")),
+                "mac84 MTZ 日夜 accentDark/accentPressedDark 异常");
+        ByteArrayOutputStream macHnt = new ByteArrayOutputStream();
+        ThemeArchive.write(macHnt, ThemeArchive.Format.HNT, "Mac84", "Mac84", "Brhiza", "1.0", "16000", sampleIcons, macRenderer, null, null, false, true);
+        Map<String, byte[]> macHnCal = entries(entries(macHnt.toByteArray(), "MAC84-HNT").get("com.hihonor.calendar"), "MAC84:hn-cal");
+        Map<String, String> macCalDay = xmlColorMap(parseXml(macHnCal.get("theme.xml")).getDocumentElement());
+        Map<String, String> macCalNight = xmlColorMap(parseXml(macHnCal.get("night/theme.xml")).getDocumentElement());
+        check("#FF000000".equals(macCalDay.get("magic_functional_blue_custom_theme"))
+                && "#FFFFFFFF".equals(macCalNight.get("magic_functional_blue_custom_theme"))
+                && "#FFFFFFFF".equals(macCalDay.get("magic_accent_dark_custom_theme"))
+                && "#FFFFFFFF".equals(macCalNight.get("magic_accent_dark_custom_theme")),
+                "mac84 HNT 日夜 magic_functional_blue_custom_theme/magic_accent_dark_custom_theme 异常");
+        Map<String, byte[]> macHnCt = entries(entries(macHnt.toByteArray(), "MAC84-HNT").get("com.hihonor.contacts"), "MAC84:hn-ct");
+        Map<String, String> macCtNight = xmlColorMap(parseXml(macHnCt.get("night/theme.xml")).getDocumentElement());
+        check("#FFFFFFFF".equals(macCtNight.get("magic_fab_bg_normal"))
+                && "#FFCCCCCC".equals(macCtNight.get("magic_fab_bg_pressed"))
+                && "#FF000000".equals(macCtNight.get("magic_fab_icon_start")),
+                "mac84 HNT 暗色 FAB 对比度反转异常");
+
         System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心与上限校验通过");
     }
 }
