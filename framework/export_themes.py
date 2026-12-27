@@ -980,7 +980,7 @@ def collect_samples(apk: ZipFile, entries: dict[str, str], size: int, inset: int
 
 def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fmt: str,
                 style, max_icons: int, reserve_bytes: int = 0, use_dynamic: bool = False,
-                core_keys: set[str] | None = None):
+                core_keys: set[str] | None = None, legacy_miui: bool = False):
     prefix, size, inset = dimensions(fmt, style)
     rows = []
     seen_lower: set[str] = set()
@@ -1071,7 +1071,11 @@ def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fm
         if not archive.put_bytes("allApps.xml", xml_bytes, deflate=True):
             raise ValueError("ColorOS allApps.xml 写入失败，超出容量上限")
     elif fmt == "mtz" or (fmt == "magisk" and style is not True):
-        if not archive.put_bytes("transform_config.xml", _theme_dynamic.miui_transform_config(use_dynamic), deflate=True):
+        if not archive.put_bytes(
+            "transform_config.xml",
+            _theme_dynamic.miui_transform_config(use_dynamic, legacy_miui=legacy_miui),
+            deflate=True,
+        ):
             raise ValueError("transform_config.xml 写入失败，超出容量上限")
     return rows, written
 
@@ -1369,6 +1373,11 @@ def main():
                     outer.put_bytes("thumb/thumb_0.png", full_png)
                     outer.put_bytes("thumbnail.png", render_grid(samples, 0, 3, 4, 540, 720, "PNG"))
 
+            try:
+                ui_num = int(str(args.ui).strip())
+            except ValueError:
+                ui_num = 15
+            legacy_miui = ui_num < 15
             dynamic_groups = 0
             if cfg["nested"]:
                 if not use_full and args.dynamic_icons and fmt in ("hwt", "hnt"):
@@ -1379,7 +1388,7 @@ def main():
                 with CompliantZip(module, max_bytes=remaining) as inner:
                     if args.dynamic_icons:
                         dynamic_groups = _theme_dynamic.write_inner_dynamic(apk, inner, fmt, args.vivo_style)
-                    rows, written = write_icons(apk, entries, inner, fmt, args.vivo_style, max_icons, reserve, dynamic_groups > 0, core_keys=core_keys)
+                    rows, written = write_icons(apk, entries, inner, fmt, args.vivo_style, max_icons, reserve, dynamic_groups > 0, core_keys=core_keys, legacy_miui=legacy_miui)
                 if not written:
                     raise ValueError("没有可导出的图标")
                 if not outer.put_file("icons", module):
