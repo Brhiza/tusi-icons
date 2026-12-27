@@ -6,6 +6,8 @@
     "accent": "#000000",
     "accentSecondary": "#555555",
     "accentPressed": "#222222",
+    "accentDark": "#FFFFFF",
+    "accentPressedDark": "#CCCCCC",
     "surfaceLight": "#FFFFFF",
     "surfaceDark": "#000000",
     "surfaceCardLight": "#FFFFFF",
