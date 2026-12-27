@@ -155,6 +155,7 @@ internal fun ToneStudioPage(
             .copy(official = tone.official, local = tone.local)
         updateTone(mergedTone)
         updateBackdrop(mergedBd)
+        state.markPresetBaseline(mergedBd, mergedTone)
     }
 
     val controlsPane: @Composable () -> Unit = {
@@ -183,6 +184,14 @@ internal fun ToneStudioPage(
                     updateBackdrop(IconBackdrop.NONE.copy(official = backdrop.official, local = backdrop.local))
                 },
             )
+            if (state.hasDeviatedFromPresetBaseline()) {
+                Spacer(Modifier.height(4.dp))
+                OrangeChip(
+                    label = "复位预设参数",
+                    minHeight = 26.dp,
+                    onClick = { state.restorePresetBaseline() },
+                )
+            }
             Spacer(Modifier.height(8.dp))
 
             when (activeTabIndex) {
@@ -747,7 +756,10 @@ private fun ToneColorTab(
                     tone.fgStyle == IconTone.FG_TINTED_GLASS ||
                     tone.fgStyle == IconTone.FG_DEBOSSED ||
                     tone.fgStyle == IconTone.FG_INK_OUTLINE ||
-                    tone.fgStyle == IconTone.FG_LINE_NEON
+                    tone.fgStyle == IconTone.FG_LINE_NEON ||
+                    tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+                    tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+                    tone.fgStyle == IconTone.FG_CEL_GOUACHE
                 val nextFg = when {
                     mode == IconTone.HARMONY_NONE -> tone.fgStyle
                     mode == IconTone.HARMONY_NOTHING_RED && tone.fgStyle == IconTone.FG_DOT_MATRIX -> IconTone.FG_DOT_MATRIX
@@ -773,7 +785,7 @@ private fun ToneColorTab(
             onUpdateTone = onUpdateTone,
         )
 
-        BackdropSectionTitle("快捷色彩")
+        BackdropSectionTitle("源图前调（应用前）")
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -875,9 +887,13 @@ private fun ToneCraftTab(
             onChange = onUpdateTone,
         )
         val resolvedShadow = tone.resolvedFgShadow(backdrop)
-        if (resolvedShadow > 0 || tone.fgEmboss > 0) {
+        val needsCraftAngle = tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+            tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+            tone.fgStyle == IconTone.FG_RISOGRAPH ||
+            tone.fgStyle == IconTone.FG_GRADIENT_MAP
+        if (needsCraftAngle || resolvedShadow > 0 || tone.fgEmboss > 0) {
             ToneSliderRow(
-                "光向角度",
+                if (tone.fgStyle == IconTone.FG_RISOGRAPH) "错版角度" else "光向角度",
                 formatAngleLabel(tone.fgLightAngle),
                 tone.fgLightAngle.toFloat(),
                 0f..360f,
