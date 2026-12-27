@@ -23,7 +23,7 @@ icon41be5077	1	industrial brushed bronze hexagon bolt inset orange
 iconac4bae23	1	blue glass compass globe with silver cursor
 iconda0e7ec1	1	mint folding receipt with amber coin
 icon7197ce4e	1	lime mechanical fast-forward key on silver spring
-icon6909851c	1	golden winged lion crest with blue gemstone
+icon6909851c	maildec27b_rep_toast_01-v1	米白与暖橙金色精工圆徽章，主体为王者荣耀助手“王者营地”官方常驻橙金色对称圆环聚拢徽标，环内呈现聚拢社交定位圆核与荣耀锐利金边（剔除左上气球限时装饰，严禁画成蓝宝石翼狮雕塑）
 icon52652fe7	1	cobalt blue speech bubble with smiling face
 icona9504baa	1	futuristic black game controller with purple lightstrip
 icon1ff7f9d8	1	orange prize gift box with white ribbon
@@ -1072,7 +1072,7 @@ icon912197cc	31	Blue lightning shaped wing on running shoe
 iconc419fc2f	31	Cyan messenger satchel with hummingbird feather clasp
 iconefeb6394	31	Blue rider helmet with bright orange visor
 icondde76c51	31	Blue faceted chat diamond with silver speed streak
-iconf9706132	31	Dark navy grille with silver arch and chevron
+iconf9706132	maildec27b_r1_toast_rep_01-v1	细拉丝银环嵌哑光青绿釉瓷盘的0°正视精工圆徽，盘心暖白浮雕上下分离：上方一道圆润半圆拱弧，下方一枚尖顶朝上且底边微凹的三角。
 icon5d24e88d	31	Mint green electric SUV with continuous bright headlight strip
 icondd484146	31	Polished chrome angular double peaks on burgundy bonnet
 icon4745553f	31	Pink pig snout centered in charcoal steering wheel
@@ -4594,7 +4594,7 @@ app_cosmos_tools_59df63	maildec24d_toast_07-v1	0°正视经典微缩器物或哑
 app_cskskj_kspicture_35eb70	maildec24d_toast_07-v1	0°正视经典微缩器物或哑光浮雕圆徽（细粒荔枝皮/哑光塑料/厚卡纸/拉丝金属，暖米白配醇正品牌色，外部真透明零落地影），重构依据核准反馈原标提取CAD看图通标志性图形特征与品牌主色，禁止官方标志敷衍与照抄默认机。
 app_cybercodeonline_cyberc_55d36b	maildec24d_toast_07-v1	0°正视经典微缩器物或哑光浮雕圆徽（细粒荔枝皮/哑光塑料/厚卡纸/拉丝金属，暖米白配醇正品牌色，外部真透明零落地影），重构依据核准反馈原标提取CyberCode标志性图形特征与品牌主色，禁止官方标志敷衍与照抄。
 app_cyberlink_photodirecto_f0232c	maildec24d_toast_07-v1	0°正视经典微缩器物或哑光浮雕圆徽（细粒荔枝皮/哑光塑料/厚卡纸/拉丝金属，暖米白配醇正品牌色，外部真透明零落地影），重构依据核准反馈原标提取相片大师标志性图形特征与品牌主色，禁止官方标志敷衍与照抄默认机器人。
-app_daerisoft_thespikerm_d17e0f	maildec24d_toast_08-v1	0°正视经典微缩器物或哑光浮雕圆徽（细粒荔枝皮/哑光塑料/厚卡纸/拉丝金属，暖米白配醇正品牌色，外部真透明零落地影），重构依据核准反馈原标提取The Spike Volleyball battle标志性图形。
+app_daerisoft_thespikerm_d17e0f	maildec27a_r2_toast_rep_01-v1	0°正视经典哑光白与朱红拼接缝线排球实体，球面微凸压纹并配细拉丝金属球针微扣与深蓝球网暗纹徽章（严禁画动漫半身人像）
 app_daxiaamu_mijiapanel_b04f68	maildec24d_toast_08-v1	0°正视经典微缩器物或哑光浮雕圆徽（细粒荔枝皮/哑光塑料/厚卡纸/拉丝金属，暖米白配醇正品牌色，外部真透明零落地影），重构依据核准反馈原标提取MijiaPanel标志性图形特征与品牌主色，禁止官方标志敷衍与照。
 app_daza_xin_ke_dvr_38ecee	maildec24d_toast_08-v1	0°正视经典微缩器物或哑光浮雕圆徽（细粒荔枝皮/哑光塑料/厚卡纸/拉丝金属，暖米白配醇正品牌色，外部真透明零落地影），重构依据核准反馈原标提取迪迪智拍标志性图形特征与品牌主色，禁止官方标志敷衍与照抄默认机器人。
 app_ddhd_ydh_52d879	maildec24d_toast_08-v1	0°正视经典微缩器物或哑光浮雕圆徽（细粒荔枝皮/哑光塑料/厚卡纸/拉丝金属，暖米白配醇正品牌色，外部真透明零落地影），重构依据核准反馈原标提取有得花标志性图形特征与品牌主色，禁止官方标志敷衍与照抄默认机器人。
@@ -6217,3 +6217,418 @@ app_tgc_getapk_30d8be	maildec26b_toast_redo_toast_r1_01-v1	原标为默认安卓
 app_top_xjunz_tasker_bet_53572c	maildec26b_toast_redo_toast_r1_01-v1	天蓝色圆形主体上绘有一条白色圆润连续的双环迂回流线，呈自动化流程轨迹造型。；返修重点：白色流线被误画成封闭的花生状圆环，丢失了原标左上起笔、底部打圈回绕再向右上收尾的开放式流线拓扑，且整体仅是纯蓝圆片贴白环缺乏拟物器物巧思；下版请还原开放式迂回轨迹并改为凹槽滑轨配节点滑块或精工控制圆盘结构以体现自动化流程。
 app_xiaohuanxiong_office_7a84a3	maildec26b_toast_redo_toast_r1_01-v1	纯白底上深藏青色极简几何圆耳小浣熊面罩剪影头像；返修重点：仅在原白底圆角方牌上对深蓝几何浣熊剪影做轻微压纹挤出，缺乏吐司器物/徽章构思且浅白方牌外缘在48px浅底几近融底；下版可去掉方牌底板直接塑造独立透明刀切的小浣熊哑光釉瓷徽章，或置入深色镶边桌面徽章载体。
 app_game_cinderbox_d6350c	maildec26b_toast_redo_toast_r2_01-v1	像素风格立体草地木箱底座上，坐落着带红白蓝色屋顶与木质结构的奇幻小屋；返修重点：木桶呈约30度明显俯视角，违背吐司拟物0度正视规范，且桶内生物保留生硬体素方块锯齿偏向像素风与原标直出；下版改0度平视木桶造型并将角色重塑为圆润哑光釉瓷或粘土实体。
+app_cc_hongqi_smartdvr	maildec27a_01-v1	白底上方为流线型红旗汽车红色金属旗标，配简约仪表/行车记录仪镜头点缀（零多余小字）
+app_witgo_etc	maildec27a_01-v1	浅黄绿渐变基底上蓝绿立体“e”形丝带造型，内嵌白色弯曲公路线条
+app_aibang_bjtraffic	maildec27a_01-v1	青绿色底中央白色圆环，环内蓝白双柱几何切角交通线条标志
+app_founder_bysypatientapp	maildec27a_01-v1	白底红白绿配色圆形医院院徽，内圈为简约红十字/蛇杖医疗徽章（去密集环绕小字）
+app_honor_research	maildec27a_01-v1	浅蓝底白色立体爱心，外绕倾斜白色行星轨道环，爱心中央嵌浅蓝简约心电/星芒点缀
+app_juanvision_eseenetproj	maildec27a_01-v1	蓝色渐变底白色圆形监控摄像头与弧形底座轮廓，外围环绕浅色信号光圈
+app_metropolisdev_metropol	maildec27a_01-v1	蓝天白云背景下的简约现代城市摩天大楼群与绿地街道微缩景观
+app_chub	maildec27a_01-v1	白底黑色细线对称菱形机械之眼图案，四周延伸出带圆点的科技电路线条
+app_polycam	maildec27a_01-v1	白底深藏青色多面立体折带拼成的几何“R/P”形抽象徽标
+app_apk_tingyou	maildec27a_01-v1	深浅蓝色声波光束底中央简洁耳机/麦克风叠加声波符号（去“听书 影视”等杂字）
+app_shengshe	maildec27a_01-v1	浅灰白底黑灰色立体折带交织几何折线徽标
+app_plum_mewgenics	maildec27a_01-v1	黑白灰版画风格，云雾中一只发光小猫剪影领衔下方简约群猫剪影（去顶部小字）
+app_jiankanglh_digitalpata	maildec27a_01-v1	浅蓝渐变底穿白大褂、戴听诊器的蓝白Q版龙医生半身头像（去底部小字横条）
+app_liuguang_cinema	maildec27a_01-v1	深灰渐变底白银色圆角三角形播放键配左侧白竖条，右上角一颗红色圆点
+app_soyo91_loader	maildec27a_01-v1	深炭黑底白色简约冒热气咖啡杯与托盘图形（Java 模拟器咖啡杯）
+app_vtoolx	maildec27a_02-v1	浅白底黑灰色镂空框架构成的不可能立方体几何透视图形
+app_wudaoj_soyo91native	maildec27a_02-v1	浅紫底紫粉虚线圆环内粉蓝渐变冒热气咖啡杯与手柄小星芒
+app_huaxiabank_huacard	maildec27a_02-v1	正红祥云暗纹卡面配烫金简约信用卡芯片/华夏风浪纹徽标
+app_lanpiaopiao_plantsvszo	maildec27a_02-v1	白底金色火焰花瓣与绿叶的卡通向日葵植物造型
+app_ahlh_dpcqddzl_honor	maildec27a_02-v1	黑发橙瞳少年握拳燃起橙红烈焰的动感半身徽章（去角落印章字）
+app_cts_packageinstaller_c	maildec27a_02-v1	深蓝渐变底白边框蓝色盾牌图形，盾牌正中一个白色向下粗箭头
+app_hear_music	maildec27a_02-v1	纯白底青绿色极简八分音符，右侧伴有一颗亮橙色小圆点
+app_anker_charging	maildec27a_02-v1	天蓝至浅青渐变配白色斜置闪电能量块与简洁充电器插头造型
+app_asiainfo	maildec27a_02-v1	亮天蓝色底白色立体交叉网格与简约楼宇社区连接符号
+app_batared	maildec27a_02-v1	深红底一根带绿色顶叶、橙红色的卡通红薯造型
+app_bazaarplusplus_launche	maildec27a_02-v1	黑紫底银黑立体折角下方悬浮发光橙黄菱形宝石，点缀双小加号
+app_bixintongxun	maildec27a_02-v1	纯白底亮蓝色带三点省略号的圆润对话气泡
+app_blueicon_hyperos3	maildec27a_02-v1	小米橙色饱满圆角微徽，中央简约白色圆角拱形“mi”几何标
+app_buntupana_tmdb	maildec27a_02-v1	深藏青底青蓝渐变胶片视窗与双色胶囊横条标识（TMDB 影视库风格）
+app_bwton_msx_tyb	maildec27a_02-v1	珊瑚粉红底白色远山轮廓与声波弧线耳机导览符号
+app_carxtech_sr	maildec27a_02-v1	橙红色跑车前脸特写配赛道弧光背景
+app_cdrcbperson_mobilebank	maildec27a_02-v1	翠绿渐变底白色圆环变形“e”银行徽标
+app_chaoshihui	maildec27a_02-v1	纯白底向右上斜飞的红白色小火箭，尾部拖出蓝紫色弯曲弧线尾迹
+app_chengfenmiao	maildec27a_02-v1	天蓝底白色圆润“Q”形环右下角探出一只白色小猫头像与小爪子
+app_cjy_wearmeapk	maildec27a_03-v1	纯白底简洁暖黄色实体双层文件夹造型
+app_codeway_chatapp	maildec27a_03-v1	深翠绿底白色四叶交织的星环几何线条标志
+app_csg_elink	maildec27a_03-v1	浅蓝底白色立体信封六边形轮廓，正中竖立一根蓝白渐变羽毛
+app_dalizi_findtower	maildec27a_03-v1	蓝白双色构图，两栋带白窗格的白色楼房剪影右下角叠放白色放大镜
+app_daojia_jz	maildec27a_03-v1	正红底一只优雅白色天鹅剪影配淡金烟花点缀
+app_devolver_reigns	maildec27a_03-v1	深黑圆形徽章正中白金双色三齿王冠，冠身带蓝色竖条装饰
+app_dlmm_standard	maildec27a_03-v1	天蓝色底白色游戏手柄与小皇冠徽标
+app_example_foxconniqdemo	maildec27a_03-v1	棕橙色竖版精装书带左侧装订孔与白书页侧边，封面点缀简约金色徽标
+app_extbridge_helper	maildec27a_03-v1	深海蓝底叠放蓝框宽屏显示器与左下角浅蓝实心小屏的双屏互联图形
+app_fankes_miui_notify	maildec27a_03-v1	橙色底中央白色通知铃铛剪影，右上角一枚简洁白色圆点
+app_feilun_main	maildec27a_03-v1	紫红渐变底白色齿轮，右上方环绕一道向上冲刺的白色弧形箭头
+app_firigames_phoenix2	maildec27a_03-v1	深蓝星空与地球弧线上银蓝橙配色未来战机喷射蓝色双尾焰飞驰
+app_foodidentifyandroid_fo	maildec27a_03-v1	浅青绿底排列黄蓝饮料瓶与零食袋，前方架一支深蓝边框放大镜
+app_fooview_fooview	maildec27a_03-v1	浅灰白底由灰、洋红、蓝、绿、黄五色弧段拼成的空心圆环
+app_foxjc_macfamily	maildec27a_03-v1	白底深蓝与浅蓝交织的双“M”折线几何徽标
+app_fsc_civetphone	maildec27a_03-v1	白底红橙色圆角方框嵌白色粗体“H”形几何徽标
+app_fsnaniejiakao	maildec27a_03-v1	蓝紫渐变底白色“OK”手势与方向盘/圆环组合
+app_galaxyrio_sudokusolver	maildec27a_03-v1	浅薄荷绿底黑色粗线条“#”字井号网格符号
+app_geilijiasu_glacc	maildec27a_03-v1	纯黑底白色粗体“G”字母与亮黄色闪电图形嵌套组合
+app_google_apps_cloudconso	maildec27a_03-v1	浅灰白底红、黄、蓝、绿四色段拼接而成的扁平云朵轮廓
+app_gtxy_yyf_hy	maildec27a_04-v1	浅灰白底深灰与橙色平行细线条编织折叠的斜向心形徽标
+app_heybox_checkin	maildec27a_04-v1	浅米灰便签纸质感底右下角压一枚棕色粗线条对勾符号
+app_hongxidz_blekey	maildec27a_04-v1	白底黑色细圆圈套着标准黑色蓝牙折线符号
+app_huiying_hicam	maildec27a_04-v1	淡蓝灰渐变底白色水滴盾牌轮廓，内嵌蓝色六瓣相机光圈图案
+app_ihuyu_huyu_gjx	maildec27a_04-v1	浅淡紫灰底极简深藏青色手提工具箱剪影
+app_jiabanapp_piece	maildec27a_04-v1	亮蓝色渐变底白色带缺口圆环，中间斜插一支白色羽毛笔
+app_jikequanzi	maildec27a_04-v1	翠绿与纯白撞色基底，两只简化几何拼图块相互咬合对接
+app_jn_pokeexpedition	maildec27a_04-v1	蓝白海浪背景与棕色徽章框内红白黑精灵球配展开卷轴
+app_jntc_lathecaculate	maildec27a_04-v1	天蓝色渐变底斜向排列一大一小两个白色机械齿轮
+app_jun_musiccloud	maildec27a_04-v1	浅灰白底黑色双八分音符，横向穿过蓝黑相间的音频波形线
+app_k90pm_audio	maildec27a_04-v1	蓝天背景上戴墨镜反戴鸭舌帽的卡通男孩肩扛银灰色复古录音机
+app_k90pm_tuner	maildec27a_04-v1	白底蓝绿色渐变的对称双波浪声波曲线与中心圆环图形
+app_limelight	maildec27a_04-v1	深炭灰色底被八道径向细线等分的白色实心圆盘
+app_liteapks_androidapps	maildec27a_04-v1	草绿色底白色描边游戏手柄轮廓，左侧十字键、右侧尖括号
+app_llmhouse	maildec27a_04-v1	淡灰格纹白底浅蓝色斜向交错双线与短横杠构成的几何连接符号
+app_logseq	maildec27a_04-v1	深墨绿黑底分布一大两小三个浅青灰扁圆形鹅卵石状图形
+app_lxwalnut_music	maildec27a_04-v1	白底薄荷绿色大号单音符，右下方叠加白色向下下载箭头
+app_magcooler_binghuan_x	maildec27a_05-v1	冰蓝色光晕底蓝白立体散热风扇叶轮，外围带蓝紫圆环
+app_mask_stardewpacker	maildec27a_05-v1	深橄榄绿底金色五角星果实，顶部点缀两片绿色小叶子
+app_mdz_dotask	maildec27a_05-v1	白底橙黄色系带钱袋图案配钱币符号
+app_mercury_cloudrouter	maildec27a_05-v1	桃红渐变底三道白色弧线加一个底点的标准 Wi-Fi 信号图标
+app_miui_home_kashi	maildec27a_05-v1	淡紫色底白色小房子轮廓，右下角缺口嵌出一块白色拼图
+app_mjy_agriculture_midm	maildec27a_05-v1	浅紫粉渐变底白圆框内粉蓝渐变胖体“M”字和一只Q版小熊头
+app_mobaso_bxsw	maildec27a_05-v1	正红底简约比心手势与粉色爱心
+app_msd_consumerchinese	maildec27a_05-v1	浅灰白底红橙、深灰、青绿三道斜切竖弧条组成的运动徽标
+app_mubei	maildec27a_05-v1	深炭灰底带白边轮廓的黑色六边形小棺材，内部印白色十字架
+app_mycp_videocompress	maildec27a_05-v1	纯黑底带双胶片卷盘的白色摄影机，机身内嵌白色剪刀与彩色渐变条
+app_netease_micro_yysls	maildec27a_05-v1	暗褐水墨风底金色书法感“十六”简练徽标
+app_nocode_nutridecode	maildec27a_05-v1	白底翠绿色云朵轮廓呆萌小怪兽头像，右侧长一对黑白大眼睛
+app_nzrj_xiaohe_yx	maildec27a_05-v1	浅淡紫灰底居中一枚简洁黑色双八分连音符
+app_olzhas_carparking_mult	maildec27a_05-v1	橙色跑车动感前侧视微缩车模配浅灰赛道路面
+app_parallelc_micts	maildec27a_05-v1	紫蓝色底白色略微倾斜的手绘感椭圆细圆环
+app_planitphoto_planiteart	maildec27a_05-v1	白底蓝绿橙三色弧片围成六边形光圈环，中央嵌带星轨弧线的蓝黄地球图标
+app_pocketnatureguide	maildec27a_05-v1	浅米白浮雕感底面上一片斜向摆放的米白色立体羽毛
+app_port_probablystolen	maildec27a_05-v1	深暗紫色底戴红帽、着红西装、配绿领结的卡通男性半身像
+app_program_control	maildec27a_06-v1	黑底白色侧视数控车床机械剪影
+app_psyche_kelivo	maildec27a_06-v1	白底深蓝、浅蓝与浅紫三枚镂空圆环彼此交织构成的环形结标志
+app_pvzrh_launcher	maildec27a_06-v1	浅米白底灰绿渐变带黑斑的异变向日葵造型与小绿叶
+app_readunion_ireader	maildec27a_06-v1	上蓝下米黄渐变宣纸山水云纹线装书造型（以山水折痕识别，去大段书法字）
+app_rk_yangmeient	maildec27a_06-v1	红黄白渐变圆形底内嵌黄白三角波纹工业徽标
+app_ruoqing_freqcap	maildec27a_06-v1	青蓝渐变方底横向贯穿一条白色心电图脉冲折线
+app_samruston_buzzkill	maildec27a_06-v1	深炭灰底米黄与白色撞色、“B”形翅膀的简约俯视蜜蜂图案
+app_scbs	maildec27a_06-v1	亮蓝色底两条白色对称弧线环抱中央浅蓝菱形块，构成动感“S”形徽标
+app_script_bbnc	maildec27a_06-v1	浅米白底系绳的鹅黄色小布袋，袋身配绿叶纹章
+app_shirobakama_wpchanger	maildec27a_06-v1	两张斜叠的蓝天海景与日落照片周围环绕绿红两枚循环切换箭头
+app_shumai_shudaxia	maildec27a_06-v1	亮绿色底白色卡通手点击双圈涟漪的连点器图案
+app_snail	maildec27a_06-v1	蓝绿渐变底圆润白色螺旋蜗牛壳轮廓与左下角小圆点
+app_starbox_starmusic	maildec27a_06-v1	深蓝底圆润白色八分音符右侧紧挨一颗白色圆角五角星
+app_tempogames_thebazaar	maildec27a_06-v1	黑底银灰倒V形折角翼拱卫中央金橙色菱形发光宝石纹章
+app_toggl_giskard	maildec27a_06-v1	深黑底居中紫粉色实心圆，内嵌黑色电源开关竖线与缺口圆弧
+app_tongtongsuo	maildec27a_06-v1	白底亮蓝色五指张开手掌剪影，掌心镂空一把白色钥匙图案
+app_typefree_ime	maildec27a_07-v1	黑底青绿色斜弧横杠、灰绿圆点与白色竖柱拼接而成的极简几何“T”形
+app_vanced_manager	maildec27a_07-v1	黑底白色圆角提包轮廓，包身嵌蓝紫红渐变三角形播放键及斜向飘带
+app_virtlab_cncvmcsim	maildec27a_07-v1	蓝黑渐变底银白色立式数控加工中心机台微缩造型
+app_vmos_plus	maildec27a_07-v1	白底三段斜向层叠的亮蓝与浅青色双折带组成的立体方块轮廓
+app_wakdev_nfctools_pro	maildec27a_07-v1	深藏青底白色圆角手机卡片剪影，中心写“N”，两侧各带两道白色无线弧波
+app_wenqiangzhou_hkhf	maildec27a_07-v1	白底蓝银渐变网格魔方立方体，左侧面嵌金色SIM卡金属芯片
+app_wolfram_alpha	maildec27a_07-v1	亮黄色底红橙双色立体八角星芒多面体（WolframAlpha 经典星芒徽标）
+app_wuyou_wyk88_zmrj	maildec27a_07-v1	蓝天白云背景深蓝长发日系少女单手托腮头像
+app_x99kele_zixuewang	maildec27a_07-v1	橙黄色底白色冒泡可乐杯配吸管与小星芒
+app_xmsq	maildec27a_07-v1	黑底两个亮绿色描边、白底填充的异形星芒与斜角叉号错位叠加构成“X”形
+app_yaoying_xingzhu	maildec27a_07-v1	深黑底绿银渐变立体斜角“X”中央嵌一颗黑白足球
+app_yezi_musccc	maildec27a_07-v1	亮绿色底带绿叶的卡通黄柠檬与半片切开露瓣的鲜黄柠檬片
+app_yjs	maildec27a_07-v1	荧光黄绿底深炭黑学士帽与极简公文包符号
+app_yn_chargehub	maildec27a_07-v1	纯白底橙色竖立电池轮廓，内带橙色闪电
+app_yoradio_retrosound	maildec27a_07-v1	浅灰底深炭黑圆形音量旋钮，顶部边缘嵌一颗发亮绿色条形指示灯
+app_youxilanhe_cjd	maildec27a_07-v1	浅灰底黑色描边白色正六面体方块，顶面画蓝色十字键与双圆按键手柄标志
+app_yujia_emp	maildec27a_07-v1	天蓝底白色房屋轮廓内嵌简约暖橙门窗与右下角橙色加号
+app_yunxi_ntegfx	maildec27a_07-v1	浅米底红发红猫耳戴圆框眼镜的Q版二次元角色头像
+app_yuxin_yhmodule	maildec27a_08-v1	青蓝渐变星点底青色长发配黄色发饰的二次元女孩头像
+app_ztgame_yyzy	maildec27a_08-v1	深棕红底白色漩涡弯月狼影徽章
+app_deltazero_amarok	maildec27a_08-v1	青蓝底简洁白色双环空白日历轮廓图标（Amarok 伪装日历标）
+app_bikram_obtainx	maildec27a_08-v1	白底紫色折角向下箭头徽标与右下角紫色齿轮叠加图案
+app_huichen_atlas	maildec27a_08-v1	纯黑底白色四芒星与倾斜椭圆形轨道环交叉图案
+app_infinityf4p_tiebapure	maildec27a_08-v1	暖米灰卷角便签底中央深灰“F”形竖条叠加橘红短横杠
+app_moon	maildec27a_08-v1	白底蓝、深紫与粉红渐变三角折叠构成的“M”形折带标识
+app_wuwa	maildec27a_08-v1	浅粉白底戴黑色墨镜配金色发饰的粉发Q版二次元角色头像
+app_github_fontflow	maildec27a_08-v1	黑底白色大写字母“A”配右上角青色星芒及下方蓝粉渐变双波浪线
+app_github_khxw_jmcomic3mo	maildec27a_08-v1	暖深灰漫画分格翻页书本配红橙小书签与“M”形折角
+app_github_xalor888_kdkit	maildec27a_08-v1	白底深灰倾斜粗体“K”形切角图标配右下角深灰齿轮
+app_github_yifeplayte_webo	maildec27a_08-v1	翠绿底浅绿键盘键帽矩阵上叠加白色定位水滴与“P”形键徽
+app_github_zhaoyuxiangyyds	maildec27a_08-v1	玫红底白色框线房门图案与右上角带圆孔的白色定位图钉
+app_hyperisland_pro	maildec27a_08-v1	淡蓝白底蓝色渐变灵动岛胶囊条带白点及右侧独立蓝色圆球
+app_spck	maildec27a_08-v1	深蓝灰底天蓝色立体六边形折叠丝带构成的“S”形标识
+app_is_follow	maildec27a_08-v1	亮橙底三条上长下短白色圆角横条与圆点组成“F”形信息流标志
+app_keepass2android_keepas	maildec27a_08-v1	翠绿底白色简约挂锁/盾牌机器人钥匙孔密码图标（KeePass2Android 造型，升级脱离纯默认安卓机器人感）
+app_pokefight_fangame_v110	maildec27a_09b-v1	晴空蓝圆徽中央一枚明亮金黄色立体双折闪电标志与红白星芒
+app_teikengstudio_xmplus	maildec27a_09b-v1	纯白底一条粗黑色圆头连续高低起伏的声波状折线
+app_uni3e8797e	maildec27a_09b-v1	亮蓝色底白色双层折角向右上指的几何“7”形箭头标志
+app_stsmod	maildec27a_09b-v1	暖灰白底简洁猫耳猫头剪影叠加右下角深炭小齿轮
+app_xadyzbxg	maildec27a_09b-v1	清爽白底与湖蓝水波弧线徽章，配一位简笔黑色短发角色侧影与明亮金色鱼钩水花符号
+app_aethersx2	maildec27a_09b-v1	深炭黑底纯正亮蓝色的等轴测三维立体正方体（AetherSX2 经典蓝立方）
+app_nep_timeline_freezer	maildec27a_09a-v1	浅底天蓝色圆角方块中央一个深藏青色六角雪花图案
+app_dongniao_aboutbirds	maildec27a_09a-v1	白底面向右侧站立的黑色简约鸣禽鸟剪影
+app_flos_phira	maildec27a_09a-v1	浅灰紫底对称双音符圆徽，左侧深紫小尖帽符号与右侧白蓝蝴蝶结音律星芒并列
+app_junimogate	maildec27a_09a-v1	深墨绿底带绿叶小白花与黑眼小短腿的亮绿色像素风圆润苹果精灵
+app_magnetflow	maildec27a_09a-v1	黑底红橙双极白色弧底U形磁铁，中间嵌黑色向下箭头徽标
+app_omate_console	maildec27a_09a-v1	纯黑底香槟金色极简双对话气泡叠加四角AI星芒
+app_zenconverter	maildec27a_09a-v1	浅灰白底白色立体漏斗配红橙色管口，上方悬一页蓝色横线文档
+app_verse_explorer	maildec27a_r1_toast_r1_02-v1	白底紫色立体六边形块，正面居中印白色字母“V”；返修重点：正面核心白色“V”识别符号完全丢失，沦为顶部仅带两道小孔的空白紫色斜角方块，丧失品牌辨识度且偏离0°正视；下版请改为0°正视的紫色哑光精工卡匣或方徽载体，在正面居中清晰嵌出立体白色“V”形金属/陶瓷浮雕结构。
+app_xad_task	maildec27a_r1_toast_r1_02-v1	豆绿底浅黄绿色对称云纹状兽面轮廓配底部锯齿纹饰；返修重点：仅把云纹锯齿兽面矢量外框挤厚为双层绿黄树脂片，缺乏实体载体且暗绿外缘在深底 48 px 略显单薄；下版应改用精工圆形/盾形哑光金属徽章或带托座的刻纹印章承载云纹兽面浮雕。
+app_appjp_ucvpn	maildec27a_r1_toast_r1_01-v1	纯白底深蓝色细线连续勾勒的竖向闭合无穷大“8”字环形连接线条；返修重点：纯白方底加极细深蓝“8”字线直接微凸换皮，缺乏实体质感与厚度，且大面积白底在 48px 浅底几乎融底吃边；下版改作精工深色/暖白圆形徽章或实体交织金属陶瓷环扣造型，加粗主体线条并明确外缘轮廓。
+app_bitbear_tav	maildec27a_r1_toast_r1_01-v1	深炭底橙紫渐变圆角对话气泡，正中简约白色或深炭几何“T”形徽标；返修重点：主体仍为深炭底橙紫气泡内嵌单一“T”字母且仅作原标挤厚换皮，触及单字母与缺乏实体结构巧思的红线；下版应结合 AI 终端、实体按键或双层立体交互装置重设造型，避免直接保留单字“T”敷衍挤厚。
+app_deckers_thibault_aves	maildec27a_r1_toast_r1_01-v1	白底蓝、红、灰、黄四色几何块拼成的抽象小鸟（Aves 相册标志）；返修重点：仅将原标蓝红灰黄四块几何小鸟矢量直接充气挤厚换层哑光材质，属于原标换皮且缺乏拟物器物结构；下版应重构为置于哑光相纸框或镜头底座上的木质/珐琅拼块小鸟摆件。
+app_github_xzdw_dylt	maildec27a_r1_toast_r1_01-v1	浅紫蓝粉虹彩光泽基底上居中半透明磨砂立体音符轮廓；返修重点：直接使用晶莹油亮的透明亚克力与液态玻璃反光材质，违背吐司拟物禁用油亮反光与亚克力的规范，且结构几乎照搬原标；下版改为暖白或浅紫哑光磨砂底板搭配精工哑光釉瓷或磨砂半透音符实体组件。
+app_jinjiankjjt_jjzx	maildec27a_r1_toast_r1_01-v1	白底明黄色实心圆盘，内部镂空嵌入白色向上粗折角箭头；返修重点：下版需改为智能车控按键、金属外环导航表盘或车钥匙等具象实体造型并保留明黄箭头识别核心。
+app_ktls_automation	maildec27a_r1_toast_r1_01-v1	纯蓝色圆形背景正中一条白色横向“~”形波浪曲线；返修重点：下版需重构为带外框底座或金属微动环的蓝色实体点击按钮与触控模块，保留白色波浪符号。
+app_lastchat_rikkafork_coc	maildec27a_r1_toast_r1_01-v1	白底黑色圆角对话气泡内含白色圆点与双短横线的简洁会话徽标；返修重点：直接将倾斜黑气泡原标拉正后挤厚成哑光黑块并贴上圆点与双横杠，缺乏吐司拟物的实体结构变化；下版应改为带金属/米白外框的微型通讯终端或屏幕留言座，内嵌立体按钮与横条指示灯。
+app_lemonwifi_nmzs	maildec27a_r1_toast_r1_01-v1	荧光黄绿底白色切片柠檬造型，左右各带两道弧形信号波纹；返修重点：两侧奶油白信号弧片悬空游离且缺乏整体器物载体，在48px浅底预览中浅色外弧边缘对比偏弱近乎融底；下版需将柠檬切片与信号弧线整合进圆润便携路由器或荧光黄绿无线发射器实体机身中，加深信号线条对比度。
+app_liquidvivo	maildec27a_r1_toast_r1_01-v1	橘黄色虎斑猫正面可爱大头造型（去写实照片感改为整洁拟物/插画角色头像），睁圆眼直视前方；返修重点：仍呈写实猫咪摄影抠图质感，根根分明的毛发与湿润鼻头反光偏离吐司拟物材质且未按要求去照片感；下版改用整洁哑光软胶或釉瓷质感简化猫头造型，柔和毛发边缘并去除摄影高光。
+app_melodis_midomimusicide	maildec27a_r1_toast_r1_01-v1	黑色圆形底亮橙色粗圆环与中央抽象“S”形声波标识，右下角带无穷符号；返修重点：虽做出深灰计时器表盘与亮橙外环和无穷符号，但中央丢失了标志性粗体“S”形漩涡声波而画成普通横波浪线；下版须将表盘中央恢复为清晰的“S”形漩涡主标识。
+app_next_transfer	maildec27a_r1_toast_r1_01-v1	白底层叠两张亮蓝色圆角文件卡片，前侧卡片带白色短横线与闪电传输符号；返修重点：仅将原标两张叠加蓝底圆角文件卡片直接挤厚成 3D 塑料片，属于原标换皮而缺乏吐司拟物结构重构；下版应改构为实体档案袋、快传盒或带卡扣的读卡器再承载闪电传输符号。
+app_nurik_roman_muzei	maildec27a_r1_toast_r1_01-v1	蓝黄星空油画质感圆角底中央优雅白色斜体小写字母“m”；返修重点：原标仅做材质换皮缺乏实物结构再创作，直接沿用原标圆角方底满铺笔触油画并叠加斜体m且与整套哑光拟物材质割裂；下版建议改为带胡桃木或暖白哑光博物馆画框的微型画作实物，框内保留克制质感星空底色与居中哑光浮雕白色斜体m。
+app_psbc_citizencard	maildec27a_r1_toast_r1_01-v1	白底红、绿、橙、蓝四色渐变弧瓣旋绕包住中心青绿色小漩涡的彩色球徽；返修重点：整体为偏油亮的光面瓷球且仅将原标四色弧瓣直接压凹，缺乏吐司拟物的哑光质感与精工边框分层，白色球缘在浅底48px对比偏弱；下版改为暖米白哑光瓷或加装细拉丝金属外框圆徽，减弱油亮反光并强化分层嵌彩与外缘清晰度。
+app_sunight_screenrecorder	maildec27a_r1_toast_r1_01-v1	亮蓝色底居中一个白色粗圆环套住中间白色实心圆点；返修重点：仅将蓝底改为正圆并用同质光滑塑料直接挤厚白环与白点，属典型原标充气换皮且毫无材质对比与录屏实体构件；下版改为外圈细拉丝金属环配哑光蓝壳体，内嵌实体按压录制键或微凹玻璃镜头结构以体现实物工艺。
+app_timbre_audiobook	maildec27a_r1_toast_r1_01-v1	紫色渐变底中央排列五条对称白色圆角竖向音频波纹条形柱；返修重点：仅将原标紫色方底与五条扁平白柱简单充气挤厚加投影，缺乏吐司拟物的器物结构再创作；下版应改为实体均衡器滑槽拨杆、有声书盒或复古收音机格栅发声面板等具象实体结构。
+app_turning_skccds	maildec27a_r1_toast_r1_01-v1	亮蓝色底白色外齿轮环绕一把双头内六角扳手造型；返修重点：仅将蓝底改为圆盘并将齿轮与双头扳手以同材质纯白塑料一并挤厚浮雕，缺乏机加工金属质感与层级分离；下版改用精工圆徽结构，以深蓝哑光底托或铆钉外框搭配拉丝银色金属齿轮与独立双头扳手构件。
+app_tymate_domyos_connecte	maildec27a_r1_toast_r1_01-v1	深蓝底斜向拉伸白色椭圆形环，右侧嵌缺口实心片形成运动徽标；返修重点：改用深蓝织物或运动腕带纹理底盘配拉丝金属外圈，将白色运动环做成分层金属与哑光瓷嵌件。
+app_typeless	maildec27a_r1_toast_r1_01-v1	浅灰白底一大一小两个黑色月牙形弧片斜向叠合构成的几何标识；返修重点：仅将原标两个黑色月牙直接加厚贴皮并生硬架在米白底座上，缺乏效率/语音输入实物巧思，且深底48px黑色月牙主体与暗背景反差偏弱易吃暗；下版请改为0°正视的米白哑光桌面麦克风、磁吸笔座或打字机键帽载体，并将深色月牙结构嵌以浅色金属镶边或对比底托。
+app_uni9c779c3	maildec27a_r1_toast_r1_01-v1	天蓝渐变底白色粗描边云朵轮廓底部内嵌白色圆环；返修重点：仅将原标云朵与底部圆环轮廓切形挤厚做哑光浮雕，缺乏具象实物或精工载体结构重构，属原标换皮；下版请改为暖米白/银灰精工圆徽或迷你云盒载体，内嵌天蓝云朵浮雕与环形指示结构。
+app_atrasis_live	maildec27a_r2_toast_01-v1	0°正视暖米白磨砂塑料复古游戏卡带，顶缘带细拉丝金属防滑槽，内凹青紫卡窗嵌粉发蓝眼女孩哑光釉瓷头像，造型饱满干净。
+app_ihaozhuo_youjiankang	maildec27b_01-v1	亮橙色心形听诊器配白色体检十字圆盾（去底部广告字条）（应用：优健康）
+app_pa_health	maildec27b_01-v1	橙红渐变欢跃笑脸人形结合暖黄守护弧环（去底部广告字条）（应用：平安乐健康）
+app_seu_campus	maildec27b_01-v1	暖金黄底墨绿色穹顶大礼堂建筑立面剪影，对称古典柱廊清晰（应用：数智东南）
+app_yt_sz_szbank	maildec27b_01-v1	翠草绿主色配四瓣圆弧合围白色圆标，中心留菱形方孔（应用：苏州银行）
+app_zhszcn_zhsmk	maildec27b_01-v1	白底蓝红橙绿四色圆角方块错落拼组扇形徽标（去底部字条）（应用：南京市民卡）
+app_yeguodj_desktop	maildec27b_01-v1	清透青蓝与鹅黄丝带交织成竖向双环8字纽结，各带一粒圆点（应用：野果短剧）
+app_cmcc_cloudcomputer	maildec27b_01-v1	亮天蓝桌面显示器屏幕内嵌蓬松白蓝云朵（去底部5G小字）（应用：移动云电脑）
+app_hbnxmbank_android	maildec27b_01-v1	深海蓝对称双弧手掌托举中间带方孔的六边形铜钱徽章（去底部文字）（应用：湖北农信）
+app_yusys_smrx	maildec27b_01-v1	深海蓝圆球嵌入白色S形流体弧带，底部点缀翠绿波浪弧线（去连笔字）（应用：遂宁银行）
+app_yuxgame_sdhd2d	maildec27b_01-v1	红蓝撞色复古街机格斗拳套配星芒冲击火花徽章，规避写实多人半身像（应用：SD快打 HD-2D）
+app_yuxgame_soccerleague	maildec27b_01-v1	翠绿草坪配黑白复古足球与蓝白球网冲击速度线，活力鲜明（应用：热血足球联盟 HD-2D）
+app_pvz3d_ue4	maildec27b_01-v1	戴棕红框飞行员护目镜微笑吐舌的金黄向日葵花盘配翠绿叶领（应用：植物大战僵尸3D）
+app_ahrcu_mobilebank	maildec27b_01-v1	红橙渐变缺口C形厚圆环内留倾斜白色菱形方孔，右缺口斜插黄绿嫩叶（应用：安徽农金）
+app_changshuo_ui	maildec27b_01-v1	翠绿色对话气泡中央点缀明黄欢笑音波圆点与折角尾巴（重构去纯字）（应用：畅说108）
+app_cmcc_qianliyan	maildec27b_01-v1	暖橙色圆润猫头鹰双弧眉羽造型，中央嵌深黑灰双层光学镜头（应用：移动看家宝）
+app_fuck_android_rimet	maildec27b_01-v1	深炭灰底亮橙黄小木锤敲击天蓝色地图定位图钉，直观表达定位模拟（原创替换占位T）（应用：锤锤）
+app_github_goodboy_osc	maildec27b_01-v1	蓝紫橙粉柔和渐变立体圆角空心右指播放三角环，现代清透（应用：GoodBoy）
+app_guomu_huangguo	maildec27b_01-v1	橙红主色右上缀暖黄半圆光晕，中央嵌深黑竖屏手机框与白色播放三角（应用：果幕）
+app_zhongtai_ysx	maildec27b_03-v1	草绿与亮蓝两枚错落重叠的圆润对话气泡，内嵌简洁白色人物半身剪影（应用：移动会议）
+app_sogouenhancer	maildec27b_03-v1	活力暖橙色机械键帽与洁白S+增益圆标，体现输入法增强（应用：搜狗增强）
+app_huanggua_video	maildec27b_03-v1	明黄色主色上一根深炭描线带刺微弯饱满黄瓜与白色播放三角（去底部网址）（应用：黄瓜影视）
+app_shiyin_music	maildec27b_03-v1	奶黄暖底圆形极简指针表盘右侧叠合橙粉渐变立体八分音符（应用：时音）
+app_kktools_mediatools	maildec27b_02-v1	深灰蓝胶片场记板与白色播放三角结合橙色精密调节扳手（原创替换Hivi字样）（应用：HiviTool）
+app_lunartunnel_mofang	maildec27b_02-v1	红橙蓝三色立体丝带交织成对称Y形莫比乌斯魔方回环（应用：魔方加速器）
+app_minoppol_music	maildec27b_02-v1	薄荷嫩绿底翠绿圆角播放三角，内嵌白色八分音符与小圆音符点缀（应用：PixelPlayerOLX）
+app_mrgo_stream	maildec27b_02-v1	天蓝青渐变流线R形跑道弧线伴随一枚立体黑白足球与动态光点（去底部网址）（应用：人人体育）
+app_ncbank_mobile	maildec27b_02-v1	湖蓝与翠绿双色经纬弧线交织成通透地球仪球体（去底部文字）（应用：宁波通商银行）
+app_neolee_aemeath	maildec27b_02-v1	柔和樱粉双马尾配黑框酷感墨镜与浅紫小机翼耳饰的Q版萌系头像（去杂小字）（应用：飞行雪绒）
+app_net_x2_lx	maildec27b_02-v1	深藏青蓝主色上白色几何三横叠弧盾环，中心嵌锋利小闪电能量符（应用：毒舌加速）
+app_qingsong_yingmi	maildec27b_02-v1	深灰蓝主色上白色细线放映帧内嵌播放三角，右侧延伸三道银色胶片弧环（应用：影迷）
+app_qmdeve_gyxw	maildec27b_02-v1	亮天蓝色主色中央一只洁白简洁折纸风展翅向左上飞翔的小鸟剪影（应用：光遇小窝）
+app_quitbetel_app	maildec27b_02-v1	墨翠绿护盾配清凉薄荷叶片与醒目朱红斜杠戒断圆环（原创重构替代包装字）（应用：戒榔助手）
+app_soft_guide_sd	maildec27b_02-v1	深紫黑星月夜购物提袋，提手弧线与中心洋红色弯月星光徽章（原创重构去网址字）（应用：午夜商店）
+app_styyuka_cowpea	maildec27b_02-v1	淡青绿主色上一根斜置翠绿圆润弯月豆角荚，荚面鼓起四颗嫩黄绿豆粒（应用：豆角）
+app_wmdz_qwyc	maildec27b_02-v1	亮海蓝色仓库放映屋檐与白色电影胶片播放三角（原创重构去四字方块）（应用：全网影仓）
+app_xi_xue	maildec27b_02-v1	砖红色精装书封中心一枚暖米黄发光小灯泡与萌芽书签（规避单字希）（应用：希望学素养）
+app_xiliu_xtclock	maildec27b_02-v1	深炭黑底亮明黄色极简圆角七段数码管时钟表盘与小秒点（应用：悬浮时钟）
+app_dusk_player	maildec27b_r1_toast_01-v1	正视哑光炭黑微缩电影场记板，顶部配暖米白斜纹开合拍条与金属轴钉，板面正中嵌蓝紫橙黄双色折面立体播放三角。
+app_jifeng_free	maildec27b_r1_toast_01-v1	正视垂直朝上的双层折叠纸飞机实物，外翼为天蓝哑光压纹厚卡纸，内叠青绿磨砂机脊与暖白折痕，尾端嵌细拉丝金属片。
+app_mobile_moanew	maildec27b_r1_toast_01-v1	正视亮天蓝细粒荔枝皮办公文件夹，顶露暖米白内页与侧向索引签，封面正中嵌哑光白MO互锁环扣浮雕并点缀星点。
+app_music_bitchord	maildec27b_r1_toast_01-v1	正视桃红珊瑚色哑光磨砂吉他拨片实物，呈圆润倒三角微倒角轮廓，片身正中横向嵌三条微倾的暖米白立体琴弦与金属弦钉。
+app_qingmusic_changqini	maildec27b_r1_toast_01-v1	正视暖米白哑光精工桌面音箱，顶部带细拉丝金属旋钮与弧形提手，正面微孔网罩正中嵌翠青绿阶梯方块拼成的八分音符浮雕。
+app_trusfort_sdp	maildec27b_r1_toast_01-v1	正视暖米白哑光与细拉丝金属复合安全盾锁，顶部配圆拱钢质锁梁，盾形锁身正中嵌蓝青紫三色交织的立体S形双环扣结构。
+app_wizconnected_wiz2	maildec27b_r1_toast_01-v1	正视独立直立的智能灯泡实物，配细拉丝金属螺旋灯头、宝蓝哑光釉瓷灯颈与暖米白柔光灯罩，两侧对称环绕实色宝蓝光波弧。
+app_xueersi_parentsmeeting	maildec27b_r1_toast_01-v1	正视中国红与暖米白双色哑光积木直接咬合拼搭的独立问号实物，七枚圆角积木块肌理温润，仅在积木接缝处留克制微影。
+app_tqm	maildec27c_01-v1	浅灰圆底居中圆润黑猫头剪影配三粒白色简约五官圆点（应用：提取喵）
+app_nicegram	maildec27c_01-v1	深炭黑底居中白色利落斜向闪电折线符号（应用：Nicegram）
+app_futsch1_medtimer	maildec27c_01-v1	纯白底深炭线双铃复古闹钟右下叠一枚圆润药丸胶囊剪影（应用：MedTimer）
+app_goodmooddroid_gestures	maildec27c_01-v1	白底红橙蓝渐变流畅折返手势滑轨箭头造型（去字母）（应用：GMD Gesture）
+app_hnnx_ebank	maildec27c_01-v1	中国红底白色对称古铜钱圆环与中心菱形方孔徽标（去底部字条）（应用：湖南农信）
+app_mockrun_app	maildec27c_01-v1	洁白圆底樱粉饰带环绕的简洁天蓝地图定位图钉与雷达弧圈（应用：Fake GPS）
+app_pixmixkwgts_pack	maildec27c_01-v1	深黑底白色极简几何折角P形叠加彩虹三色弧带（去右下角K角标）（应用：PiXMiX KWGT）
+app_wirelessalien_zipxtract	maildec27c_01-v1	深藏青底白色拉链齿条闭合方框与提环图标（应用：ZipXtract）
+app_yourname_pdftoolkit	maildec27c_01-v1	天蓝描边白色折角文档页配右下角亮蓝精密小齿轮（去PDF文字）（应用：PDF Toolkit）
+app_feastkwgt_pack	maildec27c_01-v1	纯白底宝蓝斜切几何梯形块叠合珊瑚粉锐利小三角（去右下角标）（应用：Feast KWGT）
+app_linshen_abattery	maildec27c_01-v1	纯白底亮绿圆弧进度环环绕黑白简约两格竖置电池（应用：aBattery）
+app_ubestkid_beilehu	maildec27c_01-v1	浅天蓝底圆润橙色微笑小老虎头戴浅蓝耳机（去右下角标）（应用：贝乐虎儿歌）
+app_vipshop_vswxk	maildec27c_01-v1	玫红渐变底白色蝴蝶结手提购物礼袋配星芒吊牌（去全部文字）（应用：唯享客）
+app_xiaoyin_nowatermk	maildec27c_01-v1	宝蓝渐变底白色放映框内嵌向下提取粗箭头（去左上免费与文字）（应用：视频提取宝）
+app_snowline_flowkeyboard	maildec27c_01-v1	亮天蓝底圆润白色折翼F形标识右侧衔接三根渐变竖向声波条（应用：Flow 输入法）
+app_qingliao_messenger	maildec27c_01-v1	翠绿色圆角对话气泡居中两条简洁白色横杠（应用：青聊）
+app_btm_alivesmusic	maildec27c_01-v1	浅紫白底极简淡紫黑胶唱片圆盘配优雅弧形音符纹（去环绕字）（应用：AliveSmusic）
+app_appfly_dict_hanzi	maildec27c_01-v1	珊瑚红布纹精装厚字典书封配暖金书脊线与垂落金书签（去文字）（应用：掌上汉语字典）
+app_bevol_p	maildec27c_01-v1	紫罗兰渐变底圆润白色流线m拱形徽标（去底部橙金活动横幅）（应用：美丽修行）
+app_hudodo_appmanager	maildec27c_03-v1	宝蓝色圆角方底整齐排布三枚白色与一枚暖黄正方形四宫格（应用：应用管理）
+app_iot49_mind	maildec27c_03-v1	天蓝色底斜置白色菱形方框内嵌向上分叉蓝色导图折线节点（应用：Mindhive思维导图）
+app_jianbao_doctor	maildec27c_03-v1	天蓝渐变底洁白医药盾牌中心嵌明亮暖绿守护十字心形（去文字）（应用：智慧E保）
+app_joey_colors	maildec27c_03-v1	纯白底粉红、明黄、嫩绿三片错落展开的扇形色卡及左下圆铆钉（应用：观色配色）
+app_jtjsb_wsjtds	maildec27c_03-v1	蓝紫渐变底白框层叠远山风景相片配简洁裁剪框角（去粉底文字）（应用：微商截图大师）
+app_kanyun_odin	maildec27c_03-v1	纯白底可爱棕褐圆脸小猿猴吉祥物手持暖黄铅笔（去左上AI角标）（应用：小猿作文）
+app_kkptech_kkpsy	maildec27c_03-v1	翠青绿底白色动感疾跑倾斜K字与月牙速度弧线（应用：酷酷跑）
+app_klmobile_maxvpn	maildec27c_03-v1	紫红渐变底居中洁白极简横向圆形钥匙孔钥匙造型（应用：MaxVPN）
+app_landray_kkplus	maildec27c_03-v1	洁白底深海蓝圆角对话气泡框内嵌双人协作极简肩头线条（应用：KK8）
+app_longge_hkbass	maildec27c_03-v1	天空蓝底胖圆可爱的亮蓝小肥鱼剪影伴随两道洁白柔和声波弧（应用：小肥鱼声学引擎）
+app_macisi_hyperbdfun	maildec27c_03-v1	浅灰白底橙红渐变双天线圆角小电视内嵌白色右指播放三角（应用：HyperBili）
+app_mardous_booming	maildec27c_03-v1	洁白底深海蓝渐变右指圆角播放三角内嵌三道律动白色音柱（应用：Booming Music）
+app_mmbox_browser	maildec27c_03-v1	银蓝金属质感圆形指南针外环内配朱红与青蓝双色斜向指针（应用：浏览器）
+app_mxl_fluidlyric	maildec27c_03-v1	深炭黑底薄荷青绿精密音符与小齿轮组合扳手工具徽标（去字）（应用：C17 工具箱）
+app_nobook_experimental	maildec27c_03-v1	活力暖橙色圆锥形实验烧瓶配清澈液体波纹与橙色弧底（去字母）（应用：NB实验室）
+app_pactera_nci	maildec27c_03-v1	蓝白渐变四叶旋转风车圆环配底部简洁弧带（去标语文字）（应用：掌上新华）
+app_pcr532_leon	maildec27c_03-v1	深浅天蓝渐变几何线条交织成的精密盾形射频波纹徽标（去文字）（应用：PCR532）
+app_pranshulgg_clockmaster	maildec27c_03-v1	浅暖米灰底极简橄榄绿圆形模拟指针表盘配短粗分针时针（应用：Clock Master）
+app_onestatus_bar	maildec27c_02-v1	深炭黑底银灰圆角水平状态栏滑杆配暖木色T形调节手柄（应用：StatusBarOne）
+app_cda_aqyc	maildec27c_02-v1	亮蓝渐变底圆润白色右指播放三角叠加青白D形胶片框（去英文字）（应用：爱其意）
+app_afar_ele	maildec27c_02-v1	青绿纯底简洁白色空心粗线折角闪电符号（应用：电工手册）
+app_appbyme_weinan	maildec27c_02-v1	亮天蓝底白色城楼飞檐剪影与暖金旭日圆徽（去四字印章）（应用：荣耀渭南网）
+app_chaozh_reader	maildec27c_02-v1	洁白底亮天蓝对称展开双页书本配底部简洁书签横条（应用：Reader阅读器）
+app_dejavocab_cn	maildec27c_02-v1	深炭黑底翠绿与嫩绿渐变小蛇盘绕而成的无穷记忆环（应用：DejaVocab）
+app_desmos_calculator	maildec27c_02-v1	墨翠绿底白色清晰交错的V形抛物线与正弦波浪曲线（应用：Desmos）
+app_emulstick_keyboard	maildec27c_02-v1	白底浅蓝紧凑键盘、深蓝十字手柄与简洁无线鼠标组合造型（应用：仿真键鼠）
+app_ets100_secondary	maildec27c_02-v1	白底蓝橙彩带展翅飞鸟剪影配简洁蓝色耳机弧线（去底部文字）（应用：E听说中学）
+app_fengrui_jiugang	maildec27c_02-v1	深海蓝底银白对称护翼安全盾徽配中心明黄安全帽轮廓（去文字）（应用：宏晟能安）
+app_fibelatti_photowidget	maildec27c_02-v1	深墨绿扇贝花边徽章内嵌白色相框与青绿远山圆日风景图（应用：Material Photo Widget）
+app_franco_capsulyric	maildec27c_02-v1	洁白底亮天蓝斜置圆润胶囊框内嵌白色八分音符与歌词短线（应用：Capsulyric）
+app_ganzhe_djmj	maildec27c_02-v1	翡翠绿底一块立体象牙白圆角麻将牌面刻朱红中字或翠竹纹（去人像与角标）（应用：單機麻將大全）
+app_garena_gaslite	maildec27c_02-v1	深黑底正红与洁白锐利火焰G形几何涡纹标（去底部灰条文字）（应用：Garena）
+app_harman_jbllink	maildec27c_02-v1	活力橙底银白斜向网格纹饰配中央醒目红色圆柱便携音箱轮廓（应用：JBL Portable）
+app_hearusy_spectrum	maildec27c_02-v1	洁白底蓝紫渐变流畅粗描边微笑小火苗声波轮廓（应用：Hearusy Spectrum）
+app_hexinedu_sigma	maildec27c_02-v1	紫蓝渐变书封配红橙弧形底托与简洁白色耳麦书页徽标（去文字）（应用：外研U学校园版）
+app_sevenplus_chinascience	maildec27c_04-v1	粉紫蓝渐变几何折翼地球网格脉冲波纹造型（去底部文字条）（应用：科普中国）
+app_shuaiqiu_fuckets100	maildec27c_04-v1	暖黄可爱圆润小土拨鼠吉祥物搭配彩羽尾翼弧线（去底部蓝条文字）（应用：Fe）
+app_skeuo_music	maildec27c_04-v1	浅冷灰圆角方底居中深黑胶木唱片配精细白色圆心唱标（应用：唱机）
+app_sky22333_skyadb	maildec27c_04-v1	天空蓝底深蓝简洁命令行终端窗口配白色向右尖括号与USB插头（应用：sky adb）
+app_sogou_translator	maildec27c_04-v1	翠绿色底白、明黄、嫩绿三层微错位叠排的圆润对话气泡（应用：搜狗翻译）
+app_solely_max_translate	maildec27c_04-v1	宝蓝与银灰双色错落拼接翻页双卡片配双向转换箭头弧线（应用：仅仅翻译）
+app_sug3rs_manypaper	maildec27c_04-v1	纯白底深炭黑整齐叠放三张折角打印纸张与简洁墨水条（去文字）（应用：好多纸）
+app_tgelec_aqsh	maildec27c_04-v1	清透蓝绿定位水滴徽标居中一只微笑小白狗剪影（去字母与沙滩背景）（应用：安全守护2）
+app_tombayley_volumepanel	maildec27c_04-v1	亮天蓝底并列两道圆润白色竖向音量调节滑杆配小圆滑块（应用：Volume Styles）
+app_treydev_pns	maildec27c_04-v1	青蓝渐变底模拟上下叠排白色圆角通知卡片与简洁圆点开关（应用：Power Shade）
+app_whidev_mapchart	maildec27c_04-v1	深森林绿底多彩拼接大洲色块地图配简洁白色折带（去文字）（应用：MapChart）
+app_xiaoyu_trainlive	maildec27c_04-v1	洁白底蓝橙配色圆润可爱卡通小火车头冒一团软灰烟配橙色轮子（应用：行程实况）
+app_youdao_miniboard	maildec27c_04-v1	暖棕褐黑板书框配亮白简洁几何圆规、坐标轴与优雅抛物线曲线（应用：欧拉讲题）
+app_bluehouse_enablevolte	maildec27c_04-v1	深海蓝方底居中一张白色切角SIM卡内嵌三道清晰竖向信号感叹号孔（应用：Pixel IMS）
+app_ic_timerlpe	maildec27c_05-v1	紫灰渐变底一枚银白精密复古秒表配紫色计时扇区与顶按旋钮（原创替换占位机器人）（应用：IC Timer LPE）
+app_kaleido_pitchanalyzer	maildec27c_05-v1	纯黑底白色斜置复古话筒配一道跃动的亮橙色音高波动折线（去文字）（应用：知唱音域音调仪）
+app_chameleon_ultra	maildec27c_05-v1	纯白底七彩圆润墨点错落聚拢拼成的灵动变色龙侧影（应用：CU GUI）
+app_rekazer0_keyskin	maildec27c_05-v1	深紫底亮荧光绿简约像素风方块小精灵背着暖橙小背包（呼应机械键帽美学）（应用：键设 KeySkin）
+app_i38_tuner	maildec27c_05-v1	灰蓝圆形仪表盘配白色扇形刻度、醒目朱红指针与底部暖黄指示窗（应用：简单调音）
+app_steampp_app	maildec27c_05-v1	浅白底蓝绿渐变缺口精密齿轮优雅包覆一把简约斜置金属扳手（应用：Watt Toolkit）
+app_raphets_history	maildec27c_05-v1	深绯红底暖金色古朴卷轴竹简与对称青铜双耳鼎纹章（去单字方块）（应用：中华历史）
+app_rk_searchbarwidget	maildec27c_05-v1	深炭灰圆角底居中一只柔和紫白渐变立体放大镜（应用：Search Widget）
+app_patrick_doodle	maildec27c_05-v1	纯白底黑色粗实线微倾几何方框内嵌几颗蓝紫圆润波点装饰（应用：Doodle）
+app_twitter_androin	maildec27c_r1_toast_02-v1	正视圆形细拉丝银金属框徽章，天蓝哑光釉瓷盘面正中嵌洁白振翅飞鸟立体浮雕，内圈带微凹接缝暗影，造型饱满端正
+app_yash_meetube	maildec27c_r1_toast_02-v1	正视纯黑哑光袖珍播放器，细拉丝金属倒角框配底缘微孔与内凹槽，中央嵌绯红哑光爱心机械键，键面镶洁白右指播放三角
+app_ccspeed_hw	maildec27c_r1_toast_01-v1	细拉丝银色倒角外环的深藏青哑光精工圆徽，正中浮雕明快青蓝哑光釉瓷双C开口回旋环带，0°正视轮廓干净明晰。
+app_cobo_app	maildec27c_r1_toast_01-v1	深炭黑细拉丝金属圆形保险箱密码旋钮盘，外圈刻细密暖白刻度，中心嵌厚实橙红哑光釉瓷C形开口指示环，0°正视。
+app_eltavine_hyperion	maildec27c_r1_toast_01-v1	深宝蓝哑光釉瓷精工圆徽内嵌浅冰蓝哑光狐耳小生物胸像，耳间一体衔接厚实暖米白哑光小光环，居中饱满0°正视。
+app_ettore_calcolielettrici	maildec27c_r1_toast_01-v1	暖橙哑光工程塑料0°正视电工检测仪面板，上部深炭黑玻璃视窗内显简洁暖白正弦波形，底端配红黑细拉丝金属接线柱。
+app_followstar_acc	maildec27c_r1_toast_01-v1	细拉丝银色金属外环包裹天蓝哑光釉瓷测速表盘，盘缘刻极简暖白刻度，正中嵌立体暖白哑光六角星芒指针，0°正视。
+app_jamie_minibrowser	maildec27c_r1_toast_01-v1	0°正视独立异形实物草莓摆件，深绯红温润哑光釉瓷果身压印稀疏暖金微凹籽点，顶部承接翠绿哑光舒展叶蒂与小短梗。
+app_one_vpnapp	maildec27c_r1_toast_01-v1	0°正视独立盾形实体挂锁，细拉丝银色短锁梁衔接宝蓝哑光釉瓷包银边盾身，正中嵌暖米白锁芯配深炭黑竖向钥匙孔。
+app_rainsee_create	maildec27c_r1_toast_01-v1	细拉丝银色金属与暖米白哑光陶瓷双层圆形舷窗镜框，内嵌淡蓝紫光学镀膜玻璃环形透镜，中心为深邃暗蓝光学孔洞。
+app_smp_musicspeed	maildec27c_r1_toast_01-v1	深海蓝哑光磨砂工程塑料音频变速播控器，外嵌细拉丝银色金属刻度框，面板微凹槽内整齐嵌入三枚向右递进的暖白哑光实体快进键。
+app_sxnxs_mbank	maildec27c_r1_toast_01-v1	外镶细拉丝哑光黄铜环的深墨绿温润哑光玉质古钱圆徽，正中为黄铜菱形包边镂空古钱孔，0°正视轮廓规整。
+app_thun_cili	maildec27c_r1_toast_01-v1	细拉丝银色倒角外环包裹蓝紫温润哑光釉瓷圆徽，正中微凹槽内嵌立体展翅向下俯冲的暖米白哑光雨燕雕塑，0°正视。
+app_spark_yzj	maildec27c_r2_toast_01-v1	正视暖米白哑光精工圆徽，中心为尖顶朝上底分叉的直立A形双翼立体浮雕，左深灰拉丝金属右暖米白，外绕左冷灰右朱红双段哑光弧环。
+app_dark_vdopw_kkaqs	maildec27d_02-v1	深黑底上纯白几何块与粉红扇形构成的简约几何标（应用：51吃瓜）
+app_io_geph_android	maildec27d_02-v1	深海青黑底上深青、浅青与薄荷绿偏心叠圆标志（应用：迷雾通）
+app_me_xhss_tomvpn_clean	maildec27d_02-v1	浅灰底上俏皮吐舌眯眼黑猫简笔头像，去掉小字（应用：TomVPN 纯净版）
+app_me_xhss_xiaoha	maildec27d_02-v1	深灰底上吐红舌黑白卡通哈士奇狗头（应用：小哈VPN）
+app_music_hjfggzs_top	maildec27d_02-v1	翠绿渐变展翅飞鸟与叶脉弧线结合音乐律动轮廓（应用：飞鸟·轻音）
+app_net_lab_flying	maildec27d_02-v1	蓝黄橙三色交叉原子轨道环与亮黄中心核（应用：原子加速器）
+app_newfree_poweramp_vis	maildec27d_02-v1	深炭紫黑底上香槟金锋利V形折线声波徽记（应用：POWERAMP VISUALIZATION）
+app_gousido_camerahd	maildec27d_02-v1	浅白配右上微彩斜带基底与中央深灰金属单反大镜头（应用：i-Camera HD）
+app_lihuan_bili	maildec27d_02-v1	珊瑚粉圆角小电视内嵌白色粗线八字笑眼与猫嘴表情（应用：Cheers）
+app_longnanming_musclefitn_590822	maildec27d_02-v1	炭黑底上亮黄色刚劲几何S形力量折线标志（应用：硬汗健身）
+app_onebuygz	maildec27d_02-v1	正红底上白色几何购物袋轮廓，去掉12.12大促字样（应用：一码贵州）
+app_pashapuma_pix_wallpape_5e0c7d	maildec27d_02-v1	浅蓝天空、橙红太阳与灰黑积雪山峰几何风景构图（应用：Pix Wallpapers）
+app_puremusic_player_debug	maildec27d_02-v1	浅米粉底上白色圆盘内嵌珊瑚红双连音符（应用：素音 · 测试）
+app_dev_oos_nativepanels	maildec27d_02-v1	橄榄绿底上简洁白色双横滑块开关几何图形（应用：Shirasagi）
+app_rk_android_app_pixelse_ba087a	maildec27d_02-v1	浅灰米黄地图色块上斜置橄榄绿精致放大镜轮廓（应用：Pixel Search）
+app_gzt_jiangxi_gov_cn	maildec27d_01-v1	深蓝圆角主体上呈现简洁白色城市楼宇剪影与JZ线条标志，去掉左上角NEW角标（应用：赣政通）
+app_club_poweramp_vis	maildec27d_01-v1	深黑底中央霓虹紫蓝粉旋涡电音光环圆盘（应用：CLUB POWERAMP VISUALIZATION）
+app_app_xhxhya35ah1yt	maildec27d_01-v1	浅白干净基底上亮橙黄圆润卡通老虎头像（应用：小虎软件库）
+app_app_zhuxi36cu13xj	maildec27d_01-v1	浅白干净基底上戴棕色牛仔帽的粉色卡通猪头（应用：猪猪软件库）
+app_appbyme_app212930	maildec27d_01-v1	白底暖金圆环内嵌翠绿科技感几何环标与折线（应用：IT007）
+app_appcamp	maildec27d_01-v1	翠绿渐变主体上立体白绿六边形内嵌极简A字几何标（应用：应用营地）
+app_callme_mall	maildec27d_01-v1	鲜红与暖白分区酒水礼袋载体配酒瓶/酒杯意象与极简标识（应用：酒小二）
+app_kkdyc1v251227_t174108	maildec27d_01-v1	亮橙色水滴形向右圆润播放箭头标志，去掉网址文字（应用：可可影视）
+app_mtd4730250930_t015637	maildec27d_01-v1	绿叶粉红圆润水蜜桃轮廓配简洁播放三角，去掉免费角标与网址（应用：蜜桃视频）
+app_poweramp_v3_dais	maildec27d_01-v1	深紫褐底上橙紫粉渐变双层镂空播放三角（应用：Dais Dark）
+app_poweramp_v3_livdark	maildec27d_01-v1	橙红粉渐变底上白色圆角空心播放三角轮廓（应用：Liv Dark）
+app_poweramp_v3_livwhite	maildec27d_01-v1	浅白底上橙红渐变圆角空心播放三角轮廓（应用：Liv White）
+app_poweramp_v3_luminous	maildec27d_01-v1	正红底上白色实心圆角三角内嵌小播放箭头（应用：Luminous）
+app_secure_vpn_proxy	maildec27d_01-v1	亮蓝色盾牌轮廓内嵌白色圆头钥匙图形，去掉小字（应用：Super Fast VPN）
+app_swautoma_wallpaper_inf_d66586	maildec27d_01-v1	深紫蓝低多边形晶格折射暗夜几何棱面（应用：Infinity Wallpaper）
+app_xl_mv1	maildec27d_01-v1	深炭黑底上鲜红粗笔刷C形新月弧线标志，去掉网址文字（应用：网飞猫）
+app_zengge_wifi	maildec27d_01-v1	天蓝底上简洁白色小屋线框配顶部Wi-Fi信号弧，去掉英文小字（应用：Magic Home）
+app_d115_pro	maildec27d_redo_toast_r2_01-v1	蓝白立体云节点连线与数字5核心图形，去掉底部小条文字（应用：115Pro）；返修重点：属于原标换皮且质感偏离，直接沿用原标云朵轮廓、左右电路线与大号“5”字做立体挤出，且数字“5”带违背吐司哑光质感的高亮霓虹光效；下版建议去掉大号“5”与发光特效，改为蓝白哑光塑料配金属接点的桌面云存储盒或迷你磁盘云盒造型。
+app_freshair	maildec27d_redo_toast_r2_01-v1	深炭黑底上金属银灰高光立体双连音符（应用：FRESH 播放）；返修重点：属于典型原标换皮，直接把原标黑底圆角方牌与银灰双连音符简单挤厚做浮雕，缺乏吐司拟物具象器物构思；下版建议改画黑色哑光便携Hi-Fi播放器、带金属旋钮桌面音箱或磁带机等音乐实物。
+app_github_smallwings	maildec27d_redo_toast_r2_01-v1	天蓝色主体上展开对称白色双翼线框飞鸟轮廓（应用：小羽）；返修重点：属于原标换皮，仅给原天蓝圆角方底加米白边与线框飞鸟挤出浮雕而缺乏实物构思；下版请重塑为独立天蓝釉瓷飞鸟徽章或带双翼浮雕的米白航空铭牌/信封标签。
+app_ppstrong_weeye	maildec27d_redo_toast_r2_01-v1	青绿渐变底上白色双层同心开口镜头圆环（应用：觅睿）；返修重点：属于原标换皮，仍保留原标青绿圆角方牌底板并将白色同心开口圆环直接挤厚贴面，仅中心添一小镜片而缺少真实监控器物结构；下版建议改为青绿配奶白哑光质感的桌面球形云台智能摄像头或带支架安防镜头实物。
+app_swautoma_wallpaper_inf_c51d05	maildec27d_redo_toast_r2_01-v1	深海蓝灰圆形光盘内居中精致细线N8几何徽记（应用：N8 Infinity Wallpaper）；返修重点：下版请去掉生硬文字，改做深海蓝分层波纹透镜相框、动态棱镜表盘或无限莫比乌斯环浮雕。
+app_ys_clover_vpn	maildec27d_redo_toast_r2_01-v1	亮翠绿底上白色四叶草交叉环绕线框标志（应用：三叶草VPN）；返修重点：属于原标换皮且生造两侧无意义金属合页耳，绿底圆角方块直接挤出四叶草线框缺乏实物转化；下版请取消方底与侧耳，改为独立编织/珐琅四叶草扣环或圆形绿釉罗盘徽章。
+app_zysher_ztv	maildec27d_redo_toast_r2_01-v1	炭黑底上紫粉蓝渐变圆盘内嵌白色圆角播放三角（应用：ZTV）；返修重点：属于典型原标换皮，原封不动沿用原标炭黑圆角方牌、紫粉蓝渐变圆盘与白色播放三角做倒角挤厚，缺少吐司拟物器物重设；下版建议改画带紫粉蓝渐变镜头或显示屏的流媒体机顶盒、迷你投影仪或实体放映设备。
+app_halotv_assistant	maildec27e_01-v1	深蓝黑底青蓝发光半圆光弧与右上小四角星芒配简洁放映遥控轮廓（去英文字母）（应用：HaloTV 手机助手，HaloTV 电视助手与投屏遥控应用）
+app_bc_hlx	maildec27e_01-v1	翠绿色圆润葫芦形卡通公仔轮廓，头顶小尖配生动眉眼与微笑小嘴（应用：葫芦，绿色葫芦头卡通社区应用）
+app_chinatower_charge	maildec27e_01-v1	红白配色双尖通信铁塔剪影叠加明亮闪电充电符号（去文字横幅）（应用：铁塔充电，中国铁塔两轮电动车充电桩应用）
+app_lzb_mobilebank	maildec27e_01-v1	深蓝与天蓝双弧环抱古铜钱方孔圆标（去7.0版本号与底部字条）（应用：兰州银行，兰州银行官方个人手机银行）
+app_xdf_roombox	maildec27e_01-v1	翠绿底白色圆角方盒卡通机器人头戴绿耳麦微笑（去Roombox字条）（应用：新东方云教室，新东方在线直播授课互动教室）
+app_xinqi_dall	maildec27e_01-v1	橙红底明黄立体厚书封面配生动大圆眼与笑脸及朱红小书签（去文字）（应用：答案来了，学习习题解析与拍照答疑工具）
+app_abk_kernel	maildec27e_01-v1	白绿清新配色双触角绿色安卓头盔徽章结合简洁核心芯片纹样（去繁琐立绘人像）（应用：AnyBase Kernel，安卓自定义内核与系统调优工具）
+app_anland_consumer	maildec27e_01-v1	草绿圆角机器人头轮廓内嵌简洁黑白企鹅正脸与橙嘴（去角落W小标）（应用：Anland，安卓桌面级 Linux 容器运行环境）
+app_anland_shell	maildec27e_01-v1	深蓝黑方底居中浅蓝色利落命令行提示符 >_ 符号（应用：Anland Shell，Anland Linux 命令行终端界面）
+app_apkfxa_app	maildec27e_01-v1	深炭灰配朱红斜带折叠包裹盒与简洁向下安装箭头（去分享与MOD字标角标）（应用：APKFx，应用安装包分享与工具平台）
+app_chery_qq	maildec27e_01-v1	青柠绿底白色圆润微笑微型可爱小汽车前脸与圆灯（去纯Qq字母框）（应用：奇瑞QQ，奇瑞 QQ 新能源汽车车控与车友应用）
+app_china_weather_cma	maildec27e_01-v1	气象蓝圆徽内嵌简洁洁白云朵与下方双道蓝白海浪波纹（去外环细密文字）（应用：中国气象，中国气象局官方天气预警与气象服务）
+app_cmcc_smartschool	maildec27e_01-v1	洁白底宝蓝色精致学士学位帽下方托起对称翠绿弧形双手（应用：中移智慧校园，中国移动智慧校园家校协同平台）
+app_soulstrike_game	maildec27e_01-v1	深蓝黑底S形亮蓝光流螺旋环绕一枚锐利几何冰晶星刃纹章（去繁杂二次元人物）（应用：灵魂冲击，放置动作角色扮演手游）
+app_cz_gj2x	maildec27e_01-v1	洁白底珊瑚粉红精致八齿机械齿轮内嵌双层同心圆环（应用：搞机工具箱，安卓快捷调试与系统参数搞机工具箱）
+app_dioroot_app	maildec27e_01-v1	深蓝灰配亮翠绿盾形超级用户芯片与精致钥匙孔/井号纹样（原创替换默认安卓机器人占位标）（应用：Dioroot，安卓 Root 权限管理与模块工具）
+app_dlmf_word	maildec27e_01-v1	宝蓝色精装文档封面叠合带四道蓝横线的洁白折叠纸页（弱化或去除生硬W字母）（应用：word，移动端文档编辑与排版工具）
+app_droidspaces_app	maildec27e_01-v1	深炭黑底垂直整齐排列三枚白色圆角胶囊槽，每槽左侧嵌深色小圆点（应用：Droidspaces，多开空间与安卓容器管理应用）
+app_zhenguojian_duanju	maildec27e_01-v1	炫彩橙蓝紫渐变饱满苹果轮廓（顶带嫩绿叶）正中嵌白色右指播放三角（应用：真果鉴，短剧影视内容浏览与播放器）
+app_earroute_control	maildec27e_01-v1	纯钴蓝圆润头戴式耳机剪影（弧形头梁+左右饱满耳罩，保深浅底对比度）（应用：分耳音频，双耳/多设备蓝牙音频路由控制工具）
+app_evideo_mobilektv	maildec27e_02-v1	活力橙底洁白立体复古麦克风与右上璀璨小星芒（去纯字母K敷衍感）（应用：K米，KTV 手机点歌与互动娱乐应用）
+app_fnenglish_ph	maildec27e_02-v1	宝蓝与深墨配色翻开的精装外刊书页配上方简洁书签折角与声波弧（去纯Fini字标）（应用：菲尼每日英语外刊，每日英语外刊精读与听力学习应用）
+app_gaoding_watermark	maildec27e_02-v1	曜石黑底香槟金斜置双线菱形相机画框内嵌精致中心菱钻点（去全部小字）（应用：高定水印，高端照片签名水印与排版工具）
+app_gsww_jkgs	maildec27e_02-v1	洁白底青绿色简约白鸽护翼环抱地球弧线与洁净十字医疗徽标（去外环小字）（应用：健康甘肃，甘肃省全民健康预约挂号服务平台）
+app_hanfuhui	maildec27e_02-v1	樱粉红底洁白温润圆扇与精致汉服交领飘带结饰（去毛笔荟字）（应用：汉服荟，汉服文化交流与穿搭兴趣社区）
+app_happier2_powersave	maildec27e_02-v1	深海蓝夜空底居中一颗对称锐利的洁白六瓣冰晶雪花（应用：自动省电，后台应用冻结与自动省电工具）
+app_hellovoid_padthemeunlock	maildec27e_02-v1	宝蓝底白色简洁平板轮廓右上角叠一枚翠绿圆形开锁扣徽标（应用：平板主题商店解锁，平板端主题商店限制解除辅助工具）
+app_hikvision_owner	maildec27e_02-v1	洁白底青绿色圆润云朵轮廓内嵌清晰同心圆形镜头瞳孔环（应用：云眸社区，海康云眸智能安防设备与业主社区）
+app_hyper_icecream	maildec27e_02-v1	深藏青底暖焦糖色圆润甜筒冰淇淋球配可爱小点缀（去写实像素人头像）（应用：Hyper Ice Cream，HyperOS 风格主题与个性化套件）
+app_hyperos_xj	maildec27e_02-v1	冰蓝至炽橙渐变温度计水银柱搭配简洁处理器芯片折线波纹（原创替换纯WK字母占位标）（应用：HyperOS 动态温控，HyperOS 手机温度监控与性能调度工具）
+app_iconhelper_app	maildec27e_02-v1	蓝紫渐变底错层叠放两枚半透明磨砂圆角方块，前景嵌一颗明亮白色四角星芒（应用：图标助手，第三方图标包辅助检索与适配工具）
+app_imasaka_nest	maildec27e_02-v1	灰紫底洁白斜角书签卡片内嵌极简深灰远山剪影（放大主体去多余底边距）（应用：Nest，简洁个人收藏与信息收纳笔记工具）
+app_kugou_viper	maildec27e_02-v1	曜石黑底拉丝香槟金几何锐利V形毒蛇徽标与简洁音频光泽（应用：VIPER HiFi，酷狗旗下蝰蛇 HiFi 无损音乐播放器）
+app_kywy_android	maildec27e_02-v1	翠绿底洁白翻开的复习书页上方叠一顶温暖橙色流苏学士帽（去全部文字）（应用：新东方大学考试，大学英语四六级与考研备考应用）
+app_lhasa100_xmz	maildec27e_02-v1	灰绿青瓷底暖金指南针罗盘与雪山棱角纹章（提炼意象去二次元半身人像）（应用：lhasa100，个人效率与综合工具应用）
+app_molehole_zaiwanyiguan	maildec27e_02-v1	洁白底圆润可爱棕色小地鼠探头微笑配亮蓝小开关按钮（居中去偏左构图）（应用：再玩亿关，轻松解压小游戏合集）
+app_neptune_elpisoul	maildec27e_02-v1	琥珀金与深棕黑星轨双环环绕一枚璀璨流星菱形剑芒纹章（去写实人物特写）（应用：星落，二次元半即时战术角色扮演手游）
+app_nyapass_loader	maildec27e_02-v1	天蓝圆角方底居中一枚简洁可爱的白色猫耳托盘与向下加载粗箭头（居中重塑偏移占位标）（应用：NyaLoader，资源加载与订阅配置下载器）
+app_official_knowmemo	maildec27e_02-v1	紫罗兰渐变底洁白错层叠放的复习闪卡与醒目黄色书签条（去纯文字牌）（应用：识记，间隔重复闪卡与知识记忆笔记工具）
+app_orvibo_homemate	maildec27e_03-v1	温暖白底赤陶棕色宽厚底部开口五边形小屋轮廓（中心留温柔暖光）（应用：智家365，欧瑞博全屋智能家居控制中心）
+app_playdigious_tmnt	maildec27e_03-v1	翠绿龟壳盾形纹理横系一道明快朱红色飘逸忍者眼罩与双节棍剪影（去密集四人漫画群像）（应用：TMNT: Shredder’s Revenge，忍者神龟：施莱德的复仇像素清版手游）
+app_radiohub_app	maildec27e_03-v1	深炭灰底亮青色三道对称电波弧与中央均衡器音柱（去底部RadioHub小字）（应用：RadioHub，网络电台收听与全球音频直播工具）
+app_readygo_barrel	maildec27e_03-v1	绯红与宝蓝撞色斜切战术瞄准准星与金色子弹盾徽（去买量人物与-2 x3广告字）（应用：Last Z，末日生存射击与跑酷策略手游）
+app_riotgames_mobile	maildec27e_03-v1	鲜亮拳头红圆角底居中一只锐利几何切角白色紧握拳头徽标（应用：Riot Mobile，拳头游戏官方账号与赛事资讯助手）
+app_stelliberty_android	maildec27e_03-v1	宝蓝渐变底一大一小两枚斜置洁白实心圆球，左上闪烁白色四角星芒（应用：Stelliberty，跨平台多协议代理节点管理客户端）
+app_termux_x11	maildec27e_03-v1	纯黑底白色粗朗斜向 X 符号与右下干净水平短下划线光标（应用：Termux:X11，Termux 配套 X11 图形显示服务器）
+app_walkcolor_android	maildec27e_03-v1	洁白底轻盈错叠的玫粉小方块、明黄三角与翠绿圆点几何组合（应用：WalkColor，取色配色与行走色彩记录工具）
+app_xiaomi_cadlauncher	maildec27e_03-v1	宝蓝紫渐变底斜置两枚洁白圆点连接折线测量尺标（去右下角P小标）（应用：中望CAD，平板端桌面级中望 CAD 工程看图与绘图工具）
+app_xiaomi_cajlauncher	maildec27e_03-v1	朱橙红精装学术期刊书本搭配一枚精致圆框放大镜（去纯CAJ字母牌）（应用：CAJViewer PC，平板端中国知网学术文献 CAJ 阅读器）
+app_xmader_aria_ng_gui	maildec27e_03-v1	浅银灰底朱红细圆环内矗立一枚简洁白灰火箭配红尾翼与蓝舷窗（应用：AriaNgGUI，Aria2 图形界面多线程下载器）
+app_xuncorp_saltaudioanalyzer	maildec27e_03-v1	深炭黑底一道流畅圆润起伏的珊瑚红三峰音频波形曲线（应用：椒盐音频分析，椒盐团队出品音频频谱与无损检测工具）
+app_yantu_ytvip	maildec27e_03-v1	蓝紫渐变底一只优雅昂首的纯白独角兽剪影（彻底剔除底部年终惠学促销红条幅）（应用：研途考研，考研课程学习与备考规划平台）
+app_yuanyingkeji_guaiguaijizhang	maildec27e_03-v1	柔粉底圆润奶黄小圆脸吉祥物左托天蓝螺旋记账本、右握珊瑚红小铅笔（应用：小乖记账，可爱轻量日常收支记账本）
+app_rapidraw	maildec27e_03-v1	极简黑白相机六叶旋转光圈叶片环绕中心实心暗圆（弱化或简化R字母）（应用：RapidRAW，轻量开源摄影 RAW 图像调色与编辑工具）
+app_keewhi_strikers	maildec27e_03-v1	深海蓝底一颗包裹炽烈橙黄火焰拖尾的经典黑白六边足球（去侵权人物特写）（应用：超级马里奥足球，激情烈焰足球动作竞技游戏启动器）
+app_miaiplus	maildec27e_03-v1	亮橙渐变配珍珠白对话圆泡内嵌璀璨四芒 AI 星辰符号（原创替换默认安卓机器人占位标）（应用：MiAIPlus，小米生态 AI 语音与智能对话增强工具）
+app_skyshadowhero_fancypad	maildec27e_03-v1	洁白底圆角深炭控制面板框内整齐排布上二长条与下四圆点按键（应用：FancyPad，平板与手柄按键映射辅助工具）
+app_james_dsp	maildec27e_04-v1	纯紫罗兰底并排两根圆润浅紫垂直音频均衡器滑杆与圆形推子（左低右高）（应用：JamesDSP，免 Root 系统级音频均衡器与 DSP 音效引擎）
+app_yindong_music	maildec27e_04-v1	洁白底冰蓝色双层新月弧形圆环中央悬浮一枚深灰蓝立体八分音符（应用：新音动音乐，清新本地音乐与在线听歌播放器）
+app_mikun_fcztk_theme	maildec27e_04-v1	洁白底紫粉青黄四片柔和半透明圆角彩片错落叠压，中心镂空一枚精致五角星（应用：凡尘主题库，第三方系统主题与壁纸资源库）
+app_dpdns_mfsky_first	maildec27e_04-v1	深曜石黑与鲜绿点缀的极简几何数字1跃升三角光标徽章（去纯First文字排版）（应用：澎湃First，澎湃 OS 个性化增强与优先启动工具）
+app_vv_screentest	maildec27e_04-v1	亮蓝圆形镜面内嵌红橙黄绿青蓝紫饱满彩虹检测色块方格矩阵（应用：屏幕测试专家，手机屏幕坏点彩条与触控检测工具）
+app_huanchengfly_icebridge	maildec27e_r1_toast_01-v1	斜切浅银灰与宝蓝双色拼块，左嵌深蓝双向交换箭头、右嵌半枚洁白雪花（应用：Ice Bridge，跨设备剪贴板与文件桥接工具）。【R1必改缺陷】仅将原标灰蓝斜切圆角方牌、双向箭头与半雪花直接挤厚加浮雕换皮，缺乏吐司拟物专属实物构思；下版改法：取消斜切方牌套壳，改为具象冰晶拱桥或银灰与冰蓝双色磁吸桥接传输器件，桥身衔接冰晶雪花与实体交换滑块箭头。
+app_miyupyxh_liftarc	maildec27e_r1_toast_01-v1	亮天蓝底居中一道圆润白色上拱圆弧帽与下方短平圆角横杠（应用：升弧，极简悬浮弧形快捷栏与交互工具）。【R1必改缺陷】属于原标纯换皮：仅将亮天蓝圆角方块与白弧横杠充气挤厚，缺乏吐司拟物实体器具或面板结构；下版改为带暖米白/金属外框与内凹滑槽的实体快捷弧形开关控制器。
+app_rhythmcache_dioxamine	maildec27e_r1_toast_01-v1	浅灰白底可爱草绿圆润小插头机器人嘴叼一枚黑色斜向 USB 数据插头（应用：Dioxamine，USB 与外设调试驱动辅助工具）。【R1必改缺陷】违背吐司拟物 0° 正视规范：外框画成约 30° 侧转的三维等轴测方盒且顶部突兀伸出两根灰色插脚；下版改为严格 0° 正视的浅灰白圆角 USB 调试盒面板，嵌草绿圆润小机器人嘴叼斜向黑色 USB 插头。
