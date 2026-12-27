@@ -113,6 +113,7 @@ class ThemeParityTest(unittest.TestCase):
             driver = tmp_path / "JavaExportParity.java"
             driver.write_text(
                 '''import iconkit.ThemeArchive;
+import iconkit.ThemeVendorRules;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.*;
@@ -148,10 +149,11 @@ public class JavaExportParity {
                     BufferedImage src;
                     try (InputStream is = z.getInputStream(z.getEntry("res/drawable-nodpi-v4/" + key + ".png"))) { src = ImageIO.read(is); }
                     int sz = fmt.canvas();
-                    int ins = fmt.inset();
+                    int side = ThemeVendorRules.packDrawSide(fmt, null);
+                    int off = (sz - side) / 2;
                     BufferedImage dst = new BufferedImage(sz, sz, BufferedImage.TYPE_INT_ARGB);
                     java.awt.Graphics2D g = dst.createGraphics();
-                    g.drawImage(src, ins, ins, sz - 2 * ins, sz - 2 * ins, null);
+                    g.drawImage(src, off, off, side, side, null);
                     g.dispose();
                     ImageIO.write(dst, "png", os);
                 }
@@ -247,6 +249,23 @@ public class JavaExportParity {
                 if py_fmt in ("hwt", "hnt"):
                     with ZipFile(py_out) as pz, ZipFile(java_out) as jz:
                         self.assertEqual(pz.read("unlock/theme.xml"), jz.read("unlock/theme.xml"), f"{py_fmt} unlock/theme.xml mismatch")
+                # Verify rendered icon bounding boxes match between Python and Java normalized sizing.
+                with ZipFile(py_out) as pz, ZipFile(java_out) as jz:
+                    cfg = export_themes.FORMATS[py_fmt]
+                    prefix = cfg["prefix"]
+                    p_in = ZipFile(BytesIO(pz.read("icons"))) if cfg["nested"] else pz
+                    j_in = ZipFile(BytesIO(jz.read("icons"))) if cfg["nested"] else jz
+                    try:
+                        p_name = next(n for n in p_in.namelist() if n.startswith(prefix) and n.endswith(".png"))
+                        j_name = p_name if py_fmt != "theme" else next(n for n in j_in.namelist() if n.startswith(prefix) and n.endswith(".png"))
+                        with Image.open(BytesIO(p_in.read(p_name))) as pi, Image.open(BytesIO(j_in.read(j_name))) as ji:
+                            pb = pi.convert("RGBA").getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+                            jb = ji.convert("RGBA").getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+                            self.assertEqual(pb, jb, f"{py_fmt} icon bbox mismatch py={pb} java={jb}")
+                    finally:
+                        if cfg["nested"]:
+                            p_in.close()
+                            j_in.close()
 
     def test_python_java_dynamic_export_parity_and_audit(self):
         sample_png_buf = BytesIO()
@@ -291,6 +310,7 @@ public class JavaExportParity {
             driver = tmp_path / "JavaDynParity.java"
             driver.write_text(
                 '''import iconkit.ThemeArchive;
+import iconkit.ThemeVendorRules;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.*;
@@ -325,10 +345,11 @@ public class JavaDynParity {
                     BufferedImage src;
                     try (InputStream is = z.getInputStream(z.getEntry("res/drawable-nodpi-v4/" + key + ".png"))) { src = ImageIO.read(is); }
                     int sz = fmt.canvas();
-                    int ins = fmt.inset();
+                    int side = ThemeVendorRules.packDrawSide(fmt, null);
+                    int off = (sz - side) / 2;
                     BufferedImage dst = new BufferedImage(sz, sz, BufferedImage.TYPE_INT_ARGB);
                     java.awt.Graphics2D g = dst.createGraphics();
-                    g.drawImage(src, ins, ins, sz - 2 * ins, sz - 2 * ins, null);
+                    g.drawImage(src, off, off, side, side, null);
                     g.dispose();
                     ImageIO.write(dst, "png", os);
                 }
