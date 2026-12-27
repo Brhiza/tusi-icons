@@ -174,7 +174,29 @@ final class ThemeFullXiaomi {
         dst.put(NIGHT_DIR + dstName, ThemeFullPack.renderCleanBarPair(w, h, fillD, divD, bottomBar)[1]);
     }
 
+    private static String darkAccent(ThemeArchive.FullThemeMeta m, boolean dark) {
+        return dark ? m.accentDark : m.accent;
+    }
+
+    private static String darkAccentPressed(ThemeArchive.FullThemeMeta m, boolean dark) {
+        return dark ? m.accentPressedDark : m.accentPressed;
+    }
+
+    private static String accentFg(ThemeArchive.FullThemeMeta m, boolean dark, String acc) {
+        if (dark && !acc.equals(m.accent)) {
+            String h = acc.startsWith("#") ? acc.substring(1) : acc;
+            String rgb = h.length() == 8 ? h.substring(2) : h;
+            int r = Integer.parseInt(rgb.substring(0, 2), 16);
+            int g = Integer.parseInt(rgb.substring(2, 4), 16);
+            int b = Integer.parseInt(rgb.substring(4, 6), 16);
+            if (0.2126 * r + 0.7152 * g + 0.0722 * b > 155.0) return "#FF000000";
+        }
+        return m.qsIconActive;
+    }
+
     private static LinkedHashMap<String, String> miuixSharedColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -183,10 +205,10 @@ final class ThemeFullXiaomi {
         String offBar = ThemeFullPack.withAlphaHex(textMain, "24");
         String divCol = ThemeFullPack.withAlphaHex(textMain, "14");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
-        c.put("miuix_color_blue_light_primary_default", m.accent);
-        c.put("miuix_color_blue_light_primary_hover", m.accentPressed);
-        c.put("miuix_color_blue_light_primary_pressed", m.accentPressed);
-        c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(m.accent, "1A"));
+        c.put("miuix_color_blue_light_primary_default", acc);
+        c.put("miuix_color_blue_light_primary_hover", accP);
+        c.put("miuix_color_blue_light_primary_pressed", accP);
+        c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(acc, "1A"));
         c.put("miuix_appcompat_action_bar_title_text_color_light", textMain);
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
@@ -200,13 +222,16 @@ final class ThemeFullXiaomi {
         c.put("miuix_appcompat_button_bg_color_normal_light", offBar);
         c.put("miuix_preference_first_last_divider_line_light", divCol);
         c.put("card_view_background_color", cardBg);
-        c.put("card_view_checked_color", m.accent);
+        c.put("card_view_checked_color", acc);
         c.put("card_view_value_color", textMain);
         c.put("miuix_appcompat_window_bg_color_light", winBg);
         return c;
     }
 
     private static LinkedHashMap<String, String> pluginColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
+        String accFg = accentFg(m, dark, acc);
         String cardOff = dark ? m.qsInactiveBgDark : m.qsInactiveBgLight;
         String cardUnavail = ThemeFullPack.withAlphaHex(cardOff, "55");
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
@@ -234,11 +259,11 @@ final class ThemeFullXiaomi {
         c.put("detail_panel_header_text_color", textMain);
         c.put("detail_panel_button_background_color", btnBg);
         c.put("detail_panel_button_text_color", textMain);
-        c.put("toggle_slider_progress_color", m.accent);
+        c.put("toggle_slider_progress_color", acc);
         c.put("toggle_slider_progress_background_color", cardOff);
         c.put("toggle_slider_icon_color", iconOn);
         c.put("qs_enabled_color", m.qsActiveBg);
-        c.put("qs_warning_color", m.accentPressed);
+        c.put("qs_warning_color", accP);
         c.put("qs_disabled_color", cardOff);
         c.put("qs_unavailable_color", cardUnavail);
         c.put("qs_text_enabled_color", textMain);
@@ -251,23 +276,23 @@ final class ThemeFullXiaomi {
         c.put("qs_page_indicator_dot_color", m.indicatorActive);
         c.put("customize_panel_added_primary_text_color", textMain);
         c.put("customize_panel_added_secondary_text_color", textDim);
-        c.put("customize_panel_save_button_background_color", m.accent);
-        c.put("customize_panel_save_button_text_color", iconOn);
+        c.put("customize_panel_save_button_background_color", acc);
+        c.put("customize_panel_save_button_text_color", accFg);
         c.put("customize_panel_not_added_background_color", panelBg);
         c.put("customize_panel_not_added_indicator_color", m.accentSecondary);
         c.put("miui_volume_bg_color", panelBg);
-        c.put("miui_volume_color_accent", m.accent);
+        c.put("miui_volume_color_accent", acc);
         c.put("miui_volume_color_primary", textMain);
         c.put("miui_volume_ringer_btn_bg_color", cardOff);
         c.put("miui_volume_expand_background", panelBg);
         c.put("miui_volume_text_color", textMain);
         c.put("miui_volume_slider_bg_color", cardOff);
         c.put("miui_volume_bg_color_expand", panelBg);
-        c.put("miui_volume_ringer_btn_bg_color_selected", m.accent);
+        c.put("miui_volume_ringer_btn_bg_color_selected", acc);
         c.put("miui_volume_expand_btn_color", textDim);
-        c.put("miui_volume_media_color", m.accent);
+        c.put("miui_volume_media_color", acc);
         c.put("miui_volume_ring_color", m.dialerCallBtn);
-        c.put("miui_volume_alarm_color", m.accentPressed);
+        c.put("miui_volume_alarm_color", accP);
         c.put("miui_volume_notification_color", m.accentSecondary);
         c.put("control_center_qs_tile_background_active", m.qsActiveBg);
         c.put("control_center_qs_tile_background_inactive", cardOff);
@@ -277,6 +302,9 @@ final class ThemeFullXiaomi {
     }
 
     private static LinkedHashMap<String, String> sysuiColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
+        String accFg = accentFg(m, dark, acc);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = ThemeFullPack.withAlphaHex(dark ? m.surfaceCardDark : m.surfaceCardLight, "EE");
@@ -293,21 +321,21 @@ final class ThemeFullXiaomi {
         c.put("notification_primary_text_color_light", textMain);
         c.put("notification_secondary_text_color_light", textDim);
         c.put("notification_time_color", textDim);
-        c.put("notification_action_text_color", m.accent);
+        c.put("notification_action_text_color", acc);
         c.put("notification_heads_up_bg_color", headsUpBg);
         c.put("optimized_transparent_heads_up_notification_bg_color", headsUpBg);
         c.put("notification_heads_up_bg_stroke_color", ThemeFullPack.withAlphaHex(m.accentSecondary, "30"));
         c.put("notification_progress_horizontal_bg_color", trackBg);
-        c.put("notification_progress_horizontal_progress_color", m.accent);
+        c.put("notification_progress_horizontal_progress_color", acc);
         c.put("hybrid_overflow_number_bg", btnBg);
         c.put("qs_control_header_clock_color", textMain);
         c.put("qs_control_header_date_color", textDim);
         c.put("qs_control_header_tiles_title_color", textMain);
         c.put("control_center_detail_background_color", cardBg);
         c.put("control_center_detail_title_text_color", textMain);
-        c.put("control_center_detail_button_text_color", m.qsIconActive);
-        c.put("control_center_detail_button_background_color_n", m.accent);
-        c.put("control_center_detail_item_selectable_background_color_s", m.accent);
+        c.put("control_center_detail_button_text_color", accFg);
+        c.put("control_center_detail_button_background_color_n", acc);
+        c.put("control_center_detail_item_selectable_background_color_s", acc);
         c.put("recent_tick_anim_color", m.dialerCallBtn);
         c.put("clickable_toast_text_color", textMain);
         c.put("notification_bg_stroke_color", strokeCol);
@@ -316,27 +344,30 @@ final class ThemeFullXiaomi {
         c.put("status_bar_clock_text_color", sbTint);
         c.put("status_bar_icon_color", sbTint);
         c.put("keyguard_indication_text_color", m.hintColor);
-        c.put("volume_slider_progress_color", m.accent);
+        c.put("volume_slider_progress_color", acc);
         c.put("volume_slider_track_color", trackBg);
         c.put("qs_tile_active_color", m.qsActiveBg);
         c.put("qs_tile_inactive_color", trackBg);
-        c.put("battery_meter_fill_color", m.accent);
+        c.put("battery_meter_fill_color", acc);
         c.put("battery_meter_charging_color", m.dialerCallBtn);
         return c;
     }
 
     private static LinkedHashMap<String, String> homeColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
+        String accFg = accentFg(m, dark, acc);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String menuBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
         String hotseatBg = ThemeFullPack.withAlphaHex(dark ? m.folderBgDark : m.folderBgLight, "CC");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("icon_title_text_light", m.folderTextDark);
         c.put("icon_title_text_dark", m.folderTextLight);
-        c.put("icon_notification_message_bg_color", m.accent);
+        c.put("icon_notification_message_bg_color", acc);
         c.put("icon_message_text", m.qsIconActive);
         c.put("checkWidgetDisableDrawableBackgroundColor", menuBg);
         c.put("miuix_appcompat_checkbox_btn_on_foreground_color_light", m.qsIconActive);
-        c.put("miuix_color_blue_light_primary_default", m.accent);
+        c.put("miuix_color_blue_light_primary_default", acc);
         c.put("search_bar_bg_color_light", ThemeFullPack.withAlphaHex(m.surfaceCardLight, "D8"));
         c.put("search_bar_stroke_color_light", ThemeFullPack.withAlphaHex(m.accentSecondary, "38"));
         c.put("search_bar_bg_color_dark", ThemeFullPack.withAlphaHex(m.surfaceCardDark, "D8"));
@@ -354,7 +385,7 @@ final class ThemeFullXiaomi {
         c.put("folder_2x2_background_stroke_color_dark", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "33"));
         c.put("folder_picker_color_light", m.folderBgLight);
         c.put("folder_picker_color_dark", m.folderBgDark);
-        c.put("folder_badge_color", m.accent);
+        c.put("folder_badge_color", acc);
         c.put("indicator_color", m.indicatorActive);
         c.put("hotseat_background_color", hotseatBg);
         c.put("folder_title_text_color", dark ? m.folderTextDark : m.folderTextLight);
@@ -362,12 +393,14 @@ final class ThemeFullXiaomi {
         c.put("page_indicator_selected_color", m.indicatorActive);
         c.put("page_indicator_normal_color", m.indicatorInactive);
         c.put("edit_mode_bottom_bar_bg_color", menuBg);
-        c.put("recent_clear_button_bg_color", m.accent);
-        c.put("recent_clear_button_tint_color", m.qsIconActive);
+        c.put("recent_clear_button_bg_color", acc);
+        c.put("recent_clear_button_tint_color", accFg);
         return c;
     }
 
     private static LinkedHashMap<String, String> settingsColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.settingsCardDark : m.settingsCardLight;
@@ -380,23 +413,23 @@ final class ThemeFullXiaomi {
         c.put("miuix_preference_secondary_text_color_light", textDim);
         c.put("miuix_preference_category_text_color_light", textDim);
         c.put("miuix_appcompat_action_bar_title_text_color_light", textMain);
-        c.put("miuix_color_blue_light_primary_default", m.accent);
-        c.put("miuix_color_blue_light_primary_hover", m.accentPressed);
-        c.put("miuix_color_blue_light_primary_pressed", m.accentPressed);
-        c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(m.accent, "1A"));
+        c.put("miuix_color_blue_light_primary_default", acc);
+        c.put("miuix_color_blue_light_primary_hover", accP);
+        c.put("miuix_color_blue_light_primary_pressed", accP);
+        c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(acc, "1A"));
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
         c.put("miuix_appcompat_edit_text_bg_color_light", editBg);
         c.put("card_view_background_color", cardBg);
-        c.put("card_view_checked_color", m.accent);
+        c.put("card_view_checked_color", acc);
         c.put("card_view_value_color", textMain);
         c.put("miuix_appcompat_sliding_button_bar_off_normal_color_light", offBar);
-        c.put("miuix_appcompat_sliding_button_bar_on_light", m.accent);
+        c.put("miuix_appcompat_sliding_button_bar_on_light", acc);
         c.put("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m.qsIconActive);
         c.put("miuix_appcompat_sliding_btn_slider_off_normal_color_light", m.surfaceCardLight);
         c.put("miuix_appcompat_button_bg_color_normal_light", offBar);
         c.put("miuix_preference_first_last_divider_line_light", divCol);
-        c.put("miuix_preference_highlight_bg_color", ThemeFullPack.withAlphaHex(m.accent, "18"));
+        c.put("miuix_preference_highlight_bg_color", ThemeFullPack.withAlphaHex(acc, "18"));
         c.put("settings_window_bg_color", winBg);
         c.put("device_info_banner_bg_color", cardBg);
         c.put("device_info_title_text_color", textMain);
@@ -407,6 +440,8 @@ final class ThemeFullXiaomi {
     }
 
     private static LinkedHashMap<String, String> contactsColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.dialerKeyBgDark : m.dialerKeyBgLight;
@@ -414,13 +449,13 @@ final class ThemeFullXiaomi {
         String offBar = ThemeFullPack.withAlphaHex(textMain, "1F");
         String divCol = ThemeFullPack.withAlphaHex(textMain, "14");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
-        c.put("contacts_accent_color", m.accent);
+        c.put("contacts_accent_color", acc);
         c.put("dialer_title_text_color", textMain);
         c.put("dialer_item_number_color", textMain);
         c.put("dialer_item_letter_color", textDim);
         c.put("dialer_digits_location_text_color", textDim);
         c.put("dialer_menu_item_bg_color_fixed", offBar);
-        c.put("miuix_color_blue_light_primary_default", m.accent);
+        c.put("miuix_color_blue_light_primary_default", acc);
         c.put("miuix_appcompat_action_bar_title_text_color_light", textMain);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
@@ -432,9 +467,9 @@ final class ThemeFullXiaomi {
         c.put("contacts_window_bg_color", dialBg);
         c.put("dialer_bg_color", dialBg);
         c.put("dialer_key_bg_color", cardBg);
-        c.put("dialer_key_bg_pressed_color", ThemeFullPack.withAlphaHex(m.accent, "24"));
+        c.put("dialer_key_bg_pressed_color", ThemeFullPack.withAlphaHex(acc, "24"));
         c.put("dialer_call_btn_bg_color", m.dialerCallBtn);
-        c.put("dialer_tab_text_selected_color", m.accent);
+        c.put("dialer_tab_text_selected_color", acc);
         c.put("dialer_tab_text_normal_color", textDim);
         c.put("contacts_list_divider_color", divCol);
         c.put("dialer_divider_color", divCol);
@@ -442,6 +477,8 @@ final class ThemeFullXiaomi {
     }
 
     private static LinkedHashMap<String, String> mmsColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -454,7 +491,7 @@ final class ThemeFullXiaomi {
         c.put("miuix_preference_primary_text_color_light", textMain);
         c.put("conversation_date_color", textDim);
         c.put("miuix_preference_secondary_text_color_light", textDim);
-        c.put("miuix_color_blue_light_primary_default", m.accent);
+        c.put("miuix_color_blue_light_primary_default", acc);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
         c.put("miuix_appcompat_edit_text_bg_color_light", editBg);
@@ -467,14 +504,16 @@ final class ThemeFullXiaomi {
         c.put("message_bubble_in_text_color", textMain);
         c.put("conversation_title_color", textMain);
         c.put("conversation_snippet_color", textDim);
-        c.put("verification_code_bg_color", ThemeFullPack.withAlphaHex(m.accent, "1A"));
-        c.put("verification_code_text_color", m.accent);
+        c.put("verification_code_bg_color", ThemeFullPack.withAlphaHex(acc, "1A"));
+        c.put("verification_code_text_color", acc);
         c.put("mms_input_bg_color", editBg);
-        c.put("mms_send_btn_bg_color", m.accent);
+        c.put("mms_send_btn_bg_color", acc);
         return c;
     }
 
     private static LinkedHashMap<String, String> securityColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -484,19 +523,21 @@ final class ThemeFullXiaomi {
         c.put("notification_memory_text", textMain);
         c.put("notification_title_text_color", textMain);
         c.put("notification_memory_summary", textDim);
-        c.put("security_accent_color", m.accent);
+        c.put("security_accent_color", acc);
         c.put("security_window_bg_color", winBg);
         c.put("security_card_bg_color", cardBg);
         c.put("security_primary_text_color", textMain);
         c.put("security_secondary_text_color", textDim);
         c.put("power_optimize_accent_color", m.dialerCallBtn);
-        c.put("memory_progress_color", m.accent);
+        c.put("memory_progress_color", acc);
         c.put("memory_progress_bg_color", trackBg);
         c.putAll(miuixSharedColors(m, dark));
         return c;
     }
 
     private static LinkedHashMap<String, String> incalluiColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String dialBg = dark ? m.dialerBgDark : m.dialerBgLight;
@@ -509,13 +550,15 @@ final class ThemeFullXiaomi {
         c.put("incall_call_answer_btn_color", m.dialerCallBtn);
         c.put("incall_call_reject_btn_color", "#FFD94E4E");
         c.put("incall_action_btn_bg_color", ThemeFullPack.withAlphaHex(textMain, "1A"));
-        c.put("incall_action_btn_active_bg_color", m.accent);
+        c.put("incall_action_btn_active_bg_color", acc);
         c.put("incall_action_btn_text_color", textMain);
         c.put("incall_dialpad_key_bg_color", keyBg);
         return c;
     }
 
     private static LinkedHashMap<String, String> deskclockColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -526,18 +569,21 @@ final class ThemeFullXiaomi {
         c.put("desk_clock_primary_text_color", textMain);
         c.put("desk_clock_secondary_text_color", textDim);
         c.put("alarm_time_text_color", textMain);
-        c.put("alarm_activated_color", m.accent);
+        c.put("alarm_activated_color", acc);
         c.put("alarm_unchecked_color", textDim);
         c.put("alarm_list_bg_color", cardBg);
         c.put("alarm_alert_bg_color", m.surfaceDark);
-        c.put("timer_digit_color", m.accent);
-        c.put("timer_progress_color", m.accent);
+        c.put("timer_digit_color", acc);
+        c.put("timer_progress_color", acc);
         c.put("timer_progress_bg_color", trackBg);
         c.put("stopwatch_lap_text_color", textDim);
         return c;
     }
 
     private static LinkedHashMap<String, String> calculatorColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
+        String accFg = accentFg(m, dark, acc);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String winBg = dark ? m.surfaceDark : m.surfaceLight;
@@ -552,9 +598,9 @@ final class ThemeFullXiaomi {
         c.put("calculator_btn_number_bg_color", keyBg);
         c.put("calculator_btn_number_text_color", textMain);
         c.put("calculator_btn_operator_bg_color", opBg);
-        c.put("calculator_btn_operator_text_color", m.accent);
-        c.put("calculator_btn_equal_bg_color", m.accent);
-        c.put("calculator_btn_equal_text_color", m.qsIconActive);
+        c.put("calculator_btn_operator_text_color", acc);
+        c.put("calculator_btn_equal_bg_color", acc);
+        c.put("calculator_btn_equal_text_color", accFg);
         c.put("calculator_btn_function_bg_color", fnBg);
         c.put("calculator_btn_function_text_color", textMain);
         c.put("calculator_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
@@ -562,6 +608,9 @@ final class ThemeFullXiaomi {
     }
 
     private static LinkedHashMap<String, String> calendarColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
+        String accFg = accentFg(m, dark, acc);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -569,14 +618,14 @@ final class ThemeFullXiaomi {
         LinkedHashMap<String, String> c = miuixSharedColors(m, dark);
         c.put("calendar_window_bg_color", winBg);
         c.put("calendar_card_bg_color", cardBg);
-        c.put("calendar_today_bg_color", m.accent);
-        c.put("calendar_today_text_color", m.qsIconActive);
-        c.put("calendar_selected_bg_color", ThemeFullPack.withAlphaHex(m.accent, "24"));
-        c.put("calendar_selected_text_color", m.accent);
+        c.put("calendar_today_bg_color", acc);
+        c.put("calendar_today_text_color", accFg);
+        c.put("calendar_selected_bg_color", ThemeFullPack.withAlphaHex(acc, "24"));
+        c.put("calendar_selected_text_color", acc);
         c.put("calendar_holiday_text_color", "#FFD94E4E");
         c.put("calendar_workday_text_color", m.accentSecondary);
         c.put("calendar_weekend_text_color", textDim);
-        c.put("calendar_event_dot_color", m.accent);
+        c.put("calendar_event_dot_color", acc);
         c.put("calendar_lunar_text_color", textDim);
         c.put("calendar_header_text_color", textMain);
         c.put("calendar_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
@@ -584,6 +633,9 @@ final class ThemeFullXiaomi {
     }
 
     private static LinkedHashMap<String, String> notesColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
+        String accFg = accentFg(m, dark, acc);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -597,15 +649,17 @@ final class ThemeFullXiaomi {
         c.put("notes_title_text_color", textMain);
         c.put("notes_body_text_color", textMain);
         c.put("notes_date_text_color", textDim);
-        c.put("notes_accent_color", m.accent);
-        c.put("notes_fab_bg_color", m.accent);
-        c.put("notes_fab_icon_color", m.qsIconActive);
-        c.put("notes_checkbox_checked_color", m.accent);
+        c.put("notes_accent_color", acc);
+        c.put("notes_fab_bg_color", acc);
+        c.put("notes_fab_icon_color", accFg);
+        c.put("notes_checkbox_checked_color", acc);
         c.put("notes_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
         return c;
     }
 
     private static LinkedHashMap<String, String> weatherColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = ThemeFullPack.withAlphaHex(dark ? m.surfaceCardDark : m.surfaceCardLight, "E6");
@@ -618,15 +672,17 @@ final class ThemeFullXiaomi {
         c.put("weather_primary_text_color", textMain);
         c.put("weather_secondary_text_color", textDim);
         c.put("weather_temp_text_color", textMain);
-        c.put("weather_accent_color", m.accent);
+        c.put("weather_accent_color", acc);
         c.put("weather_aqi_good_color", m.dialerCallBtn);
-        c.put("weather_chart_line_color", m.accent);
-        c.put("weather_chart_fill_color", ThemeFullPack.withAlphaHex(m.accent, "28"));
+        c.put("weather_chart_line_color", acc);
+        c.put("weather_chart_fill_color", ThemeFullPack.withAlphaHex(acc, "28"));
         c.put("weather_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
         return c;
     }
 
     private static LinkedHashMap<String, String> fileexplorerColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -638,14 +694,17 @@ final class ThemeFullXiaomi {
         c.put("fileexplorer_card_bg_color", cardBg);
         c.put("fileexplorer_primary_text_color", textMain);
         c.put("fileexplorer_secondary_text_color", textDim);
-        c.put("fileexplorer_accent_color", m.accent);
-        c.put("fileexplorer_storage_progress_color", m.accent);
+        c.put("fileexplorer_accent_color", acc);
+        c.put("fileexplorer_storage_progress_color", acc);
         c.put("fileexplorer_storage_track_color", trackBg);
         c.put("fileexplorer_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
         return c;
     }
 
     private static LinkedHashMap<String, String> thememanagerColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
+        String accFg = accentFg(m, dark, acc);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -655,16 +714,18 @@ final class ThemeFullXiaomi {
         c.put("thememanager_card_bg_color", cardBg);
         c.put("thememanager_primary_text_color", textMain);
         c.put("thememanager_secondary_text_color", textDim);
-        c.put("thememanager_accent_color", m.accent);
-        c.put("thememanager_tab_selected_color", m.accent);
+        c.put("thememanager_accent_color", acc);
+        c.put("thememanager_tab_selected_color", acc);
         c.put("thememanager_tab_normal_color", textDim);
-        c.put("thememanager_apply_btn_bg_color", m.accent);
-        c.put("thememanager_apply_btn_text_color", m.qsIconActive);
+        c.put("thememanager_apply_btn_bg_color", acc);
+        c.put("thememanager_apply_btn_text_color", accFg);
         c.put("thememanager_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
         return c;
     }
 
     private static LinkedHashMap<String, String> galleryColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -675,8 +736,8 @@ final class ThemeFullXiaomi {
         c.put("gallery_action_bar_bg_color", cardBg);
         c.put("gallery_primary_text_color", textMain);
         c.put("gallery_secondary_text_color", textDim);
-        c.put("gallery_accent_color", m.accent);
-        c.put("gallery_tab_selected_color", m.accent);
+        c.put("gallery_accent_color", acc);
+        c.put("gallery_tab_selected_color", acc);
         c.put("gallery_tab_normal_color", textDim);
         c.put("gallery_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
         c.put("gallery_photo_bg_color", m.surfaceDark);
@@ -684,6 +745,8 @@ final class ThemeFullXiaomi {
     }
 
     private static LinkedHashMap<String, String> powerkeeperColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accP = darkAccentPressed(m, dark);
         String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
         String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
         String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
@@ -694,7 +757,7 @@ final class ThemeFullXiaomi {
         c.put("powerkeeper_card_bg_color", cardBg);
         c.put("powerkeeper_primary_text_color", textMain);
         c.put("powerkeeper_secondary_text_color", textDim);
-        c.put("powerkeeper_accent_color", m.accent);
+        c.put("powerkeeper_accent_color", acc);
         c.put("powerkeeper_battery_normal_color", m.dialerCallBtn);
         c.put("powerkeeper_battery_saving_color", "#FFE8A838");
         c.put("powerkeeper_battery_low_color", "#FFD94E4E");
