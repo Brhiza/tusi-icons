@@ -729,6 +729,12 @@ private fun defaultPreviewToneForCraft(fg: Int): IconTone = when (fg) {
     IconTone.FG_DOT_MATRIX -> IconTone.DEFAULT.copy(fgStyle = fg, fgCustomColor = 0xFFFFB020.toInt(), fgSecondaryColor = 0xFF18120B.toInt(), fgTint = 68, fgEmboss = 48, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
     IconTone.FG_MINIMAL_IOS18 -> IconTone.DEFAULT.copy(fgStyle = fg, fgTint = 50, fgEmboss = 42)
     IconTone.FG_VOXEL_Y2K -> IconTone.DEFAULT.copy(fgStyle = fg, fgCustomColor = 0xFFA855F7.toInt(), fgTint = 68, fgEmboss = 38, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
+    IconTone.FG_SDF_RELIGHT -> IconTone.DEFAULT.copy(fgStyle = fg, fgTint = 84, fgEmboss = 64)
+    IconTone.FG_EXTRUDE_3D -> IconTone.DEFAULT.copy(fgStyle = fg, fgCustomColor = 0xFF1F2937.toInt(), fgTint = 28, fgEmboss = 62)
+    IconTone.FG_CEL_GOUACHE -> IconTone.DEFAULT.copy(fgStyle = fg, fgTint = 60, fgEmboss = 52)
+    IconTone.FG_RISOGRAPH -> IconTone.DEFAULT.copy(fgStyle = fg, fgCustomColor = 0xFFFF4D6D.toInt(), fgSecondaryColor = 0xFF008B9A.toInt(), fgTint = 48, fgEmboss = 54)
+    IconTone.FG_HALFTONE_DITHER -> IconTone.DEFAULT.copy(fgStyle = fg, fgTint = 16, fgEmboss = 46)
+    IconTone.FG_GRADIENT_MAP -> IconTone.DEFAULT.copy(fgStyle = fg, fgCustomColor = 0xFFF59E0B.toInt(), fgSecondaryColor = 0xFF2B4C7E.toInt(), fgTint = 52, fgEmboss = 24)
     else -> IconTone.DEFAULT.copy(fgStyle = fg)
 }
 
