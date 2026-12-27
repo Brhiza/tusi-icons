@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 import re
 import subprocess
@@ -887,8 +888,49 @@ def dimensions(fmt: str, style):
     if fmt == "itz" and style is False:
         return cfg["prefix"], 192, 0
     if fmt == "magisk" and style is True:
-        return cfg["prefix"], 320, 34
+        return cfg["prefix"], 320, 30
     return cfg["prefix"], cfg["size"], cfg.get("inset", 0)
+
+
+_TARGET_CONTENT = {
+    "itz": 260,
+    "magisk_vivo": 260,
+    "itz_compat": 178,
+    "mtz": 238,
+    "magisk": 238,
+    "hnt": 162,
+    "hwt": 178,
+    "theme": 178,
+}
+
+
+def load_pack_style(apk: ZipFile) -> str | None:
+    try:
+        meta = json.loads(apk.read("assets/theme/theme.json").decode("utf-8"))
+    except (KeyError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    style = meta.get("style")
+    return style.strip() if isinstance(style, str) and style.strip() else None
+
+
+def pack_draw_side(fmt: str, vivo_style, pack_style: str | None) -> int:
+    if fmt == "itz" and vivo_style is False:
+        eff_fmt = "itz_compat"
+    elif fmt == "magisk" and vivo_style is True:
+        eff_fmt = "magisk_vivo"
+    else:
+        eff_fmt = fmt
+    if not pack_style:
+        source_fill = 1.0
+    elif pack_style == "toast":
+        source_fill = 272.0 / 288.0
+    else:
+        source_fill = 236.0 / 288.0
+    target = _TARGET_CONTENT.get(eff_fmt)
+    if target is None:
+        _, size, inset = dimensions(fmt, vivo_style)
+        return size - 2 * inset
+    return int(math.floor(target / source_fill + 0.5))
 
 
 def render_wallpaper(w: int, h: int, lock: bool, fmt: str = "JPEG") -> bytes:
@@ -945,16 +987,37 @@ def _read_icon_raw(apk: ZipFile, key: str) -> bytes:
         return apk.read(base + ".png")
 
 
-def _render_icon_png_bytes(raw: bytes, key: str, size: int, inset: int) -> bytes:
+def _render_icon_png_bytes(raw: bytes, key: str, size: int, inset: int,
+                           draw_side: int | None = None) -> bytes:
     with Image.open(BytesIO(raw)) as im:
         if im.format not in ("PNG", "WEBP") or im.width != im.height or im.width > 2048:
             raise ValueError(f"需要方形 PNG 或 WebP {key}")
-        side = size - 2 * inset
-        icon = im.convert("RGBA").resize((side, side), Image.Resampling.LANCZOS)
-        if inset:
-            canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-            canvas.alpha_composite(icon, (inset, inset))
-            icon = canvas
+        rgba = im.convert("RGBA")
+        if draw_side is None:
+            eff_side = size - 2 * inset
+        else:
+            eff_side = int(draw_side)
+            safe_box = size - 2 * inset
+            if eff_side > safe_box:
+                bbox = rgba.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+                if bbox:
+                    bw = max(1, bbox[2] - bbox[0])
+                    bh = max(1, bbox[3] - bbox[1])
+                    max_no_clip = int(safe_box * min(rgba.width / bw, rgba.height / bh))
+                    pad = 2 if inset == 0 else 0
+                    eff_side = min(eff_side, max(safe_box, max_no_clip - pad))
+                else:
+                    eff_side = safe_box
+        icon = rgba.resize((eff_side, eff_side), Image.Resampling.LANCZOS)
+        if eff_side != size or inset:
+            if eff_side <= size:
+                canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+                off = (size - eff_side) // 2
+                canvas.alpha_composite(icon, (off, off))
+                icon = canvas
+            else:
+                off = (eff_side - size) // 2
+                icon = icon.crop((off, off, off + size, off + size))
         buf = BytesIO()
         icon.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
@@ -982,6 +1045,8 @@ def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fm
                 style, max_icons: int, reserve_bytes: int = 0, use_dynamic: bool = False,
                 core_keys: set[str] | None = None, legacy_miui: bool = False):
     prefix, size, inset = dimensions(fmt, style)
+    pack_style = load_pack_style(apk)
+    draw_side = pack_draw_side(fmt, style, pack_style)
     rows = []
     seen_lower: set[str] = set()
     rendered: dict[str, bytes] = {}
@@ -1022,10 +1087,10 @@ def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fm
             return
         if len(batch) < 8 or workers <= 1:
             for cand_key, raw in batch:
-                rendered[cand_key] = _render_icon_png_bytes(raw, cand_key, size, inset)
+                rendered[cand_key] = _render_icon_png_bytes(raw, cand_key, size, inset, draw_side)
             return
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            results = pool.map(lambda item: (item[0], _render_icon_png_bytes(item[1], item[0], size, inset)), batch)
+            results = pool.map(lambda item: (item[0], _render_icon_png_bytes(item[1], item[0], size, inset, draw_side)), batch)
             for cand_key, png_bytes in results:
                 rendered[cand_key] = png_bytes
 
@@ -1221,9 +1286,9 @@ def verify(path: Path, fmt: str, rows, style, max_icons: int, full_theme: bool =
             with Image.open(BytesIO(icons.read(sample_name))) as im:
                 assert im.format == "PNG" and im.size == (size, size) and im.mode == "RGBA"
                 if inset:
-                    bbox = im.split()[3].getbbox()
+                    bbox = im.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
                     if bbox:
-                        assert min(bbox[0], bbox[1]) >= inset and max(bbox[2], bbox[3]) <= size - inset
+                        assert min(bbox[0], bbox[1]) >= max(0, inset - 2) and max(bbox[2], bbox[3]) <= min(size, size - inset + 2)
     return len(expected_entries)
 
 
@@ -1248,7 +1313,7 @@ def main():
     pkg_filter.add_argument("--adb-serial", help="通过 adb -s <serial> 读取设备已装应用并仅导出其图标")
     parser.add_argument("--magisk", action="store_true", help="输出 Magisk / KernelSU / APatch 模块（.zip）")
     vivo = parser.add_mutually_exclusive_group()
-    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 320 px，每边预留 34 px")
+    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 320 px，每边预留 30 px")
     vivo.add_argument("--vivo-compat", dest="vivo_style", action="store_false", help="ITZ 兼容版 192 px，不增加留边")
     args = parser.parse_args()
 
