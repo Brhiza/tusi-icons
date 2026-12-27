@@ -305,10 +305,23 @@ final class BackdropRenderer {
                             ? 0xFF7DD3FC
                             : IconForegroundPipeline.boostGlowColor(toneCfg.fgCustomColor);
                 } else if (fgStyle == IconTone.FG_DOT_MATRIX) {
-                    glowColor = IconForegroundPipeline.boostGlowColor(
-                            toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER
-                                    ? toneCfg.fgCustomColor
-                                    : resolvedBrandTint);
+                    if (toneCfg.colorHarmony == IconTone.HARMONY_NOTHING_RED) {
+                        glowColor = 0xFFFF6E64;
+                    } else {
+                        glowColor = IconForegroundPipeline.boostGlowColor(
+                                toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER
+                                        ? toneCfg.fgCustomColor
+                                        : resolvedBrandTint);
+                    }
+                } else if (fgStyle == IconTone.FG_MINIMAL_IOS18) {
+                    if (toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER) {
+                        int rawGlow = toneCfg.fgSecondaryColor != toneCfg.fgCustomColor
+                                ? IconForegroundPipeline.mixArgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, 0.5f)
+                                : toneCfg.fgCustomColor;
+                        glowColor = IconForegroundPipeline.boostGlowColor(rawGlow);
+                    } else {
+                        glowColor = IconForegroundPipeline.boostGlowColor(resolvedBrandTint);
+                    }
                 } else if (fgStyle == IconTone.FG_DUOTONE || fgStyle == IconTone.FG_METAL_RELIEF) {
                     glowColor = IconForegroundPipeline.boostGlowColor(
                             IconForegroundPipeline.mixArgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, 0.5f));
@@ -378,6 +391,10 @@ final class BackdropRenderer {
                 paint.setShadowLayer(card.width() * .022f, 0, card.width() * .011f, 0x380B1729);
             }
             canvas.drawBitmap(drawn, null, dest, paint);
+            if (!hasPlate && plateCfg.hasOverlay()) {
+                StylizedPlateRenderer.drawTopOverlayEffect(
+                        canvas, bounds, card, plate, new Paint(Paint.ANTI_ALIAS_FLAG), plateCfg, drawn, dest);
+            }
         } finally {
             canvas.restoreToCount(checkpoint);
             if (drawn != foreground && drawn != source) drawn.recycle();
@@ -392,8 +409,8 @@ final class BackdropRenderer {
                 drawPlateRim(canvas, card, platePaint, plateCfg, brandColor, analysis);
                 if (glass && plateCfg.chromatic > 0) drawDispersion(canvas, card, platePaint, plateCfg);
             }
-            if (plateCfg.plateOverlay != IconBackdrop.OVERLAY_NONE && plateCfg.plateOverlayStrength > 0) {
-                StylizedPlateRenderer.drawTopOverlayEffect(canvas, bounds, card, plate, platePaint, plateCfg);
+            if (plateCfg.hasOverlay()) {
+                StylizedPlateRenderer.drawTopOverlayEffect(canvas, bounds, card, plate, platePaint, plateCfg, null, null);
             }
         }
     }
