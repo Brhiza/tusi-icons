@@ -39,10 +39,11 @@ import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeSegmentedTabRow
+import com.orange.ui.OrangeTextField
 import com.orange.ui.OrangeTopAppBar
 import kotlin.random.Random
 
-private val GLASS_STYLE_TABS = listOf("预设", "定制", "精调")
+private val GLASS_STYLE_TABS = listOf("预设", "底板", "本体", "上层")
 
 /**
  * Dedicated full-screen style gallery & studio for all backdrop-enabled packs (`Product.BACKDROP`: `glass` / `line`).
@@ -64,6 +65,10 @@ internal fun GlassStylesPage(
     var activeTabIndex by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf(GlassLookCategory.ALL) }
     var sampleIndex by remember { mutableIntStateOf(0) }
+    var lockedTabs by remember { mutableStateOf(emptySet<Int>()) }
+    var onlyFavorites by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
 
     val backdrop = state.effectiveBackdrop()
     val tone = state.effectiveGlobalTone()
@@ -82,9 +87,28 @@ internal fun GlassStylesPage(
             cat != GlassLookCategory.ALL && allPresets.any { it.category == cat }
         }
     }
-    val filteredPresets = remember(selectedCategory, allPresets) {
-        if (selectedCategory == GlassLookCategory.ALL) allPresets
+    val filteredPresets = remember(selectedCategory, allPresets, onlyFavorites, searchQuery, state.favoritePresetIds) {
+        val base = if (selectedCategory == GlassLookCategory.ALL) allPresets
         else allPresets.filter { it.category == selectedCategory }
+        val q = searchQuery.trim()
+        val matched = base.filter { p ->
+            (!onlyFavorites || p.id in state.favoritePresetIds) &&
+                (q.isEmpty() || p.name.contains(q, ignoreCase = true))
+        }
+        if (selectedCategory == GlassLookCategory.ALL && !onlyFavorites && q.isEmpty()) {
+            matched.filter { it.id in state.favoritePresetIds } + matched.filterNot { it.id in state.favoritePresetIds }
+        } else matched
+    }
+
+    fun mergeWithLocks(nextBd: IconBackdrop, nextTone: IconTone): Pair<IconBackdrop, IconTone> {
+        val mergedPlate = if (1 in lockedTabs) backdrop else nextBd
+        val finalBd = when {
+            3 in lockedTabs -> mergedPlate.withOverlay(backdrop.plateOverlay, backdrop.plateOverlayStrength)
+            1 in lockedTabs -> mergedPlate.withOverlay(nextBd.plateOverlay, nextBd.plateOverlayStrength)
+            else -> mergedPlate
+        }.copy(official = backdrop.official, local = backdrop.local)
+        val finalTone = if (2 in lockedTabs) tone else nextTone.copy(scale = tone.scale, official = tone.official, local = tone.local)
+        return finalBd to finalTone
     }
 
     fun updateBackdrop(next: IconBackdrop) {
@@ -115,6 +139,30 @@ internal fun GlassStylesPage(
                 accentSelected = true,
                 height = 36.dp,
             )
+            Spacer(Modifier.height(6.dp))
+            StudioLayerStatusBar(
+                backdrop = backdrop,
+                tone = tone,
+                showBackdropLayer = true,
+                activeTabIndex = activeTabIndex,
+                onJumpTab = { activeTabIndex = it },
+                lockedTabs = lockedTabs,
+                onToggleLock = { tab ->
+                    lockedTabs = if (tab in lockedTabs) lockedTabs - tab else lockedTabs + tab
+                },
+                onClearBackdrop = {
+                    state.pushAppearanceUndoSnapshot()
+                    updateBackdrop(
+                        IconBackdrop.NONE
+                            .withOverlay(backdrop.plateOverlay, backdrop.plateOverlayStrength)
+                            .copy(official = backdrop.official, local = backdrop.local),
+                    )
+                },
+                onClearOverlay = {
+                    state.pushAppearanceUndoSnapshot()
+                    updateBackdrop(backdrop.withOverlay(IconBackdrop.OVERLAY_NONE, 0))
+                },
+            )
             Spacer(Modifier.height(8.dp))
 
             when (activeTabIndex) {
@@ -124,7 +172,20 @@ internal fun GlassStylesPage(
                     categories = activeCategories,
                     filteredPresets = filteredPresets,
                     selectedCategory = selectedCategory,
-                    onSelectCategory = { selectedCategory = it },
+                    onSelectCategory = {
+                        onlyFavorites = false
+                        selectedCategory = it
+                    },
+                    onlyFavorites = onlyFavorites,
+                    onToggleOnlyFavorites = { onlyFavorites = !onlyFavorites },
+                    showSearch = showSearch,
+                    onToggleSearch = {
+                        showSearch = !showSearch
+                        if (!showSearch) searchQuery = ""
+                    },
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    lockedTabs = lockedTabs,
                     sampleKey = sampleKey,
                     sampleLabel = sampleLabel,
                     showSampleSwitch = sampleOptions.size > 1,
@@ -132,9 +193,23 @@ internal fun GlassStylesPage(
                     backdrop = backdrop,
                     tone = tone,
                     fadeColor = fadeColor,
-                    onUpdateBackdrop = ::updateBackdrop,
-                    onUpdateTone = ::updateTone,
-                    onApplyPair = ::applyPair,
+                    onUpdateBackdrop = {
+                        state.pushAppearanceUndoSnapshot()
+                        updateBackdrop(it)
+                    },
+                    onUpdateTone = {
+                        state.pushAppearanceUndoSnapshot()
+                        updateTone(it)
+                    },
+                    onApplyPair = { nb, nt ->
+                        state.pushAppearanceUndoSnapshot()
+                        applyPair(nb, nt)
+                    },
+                    onApplyPreset = { nb, nt ->
+                        state.pushAppearanceUndoSnapshot()
+                        val (mb, mt) = mergeWithLocks(nb, nt)
+                        applyPair(mb, mt)
+                    },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
                 1 -> Column(
@@ -145,15 +220,32 @@ internal fun GlassStylesPage(
                         .orangeOverScroll()
                         .padding(bottom = 12.dp),
                 ) {
-                    GlassCustomTab(
+                    GlassBackdropLayerTab(
                         state = state,
+                        sampleKey = sampleKey,
                         backdrop = backdrop,
                         tone = tone,
                         fadeColor = fadeColor,
                         onUpdateBackdrop = ::updateBackdrop,
-                        onUpdateTone = ::updateTone,
                         onApplyPair = ::applyPair,
                         onPickBackdropImage = onPickBackdropImage,
+                    )
+                }
+                2 -> Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .orangeOverScroll()
+                        .padding(bottom = 12.dp),
+                ) {
+                    GlassBodyLayerTab(
+                        state = state,
+                        sampleKey = sampleKey,
+                        backdrop = backdrop,
+                        tone = tone,
+                        fadeColor = fadeColor,
+                        onUpdateTone = ::updateTone,
                     )
                 }
                 else -> Column(
@@ -164,8 +256,9 @@ internal fun GlassStylesPage(
                         .orangeOverScroll()
                         .padding(bottom = 12.dp),
                 ) {
-                    GlassAdvancedTab(
+                    GlassOverlayLayerTab(
                         state = state,
+                        sampleKey = sampleKey,
                         backdrop = backdrop,
                         tone = tone,
                         onUpdateBackdrop = ::updateBackdrop,
@@ -198,12 +291,31 @@ internal fun GlassStylesPage(
                 }
             },
             actions = {
+                OrangeIconButton(
+                    onClick = { if (state.canUndoAppearance) state.undoAppearanceDraft() },
+                    size = 32.dp,
+                ) {
+                    ToastUndoIcon(
+                        size = 16.dp,
+                        tint = if (state.canUndoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
+                    )
+                }
+                OrangeIconButton(
+                    onClick = { if (state.canRedoAppearance) state.redoAppearanceDraft() },
+                    size = 32.dp,
+                ) {
+                    ToastRedoIcon(
+                        size = 16.dp,
+                        tint = if (state.canRedoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
                 OrangeChip(
                     label = if (state.savedAppearancePresets.isEmpty()) "配方" else "配方 ${state.savedAppearancePresets.size}",
                     minHeight = 30.dp,
                     onClick = { state.showAppearanceRecipeSheet = true },
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 OrangeChip(
                     label = "上传",
                     minHeight = 30.dp,
@@ -245,6 +357,7 @@ internal fun GlassStylesPage(
                             hasDraftChanges = state.hasAppearanceDraftChanges(),
                             comparingOriginal = state.comparingOriginalAppearance,
                             onReset = {
+                                state.pushAppearanceUndoSnapshot()
                                 state.comparingOriginalAppearance = false
                                 state.resetBackdropStudioDraft()
                             },
@@ -302,6 +415,7 @@ internal fun GlassStylesPage(
                     hasDraftChanges = state.hasAppearanceDraftChanges(),
                     comparingOriginal = state.comparingOriginalAppearance,
                     onReset = {
+                        state.pushAppearanceUndoSnapshot()
                         state.comparingOriginalAppearance = false
                         state.resetBackdropStudioDraft()
                     },
@@ -322,6 +436,13 @@ private fun GlassGalleryPresetsPane(
     filteredPresets: List<GlassLookPreset>,
     selectedCategory: GlassLookCategory,
     onSelectCategory: (GlassLookCategory) -> Unit,
+    onlyFavorites: Boolean,
+    onToggleOnlyFavorites: () -> Unit,
+    showSearch: Boolean,
+    onToggleSearch: () -> Unit,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    lockedTabs: Set<Int>,
     sampleKey: String,
     sampleLabel: String,
     showSampleSwitch: Boolean,
@@ -332,6 +453,7 @@ private fun GlassGalleryPresetsPane(
     onUpdateBackdrop: (IconBackdrop) -> Unit,
     onUpdateTone: (IconTone) -> Unit,
     onApplyPair: (IconBackdrop, IconTone) -> Unit,
+    onApplyPreset: (IconBackdrop, IconTone) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -342,33 +464,57 @@ private fun GlassGalleryPresetsPane(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                item(key = "fav_filter") {
+                    OrangeChip(
+                        label = if (state.favoritePresetIds.isEmpty()) "收藏" else "收藏 ${state.favoritePresetIds.size}",
+                        selected = onlyFavorites,
+                        minHeight = 30.dp,
+                        onClick = onToggleOnlyFavorites,
+                    )
+                }
                 items(categories, key = { it.name }) { cat ->
                     OrangeChip(
                         label = cat.label,
-                        selected = selectedCategory == cat,
+                        selected = !onlyFavorites && selectedCategory == cat,
                         minHeight = 30.dp,
                         onClick = { onSelectCategory(cat) },
                     )
                 }
+                item(key = "search_toggle") {
+                    OrangeChip(
+                        label = if (searchQuery.isNotEmpty()) "搜:$searchQuery" else "搜索",
+                        selected = showSearch || searchQuery.isNotEmpty(),
+                        minHeight = 30.dp,
+                        onClick = onToggleSearch,
+                    )
+                }
                 item(key = "shuffle") {
                     OrangeChip(
-                        label = "随机",
+                        label = "抽预设",
                         minHeight = 30.dp,
                         onClick = {
                             val candidates = filteredPresets.filterNot { it.matches(backdrop, tone) }.ifEmpty { allPresets }
                             val pick = candidates[Random.nextInt(candidates.size)]
                             val (nb, nt) = pick.applyTo(backdrop, tone)
-                            onApplyPair(nb, nt)
+                            onApplyPreset(nb, nt)
+                            state.toast("抽中预设「${pick.name}」")
                         },
                     )
                 }
                 item(key = "remix") {
                     OrangeChip(
-                        label = "混搭",
+                        label = "三层混搭",
                         minHeight = 30.dp,
                         onClick = {
-                            val (nb, nt) = remixBackdropStyle(backdrop, tone)
-                            onApplyPair(nb, nt)
+                            val res = remixThreeLayerBackdrop(
+                                curBackdrop = backdrop,
+                                curTone = tone,
+                                lockBackdrop = 1 in lockedTabs,
+                                lockBody = 2 in lockedTabs,
+                                lockOverlay = 3 in lockedTabs,
+                            )
+                            onApplyPair(res.backdrop, res.tone)
+                            state.toast(res.summary)
                         },
                     )
                 }
@@ -412,6 +558,30 @@ private fun GlassGalleryPresetsPane(
                         )
                     }
                 }
+                if (tone.fgStyle == IconTone.FG_DOT_MATRIX) {
+                    item(key = "dotmatrix_nothing_red_toggle") {
+                        val isNothingRed = tone.colorHarmony == IconTone.HARMONY_NOTHING_RED
+                        OrangeChip(
+                            label = "Nothing红白",
+                            selected = isNothingRed,
+                            minHeight = 30.dp,
+                            onClick = {
+                                onUpdateTone(
+                                    if (isNothingRed) {
+                                        tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
+                                    } else {
+                                        tone.copy(
+                                            fgCustomColor = 0xFFFF3B30.toInt(),
+                                            fgSecondaryColor = 0xFF0D1016.toInt(),
+                                            colorHarmony = IconTone.HARMONY_NOTHING_RED,
+                                            colorHarmonyStrength = 100,
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
                 if (showSampleSwitch) {
                     item(key = "sample_switch") {
                         OrangeChip(
@@ -441,19 +611,23 @@ private fun GlassGalleryPresetsPane(
         val fgUsesMetal = tone.fgStyle == IconTone.FG_METAL_RELIEF
         val fgUsesSticker = tone.fgStyle == IconTone.FG_STICKER_BORDER
         val fgUsesMac84 = tone.fgStyle == IconTone.FG_DUOTONE_REMAP
+        val fgUsesDotMatrix = tone.fgStyle == IconTone.FG_DOT_MATRIX
+        val fgUsesVoxelY2k = tone.fgStyle == IconTone.FG_VOXEL_Y2K
         val plateUsesDual = plateUsesCustomColor && backdrop.dualColorPlate
         val fgUsesCustomColor = tone.fgStyle == IconTone.FG_MONO_CUSTOM || tone.fgStyle == IconTone.FG_OUTLINE_CUSTOM
-        if (fgUsesDual || fgUsesMetal || fgUsesSticker || fgUsesMac84 || plateUsesDual) {
+        if (fgUsesDual || fgUsesMetal || fgUsesSticker || fgUsesMac84 || fgUsesDotMatrix || fgUsesVoxelY2k || plateUsesDual) {
             Spacer(Modifier.height(6.dp))
             val stripPalettes = when {
                 fgUsesMetal -> METAL_RELIEF_PALETTES
                 fgUsesSticker -> STICKER_PALETTES
                 fgUsesMac84 -> MAC84_PALETTES
+                fgUsesDotMatrix -> DOTMATRIX_PALETTES
+                fgUsesVoxelY2k -> VOXEL_Y2K_PALETTES
                 else -> DUOTONE_PALETTES
             }
             DuotonePaletteStrip(
-                selectedStart = if (fgUsesDual || fgUsesMetal || fgUsesSticker || fgUsesMac84) tone.fgCustomColor else backdrop.customColor,
-                selectedEnd = if (fgUsesDual || fgUsesMetal || fgUsesSticker || fgUsesMac84) tone.fgSecondaryColor else backdrop.secondaryColor,
+                selectedStart = if (fgUsesDual || fgUsesMetal || fgUsesSticker || fgUsesMac84 || fgUsesDotMatrix || fgUsesVoxelY2k) tone.fgCustomColor else backdrop.customColor,
+                selectedEnd = if (fgUsesDual || fgUsesMetal || fgUsesSticker || fgUsesMac84 || fgUsesDotMatrix || fgUsesVoxelY2k) tone.fgSecondaryColor else backdrop.secondaryColor,
                 fadeColor = fadeColor,
                 palettes = stripPalettes,
                 onSelect = { pal ->
@@ -465,6 +639,22 @@ private fun GlassGalleryPresetsPane(
                                 fgTint = if (tone.fgTint == 0) 100 else tone.fgTint,
                                 colorHarmony = IconTone.HARMONY_NONE,
                                 colorHarmonyStrength = 0,
+                            ),
+                        )
+                        fgUsesDotMatrix -> onUpdateTone(
+                            tone.copy(
+                                fgCustomColor = pal.startColor,
+                                fgSecondaryColor = pal.endColor,
+                                colorHarmony = IconTone.HARMONY_WALLPAPER,
+                                colorHarmonyStrength = 100,
+                            ),
+                        )
+                        fgUsesVoxelY2k -> onUpdateTone(
+                            tone.copy(
+                                fgCustomColor = pal.startColor,
+                                fgSecondaryColor = pal.endColor,
+                                colorHarmony = IconTone.HARMONY_WALLPAPER,
+                                colorHarmonyStrength = 100,
                             ),
                         )
                         fgUsesDual || fgUsesMetal || fgUsesMac84 ->
@@ -504,6 +694,14 @@ private fun GlassGalleryPresetsPane(
             )
         }
 
+        if (showSearch) {
+            Spacer(Modifier.height(6.dp))
+            OrangeTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = "搜索预设名称…",
+            )
+        }
         Spacer(Modifier.height(10.dp))
 
         LazyVerticalGrid(
@@ -513,7 +711,7 @@ private fun GlassGalleryPresetsPane(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (selectedCategory == GlassLookCategory.ALL && state.savedAppearancePresets.isNotEmpty()) {
+            if (!onlyFavorites && searchQuery.isBlank() && selectedCategory == GlassLookCategory.ALL && state.savedAppearancePresets.isNotEmpty()) {
                 items(state.savedAppearancePresets, key = { "saved_${it.id}" }) { saved ->
                     StudioPresetGridCard(
                         loader = state.iconLoader,
@@ -526,13 +724,9 @@ private fun GlassGalleryPresetsPane(
                         darkStage = IconBackdrop.needsDarkPreview(saved.backdrop, saved.tone),
                         selected = saved.matches(backdrop, tone),
                         onClick = {
-                            onApplyPair(
+                            onApplyPreset(
                                 saved.backdrop.copy(official = backdrop.official, local = backdrop.local),
-                                saved.tone.copy(
-                                    scale = tone.scale,
-                                    official = tone.official,
-                                    local = tone.local,
-                                ),
+                                saved.tone.copy(scale = tone.scale, official = tone.official, local = tone.local),
                             )
                         },
                     )
@@ -549,9 +743,11 @@ private fun GlassGalleryPresetsPane(
                     brandColors = state.brandColors,
                     darkStage = preset.darkCardStage,
                     selected = preset.matches(backdrop, tone),
+                    favorite = preset.id in state.favoritePresetIds,
+                    onToggleFavorite = { state.toggleFavoritePreset(preset.id) },
                     onClick = {
                         val (nb, nt) = preset.applyTo(backdrop, tone)
-                        onApplyPair(nb, nt)
+                        onApplyPreset(nb, nt)
                     },
                 )
             }
