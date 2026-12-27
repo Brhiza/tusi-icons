@@ -133,7 +133,8 @@ final class ThemeFullColorOs {
     ) {
         String useBg = bg != null ? bg : m.surfaceLight;
         String useCard = card != null ? card : m.surfaceCardLight;
-        String usePrimary = primary != null ? primary : m.accent;
+        String defaultPrimary = isDarkSurface(useBg) ? m.accentDark : m.accent;
+        String usePrimary = primary != null ? primary : defaultPrimary;
         String useOnPrimary = onPrimary != null ? onPrimary : m.mmsBubbleOutText;
         String txt = m.textPrimaryLight;
         String txt2 = m.textSecondaryLight;
@@ -186,7 +187,7 @@ final class ThemeFullColorOs {
         String card = m.surfaceCardLight;
         String txt = m.textPrimaryLight;
         String txt2 = m.textSecondaryLight;
-        String accent = m.accent;
+        String accent = isDarkSurface(bg) ? m.accentDark : m.accent;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         // 49 original coui_color_* semantic keys (OS14/15 legacy + OS15/16 paired)
         c.put("coui_color_background", bg);
@@ -382,11 +383,11 @@ final class ThemeFullColorOs {
         String card = m.surfaceCardLight;
         String txt = m.textPrimaryLight;
         String txt2 = m.textSecondaryLight;
-        String accent = m.accent;
         String variant = m.styleVariant;
         int cardR = Math.min(m.folderCornerRadius, 24);
         String borderHex = ThemeFullPack.withAlphaHex(m.indicatorInactive, "99");
         boolean darkSurface = isDarkSurface(bg);
+        String accent = darkSurface ? m.accentDark : m.accent;
         String volSfx = darkSurface ? "dark" : "light";
         LinkedHashMap<String, Integer> battInts = horizontalBatteryIntegers();
         byte[] solidWindow9 = ThemeFullPack.renderSolidNinePatchPair(64, 96, bg, ThemeFullPack.withAlphaHex(txt, "14"), null)[1];
