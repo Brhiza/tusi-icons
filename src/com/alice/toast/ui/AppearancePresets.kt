@@ -67,6 +67,14 @@ internal data class ToneLookPreset(
             IconTone.FG_VOXEL_Y2K ->
                 curTone.fgTint == tone.fgTint &&
                     (tone.colorHarmony != IconTone.HARMONY_WALLPAPER || curTone.fgCustomColor == tone.fgCustomColor)
+            IconTone.FG_SDF_RELIGHT, IconTone.FG_CEL_GOUACHE ->
+                curTone.fgTint == tone.fgTint
+            IconTone.FG_EXTRUDE_3D ->
+                curTone.fgCustomColor == tone.fgCustomColor && curTone.fgTint == tone.fgTint
+            IconTone.FG_RISOGRAPH, IconTone.FG_HALFTONE_DITHER, IconTone.FG_GRADIENT_MAP ->
+                curTone.fgCustomColor == tone.fgCustomColor &&
+                    curTone.fgSecondaryColor == tone.fgSecondaryColor &&
+                    curTone.fgTint == tone.fgTint
             else -> true
         }
         val harmonyExtraMatch = when (tone.colorHarmony) {
@@ -83,6 +91,8 @@ internal data class ToneLookPreset(
             curTone.warmth == tone.warmth &&
             curTone.saturation == tone.saturation &&
             curTone.contrast == tone.contrast &&
+            curTone.preShadows == tone.preShadows &&
+            curTone.effectMix == tone.effectMix &&
             curTone.fgOpacity == tone.fgOpacity &&
             curTone.fgEmboss == tone.fgEmboss &&
             curTone.fgGlow == tone.fgGlow &&
@@ -116,10 +126,13 @@ private fun universalTone(
     fgShadow: Int = IconTone.FG_SHADOW_AUTO,
     colorHarmony: Int = IconTone.HARMONY_NONE,
     colorHarmonyStrength: Int = 0,
+    preShadows: Int = IconTone.DEFAULT_PRE_SHADOWS,
+    effectMix: Int = IconTone.DEFAULT_EFFECT_MIX,
 ): IconTone = IconTone(
     brightness, warmth, saturation, contrast, IconTone.DEFAULT_SCALE, false, false,
     fgStyle, fgCustomColor, fgOpacity, fgTint, fgEmboss, fgGlow, fgShadow,
     IconTone.DEFAULT_FG_LIGHT_ANGLE, fgSecondaryColor, colorHarmony, colorHarmonyStrength,
+    preShadows, effectMix, 0,
 )
 
 internal val UNIVERSAL_TONE_PRESETS = listOf(
@@ -236,6 +249,12 @@ internal val FOREGROUND_MATERIALS = listOf(
     "金属浮雕" to IconTone.FG_METAL_RELIEF,
     "热升华凹印" to IconTone.FG_DEBOSSED,
     "荧光扫描" to IconTone.FG_PHOSPHOR,
+    "3D重打光" to IconTone.FG_SDF_RELIGHT,
+    "立体挤出" to IconTone.FG_EXTRUDE_3D,
+    "水粉手绘" to IconTone.FG_CEL_GOUACHE,
+    "孔版错印" to IconTone.FG_RISOGRAPH,
+    "半调抖动" to IconTone.FG_HALFTONE_DITHER,
+    "多色渐变" to IconTone.FG_GRADIENT_MAP,
 )
 
 internal fun signatureFgStyleForPack(): Int? = when (Product.STYLE) {
@@ -515,18 +534,50 @@ internal val KCUTE_TONE_PRESETS = listOf(
     ToneLookPreset("kc_orig", "原味软萌", ToneLookCategory.SIGNATURE, IconTone.DEFAULT, darkCardStage = false),
 )
 
+internal val RISO_INK_PALETTES = listOf(
+    DuotonePalette("珊瑚×青绿", 0xFFFF4D6D.toInt(), 0xFF008B9A.toInt()),
+    DuotonePalette("荧光橙×钴蓝", 0xFFFF6B35.toInt(), 0xFF1D4ED8.toInt()),
+    DuotonePalette("明黄×玫红", 0xFFF59E0B.toInt(), 0xFFDB2777.toInt()),
+    DuotonePalette("森林绿×朱砂", 0xFF059669.toInt(), 0xFFDC2626.toInt()),
+    DuotonePalette("靛青×琥珀", 0xFF3730A3.toInt(), 0xFFD97706.toInt()),
+    DuotonePalette("紫罗兰×薄荷", 0xFF7C3AED.toInt(), 0xFF0D9488.toInt()),
+)
+
+internal val GRADIENT_MAP_PALETTES = listOf(
+    DuotonePalette("敦煌岩彩", 0xFFF59E0B.toInt(), 0xFF2B4C7E.toInt()),
+    DuotonePalette("赛博紫金", 0xFFFDE047.toInt(), 0xFF6D28D9.toInt()),
+    DuotonePalette("黑银徕卡", 0xFFE2E8F0.toInt(), 0xFF18181B.toInt()),
+    DuotonePalette("极光翡翠", 0xFF6EE7B7.toInt(), 0xFF0F3D5E.toInt()),
+    DuotonePalette("日落桃红", 0xFFFDA4AF.toInt(), 0xFF7C2D12.toInt()),
+    DuotonePalette("雾蓝瓷釉", 0xFFBFDBFE.toInt(), 0xFF1E3A5F.toInt()),
+    DuotonePalette("青铜复古", 0xFFD9B675.toInt(), 0xFF2C261F.toInt()),
+    DuotonePalette("樱花暮紫", 0xFFFBCFE8.toInt(), 0xFF4C1D4B.toInt()),
+)
+
+internal val DESIGNER_TONE_PRESETS = listOf(
+    ToneLookPreset("ds_sdf_resin", "液态滴胶", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_SDF_RELIGHT, fgTint = 84, fgEmboss = 64, fgShadow = 28), darkCardStage = false),
+    ToneLookPreset("ds_sdf_ceramic", "哑光陶瓷", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_SDF_RELIGHT, fgTint = 26, fgEmboss = 56, fgShadow = 24), darkCardStage = false),
+    ToneLookPreset("ds_extrude", "3D立牌", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_EXTRUDE_3D, fgCustomColor = 0xFF1F2937.toInt(), fgTint = 28, fgEmboss = 62, fgShadow = 22), darkCardStage = false),
+    ToneLookPreset("ds_gouache", "水粉绘本", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_CEL_GOUACHE, fgTint = 60, fgEmboss = 52), darkCardStage = false),
+    ToneLookPreset("ds_riso", "孔版错印", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_RISOGRAPH, fgCustomColor = 0xFFFF4D6D.toInt(), fgSecondaryColor = 0xFF008B9A.toInt(), fgTint = 48, fgEmboss = 54), darkCardStage = false),
+    ToneLookPreset("ds_halftone", "美漫半调", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_HALFTONE_DITHER, fgTint = 16, fgEmboss = 46), darkCardStage = false),
+    ToneLookPreset("ds_bayer", "复古抖动", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_HALFTONE_DITHER, fgCustomColor = 0xFFECFDF5.toInt(), fgSecondaryColor = 0xFF0F2F24.toInt(), fgTint = 68, fgEmboss = 36), darkCardStage = false),
+    ToneLookPreset("ds_dunhuang", "敦煌岩彩", ToneLookCategory.MONO, universalTone(fgStyle = IconTone.FG_GRADIENT_MAP, fgCustomColor = 0xFFF59E0B.toInt(), fgSecondaryColor = 0xFF2B4C7E.toInt(), fgTint = 52, fgEmboss = 24), darkCardStage = false),
+    ToneLookPreset("ds_cyber_gold", "赛博紫金", ToneLookCategory.MONO, universalTone(fgStyle = IconTone.FG_GRADIENT_MAP, fgCustomColor = 0xFFFDE047.toInt(), fgSecondaryColor = 0xFF6D28D9.toInt(), fgTint = 48, fgEmboss = 28), darkCardStage = true),
+)
+
 internal fun activeUniversalTonePresets(): List<ToneLookPreset> = when (Product.STYLE) {
-    "mac84" -> MAC84_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "blackgold" -> BLACKGOLD_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "braun" -> BRAUN_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "sticker" -> STICKER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "dotmatrix" -> DOTMATRIX_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "minimal" -> MINIMAL_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "ios6" -> IOS6_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "liuli" -> LIULI_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "spatial" -> SPATIAL_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    "kcute" -> KCUTE_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
-    else -> UNIVERSAL_TONE_PRESETS
+    "mac84" -> MAC84_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "blackgold" -> BLACKGOLD_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "braun" -> BRAUN_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "sticker" -> STICKER_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "dotmatrix" -> DOTMATRIX_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "minimal" -> MINIMAL_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "ios6" -> IOS6_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "liuli" -> LIULI_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "spatial" -> SPATIAL_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    "kcute" -> KCUTE_TONE_PRESETS + DESIGNER_TONE_PRESETS + UNIVERSAL_TONE_PRESETS
+    else -> UNIVERSAL_TONE_PRESETS + DESIGNER_TONE_PRESETS
 }
 
 internal val PLATE_TEXTURES = listOf(
@@ -973,6 +1024,12 @@ internal data class GlassLookPreset(
             IconTone.FG_VOXEL_Y2K ->
                 curTone.fgTint == tone.fgTint &&
                     (tone.colorHarmony != IconTone.HARMONY_WALLPAPER || curTone.fgCustomColor == tone.fgCustomColor)
+            IconTone.FG_SDF_RELIGHT, IconTone.FG_CEL_GOUACHE ->
+                curTone.fgTint == tone.fgTint
+            IconTone.FG_EXTRUDE_3D ->
+                curTone.fgCustomColor == tone.fgCustomColor && curTone.fgTint == tone.fgTint
+            IconTone.FG_RISOGRAPH, IconTone.FG_HALFTONE_DITHER, IconTone.FG_GRADIENT_MAP ->
+                curTone.fgCustomColor == tone.fgCustomColor && curTone.fgSecondaryColor == tone.fgSecondaryColor && curTone.fgTint == tone.fgTint
             else -> true
         }
         val harmonyExtraMatch = when (tone.colorHarmony) {
@@ -986,6 +1043,8 @@ internal data class GlassLookPreset(
             (tone.colorHarmony == IconTone.HARMONY_NONE || curTone.colorHarmonyStrength == tone.colorHarmonyStrength) &&
             harmonyExtraMatch
         return actualFg == expectedFg &&
+            curTone.preShadows == tone.preShadows &&
+            curTone.effectMix == tone.effectMix &&
             curTone.fgOpacity == tone.fgOpacity &&
             curTone.fgEmboss == tone.fgEmboss &&
             curTone.fgGlow == tone.fgGlow &&
@@ -1390,17 +1449,28 @@ internal val DOTMATRIX_LOOK_PRESETS = listOf(
     GlassLookPreset("dm_pcb", "拆机赛博", GlassLookCategory.HARDWARE, IconBackdrop.PLATE_PCB_CYBER, glassTone(IconTone.FG_DOT_MATRIX, fgCustomColor = 0xFF22D3EE.toInt(), fgSecondaryColor = 0xFF0B0E14.toInt(), fgTint = 78, fgEmboss = 54, fgGlow = 46, fgShadow = 28), darkCardStage = true),
 )
 
+internal val DESIGNER_BACKDROP_PRESETS = listOf(
+    GlassLookPreset("bd_sdf_resin", "液态滴胶", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_SDF_RELIGHT, fgTint = 84, fgEmboss = 64, fgShadow = 28), darkCardStage = false),
+    GlassLookPreset("bd_extrude", "3D立牌", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_EXTRUDE_3D, fgCustomColor = 0xFF1F2937.toInt(), fgTint = 28, fgEmboss = 62, fgShadow = 22), darkCardStage = false),
+    GlassLookPreset("bd_gouache", "水粉绘本", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_CEL_GOUACHE, fgTint = 60, fgEmboss = 52), darkCardStage = false),
+    GlassLookPreset("bd_riso", "孔版错印", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_RISOGRAPH, fgCustomColor = 0xFFFF4D6D.toInt(), fgSecondaryColor = 0xFF008B9A.toInt(), fgTint = 48, fgEmboss = 54), darkCardStage = false),
+    GlassLookPreset("bd_halftone", "美漫半调", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_HALFTONE_DITHER, fgTint = 16, fgEmboss = 46), darkCardStage = false),
+    GlassLookPreset("bd_dunhuang", "敦煌岩彩", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_GRADIENT_MAP, fgCustomColor = 0xFFF59E0B.toInt(), fgSecondaryColor = 0xFF2B4C7E.toInt(), fgTint = 52, fgEmboss = 24), darkCardStage = false),
+    GlassLookPreset("bd_riso_paper", "水彩错版", GlassLookCategory.CRAFT, IconBackdrop.PLATE_WATERCOLOR_PAPER, glassTone(IconTone.FG_RISOGRAPH, fgCustomColor = 0xFFFF4D6D.toInt(), fgSecondaryColor = 0xFF008B9A.toInt(), fgTint = 42, fgEmboss = 52, fgShadow = 16), darkCardStage = false),
+    GlassLookPreset("bd_resin_ceramic", "陶瓷滴胶", GlassLookCategory.CRAFT, IconBackdrop.CERAMIC_SQUIRCLE, glassTone(IconTone.FG_SDF_RELIGHT, fgTint = 86, fgEmboss = 64, fgShadow = 30), darkCardStage = false),
+)
+
 internal fun activeBackdropPresets(): List<GlassLookPreset> = when (Product.STYLE) {
-    "line" -> LINE_LOOK_PRESETS
-    "sticker" -> STICKER_LOOK_PRESETS
-    "mac84" -> MAC84_LOOK_PRESETS
-    "clearvoxel" -> CLEARVOXEL_LOOK_PRESETS
-    "win95" -> WIN95_LOOK_PRESETS
-    "sketch" -> SKETCH_LOOK_PRESETS
-    "plush" -> PLUSH_LOOK_PRESETS
-    "origami" -> ORIGAMI_LOOK_PRESETS
-    "dotmatrix" -> DOTMATRIX_LOOK_PRESETS
-    else -> GLASS_LOOK_PRESETS
+    "line" -> LINE_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "sticker" -> STICKER_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "mac84" -> MAC84_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "clearvoxel" -> CLEARVOXEL_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "win95" -> WIN95_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "sketch" -> SKETCH_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "plush" -> PLUSH_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "origami" -> ORIGAMI_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    "dotmatrix" -> DOTMATRIX_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
+    else -> GLASS_LOOK_PRESETS + DESIGNER_BACKDROP_PRESETS
 }
 
 internal data class RemixResult(
@@ -1672,7 +1742,9 @@ internal fun remixThreeLayerBackdrop(
                     IconTone.FG_ORIGINAL, IconTone.FG_FROSTED_WHITE, IconTone.FG_TINTED_GLASS,
                     IconTone.FG_MONO_WHITE, IconTone.FG_MONO_CHARCOAL, IconTone.FG_DUOTONE,
                     IconTone.FG_METAL_RELIEF, IconTone.FG_DEBOSSED, IconTone.FG_INK_OUTLINE,
-                    IconTone.FG_OUTLINE_BRAND,
+                    IconTone.FG_OUTLINE_BRAND, IconTone.FG_SDF_RELIGHT, IconTone.FG_EXTRUDE_3D,
+                    IconTone.FG_CEL_GOUACHE, IconTone.FG_RISOGRAPH, IconTone.FG_HALFTONE_DITHER,
+                    IconTone.FG_GRADIENT_MAP,
                 ).filter { it != curTone.fgStyle }
                 val fg = crafts[Random.nextInt(crafts.size)]
                 when (fg) {
@@ -1683,6 +1755,22 @@ internal fun remixThreeLayerBackdrop(
                     IconTone.FG_METAL_RELIEF -> {
                         val pal = METAL_RELIEF_PALETTES[Random.nextInt(METAL_RELIEF_PALETTES.size)]
                         curTone.copy(fgStyle = fg, fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, fgTint = 56, fgEmboss = 36, fgGlow = 0, fgShadow = 56, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
+                    }
+                    IconTone.FG_SDF_RELIGHT ->
+                        rollHarmonyIntoTone(curTone.copy(fgStyle = fg, fgTint = 72 + Random.nextInt(22), fgEmboss = 48 + Random.nextInt(26), fgGlow = 0, fgShadow = if (nextBd.hasPlate()) 30 else 18, effectMix = 100), curTone.colorHarmony)
+                    IconTone.FG_EXTRUDE_3D ->
+                        rollHarmonyIntoTone(curTone.copy(fgStyle = fg, fgCustomColor = 0xFF1F2937.toInt(), fgTint = 24, fgEmboss = 46 + Random.nextInt(32), fgGlow = 0, fgShadow = if (nextBd.hasPlate()) 28 else 16, effectMix = 100), curTone.colorHarmony)
+                    IconTone.FG_CEL_GOUACHE ->
+                        rollHarmonyIntoTone(curTone.copy(fgStyle = fg, fgTint = 48 + Random.nextInt(28), fgEmboss = 40 + Random.nextInt(28), fgGlow = 0, fgShadow = if (nextBd.hasPlate()) 22 else 0, effectMix = 100), curTone.colorHarmony)
+                    IconTone.FG_RISOGRAPH -> {
+                        val pal = RISO_INK_PALETTES[Random.nextInt(RISO_INK_PALETTES.size)]
+                        curTone.copy(fgStyle = fg, fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, fgTint = 36 + Random.nextInt(28), fgEmboss = 40 + Random.nextInt(30), fgGlow = 0, fgShadow = 20, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0, effectMix = 100)
+                    }
+                    IconTone.FG_HALFTONE_DITHER ->
+                        curTone.copy(fgStyle = fg, fgTint = if (Random.nextBoolean()) 16 else 68, fgEmboss = 34 + Random.nextInt(24), fgGlow = 0, fgShadow = 18, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0, effectMix = 100)
+                    IconTone.FG_GRADIENT_MAP -> {
+                        val pal = GRADIENT_MAP_PALETTES[Random.nextInt(GRADIENT_MAP_PALETTES.size)]
+                        curTone.copy(fgStyle = fg, fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, fgTint = 48, fgEmboss = 24, fgGlow = 0, fgShadow = 26, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0, effectMix = 100)
                     }
                     IconTone.FG_DEBOSSED, IconTone.FG_INK_OUTLINE, IconTone.FG_TINTED_GLASS, IconTone.FG_ORIGINAL ->
                         rollHarmonyIntoTone(curTone.copy(fgStyle = fg, fgTint = 52, fgEmboss = if (fg == IconTone.FG_ORIGINAL) 24 else 0, fgGlow = 0, fgShadow = if (nextBd.hasPlate()) 32 else 0), curTone.colorHarmony)
@@ -1766,6 +1854,8 @@ internal fun remixThreeLayerTone(
                     IconTone.FG_ORIGINAL, IconTone.FG_INK_OUTLINE, IconTone.FG_DEBOSSED,
                     IconTone.FG_DUOTONE, IconTone.FG_METAL_RELIEF, IconTone.FG_PHOSPHOR,
                     IconTone.FG_OUTLINE_BRAND, IconTone.FG_MONO_WHITE, IconTone.FG_MONO_CHARCOAL,
+                    IconTone.FG_SDF_RELIGHT, IconTone.FG_EXTRUDE_3D, IconTone.FG_CEL_GOUACHE,
+                    IconTone.FG_RISOGRAPH, IconTone.FG_HALFTONE_DITHER, IconTone.FG_GRADIENT_MAP,
                 ).filter { it != curTone.fgStyle }
                 val fg = crafts[Random.nextInt(crafts.size)]
                 when (fg) {
@@ -1780,6 +1870,18 @@ internal fun remixThreeLayerTone(
                     IconTone.FG_PHOSPHOR -> nextTone.copy(fgStyle = fg, fgTint = 48, fgGlow = 42, fgEmboss = 0, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
                     IconTone.FG_OUTLINE_BRAND -> nextTone.copy(fgStyle = fg, fgTint = 48, fgGlow = 56, fgEmboss = 0, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
                     IconTone.FG_MONO_WHITE, IconTone.FG_MONO_CHARCOAL -> nextTone.copy(fgStyle = fg, fgEmboss = 32, fgGlow = 0, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
+                    IconTone.FG_SDF_RELIGHT -> nextTone.copy(fgStyle = fg, fgTint = 78, fgEmboss = 60, fgGlow = 0, fgShadow = 24, effectMix = 100)
+                    IconTone.FG_EXTRUDE_3D -> nextTone.copy(fgStyle = fg, fgCustomColor = 0xFF1F2937.toInt(), fgTint = 26, fgEmboss = 58, fgGlow = 0, fgShadow = 20, effectMix = 100)
+                    IconTone.FG_CEL_GOUACHE -> nextTone.copy(fgStyle = fg, fgTint = 58, fgEmboss = 50, fgGlow = 0, fgShadow = 0, effectMix = 100)
+                    IconTone.FG_RISOGRAPH -> {
+                        val pal = RISO_INK_PALETTES[Random.nextInt(RISO_INK_PALETTES.size)]
+                        nextTone.copy(fgStyle = fg, fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, fgTint = 46, fgEmboss = 54, fgGlow = 0, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0, effectMix = 100)
+                    }
+                    IconTone.FG_HALFTONE_DITHER -> nextTone.copy(fgStyle = fg, fgTint = if (Random.nextBoolean()) 16 else 68, fgEmboss = 42, fgGlow = 0, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0, effectMix = 100)
+                    IconTone.FG_GRADIENT_MAP -> {
+                        val pal = GRADIENT_MAP_PALETTES[Random.nextInt(GRADIENT_MAP_PALETTES.size)]
+                        nextTone.copy(fgStyle = fg, fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, fgTint = 50, fgEmboss = 24, fgGlow = 0, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0, effectMix = 100)
+                    }
                     else -> nextTone.copy(fgStyle = fg, fgTint = 52, fgEmboss = if (fg == IconTone.FG_ORIGINAL) Random.nextInt(32) else 0, fgGlow = 0)
                 }
             }
@@ -1927,10 +2029,12 @@ internal fun IconTone.copy(
     fgSecondaryColor: Int = this.fgSecondaryColor,
     colorHarmony: Int = this.colorHarmony,
     colorHarmonyStrength: Int = this.colorHarmonyStrength,
+    preShadows: Int = this.preShadows,
+    effectMix: Int = this.effectMix,
 ): IconTone = IconTone(
     brightness, warmth, saturation, contrast, scale, official, local,
     fgStyle, fgCustomColor, fgOpacity, fgTint, fgEmboss, fgGlow, fgShadow, fgLightAngle,
-    fgSecondaryColor, colorHarmony, colorHarmonyStrength,
+    fgSecondaryColor, colorHarmony, colorHarmonyStrength, preShadows, effectMix, 0,
 )
 
 internal fun IconBackdrop.copy(

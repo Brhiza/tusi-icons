@@ -21,20 +21,29 @@ final class GlassIconTuning {
     static final class Entry {
         final String iconId;
         final int brandTint;     // 0 when unset, else 0xFFRRGGBB
-        final int scaleDelta;    // -20..20
-        final int fgTintDelta;   // -40..40
-        final int embossDelta;   // -40..40
-        final int wireGlowDelta; // -40..50
+        final int scaleDelta;      // -20..20
+        final int fgTintDelta;     // -40..40
+        final int embossDelta;     // -40..40
+        final int wireGlowDelta;   // -40..50
+        final int preShadowsDelta; // -50..50 (optional TSV col 8)
+        final int contrastDelta;   // -30..30 (optional TSV col 9)
         final String note;
 
         Entry(String iconId, int brandTint, int scaleDelta, int fgTintDelta,
               int embossDelta, int wireGlowDelta, String note) {
+            this(iconId, brandTint, scaleDelta, fgTintDelta, embossDelta, wireGlowDelta, 0, 0, note);
+        }
+
+        Entry(String iconId, int brandTint, int scaleDelta, int fgTintDelta,
+              int embossDelta, int wireGlowDelta, int preShadowsDelta, int contrastDelta, String note) {
             this.iconId = iconId;
             this.brandTint = brandTint;
             this.scaleDelta = clamp(scaleDelta, -20, 20);
             this.fgTintDelta = clamp(fgTintDelta, -40, 40);
             this.embossDelta = clamp(embossDelta, -40, 40);
             this.wireGlowDelta = clamp(wireGlowDelta, -40, 50);
+            this.preShadowsDelta = clamp(preShadowsDelta, -50, 50);
+            this.contrastDelta = clamp(contrastDelta, -30, 30);
             this.note = note == null ? "" : note;
         }
     }
@@ -62,7 +71,7 @@ final class GlassIconTuning {
                 if (line.isEmpty() || line.startsWith("#")) continue;
                 String trimmed = line.trim();
                 if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
-                String[] cols = line.split("\t", 7);
+                String[] cols = line.split("\t", 9);
                 if (cols.length < 6) continue;
                 String iconId = cols[0].trim();
                 if (iconId.isEmpty()) continue;
@@ -72,7 +81,10 @@ final class GlassIconTuning {
                 int embossDelta = parseIntSafe(cols[4].trim(), 0);
                 int wireGlowDelta = parseIntSafe(cols[5].trim(), 0);
                 String note = cols.length >= 7 ? cols[6].trim() : "";
-                map.putIfAbsent(iconId, new Entry(iconId, tint, scaleDelta, fgTintDelta, embossDelta, wireGlowDelta, note));
+                int preShadowsDelta = cols.length >= 8 ? parseIntSafe(cols[7].trim(), 0) : 0;
+                int contrastDelta = cols.length >= 9 ? parseIntSafe(cols[8].trim(), 0) : 0;
+                map.putIfAbsent(iconId, new Entry(iconId, tint, scaleDelta, fgTintDelta,
+                        embossDelta, wireGlowDelta, preShadowsDelta, contrastDelta, note));
             }
         }
         return map.isEmpty() ? EMPTY : new GlassIconTuning(map);
@@ -105,11 +117,14 @@ final class GlassIconTuning {
         boolean hasPlate = resolvedBackdrop != null && resolvedBackdrop.hasPlate();
         if (base == null && !hasPlate) return null;
         if (base == null && hasPlate && entry.scaleDelta == 0
-                && entry.fgTintDelta == 0 && entry.embossDelta == 0 && entry.wireGlowDelta == 0) {
+                && entry.fgTintDelta == 0 && entry.embossDelta == 0 && entry.wireGlowDelta == 0
+                && entry.preShadowsDelta == 0 && entry.contrastDelta == 0) {
             return null;
         }
         IconTone src = base == null ? IconTone.DEFAULT : base;
         int nextScale = clamp(src.scale + entry.scaleDelta, IconTone.MIN_SCALE, IconTone.MAX_SCALE);
+        int nextPreShadows = clamp(src.preShadows + entry.preShadowsDelta, -50, 50);
+        int nextContrast = clamp(src.contrast + entry.contrastDelta, -30, 30);
         int effFg = src.resolvedFgStyle(resolvedBackdrop);
         if (effFg == IconTone.FG_AUTO && resolvedBackdrop != null && resolvedBackdrop.isGlass()) {
             effFg = IconTone.FG_FROSTED_WHITE;
@@ -132,15 +147,17 @@ final class GlassIconTuning {
             nextGlow = clamp(src.fgGlow + entry.wireGlowDelta, 0, 100);
         }
         if (nextScale == src.scale && nextFgTint == src.fgTint
-                && nextEmboss == src.fgEmboss && nextGlow == src.fgGlow) {
+                && nextEmboss == src.fgEmboss && nextGlow == src.fgGlow
+                && nextPreShadows == src.preShadows && nextContrast == src.contrast) {
             return base;
         }
         return new IconTone(
-                src.brightness, src.warmth, src.saturation, src.contrast, nextScale,
+                src.brightness, src.warmth, src.saturation, nextContrast, nextScale,
                 src.official, src.local,
                 src.fgStyle, src.fgCustomColor, src.fgOpacity, nextFgTint,
                 nextEmboss, nextGlow, src.fgShadow, src.fgLightAngle,
-                src.fgSecondaryColor, src.colorHarmony, src.colorHarmonyStrength);
+                src.fgSecondaryColor, src.colorHarmony, src.colorHarmonyStrength,
+                nextPreShadows, src.effectMix, src.brandHint);
     }
 
     private static int parseHexColor(String raw) {
