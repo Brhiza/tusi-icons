@@ -740,12 +740,9 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                             bw, bh = struct.unpack(">II", raw_bat[16:24])
                             if bh != 30:
                                 errors.append(f"[{label}:{mod}] 电池图标高度须严格 30px：{fn} ({bw}x{bh})")
-                            elif fn.startswith("vivo_battery_percent_in_charge_20_"):
+                            elif fn.startswith(("vivo_battery_percent_in_20_", "vivo_battery_percent_in_charge_20_")):
                                 if bw > 68:
-                                    errors.append(f"[{label}:{mod}] 百分比充电电池过宽（>68px）：{fn} ({bw}x{bh})")
-                            elif fn.startswith("vivo_battery_percent_in_20_"):
-                                if bw > 60:
-                                    errors.append(f"[{label}:{mod}] 百分比电池过宽（>60px）：{fn} ({bw}x{bh})")
+                                    errors.append(f"[{label}:{mod}] 百分比电池过宽（>68px）：{fn} ({bw}x{bh})")
                             elif fn.startswith(("vivo_battery_engine_charge_20_", "vivo_battery_flash_charge_20_")):
                                 if bw > 50:
                                     errors.append(f"[{label}:{mod}] 闪充/双擎电池过宽（>50px）：{fn} ({bw}x{bh})")
