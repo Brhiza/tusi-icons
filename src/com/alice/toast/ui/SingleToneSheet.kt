@@ -93,6 +93,8 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
 
     var draftBackdrop by remember(target.key) { mutableStateOf(initialBackdrop) }
     var draftTone by remember(target.key) { mutableStateOf(initialTone) }
+    var deltaMode by remember(target.key) { mutableStateOf(existingFull == null) }
+    var draftDelta by remember(target.key) { mutableStateOf(existingTone ?: IconTone.DEFAULT) }
     var customized by remember(target.key) { mutableStateOf(existingFull != null || existingTone != null) }
     var tabIndex by remember(target.key) { mutableIntStateOf(0) }
     var selectedCategory by remember(target.key) { mutableStateOf(GlassLookCategory.ALL) }
@@ -105,13 +107,26 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
     val refKey = refCandidates[refIndex % refCandidates.size]
     val canCycleRef = refCandidates.size > 1
 
-    val previewBackdrop = if (customized) draftBackdrop.takeIf { it.isEnabled } else state.effectiveBackdropFor(target.key)
-    val previewTone = if (customized) draftTone else state.effectiveToneFor(target.key)
+    val baseGlobalBdForTarget = remember(target.key, state.toneProfile) {
+        val raw = state.toneProfile.backdrop
+        if (raw.applies(target.key)) {
+            if (!state.glassIconTuning.isEmpty && raw.isEnabled) state.glassIconTuning.applyBackdrop(target.key, raw) else raw
+        } else null
+    }
+    val baseGlobalToneForTarget = remember(target.key, state.toneProfile) {
+        val b = state.toneProfile.global.resolveFor(target.key) ?: IconTone.DEFAULT
+        if (!state.glassIconTuning.isEmpty && (b != IconTone.DEFAULT || baseGlobalBdForTarget != null)) {
+            state.glassIconTuning.applyTone(target.key, b, baseGlobalBdForTarget) ?: b
+        } else b
+    }
+    val previewBackdrop = if (deltaMode) baseGlobalBdForTarget else if (customized) draftBackdrop.takeIf { it.isEnabled } else state.effectiveBackdropFor(target.key)
+    val previewTone = if (deltaMode) baseGlobalToneForTarget.applyPreProcessDelta(draftDelta) else if (customized) draftTone else state.effectiveToneFor(target.key)
     val hasCuratedTuning = remember(target.key, state.glassIconTuning) {
         state.glassIconTuning.entryForKey(target.key) != null
     }
     val statusLabel = when {
-        customized -> "已单独定制"
+        deltaMode && !draftDelta.isDefault -> "前调补偿"
+        !deltaMode && customized -> "独立方案"
         hasCuratedTuning -> "内置精选优化"
         else -> "跟随全局"
     }
@@ -156,6 +171,30 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
         )
 
         Spacer(Modifier.height(8.dp))
+        OrangeSegmentedTabRow(
+            tabs = listOf("前调补偿（随全局）", "独立方案"),
+            selectedIndex = if (deltaMode) 0 else 1,
+            onTabSelected = { deltaMode = (it == 0) },
+            accentSelected = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        if (deltaMode) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(380.dp)
+                    .verticalScroll(rememberScrollState())
+                    .orangeOverScroll()
+                    .padding(bottom = 12.dp),
+            ) {
+                BackdropSectionTitle("源图前调偏移（切换全局预设仍保留）")
+                ToneColorSliders(tone = draftDelta, includeScale = true) { next ->
+                    draftDelta = next
+                    customized = !next.isDefault
+                }
+            }
+        } else {
         StudioLayerStatusBar(
             backdrop = draftBackdrop,
             tone = draftTone,
@@ -383,7 +422,10 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                         draftTone.fgStyle == IconTone.FG_TINTED_GLASS ||
                         draftTone.fgStyle == IconTone.FG_DEBOSSED ||
                         draftTone.fgStyle == IconTone.FG_INK_OUTLINE ||
-                        draftTone.fgStyle == IconTone.FG_LINE_NEON
+                        draftTone.fgStyle == IconTone.FG_LINE_NEON ||
+                        draftTone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+                        draftTone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+                        draftTone.fgStyle == IconTone.FG_CEL_GOUACHE
                     if (supportsHarmony) {
                         BackdropSectionTitle("氛围色系")
                         ColorHarmonyVisualGrid(
@@ -431,7 +473,7 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                         draftTone = next
                         customized = true
                     }
-                    BackdropSectionTitle("色彩与大小")
+                    BackdropSectionTitle("源图前调（应用前）")
                     ToneColorSliders(tone = draftTone, includeScale = true) { next ->
                         draftTone = next
                         customized = true
@@ -464,6 +506,7 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                 }
             }
         }
+        }
 
         OrangeDivider()
         Spacer(Modifier.height(10.dp))
@@ -481,7 +524,12 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
             OrangeButton(
                 onClick = {
                     state.singleToneTarget = null
-                    state.saveSingleStyle(target.key, draftBackdrop, draftTone)
+                    if (deltaMode) {
+                        if (draftDelta.isDefault) state.clearSingleTone(target.key)
+                        else state.saveSingleTone(target.key, draftDelta)
+                    } else {
+                        state.saveSingleStyle(target.key, draftBackdrop, draftTone)
+                    }
                 },
                 style = OrangeButtonStyle.Primary,
                 modifier = Modifier.weight(1.3f),
@@ -507,6 +555,8 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
 
     var draftBackdrop by remember(target.key) { mutableStateOf(initialOverlayBd) }
     var draftTone by remember(target.key) { mutableStateOf(initial) }
+    var deltaMode by remember(target.key) { mutableStateOf(existingFull == null) }
+    var draftDelta by remember(target.key) { mutableStateOf(existingTone ?: IconTone.DEFAULT) }
     var customized by remember(target.key) { mutableStateOf(existingFull != null || existingTone != null) }
     var tabIndex by remember(target.key) { mutableIntStateOf(0) }
     var selectedCategory by remember(target.key) { mutableStateOf(ToneLookCategory.ALL) }
@@ -519,8 +569,13 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
     val refKey = refCandidates[refIndex % refCandidates.size]
     val canCycleRef = refCandidates.size > 1
 
-    val previewBackdrop = if (customized) draftBackdrop.takeIf { it.hasOverlay() } else state.effectiveBackdropFor(target.key)
-    val previewTone = if (customized) draftTone else state.effectiveToneFor(target.key)
+    val baseGlobalOverlay = remember(target.key, state.toneProfile) {
+        val raw = state.toneProfile.backdrop
+        if (raw.hasOverlay() && raw.applies(target.key)) IconBackdrop.NONE.withOverlay(raw.plateOverlay, raw.plateOverlayStrength)
+        else null
+    }
+    val previewBackdrop = if (deltaMode) baseGlobalOverlay else if (customized) draftBackdrop.takeIf { it.hasOverlay() } else state.effectiveBackdropFor(target.key)
+    val previewTone = if (deltaMode) fallback.applyPreProcessDelta(draftDelta) else if (customized) draftTone else state.effectiveToneFor(target.key)
     val allPresets = remember { activeUniversalTonePresets() }
     val activeCategories = remember { activeToneCategories() }
     val filteredPresets = remember(selectedCategory, allPresets) {
@@ -548,7 +603,11 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
             canCycleRef = canCycleRef,
             onCycleRef = { refIndex = (refIndex + 1) % refCandidates.size },
             targetKey = target.key,
-            targetLabel = if (customized) "已单独定制" else "跟随全局",
+            targetLabel = when {
+                deltaMode && !draftDelta.isDefault -> "前调补偿"
+                !deltaMode && customized -> "独立方案"
+                else -> "跟随全局"
+            },
             previewTone = previewTone,
             previewBackdrop = previewBackdrop,
             refTone = state.effectiveToneFor(refKey),
@@ -557,6 +616,30 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
         )
 
         Spacer(Modifier.height(10.dp))
+        OrangeSegmentedTabRow(
+            tabs = listOf("前调补偿（随全局）", "独立方案"),
+            selectedIndex = if (deltaMode) 0 else 1,
+            onTabSelected = { deltaMode = (it == 0) },
+            accentSelected = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        if (deltaMode) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(380.dp)
+                    .verticalScroll(rememberScrollState())
+                    .orangeOverScroll()
+                    .padding(bottom = 12.dp),
+            ) {
+                BackdropSectionTitle("源图前调偏移（切换全局预设仍保留）")
+                ToneColorSliders(tone = draftDelta, includeScale = true) { next ->
+                    draftDelta = next
+                    customized = !next.isDefault
+                }
+            }
+        } else {
         OrangeSegmentedTabRow(
             tabs = listOf("配色", "本体", "上层"),
             selectedIndex = tabIndex,
@@ -671,7 +754,10 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                                 draftTone.fgStyle == IconTone.FG_AUTO ||
                                 draftTone.fgStyle == IconTone.FG_TINTED_GLASS ||
                                 draftTone.fgStyle == IconTone.FG_DEBOSSED ||
-                                draftTone.fgStyle == IconTone.FG_INK_OUTLINE
+                                draftTone.fgStyle == IconTone.FG_INK_OUTLINE ||
+                                draftTone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+                                draftTone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+                                draftTone.fgStyle == IconTone.FG_CEL_GOUACHE
                             val nextFg = if (mode == IconTone.HARMONY_NONE || supportsHarmony) draftTone.fgStyle else IconTone.FG_ORIGINAL
                             draftTone = draftTone.copy(
                                 fgStyle = nextFg,
@@ -694,7 +780,7 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                         },
                     )
 
-                    BackdropSectionTitle("色彩与大小")
+                    BackdropSectionTitle("源图前调（应用前）")
                     ToneColorSliders(tone = draftTone, includeScale = true) { next ->
                         draftTone = next
                         customized = true
@@ -785,6 +871,7 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                 }
             }
         }
+        }
 
         OrangeDivider()
         Spacer(Modifier.height(10.dp))
@@ -802,10 +889,11 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
             OrangeButton(
                 onClick = {
                     state.singleToneTarget = null
-                    if (draftTone.hasPixelEffect() || draftBackdrop.hasOverlay()) {
-                        state.saveSingleStyle(target.key, draftBackdrop, draftTone)
+                    if (deltaMode) {
+                        if (draftDelta.isDefault) state.clearSingleTone(target.key)
+                        else state.saveSingleTone(target.key, draftDelta)
                     } else {
-                        state.saveSingleTone(target.key, draftTone)
+                        state.saveSingleStyle(target.key, draftBackdrop, draftTone)
                     }
                 },
                 style = OrangeButtonStyle.Primary,
