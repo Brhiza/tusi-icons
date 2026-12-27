@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * and user-uploaded custom backdrop images (filesDir/custom-backdrops/).
  */
 final class BackdropImageStore {
-    static final int BUILTIN_COUNT = 44;
+    static final int BUILTIN_COUNT = 53;
     static final int MAX_CUSTOM_PLATES = 8;
     static final int PLATE_SIZE = 288;
     static final String CUSTOM_KEY_PREFIX = "custom:";
@@ -93,6 +93,15 @@ final class BackdropImageStore {
         new BuiltinSpec(41, "mac_bezel", "1984机壳", false),
         new BuiltinSpec(42, "tractor_paper", "打孔连纸", false),
         new BuiltinSpec(43, "classic_window", "经典窗口", false),
+        new BuiltinSpec(44, "win95_button", "Win95灰按钮", false),
+        new BuiltinSpec(45, "win95_window", "Win95蓝条窗", false),
+        new BuiltinSpec(46, "cd_jewel_case", "透明光盘盒", true),
+        new BuiltinSpec(47, "led_dot_panel", "LED点阵面板", true),
+        new BuiltinSpec(48, "embroidery_hoop", "木质刺绣绷", false),
+        new BuiltinSpec(49, "watercolor_paper", "撕边水彩纸", false),
+        new BuiltinSpec(50, "washi_frame", "和纸折卡", false),
+        new BuiltinSpec(51, "y2k_ice_box", "Y2K透塑盒", true),
+        new BuiltinSpec(52, "win95_teal", "Win95青绿桌", true),
     };
 
     static final class BuiltinSpec {
@@ -231,6 +240,13 @@ final class BackdropImageStore {
         }
         BuiltinSpec spec = builtinSpec(b.plateVariant);
         return loadBuiltin(ctx, spec);
+    }
+
+    static Bitmap loadBuiltinPreview(int variant) {
+        Context ctx = sAppContext;
+        if (ctx == null) return null;
+        PlateEntry entry = loadBuiltin(ctx, builtinSpec(variant));
+        return entry != null && entry.bitmap != null && !entry.bitmap.isRecycled() ? entry.bitmap : null;
     }
 
     private static PlateEntry loadBuiltin(Context ctx, BuiltinSpec spec) {

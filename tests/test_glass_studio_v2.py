@@ -246,6 +246,58 @@ public class CheckGlassStudioV2 {
             );
             check(!sp.summary().contains("无底板"), "universal pack saved summary drops 无底板 prefix: " + sp.summary());
             check(!pf.overrideSummary("t/test").contains("无底板"), "universal pack override summary drops 无底板 prefix: " + pf.overrideSummary("t/test"));
+
+            // Frameless Layer 3 overlay round-trip in V4 on universal pack
+            IconBackdrop ovOnly = IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_CRT_SCANLINES, 80);
+            check(ovOnly.isEnabled() && !ovOnly.hasPlate() && ovOnly.hasOverlay(), "overlay-only enabled without plate");
+            String ovCode = AppearanceRecipe.encode(ovOnly, IconTone.DEFAULT);
+            byte[] ovRaw = Base64.getUrlDecoder().decode(ovCode.substring(AppearanceRecipe.PREFIX.length()));
+            eq((int) ovRaw[0], 4, "frameless Layer 3 overlay encodes as V4 on universal pack");
+            AppearanceRecipe.Entry ovDec = AppearanceRecipe.decode(ovCode, false, false, false, false);
+            check(ovDec != null, "universal frameless overlay decode failed");
+            check(!ovDec.backdrop.hasPlate(), "universal frameless overlay has no plate");
+            eq(ovDec.backdrop.plateOverlay, IconBackdrop.OVERLAY_CRT_SCANLINES, "universal overlay id mismatch");
+            eq(ovDec.backdrop.plateOverlayStrength, 80, "universal overlay strength mismatch");
+            IconTone.Profile ovPf = new IconTone.Profile(
+                IconTone.DEFAULT, ovDec.backdrop, java.util.Collections.emptyMap(),
+                java.util.Collections.emptyMap(), GlassIconTuning.EMPTY
+            );
+            check(ovPf.resolveBackdrop("t/sample") != null && ovPf.resolveBackdrop("t/sample").hasOverlay(),
+                "universal profile resolveBackdrop returns overlay-only backdrop");
+
+            // Check harmonies 6..13 (incl. split-tone & hue-shift) and FG_MINIMAL_IOS18 / FG_VOXEL_Y2K
+            for (int h = IconTone.HARMONY_FUJI_CC; h <= IconTone.HARMONY_HUE_SHIFT; h++) {
+                IconTone ht = new IconTone(0, 0, 100, 0, 100, false, false,
+                    IconTone.FG_ORIGINAL, 0xFF1F4B5C, 100, 50, 0, 0, 0, 315, 0xFFFFC98B, h, 76);
+                eq(ht.colorHarmony, h, "harmony clamp " + h);
+                check(!ht.harmonyShortName().isEmpty(), "harmony name non-empty " + h);
+                String hc = AppearanceRecipe.encode(IconBackdrop.NONE, ht);
+                AppearanceRecipe.Entry hd = AppearanceRecipe.decode(hc, false, false, false, false);
+                check(hd != null, "harmony decode failed: " + h);
+                eq(hd.tone.colorHarmony, h, "harmony roundtrip " + h);
+                if (h == IconTone.HARMONY_SPLIT_TONE) {
+                    eq(hd.tone.fgCustomColor, 0xFF1F4B5C, "split-tone shadow color roundtrip");
+                    eq(hd.tone.fgSecondaryColor, 0xFFFFC98B, "split-tone highlight color roundtrip");
+                }
+            }
+            for (int ov : new int[]{IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW}) {
+                IconBackdrop ovOnly2 = IconBackdrop.NONE.withOverlay(ov, 74);
+                check(!ovOnly2.overlayName().isEmpty() && !"无".equals(ovOnly2.overlayName()), "overlay name " + ov);
+                String oc = AppearanceRecipe.encode(ovOnly2, IconTone.DEFAULT);
+                AppearanceRecipe.Entry od = AppearanceRecipe.decode(oc, false, false, false, false);
+                check(od != null, "universal new overlay decode failed " + ov);
+                eq(od.backdrop.plateOverlay, ov, "universal new overlay id " + ov);
+                eq(od.backdrop.plateOverlayStrength, 74, "universal new overlay strength " + ov);
+            }
+            for (int fg : new int[]{IconTone.FG_MINIMAL_IOS18, IconTone.FG_VOXEL_Y2K}) {
+                IconTone ft = new IconTone(0, 0, 100, 0, 100, false, false,
+                    fg, 0xFFA855F7, 100, 68, 42, 0, 0, 315, 0xFF7E22CE, IconTone.HARMONY_WALLPAPER, 100);
+                String fc = AppearanceRecipe.encode(IconBackdrop.NONE, ft);
+                AppearanceRecipe.Entry fd = AppearanceRecipe.decode(fc, false, false, false, false);
+                check(fd != null, "fgStyle decode failed: " + fg);
+                eq(fd.tone.fgStyle, fg, "fgStyle V3 roundtrip: " + fg);
+            }
+
             System.out.println("GlassStudioV2 behavioral tests OK");
             return;
         }
@@ -430,10 +482,10 @@ public class CheckGlassStudioV2 {
         eq(ovMax.plateOverlayStrength, 100, "overlay strength max clamp");
         check(!ovMax.cacheKey().equals(IconBackdrop.OBSIDIAN_SQUIRCLE.cacheKey()), "overlay must alter cacheKey");
 
-        // Wave 3 & 4: geek hardware / cozy / shaped (24..31) + themed pack plates (32..43)
-        check(IconBackdrop.MAX_PLATE_VARIANT >= 43, "MAX_PLATE_VARIANT must cover Wave 4");
-        eq(BackdropImageStore.BUILTIN_COUNT, 44, "BUILTIN_COUNT must equal 44");
-        eq(BackdropImageStore.BUILTINS.length, 44, "BUILTINS length must equal 44");
+        // Wave 3, 4 & 5: geek hardware / cozy / shaped (24..31) + themed (32..43) + retro/craft/Y2K (44..52)
+        check(IconBackdrop.MAX_PLATE_VARIANT >= 52, "MAX_PLATE_VARIANT must cover Wave 5");
+        eq(BackdropImageStore.BUILTIN_COUNT, 53, "BUILTIN_COUNT must equal 53");
+        eq(BackdropImageStore.BUILTINS.length, 53, "BUILTINS length must equal 53");
         IconBackdrop[] wave3 = {
             IconBackdrop.PLATE_PCB_CYBER,
             IconBackdrop.PLATE_PCB_TITANIUM,
@@ -500,6 +552,71 @@ public class CheckGlassStudioV2 {
             check(dec.backdrop.matchesPreset(p), "Wave 4 backdrop mismatch " + i);
             eq(dec.backdrop.plateVariant, p.plateVariant, "Wave 4 variant mismatch " + i);
             eq(dec.backdrop.iconScale, p.iconScale, "Wave 4 iconScale mismatch " + i);
+        }
+
+        // Wave 5: 9 backplates (44..52), overlays 9..11, harmonies 6..11, FG 21..22, frameless Layer 3 V4
+        IconBackdrop[] wave5 = {
+            IconBackdrop.PLATE_WIN95_BUTTON,
+            IconBackdrop.PLATE_WIN95_WINDOW,
+            IconBackdrop.PLATE_CD_JEWEL_CASE,
+            IconBackdrop.PLATE_LED_DOT_PANEL,
+            IconBackdrop.PLATE_EMBROIDERY_HOOP,
+            IconBackdrop.PLATE_WATERCOLOR_PAPER,
+            IconBackdrop.PLATE_WASHI_FRAME,
+            IconBackdrop.PLATE_Y2K_ICE_BOX,
+            IconBackdrop.PLATE_WIN95_TEAL,
+        };
+        boolean[] w5Dark = {false, false, true, true, false, false, false, true, true};
+        for (int i = 0; i < wave5.length; i++) {
+            IconBackdrop p = wave5[i];
+            check(p.isImagePlate(), "Wave 5 must be image plate " + i);
+            eq(p.isDarkImagePlate(), w5Dark[i], "Wave 5 dark fallback mismatch " + i);
+            eq(BackdropImageStore.builtinSpec(p.plateVariant).index, p.plateVariant, "Wave 5 builtinSpec index " + i);
+            check(!p.styleName().isEmpty(), "Wave 5 styleName non-empty " + i);
+            String code = AppearanceRecipe.encode(p, IconTone.DEFAULT);
+            byte[] raw = Base64.getUrlDecoder().decode(code.substring(AppearanceRecipe.PREFIX.length()));
+            int expectedVer = p.plateOverlay != IconBackdrop.OVERLAY_NONE ? 4 : 3;
+            eq((int) raw[0], expectedVer, "Wave 5 recipe version " + i);
+            AppearanceRecipe.Entry dec = AppearanceRecipe.decode(code, false, false, false, false);
+            check(dec != null, "Wave 5 decode failed " + i);
+            check(dec.backdrop.matchesPreset(p), "Wave 5 backdrop mismatch " + i);
+            eq(dec.backdrop.plateVariant, p.plateVariant, "Wave 5 variant mismatch " + i);
+            eq(dec.backdrop.plateOverlay, p.plateOverlay, "Wave 5 overlay mismatch " + i);
+            eq(dec.backdrop.plateOverlayStrength, p.plateOverlayStrength, "Wave 5 overlayStrength mismatch " + i);
+        }
+        for (int ov : new int[]{IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW}) {
+            IconBackdrop ovOnly = IconBackdrop.NONE.withOverlay(ov, 80);
+            check(ovOnly.isEnabled() && !ovOnly.hasPlate() && ovOnly.hasOverlay(), "overlay-only enabled " + ov);
+            check(!ovOnly.overlayName().isEmpty() && !"无".equals(ovOnly.overlayName()), "overlay name " + ov);
+            String code = AppearanceRecipe.encode(ovOnly, IconTone.DEFAULT);
+            byte[] raw = Base64.getUrlDecoder().decode(code.substring(AppearanceRecipe.PREFIX.length()));
+            eq((int) raw[0], 4, "frameless overlay encodes as V4: " + ov);
+            AppearanceRecipe.Entry dec = AppearanceRecipe.decode(code, false, false, false, false);
+            check(dec != null, "frameless overlay decode failed " + ov);
+            eq(dec.backdrop.plateOverlay, ov, "frameless overlay id " + ov);
+            eq(dec.backdrop.plateOverlayStrength, 80, "frameless overlay strength " + ov);
+        }
+        for (int h = IconTone.HARMONY_FUJI_CC; h <= IconTone.HARMONY_HUE_SHIFT; h++) {
+            IconTone ht = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_ORIGINAL, 0xFF1F4B5C, 100, 50, 0, 0, 0, 315, 0xFFFFC98B, h, 76);
+            eq(ht.colorHarmony, h, "harmony clamp " + h);
+            check(!ht.harmonyShortName().isEmpty(), "harmony name non-empty " + h);
+            String hc = AppearanceRecipe.encode(IconBackdrop.NONE, ht);
+            AppearanceRecipe.Entry hd = AppearanceRecipe.decode(hc, false, false, false, false);
+            check(hd != null, "harmony decode failed: " + h);
+            eq(hd.tone.colorHarmony, h, "harmony roundtrip " + h);
+            if (h == IconTone.HARMONY_SPLIT_TONE) {
+                eq(hd.tone.fgCustomColor, 0xFF1F4B5C, "split-tone shadow color roundtrip");
+                eq(hd.tone.fgSecondaryColor, 0xFFFFC98B, "split-tone highlight color roundtrip");
+            }
+        }
+        for (int fg : new int[]{IconTone.FG_MINIMAL_IOS18, IconTone.FG_VOXEL_Y2K}) {
+            IconTone ft = new IconTone(0, 0, 100, 0, 100, false, false,
+                fg, 0xFFA855F7, 100, 68, 42, 0, 0, 315, 0xFF7E22CE, IconTone.HARMONY_WALLPAPER, 100);
+            String fc = AppearanceRecipe.encode(IconBackdrop.NONE, ft);
+            AppearanceRecipe.Entry fd = AppearanceRecipe.decode(fc, false, false, false, false);
+            check(fd != null, "fgStyle decode failed: " + fg);
+            eq(fd.tone.fgStyle, fg, "fgStyle V3 roundtrip: " + fg);
         }
 
         // Holistic studio overhaul assertions
