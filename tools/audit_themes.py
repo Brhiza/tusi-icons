@@ -328,6 +328,7 @@ FULL_THEME_MODULE_NAMES = (
     "com.hihonor.parentcontrol",
     "com.hihonor.assistant",
     "com.android.systemui.notification",
+    "com.android.systemui.status",
     "com.coloros.alarmclock",
     "com.coloros.calculator",
     "com.coloros.calendar",
@@ -494,7 +495,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
             "com.android.phone", "com.android.server.telecom", "com.hihonor.phone.recorder",
             "com.hihonor.photos", "com.hihonor.systemmanager", "com.hihonor.phoneservice",
             "com.hihonor.health", "com.hihonor.magichome", "com.hihonor.parentcontrol",
-            "com.hihonor.assistant",
+            "com.hihonor.assistant", "com.android.systemui.status",
         ):
             if req_mod not in name_set:
                 errors.append(f"[{label}] HNT 完整主题缺少官方模块：{req_mod}")
@@ -608,6 +609,10 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                         nf_names = {el.get("name") for el in nfroot.findall("color") if el.get("name")}
                         if "hnnotification_center_theme_color" not in nf_names:
                             errors.append(f"[{label}:{mod}] theme.xml 缺少 hnnotification_center_theme_color")
+            elif is_hnt_full and mod == "com.android.systemui.status":
+                for req_st in ("theme.xml", "night/theme.xml", "res/drawable-xxhdpi/stat_sys_wifi_signal_4.png"):
+                    if req_st not in mnames:
+                        errors.append(f"[{label}:{mod}] 缺少状态栏资源：{req_st}")
             elif is_mtz_full and mod == "lockscreen":
                 if "advance/manifest.xml" not in mnames:
                     errors.append(f"[{label}:{mod}] 缺少 advance/manifest.xml")
@@ -729,6 +734,23 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 for fn in mnames:
                     if fn.startswith("vivo_qs_focus_mode_"):
                         errors.append(f"[{label}:{mod}] v9.0 禁止注入专注模式图标覆盖：{fn}")
+                    elif fn.endswith(".png") and fn.startswith(("vivo_battery_", "vivo_save_mode_battery_")):
+                        raw_bat = mz.read(fn)
+                        if len(raw_bat) >= 24 and raw_bat[:8] == b"\x89PNG\r\n\x1a\n":
+                            bw, bh = struct.unpack(">II", raw_bat[16:24])
+                            if bh != 30:
+                                errors.append(f"[{label}:{mod}] 电池图标高度须严格 30px：{fn} ({bw}x{bh})")
+                            elif fn.startswith("vivo_battery_percent_in_charge_20_"):
+                                if bw > 68:
+                                    errors.append(f"[{label}:{mod}] 百分比充电电池过宽（>68px）：{fn} ({bw}x{bh})")
+                            elif fn.startswith("vivo_battery_percent_in_20_"):
+                                if bw > 60:
+                                    errors.append(f"[{label}:{mod}] 百分比电池过宽（>60px）：{fn} ({bw}x{bh})")
+                            elif fn.startswith(("vivo_battery_engine_charge_20_", "vivo_battery_flash_charge_20_")):
+                                if bw > 50:
+                                    errors.append(f"[{label}:{mod}] 闪充/双擎电池过宽（>50px）：{fn} ({bw}x{bh})")
+                            elif bw > 46:
+                                errors.append(f"[{label}:{mod}] 常规/充电电池过宽（>46px）：{fn} ({bw}x{bh})")
             elif mod == "com.vivo.systemuiplugin":
                 imgs = [n for n in mnames if not n.endswith("/") and n.lower().endswith((".png", ".webp"))]
                 metrics["cc_plugin_entries"] = len(imgs)
@@ -964,13 +986,40 @@ def _check_hyperos_aliases(png_names: list[str], label: str, warnings: list[str]
     _check_vendor_aliases(_png_stems_lower(png_names), HYPEROS_ALIASES, "HyperOS", label, warnings)
 
 
+def _audit_transform_config(tc: ET.Element, label: str, errors: list[str], *, check_hyperos_clean: bool = False, ui_num: int = 15):
+    if tc.tag != "IconTransform":
+        errors.append(f"[{label}:icons] transform_config.xml 根节点异常：{tc.tag}")
+        return
+    mask_val = next(
+        ((c.get("value") or "").strip() for c in tc.findall("Config") if c.get("name") == "ConfigIconMask"),
+        "",
+    )
+    if not mask_val:
+        errors.append(f"[{label}:icons] transform_config.xml 缺少非空 ConfigIconMask")
+    if check_hyperos_clean and ui_num >= 15:
+        if (tc.find("PointsMapping") is not None
+                or tc.find("OverridedIrregularContentWidth") is not None
+                or tc.find("OverridedIrregularContentHeight") is not None):
+            errors.append(
+                f"[{label}:icons] 澎湃 OS (uiVersion={ui_num}) 的 transform_config.xml 禁止包含老版 MIUI "
+                "PointsMapping / OverridedIrregularContent* 标签（易致设置→桌面闪退）"
+            )
+
+
 def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict):
+    ui_num = 15
     root = _parse_xml(outer, "description.xml", label, errors)
     if root is not None:
         if root.tag != "theme":
             errors.append(f"[{label}] description.xml 根节点必须为 <theme>，实际为 <{root.tag}>")
-        if not (root.findtext("uiVersion") or "").strip():
+        ui_text = (root.findtext("uiVersion") or "").strip()
+        if not ui_text:
             errors.append(f"[{label}] description.xml 缺少 <uiVersion>")
+        else:
+            try:
+                ui_num = int(ui_text)
+            except ValueError:
+                ui_num = 15
         adapter_ver = (root.findtext("miuiAdapterVersion") or "").strip()
         if not adapter_ver:
             errors.append(f"[{label}] description.xml 缺少 <miuiAdapterVersion>")
@@ -989,8 +1038,8 @@ def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
         with icons:
             inames = icons.namelist()
             tc = _parse_xml(icons, "transform_config.xml", f"{label}:icons", errors)
-            if tc is not None and tc.tag != "IconTransform":
-                errors.append(f"[{label}:icons] transform_config.xml 根节点异常：{tc.tag}")
+            if tc is not None:
+                _audit_transform_config(tc, label, errors, check_hyperos_clean=True, ui_num=ui_num)
             prefix = "res/drawable-xxhdpi/"
             pngs = [n for n in inames if n.startswith(prefix) and n.endswith(".png") and "/" not in n[len(prefix):]]
             metrics["icons"] = len(pngs)
@@ -1102,8 +1151,8 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
                 tc = None
             else:
                 tc = _parse_xml(icons, "transform_config.xml", f"{label}:icons", errors)
-                if tc is not None and tc.tag != "IconTransform":
-                    errors.append(f"[{label}:icons] transform_config.xml 根节点异常：{tc.tag}")
+                if tc is not None:
+                    _audit_transform_config(tc, label, errors, check_hyperos_clean=False)
             if not pngs:
                 errors.append(f"[{label}:icons] 未找到 {prefix}*.png 图标")
             else:
