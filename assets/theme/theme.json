@@ -3,9 +3,10 @@
   "style": "braun",
   "displayName": "吐司博朗主题",
   "palette": {
-    "accent": "#E85B20",
+    "accent": "#C94712",
     "accentSecondary": "#2C2E30",
-    "accentPressed": "#C24715",
+    "accentPressed": "#A6380B",
+    "accentDark": "#F06B30",
     "surfaceLight": "#E9E6DE",
     "surfaceDark": "#1E2022",
     "surfaceCardLight": "#F5F3EE",
@@ -18,7 +19,7 @@
     "folderBgDark": "#CC26282A",
     "folderTextLight": "#2C2E30",
     "folderTextDark": "#F0EDE6",
-    "qsActiveBg": "#E85B20",
+    "qsActiveBg": "#C94712",
     "qsInactiveBgLight": "#B8D8D4C9",
     "qsInactiveBgDark": "#B336393C",
     "qsIconActive": "#FFFFFF",
@@ -30,8 +31,8 @@
     "dialerBgDark": "#1E2022",
     "dialerKeyBgLight": "#E0DDD4",
     "dialerKeyBgDark": "#2E3134",
-    "dialerCallBtn": "#E85B20",
-    "mmsBubbleOut": "#E85B20",
+    "dialerCallBtn": "#C94712",
+    "mmsBubbleOut": "#C94712",
     "mmsBubbleOutText": "#FFFFFF",
     "mmsBubbleInLight": "#DDDAD1",
     "mmsBubbleInDark": "#33363A",
@@ -56,7 +57,7 @@
   },
   "launcher": {
     "folderCornerRadius": 12,
-    "indicatorActive": "#E85B20",
+    "indicatorActive": "#C94712",
     "indicatorInactive": "#999A9890"
   }
 }
