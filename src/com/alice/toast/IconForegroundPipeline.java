@@ -548,6 +548,14 @@ final class IconForegroundPipeline {
                 if (!applyDotMatrixPixels(cur, alt, width, height, toneCfg, pool, cancelled)) return null;
                 int[] swap = cur; cur = alt; alt = swap;
                 modified = true;
+            } else if (fgStyle == IconTone.FG_MINIMAL_IOS18) {
+                if (!applyMinimalIos18Pixels(cur, alt, width, height, toneCfg, pool, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
+            } else if (fgStyle == IconTone.FG_VOXEL_Y2K) {
+                if (!applyVoxelY2kPixels(cur, alt, width, height, toneCfg, pool, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
             } else {
                 if (!transformPixels(cur, alt, width, height, analysis, fgStyle,
                         toneCfg.fgTint, toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, lightAngle, cancelled)) {
@@ -560,7 +568,7 @@ final class IconForegroundPipeline {
 
         if (doHarmony) {
             if (!applyColorHarmonyPixels(cur, alt, len, toneCfg.colorHarmony,
-                    toneCfg.colorHarmonyStrength, toneCfg.fgCustomColor, pool, cancelled)) return null;
+                    toneCfg.colorHarmonyStrength, toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, pool, cancelled)) return null;
             int[] swap = cur; cur = alt; alt = swap;
             modified = true;
         }
@@ -907,14 +915,16 @@ final class IconForegroundPipeline {
     }
 
     private static boolean applyColorHarmonyPixels(int[] src, int[] dst, int len, int mode,
-                                                   int strengthPct, int anchorColor, BufferPool pool,
+                                                   int strengthPct, int anchorColor, int secondaryColor, BufferPool pool,
                                                    BooleanSupplier cancelled) {
         float s = limit(strengthPct, 0, 100) / 100f;
         float[] hsv = pool.hsv;
         float[] anchorHsv = pool.anchorHsv;
-        if (mode == IconTone.HARMONY_WALLPAPER) {
+        if (mode == IconTone.HARMONY_WALLPAPER || mode == IconTone.HARMONY_HUE_SHIFT) {
             Color.colorToHSV(withAlpha(anchorColor, 255), anchorHsv);
         }
+        int shadowTint = withAlpha(anchorColor, 255);
+        int highlightTint = withAlpha(secondaryColor, 255);
         for (int i = 0; i < len; i++) {
             if ((i & 4095) == 0 && cancelled != null && cancelled.getAsBoolean()) return false;
             int pixel = src[i];
@@ -943,11 +953,13 @@ final class IconForegroundPipeline {
                     break;
                 }
                 case IconTone.HARMONY_WARM_AUTUMN: {
+                    // Dampen hue pull near 212° (opposite 32°) to prevent ±180° branch-cut green speckles on blue icons
                     Color.colorToHSV(pixel, hsv);
                     float diff = shortestHueDelta(hsv[0], 32f);
-                    hsv[0] = (hsv[0] + diff * 0.42f * s + 360f) % 360f;
-                    hsv[1] = Math.min(1f, hsv[1] * (1f - 0.14f * s));
-                    out = mixRgb(Color.HSVToColor(hsv), 0xFFE6A15C, 0.16f * s, alpha);
+                    float antipodeFade = Math.max(0f, Math.min(1f, (180f - Math.abs(diff)) / 24f));
+                    hsv[0] = (hsv[0] + diff * 0.42f * s * antipodeFade + 360f) % 360f;
+                    hsv[1] = Math.min(1f, hsv[1] * (1f - 0.14f * s - 0.24f * s * (1f - antipodeFade)));
+                    out = mixRgb(Color.HSVToColor(hsv), 0xFFE6A15C, 0.22f * s, alpha);
                     break;
                 }
                 case IconTone.HARMONY_CYBER_COOL: {
@@ -965,6 +977,86 @@ final class IconForegroundPipeline {
                     hsv[0] = (hsv[0] + diff * 0.45f * s + 360f) % 360f;
                     hsv[1] = hsv[1] * (1f - 0.18f * s) + anchorHsv[1] * 0.18f * s;
                     out = withAlpha(Color.HSVToColor(hsv), alpha);
+                    break;
+                }
+                case IconTone.HARMONY_FUJI_CC: {
+                    // Fuji Classic Chrome: cool muted slate shadows + slightly crisp reds/greens
+                    float lum = luminance(pixel) / 255f;
+                    int toned = mixRgb(pixel, lum < 0.45f ? 0xFF1F3640 : 0xFFEBF0EA, 0.20f * s, 255);
+                    Color.colorToHSV(toned, hsv);
+                    hsv[1] *= (1f - 0.22f * s);
+                    if (hsv[0] > 10f && hsv[0] < 50f) hsv[1] *= (1f - 0.10f * s);
+                    hsv[2] = Math.min(0.95f, hsv[2] + (0.03f - 0.04f * (1f - lum)) * s);
+                    out = withAlpha(Color.HSVToColor(hsv), alpha);
+                    break;
+                }
+                case IconTone.HARMONY_KODAK_GOLD: {
+                    // Kodak Gold 200: nostalgic amber warmth + creamy sunlit highlights
+                    float lum = luminance(pixel) / 255f;
+                    int toned = mixRgb(pixel, lum > 0.55f ? 0xFFFFEBBE : 0xFF5A391A, 0.22f * s, 255);
+                    Color.colorToHSV(toned, hsv);
+                    hsv[0] = (hsv[0] + shortestHueDelta(hsv[0], 42f) * 0.16f * s + 360f) % 360f;
+                    hsv[1] = Math.min(1f, hsv[1] * (1f + 0.06f * s));
+                    out = withAlpha(Color.HSVToColor(hsv), alpha);
+                    break;
+                }
+                case IconTone.HARMONY_MATCHA_MILK: {
+                    // Matcha Milk: airy soft sage-cream calm palette
+                    Color.colorToHSV(pixel, hsv);
+                    hsv[1] *= (1f - 0.44f * s);
+                    hsv[2] = hsv[2] + (0.86f - hsv[2]) * 0.28f * s;
+                    out = mixRgb(Color.HSVToColor(hsv), 0xFFD9E6D0, 0.28f * s, alpha);
+                    break;
+                }
+                case IconTone.HARMONY_NOIR_CHROME: {
+                    // High-contrast Leica silver-gelatin monochrome
+                    float lum = luminance(pixel) / 255f;
+                    float curved = smoothStep(0.08f, 0.90f, lum);
+                    int g = limit(Math.round(curved * 255f), 0, 255);
+                    int mono = Color.rgb(g, g, limit(Math.round(g * 1.02f), 0, 255));
+                    out = mixRgb(pixel, mono, s, alpha);
+                    break;
+                }
+                case IconTone.HARMONY_NEON_VAPOR: {
+                    // Vaporwave split-tone: magenta highlights / electric cyan shadows
+                    float lum = luminance(pixel) / 255f;
+                    int split = lum > 0.52f ? 0xFFF472B6 : 0xFF22D3EE;
+                    Color.colorToHSV(pixel, hsv);
+                    hsv[1] = Math.min(1f, hsv[1] * (1f + 0.18f * s));
+                    out = mixRgb(Color.HSVToColor(hsv), split, 0.28f * s, alpha);
+                    break;
+                }
+                case IconTone.HARMONY_NOTHING_RED: {
+                    // Selective red accent (#FF3B30) + crisp silver monochrome elsewhere
+                    Color.colorToHSV(pixel, hsv);
+                    boolean warmRed = (hsv[0] <= 34f || hsv[0] >= 316f) && hsv[1] >= 0.34f && hsv[2] >= 0.26f;
+                    if (warmRed) {
+                        out = mixRgb(pixel, 0xFFFF3B30, 0.72f * s, alpha);
+                    } else {
+                        float lum = luminance(pixel) / 255f;
+                        int g = limit(Math.round(smoothStep(0.08f, 0.90f, lum) * 255f), 0, 255);
+                        out = mixRgb(pixel, Color.rgb(g, g, g), 0.92f * s, alpha);
+                    }
+                    break;
+                }
+                case IconTone.HARMONY_SPLIT_TONE: {
+                    // Dual-tone shadow / highlight tinting preserving icon legibility
+                    float lum = luminance(pixel) / 255f;
+                    float shadowW = 1f - smoothStep(0.16f, 0.68f, lum);
+                    float highW = smoothStep(0.30f, 0.86f, lum);
+                    int toned = mixRgb(pixel, shadowTint, shadowW * 0.44f * s, 255);
+                    out = mixRgb(toned, highlightTint, highW * 0.44f * s, alpha);
+                    break;
+                }
+                case IconTone.HARMONY_HUE_SHIFT: {
+                    // Global hue rotation (stored in anchorHsv[0], preserving neutral whites/blacks)
+                    Color.colorToHSV(pixel, hsv);
+                    if (hsv[1] > 0.04f) {
+                        hsv[0] = (hsv[0] + anchorHsv[0]) % 360f;
+                        out = mixRgb(pixel, Color.HSVToColor(hsv), s, alpha);
+                    } else {
+                        out = pixel;
+                    }
                     break;
                 }
                 default:
@@ -1774,6 +1866,7 @@ final class IconForegroundPipeline {
         int cPanel = withAlpha(toneCfg.fgSecondaryColor, 255);
         boolean lightPanel = BackdropRenderer.relativeLuminance(cPanel) >= 0.42;
         boolean monoLed = toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER;
+        boolean nothingRed = toneCfg.colorHarmony == IconTone.HARMONY_NOTHING_RED;
         int ledBase = monoLed ? shapeLineNeonColor(withAlpha(toneCfg.fgCustomColor, 255), lightPanel) : 0;
         float boost = limit(toneCfg.fgTint, 0, 100) / 100f;
         float crisp = limit(toneCfg.fgEmboss, 0, 100) / 100f;
@@ -1800,7 +1893,16 @@ final class IconForegroundPipeline {
             int panelOut = mixRgb(panelLow, panelHigh, pTone, 255);
 
             int beadOut;
-            if (monoLed) {
+            if (nothingRed) {
+                Color.colorToHSV(pixel, hsv);
+                boolean warmRed = (hsv[0] <= 34f || hsv[0] >= 316f) && hsv[1] >= 0.34f && hsv[2] >= 0.26f;
+                int targetLed = warmRed ? 0xFFFF3B30 : 0xFFF8FAFC;
+                float emit = (float) Math.pow(smoothStep(0.10f, 0.82f, lumN), 0.62);
+                int dimLed = mixRgb(cPanel, targetLed, 0.25f, 255);
+                beadOut = mixRgb(dimLed, targetLed, Math.min(1f, emit * (0.85f + 0.25f * boost)), 255);
+                float hot = Math.max(0f, (emit - 0.58f) * 1.4f) * 0.42f * boost;
+                beadOut = mixRgb(beadOut, 0xFFFFFDF8, Math.min(0.55f, hot), 255);
+            } else if (monoLed) {
                 if (lightPanel) {
                     // Reflective LCD ramp: keep mid-tone colored bodies light sage so white glyphs invert crisply dark.
                     float lcdT = smoothStep(0.32f, 0.86f, lumN);
@@ -1824,6 +1926,260 @@ final class IconForegroundPipeline {
                 beadOut = Color.HSVToColor(hsv);
             }
             dst[i] = mixRgb(panelOut, beadOut, beadW, alpha);
+        }
+        return true;
+    }
+
+    private static boolean applyMinimalIos18Pixels(int[] src, int[] dst, int width, int height,
+                                                    IconTone toneCfg, BufferPool pool, BooleanSupplier cancelled) {
+        int x0 = width, x1 = -1, y0 = height, y1 = -1;
+        for (int y = 0; y < height; y++) {
+            int row = y * width;
+            for (int x = 0; x < width; x++) {
+                if (Color.alpha(src[row + x]) > 120) {
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    if (y < y0) y0 = y;
+                    if (y > y1) y1 = y;
+                }
+            }
+        }
+        if (x1 <= x0 || y1 <= y0) return false;
+        int bw = x1 - x0;
+        int bh = y1 - y0;
+
+        int topBg = sampleBandMedianRgb(src, width, x0 + Math.round(bw * 0.28f), x0 + Math.round(bw * 0.72f),
+                y0 + Math.round(bh * 0.08f), y0 + Math.round(bh * 0.18f));
+        int botBg = sampleBandMedianRgb(src, width, x0 + Math.round(bw * 0.28f), x0 + Math.round(bw * 0.72f),
+                y1 - Math.round(bh * 0.18f), y1 - Math.round(bh * 0.08f));
+        int midBg = mixRgb(topBg, botBg, 0.5f, 255);
+        float bgLum = luminance(midBg);
+        boolean alreadyDark = bgLum < 58f;
+
+        boolean customTint = toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER;
+        boolean dualGrad = customTint && toneCfg.fgSecondaryColor != toneCfg.fgCustomColor;
+        int darkLiftPct = limit(toneCfg.fgTint, 0, 100);
+        float liftFactor = 0.72f + 0.58f * (darkLiftPct / 100f);
+        int cardTop = Color.rgb(limit(Math.round(42 * liftFactor), 18, 72),
+                limit(Math.round(48 * liftFactor), 20, 78),
+                limit(Math.round(60 * liftFactor), 24, 92));
+        int cardBot = Color.rgb(limit(Math.round(18 * liftFactor), 8, 36),
+                limit(Math.round(21 * liftFactor), 10, 40),
+                limit(Math.round(28 * liftFactor), 12, 48));
+
+        int brandGlyph = midBg;
+        if (!alreadyDark) {
+            float[] hsv = pool.hsv;
+            Color.colorToHSV(midBg, hsv);
+            hsv[1] = Math.min(0.92f, Math.max(0.58f, hsv[1] * 1.05f));
+            hsv[2] = Math.min(1f, Math.max(0.92f, hsv[2]));
+            brandGlyph = Color.HSVToColor(hsv);
+        }
+        int rimStrength = limit(toneCfg.fgEmboss, 0, 100);
+        int er = Math.max(2, Math.round(Math.min(width, height) * 0.015f));
+
+        for (int y = 0; y < height; y++) {
+            if ((y & 15) == 0 && cancelled != null && cancelled.getAsBoolean()) return false;
+            float tRow = Math.max(0f, Math.min(1f, (y - (y0 + bh * 0.13f)) / Math.max(1f, bh * 0.74f)));
+            int estBg = mixRgb(topBg, botBg, tRow, 255);
+            int baseCard = mixRgb(cardTop, cardBot, tRow, 255);
+            float topWeight = Math.max(0f, 1f - tRow * 1.4f);
+            int rowOff = y * width;
+
+            for (int x = 0; x < width; x++) {
+                int idx = rowOff + x;
+                int pixel = src[idx];
+                int alpha = Color.alpha(pixel);
+                if (alpha == 0) {
+                    dst[idx] = 0;
+                    continue;
+                }
+                float dEst = rgbDist(pixel, estBg);
+                float dTop = rgbDist(pixel, topBg);
+                float dBot = rgbDist(pixel, botBg);
+                float minD = Math.min(dEst, Math.min(dTop, dBot));
+                float fgMask = Math.max(0f, Math.min(1f, (minD - 24f) / 38f));
+
+                // Suppress outer bevel rim pixels so card edges stay clean obsidian
+                int nearBg = (x - er < 0 || x + er >= width || y - er < 0 || y + er >= height) ? 1 : 0;
+                if (nearBg == 0) {
+                    if (Color.alpha(src[idx - er]) < 120 || Color.alpha(src[idx + er]) < 120
+                            || Color.alpha(src[idx - er * width]) < 120 || Color.alpha(src[idx + er * width]) < 120) {
+                        nearBg = 1;
+                    }
+                }
+                if (nearBg != 0) fgMask = 0f;
+
+                int cardCol = baseCard;
+                if (rimStrength > 0 && nearBg != 0) {
+                    float boost = (0.28f + 0.72f * topWeight) * (rimStrength / 100f) * 44f;
+                    cardCol = Color.rgb(
+                            limit(Math.round(Color.red(baseCard) + boost), 0, 255),
+                            limit(Math.round(Color.green(baseCard) + boost), 0, 255),
+                            limit(Math.round(Color.blue(baseCard) + boost * 1.1f), 0, 255));
+                }
+
+                int glyphCol;
+                if (customTint) {
+                    int tintBase = dualGrad
+                            ? mixRgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor,
+                                    Math.max(0f, Math.min(1f, ((x / (float) Math.max(1, width - 1)) + (y / (float) Math.max(1, height - 1))) * 0.5f)), 255)
+                            : withAlpha(toneCfg.fgCustomColor, 255);
+                    if (alreadyDark) {
+                        float fl = Math.max(0.28f, Math.min(1f, luminance(pixel) / 255f));
+                        glyphCol = Color.rgb(
+                                limit(Math.round(Color.red(tintBase) * (0.46f + 0.62f * fl)), 0, 255),
+                                limit(Math.round(Color.green(tintBase) * (0.46f + 0.62f * fl)), 0, 255),
+                                limit(Math.round(Color.blue(tintBase) * (0.46f + 0.62f * fl)), 0, 255));
+                    } else {
+                        float sheen = 1.12f - 0.26f * tRow;
+                        glyphCol = Color.rgb(
+                                limit(Math.round(Color.red(tintBase) * sheen + (1f - tRow) * 10f), 0, 255),
+                                limit(Math.round(Color.green(tintBase) * sheen + (1f - tRow) * 10f), 0, 255),
+                                limit(Math.round(Color.blue(tintBase) * sheen + (1f - tRow) * 10f), 0, 255));
+                    }
+                } else if (alreadyDark) {
+                    glyphCol = Color.rgb(
+                            limit(Math.round(Color.red(pixel) * 1.08f), 0, 255),
+                            limit(Math.round(Color.green(pixel) * 1.08f), 0, 255),
+                            limit(Math.round(Color.blue(pixel) * 1.08f), 0, 255));
+                } else {
+                    float sheen = 1.12f - 0.24f * tRow;
+                    glyphCol = Color.rgb(
+                            limit(Math.round(Color.red(brandGlyph) * sheen + (1f - tRow) * 10f), 0, 255),
+                            limit(Math.round(Color.green(brandGlyph) * sheen + (1f - tRow) * 10f), 0, 255),
+                            limit(Math.round(Color.blue(brandGlyph) * sheen + (1f - tRow) * 10f), 0, 255));
+                }
+                dst[idx] = mixRgb(cardCol, glyphCol, fgMask, alpha);
+            }
+        }
+        return true;
+    }
+
+    private static int sampleBandMedianRgb(int[] src, int width, int x0, int x1, int y0, int y1) {
+        int height = src.length / width;
+        int sx0 = Math.max(0, Math.min(width - 1, x0));
+        int sx1 = Math.max(sx0 + 1, Math.min(width, x1));
+        int sy0 = Math.max(0, Math.min(height - 1, y0));
+        int sy1 = Math.max(sy0 + 1, Math.min(height, y1));
+        int cap = Math.max(1, (sx1 - sx0) * (sy1 - sy0));
+        int[] rs = new int[cap];
+        int[] gs = new int[cap];
+        int[] bs = new int[cap];
+        int n = 0;
+        for (int y = sy0; y < sy1; y++) {
+            int row = y * width;
+            for (int x = sx0; x < sx1; x++) {
+                int c = src[row + x];
+                if (Color.alpha(c) > 200) {
+                    rs[n] = Color.red(c);
+                    gs[n] = Color.green(c);
+                    bs[n] = Color.blue(c);
+                    n++;
+                }
+            }
+        }
+        if (n == 0) return 0xFF808080;
+        java.util.Arrays.sort(rs, 0, n);
+        java.util.Arrays.sort(gs, 0, n);
+        java.util.Arrays.sort(bs, 0, n);
+        return Color.rgb(rs[n / 2], gs[n / 2], bs[n / 2]);
+    }
+
+    private static float rgbDist(int a, int b) {
+        float dr = Color.red(a) - Color.red(b);
+        float dg = Color.green(a) - Color.green(b);
+        float db = Color.blue(a) - Color.blue(b);
+        return (float) Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+
+    private static boolean applyVoxelY2kPixels(int[] src, int[] dst, int width, int height,
+                                                IconTone toneCfg, BufferPool pool, BooleanSupplier cancelled) {
+        float[] hsv = pool.hsv;
+        boolean recolor = toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER;
+        int targetRgb = withAlpha(toneCfg.fgCustomColor, 255);
+        float[] tHsv = pool.anchorHsv;
+        Color.colorToHSV(targetRgb, tHsv);
+        boolean smokeDesat = recolor && tHsv[1] < 0.22f;
+        float tr = Color.red(targetRgb) / 255f;
+        float tg = Color.green(targetRgb) / 255f;
+        float tb = Color.blue(targetRgb) / 255f;
+        float shellAlpha = 1f - 0.26f * (limit(toneCfg.fgTint, 0, 100) / 100f);
+        float rimLift = (limit(toneCfg.fgEmboss, 0, 100) / 100f) * 0.68f;
+        int er = 2;
+
+        for (int y = 0; y < height; y++) {
+            if ((y & 15) == 0 && cancelled != null && cancelled.getAsBoolean()) return false;
+            int row = y * width;
+            for (int x = 0; x < width; x++) {
+                int idx = row + x;
+                int pixel = src[idx];
+                int alpha = Color.alpha(pixel);
+                if (alpha == 0) {
+                    dst[idx] = 0;
+                    continue;
+                }
+                float r = Color.red(pixel) / 255f;
+                float g = Color.green(pixel) / 255f;
+                float b = Color.blue(pixel) / 255f;
+                float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+
+                // Lightweight white-matte defringe on semi-transparent exterior pixels
+                if (alpha < 245 && lum > 0.70f) {
+                    float an = Math.max(0.24f, alpha / 255f);
+                    float wMix = Math.min(1f, (lum - 0.70f) / 0.28f) * 0.80f;
+                    r = r * (1f - wMix) + Math.max(0f, Math.min(1f, (r - (1f - an)) / an)) * wMix;
+                    g = g * (1f - wMix) + Math.max(0f, Math.min(1f, (g - (1f - an)) / an)) * wMix;
+                    b = b * (1f - wMix) + Math.max(0f, Math.min(1f, (b - (1f - an)) / an)) * wMix;
+                    lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+                }
+
+                float mx = Math.max(r, Math.max(g, b));
+                float mn = Math.min(r, Math.min(g, b));
+                float sat = mx > 0.01f ? (mx - mn) / mx : 0f;
+
+                float isSpec = Math.max(0f, Math.min(1f, (lum - 0.82f) / 0.16f))
+                        * Math.max(0f, Math.min(1f, 1f - sat / 0.35f));
+                float isCore = Math.max(0f, Math.min(1f, (0.20f - lum) / 0.16f));
+                float rw = (1f - isSpec) * (1f - isCore * 0.70f);
+
+                float nr = r, ng = g, nb = b;
+                if (recolor) {
+                    if (smokeDesat) {
+                        float bv = Math.max(0f, Math.min(1f, lum * 0.92f + 0.16f));
+                        nr = bv * 0.93f;
+                        ng = bv * 0.98f;
+                        nb = Math.min(1f, bv * 1.08f);
+                    } else {
+                        float v = Math.max(0f, Math.min(1f, lum * 1.02f + 0.04f));
+                        float hiBoost = Math.max(0f, v - 0.78f) * 0.36f;
+                        nr = Math.min(1f, v * (0.24f + 0.90f * tr) + hiBoost);
+                        ng = Math.min(1f, v * (0.24f + 0.90f * tg) + hiBoost);
+                        nb = Math.min(1f, v * (0.24f + 0.90f * tb) + hiBoost);
+                    }
+                    r = r * (1f - rw) + nr * rw;
+                    g = g * (1f - rw) + ng * rw;
+                    b = b * (1f - rw) + nb * rw;
+                }
+
+                if (rimLift > 0f && alpha > 180) {
+                    boolean edge = x < er || x + er >= width || y < er || y + er >= height
+                            || Color.alpha(src[idx - er]) <= 120 || Color.alpha(src[idx + er]) <= 120
+                            || Color.alpha(src[idx - er * width]) <= 120 || Color.alpha(src[idx + er * width]) <= 120;
+                    if (edge) {
+                        r = Math.min(1f, r + 0.82f * rimLift);
+                        g = Math.min(1f, g + 0.88f * rimLift);
+                        b = Math.min(1f, b + 0.98f * rimLift);
+                    }
+                }
+
+                float transMask = rw * Math.max(0f, 1f - isCore * 0.9f);
+                int outA = limit(Math.round(alpha * (1f - transMask * (1f - shellAlpha))), 0, 255);
+                dst[idx] = Color.argb(outA,
+                        limit(Math.round(r * 255f), 0, 255),
+                        limit(Math.round(g * 255f), 0, 255),
+                        limit(Math.round(b * 255f), 0, 255));
+            }
         }
         return true;
     }

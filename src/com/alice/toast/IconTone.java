@@ -104,7 +104,9 @@ final class IconTone implements PackWriter.Transform {
     static final int FG_ACCENT_REMAP = 18;
     static final int FG_STICKER_BORDER = 19;
     static final int FG_DOT_MATRIX = 20;
-    static final int MAX_FG_STYLE = FG_DOT_MATRIX;
+    static final int FG_MINIMAL_IOS18 = 21;
+    static final int FG_VOXEL_Y2K = 22;
+    static final int MAX_FG_STYLE = FG_VOXEL_Y2K;
 
     static final int HARMONY_NONE = 0;
     static final int HARMONY_FILM = 1;
@@ -112,6 +114,15 @@ final class IconTone implements PackWriter.Transform {
     static final int HARMONY_WARM_AUTUMN = 3;
     static final int HARMONY_CYBER_COOL = 4;
     static final int HARMONY_WALLPAPER = 5;
+    static final int HARMONY_FUJI_CC = 6;
+    static final int HARMONY_KODAK_GOLD = 7;
+    static final int HARMONY_MATCHA_MILK = 8;
+    static final int HARMONY_NOIR_CHROME = 9;
+    static final int HARMONY_NEON_VAPOR = 10;
+    static final int HARMONY_NOTHING_RED = 11;
+    static final int HARMONY_SPLIT_TONE = 12;
+    static final int HARMONY_HUE_SHIFT = 13;
+    static final int MAX_HARMONY = HARMONY_HUE_SHIFT;
 
     static final int MIN_FG_OPACITY = 25, MAX_FG_OPACITY = 100, DEFAULT_FG_OPACITY = 100;
     static final int DEFAULT_FG_TINT = 50;
@@ -177,7 +188,7 @@ final class IconTone implements PackWriter.Transform {
         this.fgGlow = limit(fgGlow, 0, 100);
         this.fgShadow = fgShadow < 0 ? FG_SHADOW_AUTO : limit(fgShadow, 0, 100);
         this.fgLightAngle = ((fgLightAngle % 360) + 360) % 360;
-        this.colorHarmony = limit(colorHarmony, HARMONY_NONE, HARMONY_WALLPAPER);
+        this.colorHarmony = limit(colorHarmony, HARMONY_NONE, MAX_HARMONY);
         this.colorHarmonyStrength = limit(colorHarmonyStrength, 0, 100);
         this.brandHint = brandHint == 0 ? 0 : ((brandHint & 0x00FFFFFF) | 0xFF000000);
         ColorMatrix matrix = new ColorMatrix();
@@ -245,8 +256,11 @@ final class IconTone implements PackWriter.Transform {
         if (fgGlow > 0) return true;
         if (fgStyle == FG_FROSTED_WHITE || fgStyle == FG_TINTED_GLASS || fgStyle == FG_MONO_WHITE
                 || fgStyle == FG_OUTLINE_WHITE || fgStyle == FG_OUTLINE_BRAND || fgStyle == FG_PHOSPHOR
-                || fgStyle == FG_LINE_NEON) {
+                || fgStyle == FG_LINE_NEON || fgStyle == FG_MINIMAL_IOS18) {
             return true;
+        }
+        if (fgStyle == FG_VOXEL_Y2K) {
+            return IconBackdrop.relativeLuminance(fgCustomColor) < 0.20;
         }
         if (fgStyle == FG_DUOTONE_REMAP) {
             return IconBackdrop.relativeLuminance(fgSecondaryColor) < 0.30;
@@ -370,6 +384,8 @@ final class IconTone implements PackWriter.Transform {
             case FG_ACCENT_REMAP: return "点睛换色";
             case FG_STICKER_BORDER: return "贴纸边框";
             case FG_DOT_MATRIX: return "点阵灯珠";
+            case FG_MINIMAL_IOS18: return "iOS18暗黑";
+            case FG_VOXEL_Y2K: return "Y2K透壳";
             case FG_ORIGINAL: return "原彩";
             case FG_AUTO:
             default: return "自动";
@@ -383,6 +399,14 @@ final class IconTone implements PackWriter.Transform {
             case HARMONY_WARM_AUTUMN: return "焦糖";
             case HARMONY_CYBER_COOL: return "冷青";
             case HARMONY_WALLPAPER: return "氛围";
+            case HARMONY_FUJI_CC: return "富士负片";
+            case HARMONY_KODAK_GOLD: return "柯达金卷";
+            case HARMONY_MATCHA_MILK: return "奶油抹茶";
+            case HARMONY_NOIR_CHROME: return "黑银";
+            case HARMONY_NEON_VAPOR: return "蒸汽波";
+            case HARMONY_NOTHING_RED: return "红白";
+            case HARMONY_SPLIT_TONE: return "影调分离";
+            case HARMONY_HUE_SHIFT: return "色相偏移";
             default: return "";
         }
     }
@@ -784,12 +808,21 @@ final class IconTone implements PackWriter.Transform {
             if (Product.SMARTISAN || !key.startsWith("s/")) {
                 AppearanceRecipe.Entry full = styleOverrides.get(key);
                 if (full != null) {
-                    if (!Product.BACKDROP || !full.backdrop.isEnabled()) return null;
+                    if (!Product.BACKDROP || !full.backdrop.isEnabled()) {
+                        if (full.backdrop.hasOverlay()) {
+                            return IconBackdrop.NONE.withOverlay(full.backdrop.plateOverlay, full.backdrop.plateOverlayStrength);
+                        }
+                        return null;
+                    }
                     resolved = tuning.isEmpty() ? full.backdrop : tuning.applyBackdrop(key, full.backdrop);
                 }
             }
             if (resolved == null) {
-                if (!backdrop.applies(key)) return null;
+                if (Product.BACKDROP) {
+                    if (!backdrop.applies(key)) return null;
+                } else {
+                    if (!backdrop.hasOverlay() || !backdrop.applies(key)) return null;
+                }
                 resolved = tuningActive() ? tuning.applyBackdrop(key, backdrop) : backdrop;
             }
             if (resolved != null && resolved.tintOverride == 0 && !brandColors.isEmpty()) {
@@ -820,10 +853,15 @@ final class IconTone implements PackWriter.Transform {
             AppearanceRecipe.Entry full = styleOverrides.get(key);
             if (full != null) {
                 String tn = full.tone.summary();
-                if (!Product.BACKDROP) return tn;
-                boolean hasBd = full.backdrop.isEnabled();
-                String bd = hasBd ? full.backdrop.styleName() + "底板" : "无底板";
-                if (!hasBd) return "无底板 · " + tn;
+                if (!Product.BACKDROP) {
+                    return full.backdrop.hasOverlay() ? tn + " · " + full.backdrop.overlayName() : tn;
+                }
+                boolean hasBd = full.backdrop.hasPlate();
+                if (!hasBd) {
+                    String ov = full.backdrop.hasOverlay() ? " · " + full.backdrop.overlayName() : "";
+                    return "无底板" + ov + " · " + tn;
+                }
+                String bd = full.backdrop.styleName() + "底板" + (full.backdrop.hasOverlay() ? "·" + full.backdrop.overlayName() : "");
                 return "默认".equals(tn) ? bd : bd + " · " + tn;
             }
             IconTone t = overrides.get(key);
@@ -832,7 +870,7 @@ final class IconTone implements PackWriter.Transform {
 
         int overrideCount() { return styleOverrides.size() + overrides.size(); }
         boolean hasAny() {
-            return !global.isDefault() || (Product.BACKDROP && backdrop.isEnabled())
+            return !global.isDefault() || backdrop.isEnabled()
                     || !overrides.isEmpty() || !styleOverrides.isEmpty();
         }
 
