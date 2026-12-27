@@ -133,7 +133,9 @@ def _coui_app_colors(
 ) -> dict[str, str]:
     use_bg = bg if bg is not None else m["surfaceLight"]
     use_card = card if card is not None else m["surfaceCardLight"]
-    use_primary = primary if primary is not None else m["accent"]
+    dark_surface = _is_dark_surface(use_bg)
+    default_primary = m["accentDark"] if dark_surface else m["accent"]
+    use_primary = primary if primary is not None else default_primary
     use_on_primary = on_primary if on_primary is not None else m["mmsBubbleOutText"]
     txt = m["textPrimaryLight"]
     txt2 = m["textSecondaryLight"]
@@ -189,7 +191,7 @@ def _all_semantic_colors(m: dict) -> dict[str, str]:
     card = m["surfaceCardLight"]
     txt = m["textPrimaryLight"]
     txt2 = m["textSecondaryLight"]
-    accent = m["accent"]
+    accent = m["accentDark"] if _is_dark_surface(bg) else m["accent"]
     return {
         # 49 original coui_color_* semantic keys (OS14/15 legacy + OS15/16 paired)
         "coui_color_background": bg,
@@ -400,11 +402,11 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     card = m["surfaceCardLight"]
     txt = m["textPrimaryLight"]
     txt2 = m["textSecondaryLight"]
-    accent = m["accent"]
     variant = m["styleVariant"]
     card_r = min(int(m["folderCornerRadius"]), 24)
     border_hex = _with_alpha_hex(m["indicatorInactive"], "99")
     dark_surface = _is_dark_surface(bg)
+    accent = m["accentDark"] if dark_surface else m["accent"]
     vol_sfx = "dark" if dark_surface else "light"
     batt_ints = _horizontal_battery_integers()
     solid_window_9 = _render_solid_nine_patch_pair(64, 96, bg, _with_alpha_hex(txt, "14"), None)[1]
