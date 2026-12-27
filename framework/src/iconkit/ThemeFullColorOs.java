@@ -7,10 +7,31 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
-/** Official OPPO / OnePlus ColorOS 14-17 (.theme) full-shell writer matching theme_full_coloros.py. */
+/** Official OPPO / OnePlus / Realme ColorOS 14-17 (.theme) full-shell writer matching theme_full_coloros.py. */
 final class ThemeFullColorOs {
     private static final String COLOROS_ERROR_HEX = "#FFE32E27";
     private static final String COLOROS_MASK_HEX = "#66000000";
+
+    private static final String[][] SETTINGS_ICON_MAP = new String[][]{
+            {"theme/settings/wifi.png", "res/drawable-xxhdpi/ic_settings_wireless.png"},
+            {"theme/settings/bt.png", "res/drawable-xxhdpi/ic_settings_bluetooth.png"},
+            {"theme/settings/display.png", "res/drawable-xxhdpi/ic_settings_display.png"},
+            {"theme/settings/sound.png", "res/drawable-xxhdpi/ic_settings_sound.png"},
+            {"theme/settings/battery.png", "res/drawable-xxhdpi/ic_settings_battery.png"},
+            {"theme/settings/security.png", "res/drawable-xxhdpi/ic_settings_security.png"},
+            {"theme/settings/storage.png", "res/drawable-xxhdpi/ic_settings_storage.png"},
+            {"theme/settings/about.png", "res/drawable-xxhdpi/ic_settings_about.png"},
+            {"theme/settings/accessibility.png", "res/drawable-xxhdpi/ic_settings_accessibility.png"},
+            {"theme/settings/accounts.png", "res/drawable-xxhdpi/ic_settings_accounts.png"},
+            {"theme/settings/aod.png", "res/drawable-xxhdpi/ic_settings_aod.png"},
+            {"theme/settings/finger_face.png", "res/drawable-xxhdpi/ic_settings_biometrics.png"},
+            {"theme/settings/update.png", "res/drawable-xxhdpi/ic_settings_update.png"},
+    };
+
+    private static final String[] FM_ICON_NAMES = new String[]{
+            "backup", "doc", "download", "folder", "local", "pdf",
+            "qq", "recorder", "screenshot", "txt", "wechat", "xls",
+    };
 
     private ThemeFullColorOs() {}
 
@@ -52,6 +73,15 @@ final class ThemeFullColorOs {
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
+    private static void putImgIfPresent(
+            LinkedHashMap<String, byte[]> dst, ThemeArchive.Renderer r,
+            String srcRel, String dstPath, int w, int h
+    ) throws IOException {
+        if (ThemeFullPack.hasAsset(r, srcRel)) {
+            dst.put(dstPath, ThemeFullPack.renderAsset(r, srcRel, w, h, true));
+        }
+    }
+
     private static LinkedHashMap<String, Boolean> immersiveBools(Boolean darkSurface) {
         // ColorOS official packages check both spellings.
         LinkedHashMap<String, Boolean> out = new LinkedHashMap<>();
@@ -76,6 +106,81 @@ final class ThemeFullColorOs {
         return out;
     }
 
+    private static void putSearchColors(LinkedHashMap<String, String> c, ThemeArchive.FullThemeMeta m) {
+        c.put("coui_search_view_bg_color", ThemeFullPack.withAlphaHex(m.textPrimaryLight, "0F"));
+        c.put("coui_search_view_hint_color", ThemeFullPack.withAlphaHex(m.textSecondaryLight, "80"));
+        c.put("coui_search_view_input_text_color", m.textPrimaryLight);
+    }
+
+    private static void putPopupColors(LinkedHashMap<String, String> c, String card, String txt) {
+        c.put("coui_popup_list_background_color", card);
+        c.put("coui_popup_list_group_divider_color", ThemeFullPack.withAlphaHex(txt, "14"));
+    }
+
+    private static void putDialogColors(LinkedHashMap<String, String> c, String card, String txt, String txt2) {
+        c.put("coui_alert_dialog_background_tint", card);
+        c.put("coui_alert_dialog_title_text_color", txt);
+        c.put("coui_alert_dialog_content_text_color", txt2);
+    }
+
+    private static void putSegmentColors(LinkedHashMap<String, String> c, String card, String txt) {
+        c.put("coui_color_segment_button_background", ThemeFullPack.withAlphaHex(txt, "0F"));
+        c.put("coui_color_segment_button_indicator", card);
+    }
+
+    private static LinkedHashMap<String, String> couiAppColors(
+            ThemeArchive.FullThemeMeta m, String bg, String card, String primary, String onPrimary
+    ) {
+        String useBg = bg != null ? bg : m.surfaceLight;
+        String useCard = card != null ? card : m.surfaceCardLight;
+        String usePrimary = primary != null ? primary : m.accent;
+        String useOnPrimary = onPrimary != null ? onPrimary : m.mmsBubbleOutText;
+        String txt = m.textPrimaryLight;
+        String txt2 = m.textSecondaryLight;
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("coui_color_background", useBg);
+        c.put("coui_color_background_elevated", useCard);
+        c.put("coui_color_background_top", useBg);
+        c.put("coui_color_background_with_card", useBg);
+        c.put("coui_color_surface", useCard);
+        c.put("coui_color_surface_top", useCard);
+        c.put("coui_color_surface_with_card", useBg);
+        c.put("coui_color_card", useCard);
+        c.put("coui_color_card_background", useCard);
+        c.put("coui_color_card_pressed", ThemeFullPack.blendHex(useCard, txt, 0.08));
+        c.put("coui_color_bar", useCard);
+        c.put("coui_color_bottom_bar", useCard);
+        c.put("coui_color_controls", m.qsInactiveBgLight);
+        c.put("coui_color_divider", ThemeFullPack.withAlphaHex(txt, "1F"));
+        c.put("coui_color_primary", usePrimary);
+        c.put("coui_color_primary_blue", usePrimary);
+        c.put("coui_color_secondary_blue", m.accentSecondary);
+        c.put("coui_color_on_primary", useOnPrimary);
+        c.put("coui_color_label_on_color", m.qsIconActive);
+        c.put("coui_color_label_primary", txt);
+        c.put("coui_color_label_primary_variant", txt);
+        c.put("coui_color_label_secondary", txt2);
+        c.put("coui_color_label_secondary_variant", ThemeFullPack.withAlphaHex(txt2, "99"));
+        c.put("coui_color_label_tertiary", ThemeFullPack.withAlphaHex(txt2, "A6"));
+        c.put("coui_color_label_quaternary", ThemeFullPack.withAlphaHex(txt, "4D"));
+        c.put("coui_color_label_theme_blue", usePrimary);
+        c.put("coui_color_link", usePrimary);
+        c.put("coui_color_primary_text", txt);
+        c.put("coui_color_primary_text_blue", usePrimary);
+        c.put("coui_color_primary_neutral", txt);
+        c.put("coui_color_secondary_neutral", txt2);
+        c.put("coui_color_hint_neutral", ThemeFullPack.withAlphaHex(txt2, "80"));
+        c.put("coui_color_disabled_neutral", ThemeFullPack.withAlphaHex(txt, "4D"));
+        c.put("coui_color_quarternary_neutral", ThemeFullPack.withAlphaHex(txt, "14"));
+        c.put("coui_color_press_background", ThemeFullPack.withAlphaHex(txt, "0F"));
+        c.put("coui_color_container_blue", ThemeFullPack.blendHex(useCard, usePrimary, 0.14));
+        c.put("coui_color_container_theme_blue", ThemeFullPack.withAlphaHex(usePrimary, "24"));
+        c.put("coui_color_container_theme_halftone_blue", ThemeFullPack.withAlphaHex(usePrimary, "14"));
+        c.put("coui_color_error", COLOROS_ERROR_HEX);
+        c.put("coui_color_success", m.dialerCallBtn);
+        return c;
+    }
+
     private static LinkedHashMap<String, String> allSemanticColors(ThemeArchive.FullThemeMeta m) {
         String bg = m.surfaceLight;
         String card = m.surfaceCardLight;
@@ -83,7 +188,7 @@ final class ThemeFullColorOs {
         String txt2 = m.textSecondaryLight;
         String accent = m.accent;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
-        // 49 verified coui_color_* semantic keys (OS14/15 legacy + current paired)
+        // 49 original coui_color_* semantic keys (OS14/15 legacy + OS15/16 paired)
         c.put("coui_color_background", bg);
         c.put("coui_color_background_elevated", card);
         c.put("coui_color_background_top", bg);
@@ -113,7 +218,7 @@ final class ThemeFullColorOs {
         c.put("coui_color_label_primary_variant", txt);
         c.put("coui_color_label_quaternary", ThemeFullPack.withAlphaHex(txt, "4D"));
         c.put("coui_color_label_secondary", txt2);
-        c.put("coui_color_label_secondary_variant", txt2);
+        c.put("coui_color_label_secondary_variant", ThemeFullPack.withAlphaHex(txt2, "99"));
         c.put("coui_color_label_tertiary", ThemeFullPack.withAlphaHex(txt2, "A6"));
         c.put("coui_color_label_theme_blue", accent);
         c.put("coui_color_link", accent);
@@ -133,7 +238,26 @@ final class ThemeFullColorOs {
         c.put("coui_color_surface_top", card);
         c.put("coui_color_surface_with_card", bg);
         c.put("coui_color_tips", accent);
-        // 6 verified oplus_* color keys (paired with 6 horizontal battery integer keys = 61 total)
+        // 24 additional verified COUI tokens (OppoGallery2 / OS15-16 spec)
+        c.put("coui_color_background_with_card", bg);
+        c.put("coui_color_control_highlight", ThemeFullPack.withAlphaHex(txt, "24"));
+        c.put("coui_color_fill_solid", ThemeFullPack.blendHex(bg, txt, 0.06));
+        c.put("coui_color_fill_thin", ThemeFullPack.withAlphaHex(txt, "0A"));
+        c.put("coui_color_quarternary_neutral", ThemeFullPack.withAlphaHex(txt, "14"));
+        c.put("coui_color_ripple_press_background", ThemeFullPack.withAlphaHex(txt, "1F"));
+        c.put("coui_color_primary_text_blue", accent);
+        c.put("coui_color_primary_on_popup_blue", accent);
+        c.put("coui_color_container_blue", ThemeFullPack.blendHex(card, accent, 0.14));
+        c.put("coui_color_error_disabled", ThemeFullPack.withAlphaHex(COLOROS_ERROR_HEX, "4D"));
+        c.put("coui_color_error_text_bg", ThemeFullPack.withAlphaHex(COLOROS_ERROR_HEX, "1F"));
+        putSegmentColors(c, card, txt);
+        putDialogColors(c, card, txt, txt2);
+        putPopupColors(c, card, txt);
+        putSearchColors(c, m);
+        c.put("coui_navigation_default_bg", card);
+        c.put("coui_navigation_divider_color", ThemeFullPack.withAlphaHex(txt, "1A"));
+        c.put("coui_status_bar_color", bg);
+        // 6 verified oplus_* color keys (paired with 6 horizontal battery integer keys)
         c.put("oplus_toolbar_bg", card);
         c.put("oplus_launcher_mainmenu_default_text_color", txt);
         c.put("oplus_volume_bar_progress_background", accent);
@@ -250,7 +374,7 @@ final class ThemeFullColorOs {
         }
     }
 
-    /** Write ColorOS 14-17 wallpaper, previews, and 9 official child modules (returns 10). */
+    /** Write ColorOS 14-17 wallpaper, previews, and 18 official/system child modules (returns 19). */
     static int write(ThemeArchive.Renderer r, ThemeZip outer, ThemeArchive.FullThemeMeta m,
                      File tempDir, BooleanSupplier cancelled) throws IOException {
         int modules = 0;
@@ -263,7 +387,11 @@ final class ThemeFullColorOs {
         int cardR = Math.min(m.folderCornerRadius, 24);
         String borderHex = ThemeFullPack.withAlphaHex(m.indicatorInactive, "99");
         boolean darkSurface = isDarkSurface(bg);
+        String volSfx = darkSurface ? "dark" : "light";
         LinkedHashMap<String, Integer> battInts = horizontalBatteryIntegers();
+        byte[] solidWindow9 = ThemeFullPack.renderSolidNinePatchPair(64, 96, bg, ThemeFullPack.withAlphaHex(txt, "14"), null)[1];
+        byte[] dialogCard9 = ThemeFullPack.renderCardNinePatchPair(120, 96, card, borderHex, cardR, variant, 2, 20, 16)[1];
+        byte[] tooltipCard9 = ThemeFullPack.renderCardNinePatchPair(96, 72, card, borderHex, Math.min(cardR, 18), variant, 2, 16, 12)[1];
 
         // 1. wallpaper + outer previews (1080x2400 + 540x720 thumbnail)
         byte[] lockBgJpg = ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LOCK, 1080, 2400, false);
@@ -283,15 +411,15 @@ final class ThemeFullColorOs {
         requireOuterBytes(outer, "picture/res/drawable-xxhdpi/thumbnail.png",
                 ThemeFullPack.renderFullPreviewBytes(r, "home", 540, 720, true), false);
 
-        // 2. assets (global immersive flags + all 61 coui_color_*/oplus_* keys + 3 compiled npTc .9.png)
+        // 2. assets (global immersive flags + 79 semantic coui_*/oplus_* colors + 4 compiled npTc .9.png)
         LinkedHashMap<String, byte[]> assetsMod = new LinkedHashMap<>();
         assetsMod.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), battInts, allSemanticColors(m)));
-        assetsMod.put("res/drawable-xxhdpi/color_tool_tips_background.9.png",
-                ThemeFullPack.renderCardNinePatchPair(96, 72, card, borderHex, Math.min(cardR, 18), variant, 2, 16, 12)[1]);
+        assetsMod.put("res/drawable-xxhdpi/color_tool_tips_background.9.png", tooltipCard9);
         assetsMod.put("res/drawable-xxhdpi/coui_window_background.9.png",
                 ThemeFullPack.renderImageCompiledNinePatch(r, ThemeFullPack.UI_BG_LIGHT, 720, 1600, bg));
         assetsMod.put("res/drawable-xxhdpi/oplus_toolbar_bg.9.png",
                 ThemeFullPack.renderCleanBarPair(64, 96, card, ThemeFullPack.withAlphaHex(txt, "1F"), false)[1]);
+        assetsMod.put("res/drawable-xxhdpi/coui_alert_dialog_background.9.png", dialogCard9);
         ThemeFullPack.putNestedZip(outer, "assets", tempDir, assetsMod, cancelled);
         modules++;
 
@@ -301,7 +429,7 @@ final class ThemeFullColorOs {
         sysuiBools.put("aod_clock_global_theme", Boolean.FALSE);
         sysuiBools.put("keyguard_clock_global_theme_enable", Boolean.TRUE);
         sysuiBools.put("keyguard_fp_global_theme_enable", Boolean.FALSE);
-        LinkedHashMap<String, String> sysuiColors = new LinkedHashMap<>();
+        LinkedHashMap<String, String> sysuiColors = couiAppColors(m, null, null, null, m.qsIconActive);
         sysuiColors.put("status_bar_qs_tile_bg_color_active", m.qsActiveBg);
         sysuiColors.put("status_bar_qs_tile_bg_color_inactive", m.qsInactiveBgLight);
         sysuiColors.put("status_bar_qs_tile_icon_color_active", m.qsIconActive);
@@ -312,179 +440,150 @@ final class ThemeFullColorOs {
         sysuiColors.put("status_bar_qs_brightness_slider_progress_color", m.qsActiveBg);
         sysuiColors.put("status_bar_qs_page_indicator_color", m.indicatorActive);
         sysuiColors.put("status_bar_qs_footer_text_color", txt2);
+        sysuiColors.put("light_mode_qs_icon_color_single_tone", m.qsIconInactiveLight);
         sysuiColors.put("oplus_volume_bar_progress_background", accent);
         sysuiColors.put("oplus_volume_coui_background", card);
         sysuiColors.put("oplus_volume_plane_text_color", txt);
         sysuiColors.put("oplus_volume_seekbar_background", m.qsInactiveBgLight);
-        sysuiColors.put("coui_color_background", bg);
-        sysuiColors.put("coui_color_surface", card);
-        sysuiColors.put("coui_color_card_background", card);
-        sysuiColors.put("coui_color_primary", accent);
-        sysuiColors.put("coui_color_on_primary", m.qsIconActive);
-        sysuiColors.put("coui_color_label_primary", txt);
-        sysuiColors.put("coui_color_label_secondary", txt2);
-        sysuiColors.put("coui_color_divider", ThemeFullPack.withAlphaHex(txt, "1F"));
+        sysuiColors.put("coui_navigation_default_bg", card);
+        sysuiColors.put("coui_navigation_divider_color", ThemeFullPack.withAlphaHex(txt, "1A"));
+        sysuiColors.put("coui_status_bar_color", bg);
         LinkedHashMap<String, byte[]> sysui = new LinkedHashMap<>();
         sysui.put("assets/colors.xml", resourcesXml(sysuiBools, battInts, sysuiColors));
         sysui.put("res/drawable-xxhdpi/systemui_panel_volume_bg.9.png",
                 ThemeFullPack.renderCardNinePatchPair(120, 160, card, borderHex, cardR, variant, 2, 16, 16)[1]);
         sysui.put("res/drawable-xxhdpi/systemui_icon_volume_bg.9.png",
                 ThemeFullPack.renderSoftPillPair(96, 96, card, ThemeFullPack.withAlphaHex(m.indicatorInactive, "80"), 48)[1]);
+        for (int lvl = 0; lvl < 5; lvl++) {
+            putImgIfPresent(sysui, r, "theme/status_signal_" + lvl + ".png", "res/drawable-xxhdpi/stat_sys_signal_" + lvl + ".png", 64, 64);
+            putImgIfPresent(sysui, r, "theme/status_wifi_" + lvl + ".png", "res/drawable-xxhdpi/stat_sys_wifi_signal_" + lvl + ".png", 64, 64);
+        }
+        putImgIfPresent(sysui, r, "theme/status_alarm.png", "res/drawable-xxhdpi/stat_sys_alarm.png", 64, 64);
+        putImgIfPresent(sysui, r, "theme/status_silent.png", "res/drawable-xxhdpi/stat_sys_ringer_silent.png", 64, 64);
+        putImgIfPresent(sysui, r, "theme/status_vibrate.png", "res/drawable-xxhdpi/stat_sys_ringer_vibrate.png", 64, 64);
+        putImgIfPresent(sysui, r, "theme/vol/vol_media_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_media.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_media_mute_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_media_mute.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_ring_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_ringer.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_clock_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_alarm.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_noti_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_notification.png", 84, 84);
         ThemeFullPack.putNestedZip(outer, "com.android.systemui", tempDir, sysui, cancelled);
         modules++;
 
         // 4. com.android.launcher (official rule_version > 8000 launcher package)
         LinkedHashMap<String, Boolean> launcherBools = immersiveBools(null);
         launcherBools.put("is_navigation_night", darkSurface);
-        LinkedHashMap<String, String> launcherColors = new LinkedHashMap<>();
+        LinkedHashMap<String, String> launcherColors = couiAppColors(m, null, null, null, null);
         launcherColors.put("launcher_popup_shortcut_container_bg_color", card);
         launcherColors.put("oplus_launcher_mainmenu_default_text_color", txt);
         launcherColors.put("launcher_deep_shortcut_bg_color", card);
         launcherColors.put("launcher_deep_shortcut_item_text_color", txt);
         launcherColors.put("launcher_delete_app_panel_content_text_color", txt);
-        launcherColors.put("coui_color_background", bg);
-        launcherColors.put("coui_color_surface", card);
-        launcherColors.put("coui_color_surface_with_card", bg);
-        launcherColors.put("coui_color_card_background", card);
-        launcherColors.put("coui_color_primary", accent);
-        launcherColors.put("coui_color_on_primary", m.mmsBubbleOutText);
-        launcherColors.put("coui_color_label_primary", txt);
-        launcherColors.put("coui_color_label_secondary", txt2);
-        launcherColors.put("coui_color_divider", ThemeFullPack.withAlphaHex(txt, "1F"));
+        putPopupColors(launcherColors, card, txt);
+        putDialogColors(launcherColors, card, txt, txt2);
         LinkedHashMap<String, byte[]> launcher = new LinkedHashMap<>();
         launcher.put("assets/colors.xml", resourcesXml(launcherBools, null, launcherColors));
+        launcher.put("res/drawable-xxhdpi/popup_container_background.9.png", dialogCard9);
+        putImgIfPresent(launcher, r, darkSurface ? "theme/folder_bg_dark.png" : "theme/folder_bg.png",
+                "res/drawable-xxhdpi/launcher_folder_bg.png", 256, 256);
+        putImgIfPresent(launcher, r, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/launcher_folder_icon_cover.png", 204, 204);
+        putImgIfPresent(launcher, r, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/launcher_hotseat_bg.png", 540, 120);
+        putImgIfPresent(launcher, r, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 32, 32);
+        putImgIfPresent(launcher, r, "theme/indicator_inactive.png", "res/drawable-xxhdpi/page_indicator_inactive.png", 32, 32);
         ThemeFullPack.putNestedZip(outer, "com.android.launcher", tempDir, launcher, cancelled);
         modules++;
 
         // 5. com.android.settings
         String setBg = m.settingsBgLight;
         String setCard = m.settingsCardLight;
-        LinkedHashMap<String, String> settingsColors = new LinkedHashMap<>();
+        LinkedHashMap<String, String> settingsColors = couiAppColors(m, setBg, setCard, null, null);
         settingsColors.put("settings_empty_icon_tint_color", txt2);
         settingsColors.put("settings_empty_text_color", txt2);
         settingsColors.put("settings_indicator_bg_color", accent);
-        settingsColors.put("coui_color_background", setBg);
-        settingsColors.put("coui_color_background_elevated", setCard);
-        settingsColors.put("coui_color_background_top", setBg);
-        settingsColors.put("coui_color_surface", setCard);
-        settingsColors.put("coui_color_surface_top", setCard);
-        settingsColors.put("coui_color_surface_with_card", setBg);
-        settingsColors.put("coui_color_card", setCard);
-        settingsColors.put("coui_color_card_background", setCard);
-        settingsColors.put("coui_color_card_pressed", ThemeFullPack.blendHex(setCard, txt, 0.08));
-        settingsColors.put("coui_color_bar", setCard);
-        settingsColors.put("coui_color_bottom_bar", setCard);
-        settingsColors.put("coui_color_divider", ThemeFullPack.withAlphaHex(txt, "1F"));
-        settingsColors.put("coui_color_primary", accent);
-        settingsColors.put("coui_color_primary_blue", accent);
-        settingsColors.put("coui_color_secondary_blue", m.accentSecondary);
-        settingsColors.put("coui_color_on_primary", m.mmsBubbleOutText);
-        settingsColors.put("coui_color_label_primary", txt);
-        settingsColors.put("coui_color_label_secondary", txt2);
-        settingsColors.put("coui_color_label_tertiary", ThemeFullPack.withAlphaHex(txt2, "A6"));
-        settingsColors.put("coui_color_label_on_color", m.qsIconActive);
-        settingsColors.put("coui_color_label_theme_blue", accent);
-        settingsColors.put("coui_color_link", accent);
-        settingsColors.put("coui_color_primary_text", txt);
-        settingsColors.put("coui_color_primary_neutral", txt);
-        settingsColors.put("coui_color_secondary_neutral", txt2);
-        settingsColors.put("coui_color_hint_neutral", ThemeFullPack.withAlphaHex(txt2, "80"));
-        settingsColors.put("coui_color_disabled_neutral", ThemeFullPack.withAlphaHex(txt, "4D"));
-        settingsColors.put("coui_color_press_background", ThemeFullPack.withAlphaHex(txt, "0F"));
-        settingsColors.put("coui_color_container_theme_blue", ThemeFullPack.withAlphaHex(accent, "24"));
-        settingsColors.put("coui_color_container_theme_halftone_blue", ThemeFullPack.withAlphaHex(accent, "14"));
-        settingsColors.put("coui_color_error", COLOROS_ERROR_HEX);
-        settingsColors.put("coui_color_success", m.dialerCallBtn);
+        putDialogColors(settingsColors, setCard, txt, txt2);
+        putPopupColors(settingsColors, setCard, txt);
+        putSearchColors(settingsColors, m);
+        putSegmentColors(settingsColors, setCard, txt);
         LinkedHashMap<String, byte[]> settings = new LinkedHashMap<>();
         settings.put("assets/colors.xml", resourcesXml(immersiveBools(null), null, settingsColors));
+        for (String[] pair : SETTINGS_ICON_MAP) {
+            putImgIfPresent(settings, r, pair[0], pair[1], 96, 96);
+        }
+        putImgIfPresent(settings, r, "theme/about_banner_os.webp", "res/drawable-xxhdpi/settings_about_banner.png", 720, 475);
         ThemeFullPack.putNestedZip(outer, "com.android.settings", tempDir, settings, cancelled);
         modules++;
 
         // 6. com.android.contacts
         String dialBg = m.dialerBgLight;
         String dialKey = m.dialerKeyBgLight;
-        LinkedHashMap<String, String> contactsColors = new LinkedHashMap<>();
+        LinkedHashMap<String, String> contactsColors = couiAppColors(m, dialBg, dialKey, null, null);
         contactsColors.put("pb_color_dial_input_number", txt);
         contactsColors.put("pb_color_dialpad_number", txt);
         contactsColors.put("pb_color_dialpad_letter", txt2);
         contactsColors.put("pb_color_dialpad_call_button_bg", m.dialerCallBtn);
-        contactsColors.put("coui_color_background", dialBg);
-        contactsColors.put("coui_color_surface", dialKey);
-        contactsColors.put("coui_color_surface_with_card", dialBg);
-        contactsColors.put("coui_color_card_background", dialKey);
-        contactsColors.put("coui_color_primary", accent);
-        contactsColors.put("coui_color_primary_blue", accent);
-        contactsColors.put("coui_color_on_primary", m.mmsBubbleOutText);
-        contactsColors.put("coui_color_label_primary", txt);
-        contactsColors.put("coui_color_label_secondary", txt2);
-        contactsColors.put("coui_color_divider", ThemeFullPack.withAlphaHex(txt, "1F"));
-        contactsColors.put("coui_color_press_background", ThemeFullPack.withAlphaHex(txt, "0F"));
-        contactsColors.put("coui_color_error", COLOROS_ERROR_HEX);
-        contactsColors.put("coui_color_success", m.dialerCallBtn);
+        putSearchColors(contactsColors, m);
+        putPopupColors(contactsColors, dialKey, txt);
         LinkedHashMap<String, byte[]> contacts = new LinkedHashMap<>();
         contacts.put("assets/colors.xml", resourcesXml(immersiveBools(null), null, contactsColors));
         contacts.put("res/drawable-xxhdpi/pb_bg_dialer.9.png",
                 ThemeFullPack.renderSolidNinePatchPair(64, 96, dialBg, ThemeFullPack.withAlphaHex(txt, "14"), null)[1]);
+        putImgIfPresent(contacts, r, darkSurface ? "theme/dial_btn_dark.png" : "theme/dial_btn.png",
+                "res/drawable-xxhdpi/pb_dialpad_key_bg.png", 168, 168);
+        putImgIfPresent(contacts, r, "theme/dial_key_sel.png", "res/drawable-xxhdpi/pb_dialpad_key_pressed.png", 240, 102);
+        putImgIfPresent(contacts, r, "theme/dial_call_fab.png", "res/drawable-xxhdpi/pb_dialpad_call_btn.png", 192, 192);
+        putImgIfPresent(contacts, r, "theme/dial_del.png", "res/drawable-xxhdpi/pb_dialpad_delete.png", 96, 96);
+        String[] tabs = {"collect_nor", "collect_sel", "contact_nor", "contact_sel", "dialer_nor", "dialer_sel"};
+        for (String tab : tabs) {
+            putImgIfPresent(contacts, r, "theme/dial_tab_" + tab + ".png", "res/drawable-xxhdpi/pb_tab_" + tab + ".png", 72, 72);
+        }
         ThemeFullPack.putNestedZip(outer, "com.android.contacts", tempDir, contacts, cancelled);
         modules++;
 
         // 7. com.android.incallui
-        LinkedHashMap<String, String> incallColors = new LinkedHashMap<>();
-        incallColors.put("coui_color_primary", accent);
-        incallColors.put("coui_color_error", COLOROS_ERROR_HEX);
-        incallColors.put("coui_color_success", m.dialerCallBtn);
         LinkedHashMap<String, byte[]> incall = new LinkedHashMap<>();
-        incall.put("assets/colors.xml", resourcesXml(immersiveBools(null), null, incallColors));
+        incall.put("assets/colors.xml", resourcesXml(immersiveBools(null), null, couiAppColors(m, null, null, null, null)));
         ThemeFullPack.putNestedZip(outer, "com.android.incallui", tempDir, incall, cancelled);
         modules++;
 
         // 8. com.android.mms
-        LinkedHashMap<String, String> mmsColors = new LinkedHashMap<>();
-        mmsColors.put("coui_color_background", bg);
-        mmsColors.put("coui_color_background_elevated", card);
-        mmsColors.put("coui_color_surface", card);
-        mmsColors.put("coui_color_surface_with_card", bg);
-        mmsColors.put("coui_color_card_background", card);
-        mmsColors.put("coui_color_primary", m.mmsBubbleOut);
-        mmsColors.put("coui_color_primary_blue", m.mmsBubbleOut);
-        mmsColors.put("coui_color_on_primary", m.mmsBubbleOutText);
-        mmsColors.put("coui_color_label_primary", txt);
-        mmsColors.put("coui_color_label_secondary", txt2);
-        mmsColors.put("coui_color_label_on_color", m.mmsBubbleOutText);
-        mmsColors.put("coui_color_divider", ThemeFullPack.withAlphaHex(txt, "1F"));
-        mmsColors.put("coui_color_press_background", ThemeFullPack.withAlphaHex(txt, "0F"));
+        String mmsInBorder = ThemeFullPack.withAlphaHex(txt, "1F");
+        String mmsOutBorder = ThemeFullPack.withAlphaHex(m.accentPressed, "66");
+        String mmsInPressed = ThemeFullPack.blendHex(m.mmsBubbleInLight, txt, 0.08);
+        int mmsR = Math.min(cardR, 20);
+        LinkedHashMap<String, String> mmsColors = couiAppColors(m, null, null, m.mmsBubbleOut, m.mmsBubbleOutText);
         mmsColors.put("coui_color_container_solid", m.mmsBubbleInLight);
         mmsColors.put("coui_color_container_theme_blue", ThemeFullPack.withAlphaHex(accent, "24"));
-        mmsColors.put("coui_color_error", COLOROS_ERROR_HEX);
-        mmsColors.put("coui_color_success", m.dialerCallBtn);
+        mmsColors.put("mms_color_link_out", m.mmsBubbleOutText);
+        putSearchColors(mmsColors, m);
+        putPopupColors(mmsColors, card, txt);
         LinkedHashMap<String, byte[]> mms = new LinkedHashMap<>();
         mms.put("assets/colors.xml", resourcesXml(immersiveBools(null), null, mmsColors));
         mms.put("res/drawable-xxhdpi/mms_bg_receive_message_normal.9.png",
-                ThemeFullPack.renderCardNinePatchPair(128, 96, m.mmsBubbleInLight, ThemeFullPack.withAlphaHex(txt, "1F"), Math.min(cardR, 20), variant, 1, 24, 16)[1]);
+                ThemeFullPack.renderCardNinePatchPair(128, 96, m.mmsBubbleInLight, mmsInBorder, mmsR, variant, 1, 24, 16)[1]);
+        mms.put("res/drawable-xxhdpi/mms_bg_receive_message_pressed.9.png",
+                ThemeFullPack.renderCardNinePatchPair(128, 96, mmsInPressed, mmsInBorder, mmsR, variant, 1, 24, 16)[1]);
         mms.put("res/drawable-xxhdpi/mms_bg_send_out_first_message_normal.9.png",
-                ThemeFullPack.renderCardNinePatchPair(128, 96, m.mmsBubbleOut, ThemeFullPack.withAlphaHex(m.accentPressed, "66"), Math.min(cardR, 20), variant, 1, 24, 16)[1]);
+                ThemeFullPack.renderCardNinePatchPair(128, 96, m.mmsBubbleOut, mmsOutBorder, mmsR, variant, 1, 24, 16)[1]);
+        mms.put("res/drawable-xxhdpi/mms_bg_send_out_message_normal.9.png",
+                ThemeFullPack.renderCardNinePatchPair(128, 96, m.mmsBubbleOut, mmsOutBorder, mmsR, variant, 1, 24, 16)[1]);
+        mms.put("res/drawable-xxhdpi/mms_bg_send_out_message_pressed.9.png",
+                ThemeFullPack.renderCardNinePatchPair(128, 96, m.accentPressed, mmsOutBorder, mmsR, variant, 1, 24, 16)[1]);
+        putImgIfPresent(mms, r, "theme/mms_empty.png", "res/drawable-xxhdpi/mms_empty_illustration.png", 285, 198);
+        putImgIfPresent(mms, r, "theme/sms_verify_icon.png", "res/drawable-xxhdpi/mms_verify_icon.png", 96, 96);
         ThemeFullPack.putNestedZip(outer, "com.android.mms", tempDir, mms, cancelled);
         modules++;
 
         // 9. com.coloros.alarmclock
         LinkedHashMap<String, Boolean> alarmBools = new LinkedHashMap<>();
         alarmBools.put("configure_clock_widget_overall_theme_enabled", Boolean.TRUE);
-        LinkedHashMap<String, String> alarmColors = new LinkedHashMap<>();
-        alarmColors.put("coui_color_background", bg);
-        alarmColors.put("coui_color_background_elevated", card);
-        alarmColors.put("coui_color_surface", card);
-        alarmColors.put("coui_color_surface_with_card", bg);
-        alarmColors.put("coui_color_card_background", card);
-        alarmColors.put("coui_color_primary", accent);
-        alarmColors.put("coui_color_primary_blue", accent);
-        alarmColors.put("coui_color_on_primary", m.mmsBubbleOutText);
-        alarmColors.put("coui_color_label_primary", txt);
-        alarmColors.put("coui_color_label_secondary", txt2);
-        alarmColors.put("coui_color_divider", ThemeFullPack.withAlphaHex(txt, "1F"));
-        alarmColors.put("coui_color_error", COLOROS_ERROR_HEX);
-        alarmColors.put("coui_color_success", m.dialerCallBtn);
+        alarmBools.putAll(immersiveBools(null));
+        LinkedHashMap<String, String> alarmColors = couiAppColors(m, null, null, null, null);
+        putSegmentColors(alarmColors, card, txt);
         LinkedHashMap<String, byte[]> alarm = new LinkedHashMap<>();
         alarm.put("assets/colors.xml", resourcesXml(alarmBools, null, alarmColors));
+        String[] clockBtns = {"start", "end", "reset"};
+        for (String btn : clockBtns) {
+            putImgIfPresent(alarm, r, "theme/clock_btn_" + btn + ".png", "res/drawable-xxhdpi/clock_btn_" + btn + ".png", 192, 192);
+        }
         ThemeFullPack.putNestedZip(outer, "com.coloros.alarmclock", tempDir, alarm, cancelled);
         modules++;
 
@@ -526,6 +625,114 @@ final class ThemeFullColorOs {
                     ThemeFullPack.renderAsset(r, "theme/lock_charge_icon.png", 64, 64, true));
         }
         ThemeFullPack.putNestedZip(outer, "lockscreen", tempDir, lock, cancelled);
+        modules++;
+
+        // 11. com.coloros.calculator
+        LinkedHashMap<String, String> calcColors = couiAppColors(m, null, null, null, null);
+        calcColors.put("coui_color_primary_orange", accent);
+        calcColors.put("coui_color_label_theme_orange", accent);
+        calcColors.put("coui_color_container_theme_orange", ThemeFullPack.withAlphaHex(accent, "24"));
+        LinkedHashMap<String, byte[]> calc = new LinkedHashMap<>();
+        calc.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, calcColors));
+        calc.put("res/drawable-xxhdpi/coui_window_background.9.png", solidWindow9);
+        ThemeFullPack.putNestedZip(outer, "com.coloros.calculator", tempDir, calc, cancelled);
+        modules++;
+
+        // 12. com.coloros.calendar (alias evolution: com.oplus.calendar / com.oneplus.calendar)
+        LinkedHashMap<String, String> calColors = couiAppColors(m, null, null, null, null);
+        calColors.put("coui_color_primary_red", COLOROS_ERROR_HEX);
+        calColors.put("coui_color_label_theme_red", accent);
+        calColors.put("coui_color_container_theme_red", ThemeFullPack.withAlphaHex(accent, "24"));
+        putSegmentColors(calColors, card, txt);
+        LinkedHashMap<String, byte[]> calendar = new LinkedHashMap<>();
+        calendar.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, calColors));
+        calendar.put("res/drawable-xxhdpi/coui_alert_dialog_background.9.png", dialogCard9);
+        ThemeFullPack.putNestedZip(outer, "com.coloros.calendar", tempDir, calendar, cancelled);
+        modules++;
+
+        // 13. com.coloros.filemanager
+        LinkedHashMap<String, String> fmColors = couiAppColors(m, null, null, null, null);
+        putSearchColors(fmColors, m);
+        putPopupColors(fmColors, card, txt);
+        LinkedHashMap<String, byte[]> fm = new LinkedHashMap<>();
+        fm.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, fmColors));
+        for (String fmName : FM_ICON_NAMES) {
+            putImgIfPresent(fm, r, "theme/fm/" + fmName + ".png", "res/drawable-xxhdpi/fm_category_" + fmName + ".png", 90, 90);
+        }
+        ThemeFullPack.putNestedZip(outer, "com.coloros.filemanager", tempDir, fm, cancelled);
+        modules++;
+
+        // 14. com.coloros.note
+        LinkedHashMap<String, String> noteColors = couiAppColors(m, null, null, null, null);
+        noteColors.put("coui_color_primary_yellow", accent);
+        noteColors.put("coui_color_label_theme_yellow", accent);
+        noteColors.put("coui_color_container_theme_yellow", ThemeFullPack.withAlphaHex(accent, "24"));
+        putSearchColors(noteColors, m);
+        LinkedHashMap<String, byte[]> note = new LinkedHashMap<>();
+        note.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, noteColors));
+        note.put("res/drawable-xxhdpi/color_tool_tips_background.9.png", tooltipCard9);
+        ThemeFullPack.putNestedZip(outer, "com.coloros.note", tempDir, note, cancelled);
+        modules++;
+
+        // 15. com.coloros.weather2 (official ColorOS 16 global module; aliases: weather/oneplus.weather)
+        LinkedHashMap<String, String> weatherColors = couiAppColors(m, null, null, null, null);
+        putSegmentColors(weatherColors, card, txt);
+        weatherColors.put("coui_alert_dialog_background_tint", card);
+        LinkedHashMap<String, byte[]> weather = new LinkedHashMap<>();
+        weather.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, weatherColors));
+        weather.put("res/drawable-xxhdpi/coui_window_background.9.png", solidWindow9);
+        weather.put("res/drawable-xxhdpi/color_tool_tips_background.9.png", tooltipCard9);
+        ThemeFullPack.putNestedZip(outer, "com.coloros.weather2", tempDir, weather, cancelled);
+        modules++;
+
+        // 16. com.coloros.phonemanager (underlying security framework: com.coloros.safecenter)
+        LinkedHashMap<String, String> pmColors = couiAppColors(m, null, null, null, null);
+        pmColors.put("coui_color_primary_green", m.dialerCallBtn);
+        pmColors.put("coui_color_label_theme_green", m.dialerCallBtn);
+        pmColors.put("coui_color_container_theme_green", ThemeFullPack.withAlphaHex(m.dialerCallBtn, "24"));
+        LinkedHashMap<String, byte[]> pm = new LinkedHashMap<>();
+        pm.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, pmColors));
+        putImgIfPresent(pm, r, "theme/settings/security.png", "res/drawable-xxhdpi/ic_phonemanager_security.png", 96, 96);
+        putImgIfPresent(pm, r, "theme/settings/storage.png", "res/drawable-xxhdpi/ic_phonemanager_storage.png", 96, 96);
+        putImgIfPresent(pm, r, "theme/settings/battery.png", "res/drawable-xxhdpi/ic_phonemanager_battery.png", 96, 96);
+        ThemeFullPack.putNestedZip(outer, "com.coloros.phonemanager", tempDir, pm, cancelled);
+        modules++;
+
+        // 17. com.coloros.gallery3d (keep *_sliding_up white untouched for photo viewer legibility)
+        LinkedHashMap<String, String> galleryColors = couiAppColors(m, null, null, null, null);
+        galleryColors.put("base_toolbar_title_color", txt);
+        galleryColors.put("base_toolbar_subtitle_color", txt2);
+        putSearchColors(galleryColors, m);
+        putPopupColors(galleryColors, card, txt);
+        LinkedHashMap<String, byte[]> gallery = new LinkedHashMap<>();
+        gallery.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, galleryColors));
+        putImgIfPresent(gallery, r, "theme/gallery_card_art.webp", "res/drawable-xxhdpi/gallery_card_art.png", 360, 792);
+        ThemeFullPack.putNestedZip(outer, "com.coloros.gallery3d", tempDir, gallery, cancelled);
+        modules++;
+
+        // 18. com.oplus.battery
+        LinkedHashMap<String, String> battColors = couiAppColors(m, null, null, null, null);
+        battColors.put("coui_color_primary_green", m.dialerCallBtn);
+        battColors.put("coui_color_label_theme_green", m.dialerCallBtn);
+        battColors.put("coui_color_container_theme_green", ThemeFullPack.withAlphaHex(m.dialerCallBtn, "24"));
+        LinkedHashMap<String, byte[]> batt = new LinkedHashMap<>();
+        batt.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), battInts, battColors));
+        putImgIfPresent(batt, r, "theme/settings/battery.png", "res/drawable-xxhdpi/ic_oplus_battery.png", 96, 96);
+        putImgIfPresent(batt, r, "theme/lock_charge_icon.png", "res/drawable-xxhdpi/ic_oplus_charge.png", 64, 64);
+        ThemeFullPack.putNestedZip(outer, "com.oplus.battery", tempDir, batt, cancelled);
+        modules++;
+
+        // 19. com.oplus.notificationmanager
+        LinkedHashMap<String, String> notifColors = couiAppColors(m, null, null, null, null);
+        putSegmentColors(notifColors, card, txt);
+        putDialogColors(notifColors, card, txt, txt2);
+        notifColors.put("coui_navigation_default_bg", card);
+        notifColors.put("coui_navigation_divider_color", ThemeFullPack.withAlphaHex(txt, "1A"));
+        LinkedHashMap<String, byte[]> notif = new LinkedHashMap<>();
+        notif.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, notifColors));
+        putImgIfPresent(notif, r, "theme/vol/vol_noti_" + volSfx + ".png", "res/drawable-xxhdpi/ic_notification_bell.png", 84, 84);
+        putImgIfPresent(notif, r, "theme/status_silent.png", "res/drawable-xxhdpi/ic_notification_silent.png", 64, 64);
+        ThemeFullPack.putNestedZip(outer, "com.oplus.notificationmanager", tempDir, notif, cancelled);
         modules++;
 
         return modules;
