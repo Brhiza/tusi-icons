@@ -729,7 +729,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 canvas.clipRect(area);
                 canvas.drawBitmap(badged,null,new RectF(area),localPaint);
                 canvas.restore();
-            } else if(bg!=null || (active!=null && active.hasPixelEffect())) {
+            } else if(bg!=null || (active!=null && (active.hasPixelEffect() || active.hasPreGrade()))) {
                 IconBackdrop.drawForegroundOnBackdrop(canvas,new RectF(area),raw,active,bg,localPaint);
             } else {
                 localPaint.setColorFilter(active==null?null:active.filter);
@@ -1120,7 +1120,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 try {
                     IconTone active=tone==null?null:tone.resolve("t/"+relPath);
                     IconBackdrop bg=tone==null?null:tone.resolveBackdrop("t/"+relPath);
-                    if(bg!=null || (active!=null && active.hasPixelEffect())) {
+                    if(bg!=null || (active!=null && (active.hasPixelEffect() || active.hasPreGrade()))) {
                         IconBackdrop.drawForegroundOnBackdrop(c,new RectF(dst),raw,active,bg,p);
                     } else {
                         p.setColorFilter(active==null?null:active.filter);
