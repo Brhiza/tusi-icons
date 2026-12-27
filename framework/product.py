@@ -6,7 +6,10 @@ from xml.etree import ElementTree as ET
 
 NS = '{http://schemas.android.com/apk/res/android}'
 SMARTISAN_DEFAULT_STYLES = frozenset({'toast', 'light'})
-BACKDROP_DEFAULT_STYLES = frozenset({'glass', 'toast', 'sugar', 'voxel', 'light', 'line', 'sticker', 'mac84'})
+BACKDROP_DEFAULT_STYLES = frozenset({
+    'glass', 'toast', 'sugar', 'voxel', 'light', 'line', 'sticker', 'mac84',
+    'clearvoxel', 'win95', 'sketch', 'plush', 'origami', 'dotmatrix',
+})
 DEFAULT_ORIGINALS_LABEL = '锤子原版'
 DEFAULT_ORIGINALS_COPYRIGHT = '锤子原版图标版权归锤子科技所有'
 RELEASE_MODES = frozenset({'full', 'on_demand'})
