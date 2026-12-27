@@ -106,7 +106,13 @@ final class IconTone implements PackWriter.Transform {
     static final int FG_DOT_MATRIX = 20;
     static final int FG_MINIMAL_IOS18 = 21;
     static final int FG_VOXEL_Y2K = 22;
-    static final int MAX_FG_STYLE = FG_VOXEL_Y2K;
+    static final int FG_SDF_RELIGHT = 23;
+    static final int FG_EXTRUDE_3D = 24;
+    static final int FG_CEL_GOUACHE = 25;
+    static final int FG_RISOGRAPH = 26;
+    static final int FG_HALFTONE_DITHER = 27;
+    static final int FG_GRADIENT_MAP = 28;
+    static final int MAX_FG_STYLE = FG_GRADIENT_MAP;
 
     static final int HARMONY_NONE = 0;
     static final int HARMONY_FILM = 1;
@@ -126,6 +132,8 @@ final class IconTone implements PackWriter.Transform {
 
     static final int MIN_FG_OPACITY = 25, MAX_FG_OPACITY = 100, DEFAULT_FG_OPACITY = 100;
     static final int DEFAULT_FG_TINT = 50;
+    static final int DEFAULT_PRE_SHADOWS = 0;
+    static final int DEFAULT_EFFECT_MIX = 100;
     static final int FG_SHADOW_AUTO = -1;
     static final int DEFAULT_FG_LIGHT_ANGLE = 315;
     static final int DEFAULT_FG_CUSTOM_COLOR = 0xFF3B6DF6;
@@ -136,6 +144,7 @@ final class IconTone implements PackWriter.Transform {
     final int brightness, warmth, saturation, contrast, scale;
     final int fgStyle, fgCustomColor, fgSecondaryColor, fgOpacity, fgTint, fgEmboss, fgGlow, fgShadow, fgLightAngle;
     final int colorHarmony, colorHarmonyStrength;
+    final int preShadows, effectMix;
     final int brandHint; // Transient per-icon brand tint (not persisted in recipes/prefs).
     final ColorMatrix colorMatrix;
     final ColorMatrixColorFilter filter;
@@ -172,6 +181,16 @@ final class IconTone implements PackWriter.Transform {
              int fgStyle, int fgCustomColor, int fgOpacity, int fgTint,
              int fgEmboss, int fgGlow, int fgShadow, int fgLightAngle,
              int fgSecondaryColor, int colorHarmony, int colorHarmonyStrength, int brandHint) {
+        this(brightness, warmth, saturation, contrast, scale, official, local,
+                fgStyle, fgCustomColor, fgOpacity, fgTint, fgEmboss, fgGlow, fgShadow, fgLightAngle,
+                fgSecondaryColor, colorHarmony, colorHarmonyStrength, DEFAULT_PRE_SHADOWS, DEFAULT_EFFECT_MIX, brandHint);
+    }
+
+    IconTone(int brightness, int warmth, int saturation, int contrast, int scale, boolean official, boolean local,
+             int fgStyle, int fgCustomColor, int fgOpacity, int fgTint,
+             int fgEmboss, int fgGlow, int fgShadow, int fgLightAngle,
+             int fgSecondaryColor, int colorHarmony, int colorHarmonyStrength,
+             int preShadows, int effectMix, int brandHint) {
         this.official = official;
         this.local = local;
         this.brightness = limit(brightness, -30, 30);
@@ -190,6 +209,8 @@ final class IconTone implements PackWriter.Transform {
         this.fgLightAngle = ((fgLightAngle % 360) + 360) % 360;
         this.colorHarmony = limit(colorHarmony, HARMONY_NONE, MAX_HARMONY);
         this.colorHarmonyStrength = limit(colorHarmonyStrength, 0, 100);
+        this.preShadows = limit(preShadows, -50, 50);
+        this.effectMix = limit(effectMix, 0, 100);
         this.brandHint = brandHint == 0 ? 0 : ((brandHint & 0x00FFFFFF) | 0xFF000000);
         ColorMatrix matrix = new ColorMatrix();
         matrix.setSaturation(this.saturation / 100f);
@@ -223,6 +244,7 @@ final class IconTone implements PackWriter.Transform {
                 && fgEmboss == that.fgEmboss && fgGlow == that.fgGlow
                 && fgShadow == that.fgShadow && fgLightAngle == that.fgLightAngle
                 && colorHarmony == that.colorHarmony && colorHarmonyStrength == that.colorHarmonyStrength
+                && preShadows == that.preShadows && effectMix == that.effectMix
                 && brandHint == that.brandHint
                 && official == that.official && local == that.local;
     }
@@ -232,15 +254,19 @@ final class IconTone implements PackWriter.Transform {
         return Objects.hash(brightness, warmth, saturation, contrast, scale,
                 fgStyle, fgCustomColor, fgSecondaryColor, fgOpacity, fgTint,
                 fgEmboss, fgGlow, fgShadow, fgLightAngle,
-                colorHarmony, colorHarmonyStrength, brandHint, official, local);
+                colorHarmony, colorHarmonyStrength, preShadows, effectMix, brandHint, official, local);
     }
 
     private static int limit(int n, int lo, int hi) { return Math.max(lo, Math.min(hi, n)); }
-    boolean isColorDefault() { return brightness == 0 && warmth == 0 && saturation == 100 && contrast == 0; }
+    boolean isColorDefault() {
+        return brightness == 0 && warmth == 0 && saturation == 100 && contrast == 0 && preShadows == DEFAULT_PRE_SHADOWS;
+    }
+    boolean hasPreGrade() { return !isColorDefault(); }
 
     boolean hasPixelEffect() {
         return fgStyle > FG_ORIGINAL || fgOpacity < MAX_FG_OPACITY
                 || fgEmboss > 0 || fgGlow > 0 || fgShadow > 0
+                || preShadows != DEFAULT_PRE_SHADOWS
                 || (colorHarmony > HARMONY_NONE && colorHarmonyStrength > 0);
     }
 
@@ -261,6 +287,12 @@ final class IconTone implements PackWriter.Transform {
         }
         if (fgStyle == FG_VOXEL_Y2K) {
             return IconBackdrop.relativeLuminance(fgCustomColor) < 0.20;
+        }
+        if (fgStyle == FG_GRADIENT_MAP) {
+            return IconBackdrop.relativeLuminance(fgSecondaryColor) < 0.22 && IconBackdrop.relativeLuminance(fgCustomColor) < 0.55;
+        }
+        if (fgStyle == FG_RISOGRAPH || fgStyle == FG_HALFTONE_DITHER) {
+            return false;
         }
         if (fgStyle == FG_DUOTONE_REMAP) {
             return IconBackdrop.relativeLuminance(fgSecondaryColor) < 0.30;
@@ -302,7 +334,8 @@ final class IconTone implements PackWriter.Transform {
             brightness, warmth, saturation, contrast, scale, official, local,
             fgStyle, fgCustomColor, fgOpacity, fgTint,
             fgEmboss, fgGlow, fgShadow, fgLightAngle,
-            fgSecondaryColor, colorHarmony, colorHarmonyStrength, normalized
+            fgSecondaryColor, colorHarmony, colorHarmonyStrength,
+            preShadows, effectMix, normalized
         );
     }
 
@@ -312,7 +345,25 @@ final class IconTone implements PackWriter.Transform {
             brightness, warmth, saturation, contrast, scale, official, local,
             source.fgStyle, source.fgCustomColor, source.fgOpacity, source.fgTint,
             source.fgEmboss, source.fgGlow, source.fgShadow, source.fgLightAngle,
-            source.fgSecondaryColor, source.colorHarmony, source.colorHarmonyStrength, brandHint
+            source.fgSecondaryColor, source.colorHarmony, source.colorHarmonyStrength,
+            preShadows, source.effectMix, brandHint
+        );
+    }
+
+    /** Applies a per-icon pre-process delta (brightness/warmth/sat/contrast/scale/preShadows) on top of this preset. */
+    IconTone applyPreProcessDelta(IconTone delta) {
+        if (delta == null) return this;
+        return new IconTone(
+            brightness + delta.brightness,
+            warmth + delta.warmth,
+            saturation + (delta.saturation - 100),
+            contrast + delta.contrast,
+            scale + (delta.scale - DEFAULT_SCALE),
+            official, local,
+            fgStyle, fgCustomColor, fgOpacity, fgTint,
+            fgEmboss, fgGlow, fgShadow, fgLightAngle,
+            fgSecondaryColor, colorHarmony, colorHarmonyStrength,
+            preShadows + delta.preShadows, effectMix, brandHint
         );
     }
 
@@ -328,7 +379,9 @@ final class IconTone implements PackWriter.Transform {
                 && fgGlow == other.fgGlow && fgShadow == other.fgShadow
                 && fgLightAngle == other.fgLightAngle
                 && colorHarmony == other.colorHarmony
-                && colorHarmonyStrength == other.colorHarmonyStrength;
+                && colorHarmonyStrength == other.colorHarmonyStrength
+                && preShadows == other.preShadows
+                && effectMix == other.effectMix;
     }
 
     String cacheKey() {
@@ -337,26 +390,33 @@ final class IconTone implements PackWriter.Transform {
                 + ":" + fgSecondaryColor + ":" + fgOpacity + ":" + fgTint + ":" + fgEmboss
                 + ":" + fgGlow + ":" + fgShadow + ":" + fgLightAngle
                 + ":" + colorHarmony + ":" + colorHarmonyStrength
+                + ":" + preShadows + ":" + effectMix
                 + (brandHint != 0 ? ":bh" + brandHint : "");
     }
 
-    /** Compact 5-field format used exclusively for per-icon tone overrides. */
+    /** Compact 5/6-field format used exclusively for per-icon pre-process delta overrides. */
     String encode() {
-        return brightness + "," + warmth + "," + saturation + "," + contrast + "," + scale;
+        String base = brightness + "," + warmth + "," + saturation + "," + contrast + "," + scale;
+        return preShadows != DEFAULT_PRE_SHADOWS ? base + "," + preShadows : base;
     }
 
     static IconTone decode(String raw) {
         if (raw == null || raw.isEmpty()) return null;
         String[] p = raw.split(",");
-        if (p.length != 5) return null;
+        if (p.length != 5 && p.length != 6) return null;
         try {
+            int preSh = p.length == 6 ? Integer.parseInt(p[5].trim()) : DEFAULT_PRE_SHADOWS;
             IconTone t = new IconTone(
                 Integer.parseInt(p[0].trim()),
                 Integer.parseInt(p[1].trim()),
                 Integer.parseInt(p[2].trim()),
                 Integer.parseInt(p[3].trim()),
                 Integer.parseInt(p[4].trim()),
-                false, false);
+                false, false,
+                FG_AUTO, DEFAULT_FG_CUSTOM_COLOR, DEFAULT_FG_OPACITY, DEFAULT_FG_TINT,
+                0, 0, FG_SHADOW_AUTO, DEFAULT_FG_LIGHT_ANGLE,
+                DEFAULT_FG_SECONDARY_COLOR, HARMONY_NONE, 0,
+                preSh, DEFAULT_EFFECT_MIX, 0);
             return t.isDefault() ? null : t;
         } catch (NumberFormatException e) {
             return null;
@@ -386,6 +446,12 @@ final class IconTone implements PackWriter.Transform {
             case FG_DOT_MATRIX: return "点阵灯珠";
             case FG_MINIMAL_IOS18: return "iOS18暗黑";
             case FG_VOXEL_Y2K: return "Y2K透壳";
+            case FG_SDF_RELIGHT: return "3D重打光";
+            case FG_EXTRUDE_3D: return "立体挤出";
+            case FG_CEL_GOUACHE: return "水粉手绘";
+            case FG_RISOGRAPH: return "孔版错印";
+            case FG_HALFTONE_DITHER: return "半调抖动";
+            case FG_GRADIENT_MAP: return "多色渐变";
             case FG_ORIGINAL: return "原彩";
             case FG_AUTO:
             default: return "自动";
@@ -426,10 +492,14 @@ final class IconTone implements PackWriter.Transform {
         String fgTag = foregroundTag();
         if (!fgTag.isEmpty()) sb.append(fgTag);
         if (scale != DEFAULT_SCALE) appendPart(sb, "大小 " + scale + "%");
+        if (preShadows != 0) appendPart(sb, "暗部 " + (preShadows > 0 ? "+" : "") + preShadows);
         if (brightness != 0) appendPart(sb, "亮度 " + (brightness > 0 ? "+" : "") + brightness);
         if (warmth != 0) appendPart(sb, (warmth < 0 ? "偏冷 " : "偏暖 ") + Math.abs(warmth));
         if (saturation != 100) appendPart(sb, "饱和 " + saturation + "%");
         if (contrast != 0) appendPart(sb, "对比 " + (contrast > 0 ? "+" : "") + contrast);
+        if (effectMix < DEFAULT_EFFECT_MIX && (fgStyle > FG_ORIGINAL || colorHarmony > HARMONY_NONE)) {
+            appendPart(sb, "强度 " + effectMix + "%");
+        }
         return sb.length() == 0 ? "默认" : sb.toString();
     }
 
@@ -459,7 +529,10 @@ final class IconTone implements PackWriter.Transform {
                 p.getInt("tone_fg_light_angle", DEFAULT_FG_LIGHT_ANGLE),
                 p.getInt("tone_fg_secondary_color", DEFAULT_FG_SECONDARY_COLOR),
                 p.getInt("tone_color_harmony", HARMONY_NONE),
-                p.getInt("tone_color_harmony_strength", 0));
+                p.getInt("tone_color_harmony_strength", 0),
+                p.getInt("tone_pre_shadows", DEFAULT_PRE_SHADOWS),
+                p.getInt("tone_effect_mix", DEFAULT_EFFECT_MIX),
+                0);
         }
         // One-time silent read migration from legacy backdrop_fg_* keys.
         if (Product.BACKDROP && p.contains("backdrop_fg_style")) {
@@ -497,6 +570,8 @@ final class IconTone implements PackWriter.Transform {
             .putInt("tone_fg_secondary_color", fgSecondaryColor)
             .putInt("tone_color_harmony", colorHarmony)
             .putInt("tone_color_harmony_strength", colorHarmonyStrength)
+            .putInt("tone_pre_shadows", preShadows)
+            .putInt("tone_effect_mix", effectMix)
             .apply();
     }
 
@@ -542,7 +617,7 @@ final class IconTone implements PackWriter.Transform {
         paint.setFilterBitmap(true);
         paint.setAntiAlias(true);
         Canvas canvas = new Canvas(result);
-        if ((b != null && b.isEnabled()) || (t != null && t.hasPixelEffect())) {
+        if ((b != null && b.isEnabled()) || (t != null && (t.hasPixelEffect() || t.hasPreGrade()))) {
             IconBackdrop.drawForegroundOnBackdrop(canvas, new RectF(0, 0, w, h), source, t, b, paint);
             return result;
         }
@@ -660,16 +735,21 @@ final class IconTone implements PackWriter.Transform {
         }
 
         static GlassIconTuning loadGlassTuning(Context ctx) {
-            if (!"glass".equals(Product.STYLE) || ctx == null) return GlassIconTuning.EMPTY;
+            if (ctx == null) return GlassIconTuning.EMPTY;
             GlassIconTuning cached = sGlassTuningCache;
             if (cached != null) return cached;
             synchronized (Profile.class) {
                 if (sGlassTuningCache == null) {
-                    try (InputStream in = ctx.getAssets().open(GlassIconTuning.ASSET_NAME)) {
-                        sGlassTuningCache = GlassIconTuning.parse(in);
-                    } catch (IOException e) {
-                        sGlassTuningCache = GlassIconTuning.EMPTY;
+                    GlassIconTuning loaded = GlassIconTuning.EMPTY;
+                    String[] candidates = {"icon-tuning.tsv", GlassIconTuning.ASSET_NAME};
+                    for (String assetName : candidates) {
+                        try (InputStream in = ctx.getAssets().open(assetName)) {
+                            loaded = GlassIconTuning.parse(in);
+                            if (!loaded.isEmpty()) break;
+                        } catch (IOException ignored) {
+                        }
                     }
+                    sGlassTuningCache = loaded;
                 }
                 return sGlassTuningCache;
             }
@@ -780,9 +860,13 @@ final class IconTone implements PackWriter.Transform {
                 }
                 IconTone single = overrides.get(key);
                 if (single != null) {
-                    resolved = (global.appliesColor(key) && global.hasPixelEffect())
-                            ? single.withForegroundFrom(global)
-                            : single;
+                    IconTone base = global.resolveFor(key);
+                    IconTone activeBase = base;
+                    if (tuningActive()) {
+                        IconBackdrop resolvedBd = resolveBackdrop(key);
+                        activeBase = tuning.applyTone(key, base, resolvedBd);
+                    }
+                    resolved = (activeBase != null ? activeBase : IconTone.DEFAULT).applyPreProcessDelta(single);
                     return attachBrandHint(key, resolved);
                 }
             }

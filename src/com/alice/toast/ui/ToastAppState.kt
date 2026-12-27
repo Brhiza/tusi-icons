@@ -234,6 +234,8 @@ internal class ToastAppState(
     var showSizeDock by mutableStateOf(false)
     var liveBackdropDraft by mutableStateOf<IconBackdrop?>(null)
     var liveToneDraft by mutableStateOf<IconTone?>(null)
+    var lastAppliedPresetBackdrop by mutableStateOf<IconBackdrop?>(null)
+    var lastAppliedPresetTone by mutableStateOf<IconTone?>(null)
     var comparingOriginalAppearance by mutableStateOf(false)
     var splitPreviewStage by mutableStateOf(false)
     var activeSubPage by mutableStateOf<AppSubPage?>(null)
@@ -1052,12 +1054,38 @@ internal class ToastAppState(
         val cur = effectiveGlobalTone()
         liveToneDraft = IconTone.DEFAULT.copy(scale = cur.scale)
         liveBackdropDraft = IconBackdrop.NONE
+        lastAppliedPresetBackdrop = null
+        lastAppliedPresetTone = null
     }
 
     fun resetBackdropStudioDraft() {
         val curTone = effectiveGlobalTone()
         liveBackdropDraft = defaultBackdropForProduct().copy(official = false, local = false)
         liveToneDraft = defaultToneForBackdropProduct(curTone.scale)
+        lastAppliedPresetBackdrop = null
+        lastAppliedPresetTone = null
+    }
+
+    fun markPresetBaseline(bd: IconBackdrop, tn: IconTone) {
+        lastAppliedPresetBackdrop = bd
+        lastAppliedPresetTone = tn
+    }
+
+    fun hasDeviatedFromPresetBaseline(): Boolean {
+        val pt = lastAppliedPresetTone ?: return false
+        val pb = lastAppliedPresetBackdrop ?: return false
+        val curT = effectiveGlobalTone()
+        val curB = effectiveBackdrop()
+        return curT.cacheKey() != pt.cacheKey() || curB.cacheKey() != pb.cacheKey()
+    }
+
+    fun restorePresetBaseline() {
+        val pt = lastAppliedPresetTone ?: return
+        val pb = lastAppliedPresetBackdrop ?: return
+        pushAppearanceUndoSnapshot()
+        ensureAppearanceDraftInitialized()
+        updateBackdropDraft(pb)
+        updateToneDraft(pt)
     }
 
     fun updateBackdropDraft(next: IconBackdrop) {
@@ -1091,6 +1119,8 @@ internal class ToastAppState(
         showSizeDock = false
         liveBackdropDraft = null
         liveToneDraft = null
+        lastAppliedPresetBackdrop = null
+        lastAppliedPresetTone = null
         comparingOriginalAppearance = false
         clearAppearanceUndoHistory()
         if (changed) {
@@ -1102,6 +1132,8 @@ internal class ToastAppState(
         showSizeDock = false
         liveBackdropDraft = null
         liveToneDraft = null
+        lastAppliedPresetBackdrop = null
+        lastAppliedPresetTone = null
         comparingOriginalAppearance = false
         clearAppearanceUndoHistory()
     }
