@@ -3,9 +3,10 @@
   "style": "kcute",
   "displayName": "吐司奶油主题",
   "palette": {
-    "accent": "#E66F79",
+    "accent": "#CC4D5A",
     "accentSecondary": "#FBE8A6",
-    "accentPressed": "#CE5762",
+    "accentPressed": "#B03C48",
+    "accentDark": "#F0808A",
     "surfaceLight": "#FFF9F0",
     "surfaceDark": "#2E2321",
     "surfaceCardLight": "#FFFDF8",
@@ -18,7 +19,7 @@
     "folderBgDark": "#CC3B2E2A",
     "folderTextLight": "#5A3F30",
     "folderTextDark": "#FFF4E8",
-    "qsActiveBg": "#E66F79",
+    "qsActiveBg": "#CC4D5A",
     "qsInactiveBgLight": "#B8F6E6D4",
     "qsInactiveBgDark": "#B34F3D38",
     "qsIconActive": "#FFFFFF",
@@ -31,7 +32,7 @@
     "dialerKeyBgLight": "#FFFDF8",
     "dialerKeyBgDark": "#3E302D",
     "dialerCallBtn": "#6EBA7E",
-    "mmsBubbleOut": "#E66F79",
+    "mmsBubbleOut": "#CC4D5A",
     "mmsBubbleOutText": "#FFFFFF",
     "mmsBubbleInLight": "#FAE9D6",
     "mmsBubbleInDark": "#4A3934",
@@ -56,7 +57,7 @@
   },
   "launcher": {
     "folderCornerRadius": 32,
-    "indicatorActive": "#E66F79",
+    "indicatorActive": "#CC4D5A",
     "indicatorInactive": "#99C9AB96"
   }
 }
