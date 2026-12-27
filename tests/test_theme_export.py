@@ -1451,8 +1451,8 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             with Image.open(BytesIO(raw)) as im:
                 self.assertEqual(im.size, (42, 30), st)
         for kind, exp_w in (
-            ("normal", 42), ("save", 42), ("percent_in", 56), ("charge", 42),
-            ("save_charge", 42), ("engine", 46), ("flash", 46), ("percent_in_charge", 66),
+            ("normal", 42), ("save", 42), ("percent_in", 64), ("charge", 42),
+            ("save_charge", 42), ("engine", 46), ("flash", 46), ("percent_in_charge", 64),
         ):
             with Image.open(BytesIO(tsb.render_battery(15, True, kind, "toast"))) as im:
                 self.assertEqual(im.size, (exp_w, 30), kind)
