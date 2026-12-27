@@ -149,8 +149,8 @@ final class ThemeFullPack {
         String offBg = withAlphaHex(m.accent, "38");
         String activeBg = withAlphaHex(m.surfaceCardLight, "40");
         String darkBg = withAlphaHex(m.surfaceLight, "40");
-        String darkFill = blendHex(m.textPrimaryDark, m.accent, 0.35);
-        String mergeDarkFill = blendHex(m.textPrimaryDark, m.accent, 0.28);
+        String darkFill = blendHex(m.textPrimaryDark, m.accentDark, 0.35);
+        String mergeDarkFill = blendHex(m.textPrimaryDark, m.accentDark, 0.28);
         dst.put("vivo_qs_battery_default_color", offCol);
         dst.put("vivo_qs_battery_click_color", m.surfaceCardLight);
         dst.put("vivo_qs_battery_default_theme_bg_color", offBg);
@@ -184,12 +184,23 @@ final class ThemeFullPack {
 
     static ThemeArchive.FullThemeMeta parseMeta(byte[] raw) {
         String text = (raw == null || raw.length == 0) ? "" : new String(raw, StandardCharsets.UTF_8);
+        String accent = readColor(text, "accent", "#FFC86432");
+        String accentPressed = readColor(text, "accentPressed", "#FFA84E24");
+        String rawAccentDark = readColor(text, "accentDark", null);
+        String accentDark = rawAccentDark != null ? rawAccentDark : accent;
+        String accentPressedDark = readColor(
+                text,
+                "accentPressedDark",
+                rawAccentDark != null ? blendHex(accentDark, "#FF000000", 0.16) : accentPressed
+        );
         return new ThemeArchive.FullThemeMeta(
                 readString(text, "style", "toast"),
                 readString(text, "displayName", "吐司主题"),
-                readColor(text, "accent", "#FFC86432"),
+                accent,
                 readColor(text, "accentSecondary", "#FF8C5A3C"),
-                readColor(text, "accentPressed", "#FFA84E24"),
+                accentPressed,
+                accentDark,
+                accentPressedDark,
                 readColor(text, "surfaceLight", "#FFFAF5EE"),
                 readColor(text, "surfaceDark", "#FF1E1B18"),
                 readColor(text, "surfaceCardLight", "#FFFFFBF5"),
@@ -1560,7 +1571,7 @@ final class ThemeFullPack {
             pluginColors.put("vigour_color_track_gradient_startcolor", m.accent);
             pluginColors.put("vigour_color_track_gradient_startcolor_for_gray", m.accent);
             pluginColors.put("vivo_volume_whole_theme_progress_color_light", m.accent);
-            pluginColors.put("vivo_volume_whole_theme_progress_color_dark", m.accent);
+            pluginColors.put("vivo_volume_whole_theme_progress_color_dark", m.accentDark);
             pluginColors.put("vivo_volume_whole_theme_background_color_light", withAlphaHex(m.qsInactiveBgLight, "EB"));
             pluginColors.put("vivo_volume_whole_theme_background_color_dark", withAlphaHex(m.qsInactiveBgDark, "E6"));
             pluginColors.put("vivo_volume_whole_theme_icon_color_light", m.textPrimaryLight);
@@ -1574,7 +1585,7 @@ final class ThemeFullPack {
             pluginColors.put("vivo_volume_whole_theme_tip_font_color_light", m.textPrimaryLight);
             pluginColors.put("vivo_volume_whole_theme_tip_font_color_dark", m.textPrimaryDark);
             pluginColors.put("vivo_volume_whole_theme_tip_icon_color_light", m.textPrimaryLight);
-            pluginColors.put("vivo_volume_whole_theme_tip_icon_color_dark", m.accent);
+            pluginColors.put("vivo_volume_whole_theme_tip_icon_color_dark", m.accentDark);
             pluginColors.put("vivo_volume_seekbar_color_for_blur_new", m.accent);
             pluginColors.put("vivo_volume_seekbar_color_for_no_blur_new", m.accent);
             pluginColors.put("vivo_volume_seekbar_color_for_gray", m.accent);
@@ -1663,39 +1674,39 @@ final class ThemeFullPack {
             vColors.put("window_Title_Color_dark", m.textPrimaryDark);
             vColors.put("windowTitleColor", m.textPrimaryLight);
             vColors.put("title_btn_text_defualt_normal_light", m.accent);
-            vColors.put("title_btn_text_defualt_normal_dark", m.accent);
+            vColors.put("title_btn_text_defualt_normal_dark", m.accentDark);
             vColors.put("title_btn_text_defualt_normal", m.accent);
             vColors.put("title_btn_text_defualt_pressed_light", accentAlpha);
-            vColors.put("title_btn_text_defualt_pressed_dark", accentAlpha);
+            vColors.put("title_btn_text_defualt_pressed_dark", withAlphaHex(m.accentDark, "80"));
             vColors.put("title_btn_text_defualt_pressed", accentAlpha);
             vColors.put("color_communication_center_light", m.accent);
-            vColors.put("color_communication_center_dark", m.accent);
+            vColors.put("color_communication_center_dark", m.accentDark);
             vColors.put("color_communication_center_normal", m.accent);
             vColors.put("color_communication_center_pressed", accentAlpha);
             vColors.put("color_communication_center_disabled", accentAlpha);
             vColors.put("color_personal_center_light", m.accent);
-            vColors.put("color_personal_center_dark", m.accent);
+            vColors.put("color_personal_center_dark", m.accentDark);
             vColors.put("color_persional_center_normal", m.accent);
             vColors.put("color_persional_center_pressed", accentAlpha);
             vColors.put("color_persional_center_disabled", accentAlpha);
             vColors.put("color_internet_center_light", m.accent);
-            vColors.put("color_internet_center_dark", m.accent);
+            vColors.put("color_internet_center_dark", m.accentDark);
             vColors.put("color_internet_center_normal", m.accent);
             vColors.put("color_internet_center_pressed", accentAlpha);
             vColors.put("color_internet_center_disabled", accentAlpha);
             vColors.put("color_multimedia_center_light", m.accent);
-            vColors.put("color_multimedia_center_dark", m.accent);
+            vColors.put("color_multimedia_center_dark", m.accentDark);
             vColors.put("color_multimedia_center_normal", m.accent);
             vColors.put("color_multimedia_center_pressed", accentAlpha);
             vColors.put("color_multimedia_center_disabled", accentAlpha);
             vColors.put("selected_item_color_light", m.accent);
-            vColors.put("selected_item_color_dark", m.accent);
+            vColors.put("selected_item_color_dark", m.accentDark);
             vColors.put("vivoSelectedItemColor", m.accent);
             vColors.put("contextmenu_item_textmore_normal_light", m.accent);
-            vColors.put("contextmenu_item_textmore_normal_dark", m.accent);
+            vColors.put("contextmenu_item_textmore_normal_dark", m.accentDark);
             vColors.put("contextmenu_item_textmore_normal", m.accent);
             vColors.put("contextmenu_item_textmore_pressed_light", accentAlpha);
-            vColors.put("contextmenu_item_textmore_pressed_dark", accentAlpha);
+            vColors.put("contextmenu_item_textmore_pressed_dark", withAlphaHex(m.accentDark, "80"));
             vColors.put("contextmenu_item_textmore_pressed", accentAlpha);
             vColors.put("primary_text_normal_light", m.textPrimaryLight);
             vColors.put("primary_text_normal_dark", m.textPrimaryDark);
@@ -1706,14 +1717,14 @@ final class ThemeFullPack {
             vColors.put("preference_summary_text_color", m.textSecondaryLight);
             vColors.put("vivoPreferenceCatetoryColor", m.accent);
             vColors.put("vivoPreferenceCatetoryColorLight", m.accent);
-            vColors.put("vivoPreferenceCatetoryColorDark", m.accent);
+            vColors.put("vivoPreferenceCatetoryColorDark", m.accentDark);
             vColors.put("vivoPreferenceSummaryColor", m.textSecondaryLight);
             vColors.put("vivoPreferenceSummaryColorLight", m.textSecondaryLight);
             vColors.put("vivoPreferenceSummaryColorDark", m.textSecondaryDark);
             vColors.put("dialog_title_color", m.textPrimaryLight);
             vColors.put("dialog_text_color", m.textSecondaryLight);
             vColors.put("dialog_btn_text_normal_light", m.accent);
-            vColors.put("dialog_btn_text_normal_dark", m.accent);
+            vColors.put("dialog_btn_text_normal_dark", m.accentDark);
             vColors.put("dialog_btn_text_normal", m.accent);
             vColors.put("edittext_hint_color_light", m.textSecondaryLight);
             vColors.put("edittext_hint_color_dark", m.textSecondaryDark);
@@ -1812,7 +1823,7 @@ final class ThemeFullPack {
             putVivoPair(vivoFw, "vigour_list_search_bg_normal_dark.9.png", searchDPair, legacySw360NpTc);
             putVivoPair(vivoFw, "vigour_list_search_bar_bg_light.9.png", searchLPair, legacySw360NpTc);
             byte[][] dlgL = renderCardNinePatchPair(160, 120, m.surfaceCardLight, m.accent, cardR, variant, 3, 20, 14);
-            byte[][] dlgD = renderCardNinePatchPair(160, 120, m.surfaceCardDark, m.accent, cardR, variant, 3, 20, 14);
+            byte[][] dlgD = renderCardNinePatchPair(160, 120, m.surfaceCardDark, m.accentDark, cardR, variant, 3, 20, 14);
             byte[] dlgLSrc9 = readRawIfPresent(r, "theme/dialog_full_light.9.png");
             if (dlgLSrc9 == null) dlgLSrc9 = dlgL[0];
             byte[] dlgDSrc9 = readRawIfPresent(r, "theme/dialog_full_dark.9.png");
@@ -2441,18 +2452,18 @@ final class ThemeFullPack {
             wTimer.put("time_shadow_text_night_color", m.textSecondaryDark);
             wTimer.put("time_shadow_bg_red_color", blendHex(m.surfaceCardLight, m.accent, 0.28));
             wTimer.put("time_shadow_bg_blue_color", blendHex(m.surfaceCardLight, m.textSecondaryLight, 0.22));
-            wTimer.put("time_shadow_bg_red_night_color", blendHex(m.surfaceCardDark, m.accent, 0.42));
+            wTimer.put("time_shadow_bg_red_night_color", blendHex(m.surfaceCardDark, m.accentDark, 0.42));
             wTimer.put("time_shadow_bg_blue_night_color", blendHex(m.surfaceCardDark, m.textSecondaryDark, 0.24));
             wTimer.put("time_perspective_widget_background", timerBgLight);
             wTimer.put("time_perspective_widget_night_background", m.surfaceCardDark);
             wTimer.put("time_perspective_hour_color", m.textPrimaryLight);
             wTimer.put("time_perspective_hour_night_color", m.textPrimaryDark);
             wTimer.put("time_perspective_minute_color", m.accent);
-            wTimer.put("time_perspective_minute_night_color", m.accent);
+            wTimer.put("time_perspective_minute_night_color", m.accentDark);
             wTimer.put("time_perspective_date_text_color", m.textSecondaryLight);
             wTimer.put("time_perspective_date_text_night_color", m.textSecondaryDark);
             wTimer.put("time_perspective_round_point_color", m.accent);
-            wTimer.put("time_perspective_round_point_night_color", m.accent);
+            wTimer.put("time_perspective_round_point_night_color", m.accentDark);
             wTimer.put("time_perspective_numb_color", m.accentSecondary);
             wTimer.put("time_perspective_numb_night_color", m.accentSecondary);
             widgetMods.put("com.vivo.timerwidget", wTimer);
@@ -2481,7 +2492,7 @@ final class ThemeFullPack {
             widgetMods.put("com.vivo.countdownwidget", wCd);
             LinkedHashMap<String, String> wPow = new LinkedHashMap<>();
             wPow.put("black_blank_progress_background", withAlphaHex(m.qsInactiveBgDark, "80"));
-            wPow.put("black_progress_background", m.accent);
+            wPow.put("black_progress_background", m.accentDark);
             wPow.put("black_widget_background", m.surfaceDark);
             widgetMods.put("com.vivo.devicepower", wPow);
             for (Map.Entry<String, LinkedHashMap<String, String>> we : widgetMods.entrySet()) {
