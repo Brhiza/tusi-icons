@@ -57,22 +57,31 @@ final class AppearanceRecipe {
         }
 
         boolean matches(IconBackdrop curBackdrop, IconTone curTone) {
-            boolean bdMatch = !Product.BACKDROP || backdrop.matchesPreset(curBackdrop);
+            boolean bdMatch = Product.BACKDROP
+                    ? backdrop.matchesPreset(curBackdrop)
+                    : (backdrop.plateOverlay == curBackdrop.plateOverlay
+                        && (backdrop.plateOverlay == IconBackdrop.OVERLAY_NONE
+                            || backdrop.plateOverlayStrength == curBackdrop.plateOverlayStrength));
             return bdMatch && tone.matchesPreset(curTone);
         }
 
         String summary() {
             String tn = tone.summary();
-            if (!Product.BACKDROP) return tn;
-            boolean hasBd = backdrop.isEnabled();
-            String bd = hasBd ? backdrop.styleName() + "底板" : "无底板";
-            if (!hasBd) return "无底板 · " + tn;
+            if (!Product.BACKDROP) {
+                return backdrop.hasOverlay() ? tn + " · " + backdrop.overlayName() : tn;
+            }
+            boolean hasBd = backdrop.hasPlate();
+            if (!hasBd) {
+                String ov = backdrop.hasOverlay() ? " · " + backdrop.overlayName() : "";
+                return "无底板" + ov + " · " + tn;
+            }
+            String bd = backdrop.styleName() + "底板" + (backdrop.hasOverlay() ? "·" + backdrop.overlayName() : "");
             return "默认".equals(tn) ? bd : bd + " · " + tn;
         }
     }
 
     static String encode(IconBackdrop b, IconTone t) {
-        IconBackdrop bd = (Product.BACKDROP && b != null) ? b : IconBackdrop.NONE;
+        IconBackdrop bd = b == null ? IconBackdrop.NONE : (Product.BACKDROP ? b : IconBackdrop.NONE.withOverlay(b.plateOverlay, b.plateOverlayStrength));
         IconTone tn = t == null ? IconTone.DEFAULT : t;
         boolean needsV4 = bd.plateOverlay != IconBackdrop.OVERLAY_NONE || bd.plateOverlayStrength != 0;
         boolean needsV3 = needsV4
@@ -228,6 +237,8 @@ final class AppearanceRecipe {
                     plateTexture, plateTextureStrength, secondaryColor, dualColorPlate,
                     0, plateVariant, plateDepth, "", plateOverlay, plateOverlayStrength
                 );
+            } else if (plateOverlay != IconBackdrop.OVERLAY_NONE && plateOverlayStrength > 0) {
+                backdrop = IconBackdrop.NONE.withOverlay(plateOverlay, plateOverlayStrength);
             }
             int fgCustomColor = 0xFF000000 | (u8(buf[30]) << 16) | (u8(buf[31]) << 8) | u8(buf[32]);
             int fgLightAngle = (u8(buf[38]) << 8) | u8(buf[39]);
