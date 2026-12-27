@@ -840,7 +840,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 dst.writestr(f"assets/dynamic/{name}", ui_png)
             dst.writestr("assets/dynamic/meta.json", b'{"calendarDateColor":"#262320","calendarWeekdayColor":"#D93829"}')
 
-        for fmt_name, exp_min in (("itz", 11), ("hwt", 6), ("hnt", 11), ("mtz", 11), ("theme", 9)):
+        for fmt_name, exp_min in (("itz", 43), ("hwt", 9), ("hnt", 21), ("mtz", 22), ("theme", 18)):
             out = self.root / f"toast_full_test.{fmt_name}"
             subprocess.run(
                 [sys.executable, str(EXPORT_SCRIPT), str(full_apk), str(out),
@@ -860,6 +860,11 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     for req in ("lockscreen", "vivo", "com.android.systemui", "com.vivo.systemuiplugin", "com.bbk.launcher2",
                                 "com.android.settings", "com.android.dialer", "com.android.contacts",
                                 "com.android.incallui", "com.android.mms", "com.android.filemanager",
+                                "com.vivo.notes", "com.android.notes", "com.vivo.gallery", "com.vivo.browser",
+                                "com.android.bbkmusic", "com.bbk.calendar", "com.vivo.soundrecorder",
+                                "com.android.bbksoundrecorder", "com.iqoo.secure", "com.vivo.imanager",
+                                "com.vivo.musicwidgetmix", "com.vivo.widgetweather",
+                                "com.vivo.doubletimezoneclock", "com.vivo.widget.timemanager",
                                 "com.vivo.widget.gallery", "com.vivo.originui.aar", "com.vivo.originui", "originui",
                                 "com.vivo.wallet", "com.android.bbkcalculator", "com.vivo.weather",
                                 "com.android.packageinstaller", "launcher/app_group_info.xml", "framework-res"):
@@ -888,6 +893,17 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         self.assertIn(b"<vivo_theme_values>", sz.read("theme_values.xml"))
                         self.assertIn("vivo_battery_20_19_color.png", sz.namelist())
                         self.assertIn("vivo_battery_charge_20_00_white.png", sz.namelist())
+                    with ZipFile(BytesIO(zf.read("vivo"))) as vz:
+                        vxml_all = vz.read("theme_values.xml")
+                        self.assertIn(b"originui_dialog_background", vxml_all)
+                        self.assertIn(b"originui_button_fill_color_rom13_0", vxml_all)
+                    with ZipFile(BytesIO(zf.read("com.android.bbksoundrecorder"))) as rz:
+                        rxml = rz.read("theme_values.xml")
+                        self.assertNotIn(b'name="window_background"', rxml)
+                        self.assertIn(b'name="white_window_background_color"', rxml)
+                        self.assertIn(b'name="os4_main_color"', rxml)
+                    with ZipFile(BytesIO(zf.read("com.android.dialer"))) as dlz:
+                        self.assertNotIn(b'name="theme_fab_bg_color"', dlz.read("theme_values.xml"))
                 # Verify OS 4/5 dual-track compatibility mode also passes audit.
                 out45 = self.root / "toast_full_os45.itz"
                 subprocess.run(
@@ -902,19 +918,20 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 self.assertGreater(rep45["metrics"]["sw360dp_nptc"], 0)
             if fmt_name == "hnt":
                 with ZipFile(out) as zf:
-                    self.assertIn("com.hihonor.contacts", zf.namelist())
-                    self.assertIn("com.hihonor.mms", zf.namelist())
-                    self.assertIn("com.android.incallui", zf.namelist())
-                    self.assertIn("com.hihonor.filemanager", zf.namelist())
-                    self.assertIn("com.hihonor.deskclock", zf.namelist())
-                    self.assertIn("com.hihonor.calendar", zf.namelist())
-                    self.assertIn("com.hihonor.notepad", zf.namelist())
-                    self.assertIn("com.android.systemui.notification", zf.namelist())
+                    for req in (
+                        "com.hihonor.contacts", "com.hihonor.mms", "com.android.incallui",
+                        "com.hihonor.filemanager", "com.hihonor.deskclock", "com.hihonor.calendar",
+                        "com.hihonor.notepad", "com.android.systemui.notification",
+                        "com.android.phone", "com.android.server.telecom", "com.hihonor.phone.recorder",
+                        "com.hihonor.photos", "com.hihonor.systemmanager", "com.hihonor.phoneservice",
+                        "com.hihonor.health", "com.hihonor.magichome", "com.hihonor.parentcontrol",
+                        "com.hihonor.assistant",
+                    ):
+                        self.assertIn(req, zf.namelist())
                     self.assertIn(b'dynamicPath="lockscreen"', zf.read("unlock/theme.xml"))
                     self.assertIn(b"clock_mode", zf.read("unlock/lockscreen/manifest.xml"))
                     self.assertIn(b"#battery_level", zf.read("unlock/lockscreen/manifest.xml"))
                     self.assertNotIn("com.android.settings", zf.namelist())
-                    self.assertNotIn("com.android.phone", zf.namelist())
                     self.assertEqual(ET.fromstring(zf.read("unlock/theme.xml")).tag, "HnTheme")
                     self.assertNotIn("unlock/lock_clock_frame.png", zf.namelist())
                     with ZipFile(BytesIO(zf.read("com.hihonor.notepad"))) as npz:
@@ -928,22 +945,28 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         self.assertIn("res/drawable-night-xxhdpi/volume_popup.9.png", stz.namelist())
             if fmt_name == "hwt":
                 with ZipFile(out) as zf:
-                    self.assertIn("framework-res-hwext", zf.namelist())
-                    self.assertIn("com.android.contacts", zf.namelist())
-                    self.assertIn("com.android.incallui", zf.namelist())
+                    for req in (
+                        "framework-res-hwext", "com.huawei.android.launcher", "com.android.contacts",
+                        "com.android.mms", "com.android.incallui", "com.android.phone",
+                        "com.android.server.telecom", "com.huawei.phone.recorder",
+                    ):
+                        self.assertIn(req, zf.namelist())
                     self.assertNotIn("com.huawei.contacts", zf.namelist())
                     self.assertNotIn("com.android.settings", zf.namelist())
-                    self.assertNotIn("com.android.phone", zf.namelist())
                     self.assertEqual(ET.fromstring(zf.read("unlock/theme.xml")).tag, "HWTheme")
                     self.assertIn(b'dynamicPath="lockscreen"', zf.read("unlock/theme.xml"))
                     self.assertIn(b"clock_mode", zf.read("unlock/lockscreen/manifest.xml"))
                     self.assertNotIn("unlock/lock_clock_frame.png", zf.namelist())
             if fmt_name == "mtz":
                 with ZipFile(out) as zf:
-                    self.assertIn("miui.systemui.plugin", zf.namelist())
-                    self.assertIn("com.miui.securitycenter", zf.namelist())
-                    self.assertIn("framework-res", zf.namelist())
-                    self.assertIn("framework-miui-res", zf.namelist())
+                    for req in (
+                        "miui.systemui.plugin", "com.miui.securitycenter", "framework-res",
+                        "framework-miui-res", "clock_2x4", "clock_2x2", "com.android.deskclock",
+                        "com.miui.calculator", "com.android.calendar", "com.miui.notes",
+                        "com.miui.weather2", "com.android.fileexplorer", "com.android.thememanager",
+                        "com.miui.gallery", "com.miui.powerkeeper",
+                    ):
+                        self.assertIn(req, zf.namelist())
                     with Image.open(BytesIO(zf.read("wallpaper/default_wallpaper.jpg"))) as im:
                         self.assertEqual(im.size, (1440, 3200))
                     with ZipFile(BytesIO(zf.read("lockscreen"))) as lsz:
@@ -953,15 +976,20 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         self.assertIn(b"#battery_level", mlxml)
                     with ZipFile(BytesIO(zf.read("clock_2x4"))) as csz:
                         self.assertIn(b"widget_mode", csz.read("advance/manifest.xml"))
+                    with ZipFile(BytesIO(zf.read("clock_2x2"))) as csz2:
+                        self.assertIn(b"widget_mode", csz2.read("advance/manifest.xml"))
                     with ZipFile(BytesIO(zf.read("com.android.systemui"))) as sz:
                         self.assertIn(b'template="LightTemplate"', sz.read("theme_values.xml"))
                         self.assertIn("nightmode/res/drawable-xxhdpi/notification_heads_up_transparent_bg.9.png", sz.namelist())
             if fmt_name == "theme":
                 with ZipFile(out) as zf:
-                    self.assertIn("assets", zf.namelist())
-                    self.assertIn("com.android.launcher", zf.namelist())
-                    self.assertIn("com.android.incallui", zf.namelist())
-                    self.assertIn("com.coloros.alarmclock", zf.namelist())
+                    for req in (
+                        "assets", "com.android.launcher", "com.android.incallui", "com.coloros.alarmclock",
+                        "com.coloros.calculator", "com.coloros.calendar", "com.coloros.filemanager",
+                        "com.coloros.note", "com.coloros.weather2", "com.coloros.phonemanager",
+                        "com.coloros.gallery3d", "com.oplus.battery", "com.oplus.notificationmanager",
+                    ):
+                        self.assertIn(req, zf.namelist())
                     self.assertNotIn("com.oppo.launcher", zf.namelist())
                     self.assertNotIn("framework-res", zf.namelist())
                     with ZipFile(BytesIO(zf.read("lockscreen"))) as lsz:
