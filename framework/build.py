@@ -164,7 +164,7 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
         if copied_backdrops:
             print(f'打包图片底板素材 {copied_backdrops} 项', flush=True)
     overlays_dir = ROOT / 'assets/overlays'
-    if product.backdrop and overlays_dir.is_dir():
+    if overlays_dir.is_dir():
         overlays_out = assets / 'overlays'
         copied_overlays = 0
         for item in sorted(overlays_dir.iterdir()):
