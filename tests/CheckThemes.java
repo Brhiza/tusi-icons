@@ -115,6 +115,17 @@ class CheckThemes {
         return nodes.getLength() > 0 ? nodes.item(0).getTextContent() : "";
     }
 
+    private static Map<String, String> xmlColorMap(Element root) {
+        Map<String, String> out = new LinkedHashMap<>();
+        NodeList nodes = root.getElementsByTagName("color");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Element el = (Element) nodes.item(i);
+            String n = el.getAttribute("name");
+            if (n != null && !n.isEmpty()) out.put(n, el.getTextContent().trim().toUpperCase(Locale.ROOT));
+        }
+        return out;
+    }
+
     public static void main(String[] args) throws Exception {
         String xml = "<resources><package name='a.b' drawable='first'/>"
                 + "<item component='ComponentInfo{c.d/c.d.One}' drawable='one'/>"
@@ -219,7 +230,7 @@ class CheckThemes {
         hyperSrc.put("com.android.calendar", "cal");
         hyperSrc.put("com.miui.supermarket", "explicit_market");
         LinkedHashMap<String, String> mtzExpanded = ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, hyperSrc);
-        check(mtzExpanded.size() == 35, "HyperOS 应补齐 19 个缺失别名（含 com.xiaomi.calendar）并保留显式映射，实际 " + mtzExpanded.size());
+        check(mtzExpanded.size() == 37, "HyperOS 应补齐 21 个缺失别名（含 com.xiaomi.calendar）并保留显式映射，实际 " + mtzExpanded.size());
         check("explicit_market".equals(mtzExpanded.get("com.miui.supermarket")), "已有显式别名不应被覆盖");
         check("weather".equals(mtzExpanded.get("com.miui.weather"))
                 && "sec".equals(mtzExpanded.get("com.miui.securitycenter"))
@@ -237,7 +248,7 @@ class CheckThemes {
                 ThemeArchive.Format.MTZ, Map.of("com.android.thememanager", "theme_fb"));
         check("theme_fb".equals(themeRev.get("com.miui.themestore")), "com.android.thememanager 应反向补齐 com.miui.themestore");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, mtzExpanded).equals(mtzExpanded), "HyperOS 别名扩展须幂等");
-        check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK, hyperSrc).size() == 35, "MAGISK 应扩展 HyperOS 别名");
+        check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK, hyperSrc).size() == 37, "MAGISK 应扩展 HyperOS 别名");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK_VIVO, hyperSrc).size() == hyperSrc.size(),
                 "MAGISK_VIVO 不应扩展 HyperOS 别名");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.ZIP, hyperSrc).size() == hyperSrc.size(),
@@ -1002,30 +1013,39 @@ class CheckThemes {
             ByteArrayOutputStream fOut = new ByteArrayOutputStream();
             ThemeArchive.Result fRes = ThemeArchive.write(fOut, fmt, "完整主题测试", "Toast Full",
                     "Brhiza", "1.0", "16000", sampleIcons, fullThemeRenderer, null, null, true, true);
-            int minMods = fmt == ThemeArchive.Format.HWT ? 6 : 9;
+            int minMods = fmt == ThemeArchive.Format.HWT ? 9
+                    : (fmt == ThemeArchive.Format.HNT ? 21
+                    : (fmt == ThemeArchive.Format.MTZ ? 22
+                    : (fmt == ThemeArchive.Format.COLOR ? 19 : 43)));
             check(fRes.fullThemeModules >= minMods, fmt + " fullThemeModules 过少: " + fRes.fullThemeModules);
             Map<String, byte[]> outerMap = entries(fOut.toByteArray(), fmt.name() + ":full");
             if (fmt == ThemeArchive.Format.HWT) {
                 check(outerMap.containsKey("framework-res-hwext") && outerMap.containsKey("com.huawei.android.launcher")
                         && outerMap.containsKey("com.android.systemui") && outerMap.containsKey("com.android.contacts")
                         && outerMap.containsKey("com.android.mms") && outerMap.containsKey("com.android.incallui")
-                        && !outerMap.containsKey("com.huawei.contacts") && !outerMap.containsKey("com.android.settings")
-                        && !outerMap.containsKey("com.android.phone"),
+                        && outerMap.containsKey("com.android.phone") && outerMap.containsKey("com.android.server.telecom")
+                        && outerMap.containsKey("com.huawei.phone.recorder")
+                        && !outerMap.containsKey("com.huawei.contacts") && !outerMap.containsKey("com.android.settings"),
                         "HWT 完整模块异常");
                 check("HWTheme".equals(parseXml(outerMap.get("unlock/theme.xml")).getDocumentElement().getTagName())
                         && !outerMap.containsKey("unlock/lock_clock_frame.png"),
                         "HWT unlock 异常");
                 Map<String, byte[]> hwFw = entries(outerMap.get("framework-res-hwext"), "HWT:fw");
                 check("resources".equals(parseXml(hwFw.get("theme.xml")).getDocumentElement().getTagName())
-                        && hwFw.keySet().stream().noneMatch(k -> k.startsWith("night/")),
+                        && hwFw.keySet().stream().noneMatch(k -> k.startsWith("night/") || k.contains("/night/")),
                         "HWT framework-res-hwext 须为 <resources> 且无 night/");
             } else if (fmt == ThemeArchive.Format.HNT) {
                 check(outerMap.containsKey("framework-res-hnext") && outerMap.containsKey("com.hihonor.android.launcher")
                         && outerMap.containsKey("com.android.systemui") && outerMap.containsKey("com.hihonor.contacts")
                         && outerMap.containsKey("com.hihonor.mms") && outerMap.containsKey("com.android.incallui")
                         && outerMap.containsKey("com.hihonor.filemanager") && outerMap.containsKey("com.hihonor.deskclock")
-                        && outerMap.containsKey("com.hihonor.calendar") && !outerMap.containsKey("com.android.settings")
-                        && !outerMap.containsKey("com.android.phone"),
+                        && outerMap.containsKey("com.hihonor.calendar") && outerMap.containsKey("com.android.phone")
+                        && outerMap.containsKey("com.android.server.telecom") && outerMap.containsKey("com.hihonor.phone.recorder")
+                        && outerMap.containsKey("com.hihonor.photos") && outerMap.containsKey("com.hihonor.systemmanager")
+                        && outerMap.containsKey("com.hihonor.phoneservice") && outerMap.containsKey("com.hihonor.health")
+                        && outerMap.containsKey("com.hihonor.magichome") && outerMap.containsKey("com.hihonor.parentcontrol")
+                        && outerMap.containsKey("com.hihonor.assistant")
+                        && !outerMap.containsKey("com.android.settings"),
                         "HNT 完整模块异常");
                 check("HnTheme".equals(parseXml(outerMap.get("unlock/theme.xml")).getDocumentElement().getTagName())
                         && !outerMap.containsKey("unlock/lock_clock_frame.png"),
@@ -1037,17 +1057,33 @@ class CheckThemes {
                         "HNT 完整主题合并动态日历时应保留 calendar_dynamic_date");
             } else if (fmt == ThemeArchive.Format.MTZ) {
                 check(outerMap.containsKey("lockscreen") && outerMap.containsKey("clock_2x4")
+                        && outerMap.containsKey("clock_2x2") && outerMap.containsKey("com.android.deskclock")
+                        && outerMap.containsKey("com.miui.calculator") && outerMap.containsKey("com.android.calendar")
+                        && outerMap.containsKey("com.miui.notes") && outerMap.containsKey("com.miui.weather2")
+                        && outerMap.containsKey("com.android.fileexplorer") && outerMap.containsKey("com.android.thememanager")
+                        && outerMap.containsKey("com.miui.gallery") && outerMap.containsKey("com.miui.powerkeeper")
+                        && outerMap.containsKey("com.android.incallui")
                         && outerMap.containsKey("miui.systemui.plugin") && outerMap.containsKey("com.android.systemui")
                         && outerMap.containsKey("com.android.settings") && outerMap.containsKey("com.android.contacts")
                         && outerMap.containsKey("com.android.mms") && outerMap.containsKey("com.miui.securitycenter")
                         && outerMap.containsKey("framework-res") && outerMap.containsKey("framework-miui-res")
-                        && outerMap.get("com.miui.home").length > 22, "MTZ 完整官方 11 模块缺失");
+                        && outerMap.get("com.miui.home").length > 22, "MTZ 完整官方 22 模块缺失");
                 String mtzDesc = new String(outerMap.get("description.xml"), StandardCharsets.UTF_8);
                 check(mtzDesc.contains("<miuiAdapterVersion>3.0</miuiAdapterVersion>"), "MTZ miuiAdapterVersion 须为 3.0");
                 Map<String, byte[]> plugMap = entries(outerMap.get("miui.systemui.plugin"), "MTZ:plugin");
                 String plugXml = new String(plugMap.get("theme_values.xml"), StandardCharsets.UTF_8);
                 check(plugXml.contains("template=\"LightTemplate\"") && plugXml.contains("qs_card_enabled_color"),
                         "MTZ miui.systemui.plugin 模板或键值异常");
+                Map<String, byte[]> mLs = entries(outerMap.get("lockscreen"), "MTZ:lockscreen");
+                String mLsXml = new String(mLs.get("advance/manifest.xml"), StandardCharsets.UTF_8);
+                check(mLsXml.contains("clock_mode") && mLsXml.contains("#battery_level"),
+                        "MTZ v11 锁屏缺少 clock_mode 或 #battery_level");
+                Map<String, byte[]> mClk = entries(outerMap.get("clock_2x4"), "MTZ:clock_2x4");
+                check(new String(mClk.get("advance/manifest.xml"), StandardCharsets.UTF_8).contains("widget_mode"),
+                        "MTZ v11 clock_2x4 缺少 widget_mode");
+                Map<String, byte[]> mClk2 = entries(outerMap.get("clock_2x2"), "MTZ:clock_2x2");
+                check(new String(mClk2.get("advance/manifest.xml"), StandardCharsets.UTF_8).contains("widget_mode"),
+                        "MTZ v12 clock_2x2 缺少 widget_mode");
             } else if (fmt == ThemeArchive.Format.ITZ) {
                 check(outerMap.containsKey("lockscreen") && outerMap.containsKey("com.android.systemui")
                         && outerMap.containsKey("com.vivo.systemuiplugin") && outerMap.containsKey("com.vivo.widget.gallery")
@@ -1056,6 +1092,13 @@ class CheckThemes {
                         && outerMap.containsKey("com.android.incallui") && outerMap.containsKey("com.android.mms")
                         && outerMap.containsKey("com.android.filemanager") && outerMap.containsKey("com.android.BBKClock")
                         && outerMap.containsKey("com.android.bbkcalculator") && outerMap.containsKey("com.android.packageinstaller")
+                        && outerMap.containsKey("com.vivo.notes") && outerMap.containsKey("com.android.notes")
+                        && outerMap.containsKey("com.vivo.gallery") && outerMap.containsKey("com.vivo.browser")
+                        && outerMap.containsKey("com.android.bbkmusic") && outerMap.containsKey("com.bbk.calendar")
+                        && outerMap.containsKey("com.vivo.soundrecorder") && outerMap.containsKey("com.android.bbksoundrecorder")
+                        && outerMap.containsKey("com.iqoo.secure") && outerMap.containsKey("com.vivo.imanager")
+                        && outerMap.containsKey("com.vivo.musicwidgetmix") && outerMap.containsKey("com.vivo.widgetweather")
+                        && outerMap.containsKey("com.vivo.doubletimezoneclock") && outerMap.containsKey("com.vivo.widget.timemanager")
                         && outerMap.containsKey("com.vivo.wallet") && outerMap.containsKey("com.vivo.weather")
                         && outerMap.containsKey("com.vivo.originui.aar") && outerMap.containsKey("com.vivo.originui")
                         && outerMap.containsKey("originui") && outerMap.containsKey("launcher/app_group_info.xml")
@@ -1096,6 +1139,35 @@ class CheckThemes {
                         && dlgBotD != null && !new String(dlgBotD, StandardCharsets.ISO_8859_1).contains("npTc"),
                         "ITZ vivo 缺少 0-npTc vigour_dialog_bottom_{light,dark}.9.png");
                 check(vivoMap.containsKey("vigour_dialog_full_light_os2.9.png"), "ITZ vivo 缺少 os2 弹窗背景");
+                String vivoXml = new String(vivoMap.get("theme_values.xml"), StandardCharsets.UTF_8);
+                check(vivoXml.contains("name=\"originui_dialog_background\"")
+                        && vivoXml.contains("name=\"originui_button_fill_color_rom13_0\""),
+                        "ITZ vivo 缺少 OriginUI 总闸门色键");
+                Map<String, byte[]> recMap = entries(outerMap.get("com.android.bbksoundrecorder"), "ITZ:recorder");
+                String recXml = new String(recMap.get("theme_values.xml"), StandardCharsets.UTF_8);
+                check(!recXml.contains("name=\"window_background\"")
+                        && recXml.contains("name=\"white_window_background_color\"")
+                        && recXml.contains("name=\"os4_main_color\""),
+                        "ITZ bbksoundrecorder 误含 window_background 或缺实证键");
+                Map<String, byte[]> fmMap = entries(outerMap.get("com.android.filemanager"), "ITZ:fm");
+                String fmXml = new String(fmMap.get("theme_values.xml"), StandardCharsets.UTF_8);
+                Element fmRoot = parseXml(fmMap.get("theme_values.xml")).getDocumentElement();
+                Map<String, String> fmCols = xmlColorMap(fmRoot);
+                check(fmCols.get("global_theme_color_black").equals(fmCols.get("text_color_primary"))
+                        && fmCols.get("common_bottom_text_pressed").startsWith("#4D"),
+                        "ITZ filemanager 语义修复异常: " + fmXml);
+                Map<String, byte[]> dlMap = entries(outerMap.get("com.android.dialer"), "ITZ:dialer");
+                String dlXml = new String(dlMap.get("theme_values.xml"), StandardCharsets.UTF_8);
+                check(!dlXml.contains("name=\"theme_fab_bg_color\""), "ITZ dialer 不应覆写透明 theme_fab_bg_color");
+                Map<String, byte[]> ctMap = entries(outerMap.get("com.android.contacts"), "ITZ:contacts");
+                Map<String, String> ctCols = xmlColorMap(parseXml(ctMap.get("theme_values.xml")).getDocumentElement());
+                check(!ctCols.get("dialer_call_bg").equals(ctCols.get("calllog_fragment_statusbar_color_withtitle")),
+                        "ITZ contacts dialer_call_bg 误用浅背景色: " + ctCols.get("dialer_call_bg"));
+                Map<String, byte[]> mmsMap = entries(outerMap.get("com.android.mms"), "ITZ:mms");
+                Map<String, String> mmsCols = xmlColorMap(parseXml(mmsMap.get("theme_values.xml")).getDocumentElement());
+                check(mmsCols.get("mms_title_text_color").equals(mmsCols.get("from_context_font_color"))
+                        && !mmsCols.get("mms_title_text_color").equals(mmsCols.get("compose_send_text_color")),
+                        "ITZ mms mms_title_text_color 误用强调色: " + mmsCols.get("mms_title_text_color"));
                 Map<String, byte[]> plugMap = entries(outerMap.get("com.vivo.systemuiplugin"), "ITZ:plugin");
                 String plugXml = new String(plugMap.get("theme_values.xml"), StandardCharsets.UTF_8);
                 check(plugXml.contains("<bool name=\"new_style\">true</bool>")
@@ -1119,8 +1191,13 @@ class CheckThemes {
                 check(outerMap.containsKey("assets") && outerMap.containsKey("lockscreen")
                         && outerMap.containsKey("com.android.launcher") && !outerMap.containsKey("com.oppo.launcher")
                         && outerMap.containsKey("com.android.systemui") && outerMap.containsKey("com.android.incallui")
-                        && outerMap.containsKey("com.coloros.alarmclock") && !outerMap.containsKey("framework-res"),
-                        "COLOR 完整官方 11 模块异常");
+                        && outerMap.containsKey("com.coloros.alarmclock") && outerMap.containsKey("com.coloros.calculator")
+                        && outerMap.containsKey("com.coloros.calendar") && outerMap.containsKey("com.coloros.filemanager")
+                        && outerMap.containsKey("com.coloros.note") && outerMap.containsKey("com.coloros.weather2")
+                        && outerMap.containsKey("com.coloros.phonemanager") && outerMap.containsKey("com.coloros.gallery3d")
+                        && outerMap.containsKey("com.oplus.battery") && outerMap.containsKey("com.oplus.notificationmanager")
+                        && !outerMap.containsKey("framework-res"),
+                        "COLOR 完整官方 20 声明（19 子模块）异常");
                 Map<String, byte[]> cLs = entries(outerMap.get("lockscreen"), "COLOR:lockscreen");
                 for (String rm : new String[]{"advance/manifest.xml", "advance/19x9/manifest.xml", "advance/20x9/manifest.xml", "advance/11x5/manifest.xml"}) {
                     byte[] rawM = cLs.get(rm);
