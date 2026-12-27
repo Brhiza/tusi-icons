@@ -168,7 +168,7 @@ public final class ThemeArchive {
 
     public static final class FullThemeMeta {
         public final String style, displayName;
-        public final String accent, accentSecondary, accentPressed;
+        public final String accent, accentSecondary, accentPressed, accentDark, accentPressedDark;
         public final String surfaceLight, surfaceDark, surfaceCardLight, surfaceCardDark;
         public final String textPrimaryLight, textPrimaryDark, textSecondaryLight, textSecondaryDark;
         public final String folderBgLight, folderBgDark, folderTextLight, folderTextDark;
@@ -185,6 +185,7 @@ public final class ThemeArchive {
 
         FullThemeMeta(String style, String displayName,
                       String accent, String accentSecondary, String accentPressed,
+                      String accentDark, String accentPressedDark,
                       String surfaceLight, String surfaceDark, String surfaceCardLight, String surfaceCardDark,
                       String textPrimaryLight, String textPrimaryDark, String textSecondaryLight, String textSecondaryDark,
                       String folderBgLight, String folderBgDark, String folderTextLight, String folderTextDark,
@@ -203,6 +204,8 @@ public final class ThemeArchive {
             this.accent = accent;
             this.accentSecondary = accentSecondary;
             this.accentPressed = accentPressed;
+            this.accentDark = accentDark;
+            this.accentPressedDark = accentPressedDark;
             this.surfaceLight = surfaceLight;
             this.surfaceDark = surfaceDark;
             this.surfaceCardLight = surfaceCardLight;
