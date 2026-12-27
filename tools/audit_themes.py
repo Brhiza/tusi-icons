@@ -303,6 +303,7 @@ FULL_THEME_MODULE_NAMES = (
     "assets",
     "lockscreen",
     "clock_2x4",
+    "clock_2x2",
     "com.android.systemui",
     "miui.systemui.plugin",
     "com.vivo.systemuiplugin",
@@ -318,15 +319,53 @@ FULL_THEME_MODULE_NAMES = (
     "com.hihonor.deskclock",
     "com.hihonor.calendar",
     "com.hihonor.notepad",
+    "com.hihonor.phone.recorder",
+    "com.hihonor.photos",
+    "com.hihonor.systemmanager",
+    "com.hihonor.phoneservice",
+    "com.hihonor.health",
+    "com.hihonor.magichome",
+    "com.hihonor.parentcontrol",
+    "com.hihonor.assistant",
     "com.android.systemui.notification",
     "com.coloros.alarmclock",
+    "com.coloros.calculator",
+    "com.coloros.calendar",
+    "com.coloros.filemanager",
+    "com.coloros.note",
+    "com.coloros.weather2",
+    "com.coloros.phonemanager",
+    "com.coloros.gallery3d",
+    "com.oplus.battery",
+    "com.oplus.notificationmanager",
     "com.android.phone",
+    "com.android.server.telecom",
+    "com.huawei.phone.recorder",
     "com.android.dialer",
     "com.android.camera",
     "com.android.filemanager",
+    "com.android.fileexplorer",
     "com.android.BBKClock",
+    "com.android.deskclock",
+    "com.android.calendar",
     "com.android.bbkcalculator",
+    "com.miui.calculator",
+    "com.miui.notes",
+    "com.miui.weather2",
+    "com.android.thememanager",
+    "com.miui.gallery",
+    "com.miui.powerkeeper",
     "com.android.packageinstaller",
+    "com.vivo.notes",
+    "com.android.notes",
+    "com.vivo.gallery",
+    "com.vivo.browser",
+    "com.android.bbkmusic",
+    "com.bbk.calendar",
+    "com.vivo.soundrecorder",
+    "com.android.bbksoundrecorder",
+    "com.iqoo.secure",
+    "com.vivo.imanager",
     "com.vivo.puresearch",
     "com.vivo.timerwidget",
     "com.vivo.dream.clock",
@@ -336,6 +375,10 @@ FULL_THEME_MODULE_NAMES = (
     "com.vivo.countdownwidget",
     "com.vivo.devicepower",
     "com.vivo.widget.gallery",
+    "com.vivo.musicwidgetmix",
+    "com.vivo.widgetweather",
+    "com.vivo.doubletimezoneclock",
+    "com.vivo.widget.timemanager",
     "com.vivo.card",
     "com.vivo.wallet",
     "com.vivo.weather",
@@ -427,24 +470,43 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
     is_color_full = fmt == "theme" and "assets" in name_set
 
     if is_mtz_full:
-        for req_mod in ("miui.systemui.plugin", "com.miui.securitycenter", "framework-res"):
+        for req_mod in (
+            "miui.systemui.plugin", "com.miui.securitycenter", "framework-res",
+            "clock_2x4", "clock_2x2", "com.android.deskclock", "com.miui.calculator",
+            "com.android.calendar", "com.miui.notes", "com.miui.weather2",
+            "com.android.fileexplorer", "com.android.thememanager", "com.miui.gallery",
+            "com.miui.powerkeeper",
+        ):
             if req_mod not in name_set:
                 errors.append(f"[{label}] MTZ 完整主题缺少官方模块：{req_mod}")
     elif is_hwt_full:
-        for req_mod in ("framework-res-hwext", "com.android.contacts", "com.android.incallui"):
+        for req_mod in (
+            "framework-res-hwext", "com.huawei.android.launcher", "com.android.contacts",
+            "com.android.mms", "com.android.incallui", "com.android.phone",
+            "com.android.server.telecom", "com.huawei.phone.recorder",
+        ):
             if req_mod not in name_set:
                 errors.append(f"[{label}] HWT 完整主题缺少官方模块：{req_mod}")
     elif is_hnt_full:
         for req_mod in (
             "framework-res-hnext", "com.hihonor.contacts", "com.hihonor.mms",
             "com.android.incallui", "com.hihonor.notepad", "com.android.systemui.notification",
+            "com.android.phone", "com.android.server.telecom", "com.hihonor.phone.recorder",
+            "com.hihonor.photos", "com.hihonor.systemmanager", "com.hihonor.phoneservice",
+            "com.hihonor.health", "com.hihonor.magichome", "com.hihonor.parentcontrol",
+            "com.hihonor.assistant",
         ):
             if req_mod not in name_set:
                 errors.append(f"[{label}] HNT 完整主题缺少官方模块：{req_mod}")
         if "com.android.settings" in name_set:
             errors.append(f"[{label}] HNT 完整主题不应包含 com.android.settings 模块")
     elif is_color_full:
-        for req_mod in ("assets", "com.android.launcher", "com.android.incallui", "com.coloros.alarmclock"):
+        for req_mod in (
+            "assets", "com.android.launcher", "com.android.incallui", "com.coloros.alarmclock",
+            "com.coloros.calculator", "com.coloros.calendar", "com.coloros.filemanager",
+            "com.coloros.note", "com.coloros.weather2", "com.coloros.phonemanager",
+            "com.coloros.gallery3d", "com.oplus.battery", "com.oplus.notificationmanager",
+        ):
             if req_mod not in name_set:
                 errors.append(f"[{label}] ColorOS 完整主题缺少官方模块：{req_mod}")
 
@@ -474,7 +536,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
         with mz:
             mnames = mz.namelist()
             _audit_nested_zip_contents(mz, f"{label}:{mod}", fmt, errors, metrics)
-            if is_mtz_full and mod not in ("lockscreen", "clock_2x4"):
+            if is_mtz_full and mod not in ("lockscreen", "clock_2x4", "clock_2x2"):
                 if "theme_values.xml" in mnames:
                     tv_day = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
                     if tv_day is not None and tv_day.get("template") != "LightTemplate":
@@ -484,13 +546,15 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     if tv_night is not None and tv_night.get("template") != "DarkTemplate":
                         errors.append(f"[{label}:{mod}] nightmode/theme_values.xml 缺少 template=\"DarkTemplate\"")
             elif is_hwt_full:
-                if any(n.startswith("night/") for n in mnames):
+                if any(n.startswith("night/") or "/night/" in n for n in mnames):
                     errors.append(f"[{label}:{mod}] HWT 完整主题不应包含 night/ 目录")
                 if "theme.xml" in mnames:
                     tx = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors)
                     if tx is not None and tx.tag != "resources":
                         errors.append(f"[{label}:{mod}] theme.xml 根节点须为 <resources>，实际为 <{tx.tag}>")
             elif is_hnt_full:
+                tx = None
+                ntx = None
                 if "theme.xml" in mnames:
                     tx = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors)
                     if tx is not None and tx.tag != "resources":
@@ -499,12 +563,35 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     ntx = _parse_xml(mz, "night/theme.xml", f"{label}:{mod}", errors)
                     if ntx is not None and ntx.tag != "resources":
                         errors.append(f"[{label}:{mod}] night/theme.xml 根节点须为 <resources>，实际为 <{ntx.tag}>")
+                if tx is not None and ntx is not None:
+                    day_keys = {el.get("name") for el in tx.findall("color") if el.get("name")}
+                    night_keys = {el.get("name") for el in ntx.findall("color") if el.get("name")}
+                    if day_keys != night_keys:
+                        errors.append(f"[{label}:{mod}] night/theme.xml 色键与 theme.xml 不一致：缺 {sorted(day_keys - night_keys)[:5]} 多 {sorted(night_keys - day_keys)[:5]}")
                 if any(n.startswith("night/res/drawable-") and n.lower().endswith(".png") for n in mnames):
                     errors.append(f"[{label}:{mod}] HNT 暗色图片须位于 res/drawable-night-xxhdpi/，禁用 night/res/drawable-*")
             elif is_color_full and mod == "assets":
                 ctext = mz.read("assets/colors.xml").decode("utf-8", errors="ignore") if "assets/colors.xml" in mnames else ""
                 if "is_immersive_theme" not in ctext or "is_immsersive_theme" not in ctext:
                     errors.append(f"[{label}:assets] assets/colors.xml 须同时包含 is_immersive_theme 与 is_immsersive_theme")
+            elif is_color_full and mod == "com.android.systemui" and "assets/colors.xml" in mnames:
+                croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                if croot is not None:
+                    qs_bool = {el.get("name"): (el.text or "").strip().lower() for el in croot.findall("bool")}
+                    if qs_bool.get("status_bar_qs_icon_bg_drawable_global_theme") != "false":
+                        errors.append(f"[{label}:{mod}] assets/colors.xml 须保留 status_bar_qs_icon_bg_drawable_global_theme=false")
+            elif is_color_full and mod == "com.coloros.gallery3d" and "assets/colors.xml" in mnames:
+                groot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                if groot is not None:
+                    bad_slide = sorted(el.get("name") for el in groot.findall("color") if (el.get("name") or "").endswith("_sliding_up"))
+                    if bad_slide:
+                        errors.append(f"[{label}:{mod}] 不应覆盖 *_sliding_up 默认纯白色键：{bad_slide[:5]}")
+            elif is_color_full and mod == "com.android.mms" and "assets/colors.xml" in mnames:
+                mroot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                if mroot is not None:
+                    m_keys = {el.get("name") for el in mroot.findall("color") if el.get("name")}
+                    if "mms_color_link_out" not in m_keys:
+                        errors.append(f"[{label}:{mod}] assets/colors.xml 缺少 mms_color_link_out")
             if is_hnt_full and mod == "com.hihonor.notepad":
                 if "theme.xml" not in mnames:
                     errors.append(f"[{label}:{mod}] 缺少 theme.xml")
@@ -528,13 +615,13 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     mtxt = mz.read("advance/manifest.xml").decode("utf-8", errors="ignore")
                     if "clock_mode" not in mtxt or "#battery_level" not in mtxt:
                         errors.append(f"[{label}:{mod}] advance/manifest.xml 缺少 clock_mode 或 #battery_level")
-            elif is_mtz_full and mod == "clock_2x4":
+            elif is_mtz_full and mod in ("clock_2x4", "clock_2x2"):
                 if "advance/manifest.xml" not in mnames:
                     errors.append(f"[{label}:{mod}] 缺少 advance/manifest.xml")
                 else:
                     ctxt = mz.read("advance/manifest.xml").decode("utf-8", errors="ignore")
                     if "widget_mode" not in ctxt:
-                        errors.append(f"[{label}:{mod}] clock_2x4 advance/manifest.xml 缺少 widget_mode")
+                        errors.append(f"[{label}:{mod}] {mod} advance/manifest.xml 缺少 widget_mode")
             elif is_color_full and mod == "lockscreen":
                 for rel_m in (
                     "advance/manifest.xml",
@@ -597,6 +684,43 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     if not n.endswith("/") and not n.startswith("bg_") and n.lower().endswith((".webp", ".png"))
                 ]
                 metrics["supercard_obf_count"] = len(obf)
+            elif fmt == "itz" and mod == "vivo":
+                if "theme_values.xml" in mnames:
+                    vroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    if vroot is not None:
+                        v_keys = {el.get("name") for el in vroot.findall("color") if el.get("name")}
+                        for req_oi in ("originui_dialog_background", "originui_button_fill_color_rom13_0"):
+                            if req_oi not in v_keys:
+                                errors.append(f"[{label}:{mod}] theme_values.xml 缺少 OriginUI 总闸门色键：{req_oi}")
+            elif fmt == "itz" and mod == "com.android.bbksoundrecorder":
+                if "theme_values.xml" in mnames:
+                    rroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    if rroot is not None:
+                        r_keys = {el.get("name") for el in rroot.findall("color") if el.get("name")}
+                        if "window_background" in r_keys:
+                            errors.append(f"[{label}:{mod}] 禁止覆盖原生纯黑 window_background（请用 white_window_background_color）")
+            elif fmt == "itz" and mod in ("com.android.contacts", "com.android.dialer"):
+                if "theme_values.xml" in mnames:
+                    droot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    if droot is not None:
+                        d_cols = {el.get("name"): (el.text or "").strip().upper() for el in droot.findall("color") if el.get("name")}
+                        bad_fab = "theme_fab_bg_color" if mod == "com.android.dialer" else "dialer_theme_fab_bg_color"
+                        if bad_fab in d_cols and not d_cols[bad_fab].startswith("#00"):
+                            errors.append(f"[{label}:{mod}] 禁止给 {bad_fab} 填不透明色（原生透明）：{d_cols[bad_fab]}")
+            elif fmt == "itz" and mod == "com.android.mms":
+                if "theme_values.xml" in mnames:
+                    mroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    if mroot is not None:
+                        m_cols = {el.get("name"): (el.text or "").strip().upper() for el in mroot.findall("color") if el.get("name")}
+                        if "mms_title_text_color" in m_cols and m_cols["mms_title_text_color"] == m_cols.get("compose_send_text_color"):
+                            errors.append(f"[{label}:{mod}] mms_title_text_color 误用强调色（应为主文字色）：{m_cols['mms_title_text_color']}")
+            elif fmt == "itz" and mod == "com.android.filemanager":
+                if "theme_values.xml" in mnames:
+                    froot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    if froot is not None:
+                        f_cols = {el.get("name"): (el.text or "").strip().upper() for el in froot.findall("color") if el.get("name")}
+                        if f_cols.get("global_theme_color_black") and f_cols["global_theme_color_black"] != f_cols.get("text_color_primary"):
+                            errors.append(f"[{label}:{mod}] global_theme_color_black 应与主文字色 text_color_primary 一致")
             elif mod == "com.android.systemui" and fmt == "itz":
                 for fn in mnames:
                     if fn.startswith("vivo_qs_focus_mode_"):
