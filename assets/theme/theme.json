@@ -3,9 +3,10 @@
   "style": "liuli",
   "displayName": "吐司琉璃主题",
   "palette": {
-    "accent": "#0EA5E9",
+    "accent": "#0284C7",
     "accentSecondary": "#8B5CF6",
-    "accentPressed": "#0284C7",
+    "accentPressed": "#0369A1",
+    "accentDark": "#38BDF8",
     "surfaceLight": "#F0F6FC",
     "surfaceDark": "#071226",
     "surfaceCardLight": "#FFFFFF",
@@ -18,7 +19,7 @@
     "folderBgDark": "#CC0D1E38",
     "folderTextLight": "#0C1E38",
     "folderTextDark": "#F0F8FF",
-    "qsActiveBg": "#0EA5E9",
+    "qsActiveBg": "#0284C7",
     "qsInactiveBgLight": "#B8D6E8FA",
     "qsInactiveBgDark": "#B3193257",
     "qsIconActive": "#FFFFFF",
@@ -31,7 +32,7 @@
     "dialerKeyBgLight": "#FFFFFF",
     "dialerKeyBgDark": "#0F2342",
     "dialerCallBtn": "#06B6D4",
-    "mmsBubbleOut": "#0EA5E9",
+    "mmsBubbleOut": "#0284C7",
     "mmsBubbleOutText": "#FFFFFF",
     "mmsBubbleInLight": "#DFEEFC",
     "mmsBubbleInDark": "#162C4D",
@@ -56,7 +57,7 @@
   },
   "launcher": {
     "folderCornerRadius": 28,
-    "indicatorActive": "#0EA5E9",
+    "indicatorActive": "#0284C7",
     "indicatorInactive": "#9994A3B8"
   }
 }
