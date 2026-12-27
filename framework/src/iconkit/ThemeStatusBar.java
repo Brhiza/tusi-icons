@@ -363,7 +363,7 @@ public final class ThemeStatusBar {
         }
         if (doubleWifi) {
             char[][] g = toCharGrid(rows);
-            int[][] ts = new int[][]{{0, 8}, {0, 9}, {1, 9}, {13, 8}, {13, 9}, {12, 9}};
+            int[][] ts = new int[][]{{0, 7}, {0, 8}, {0, 9}, {1, 9}, {2, 9}};
             for (int[] p : ts) g[p[1]][p[0]] = '#';
             return fromCharGrid(g);
         }
@@ -415,18 +415,6 @@ public final class ThemeStatusBar {
 
     private static Map<String, String[]> buildPxGlyphs() {
         LinkedHashMap<String, String[]> m = new LinkedHashMap<>();
-        m.put("wifi_in", new String[]{
-                ".......", "...#...", "...#...", "...#...", "#..#..#",
-                ".#.#.#.", "..###..", "...#...", "......."
-        });
-        m.put("wifi_out", new String[]{
-                ".......", "...#...", "..###..", ".#.#.#.", "#..#..#",
-                "...#...", "...#...", "...#...", "......."
-        });
-        m.put("wifi_inout", new String[]{
-                "...........", "..#........", ".###....#..", "#.#.#...#..", "..#.....#..",
-                "..#...#.#.#", "..#....###.", "........#..", "..........."
-        });
         m.put("wifi_6", new String[]{
                 "...........", "...#####...", "..#........", ".#.........", ".#.#####...",
                 ".##....##..", ".#......#..", ".#......#..", "..#....#...", "...####....",
@@ -840,8 +828,8 @@ public final class ThemeStatusBar {
                 double d;
                 if ("origami".equals(sub)) {
                     if (cy - py < -0.5) return 0.0;
-                    double dLeft = sdSegmentButt(px, py, cx, cy - rArc, cx - rArc * 0.76, cy - rArc * 0.34, thick * 0.96);
-                    double dRight = sdSegmentButt(px, py, cx, cy - rArc, cx + rArc * 0.76, cy - rArc * 0.34, thick * 0.96);
+                    double dLeft = sdSegmentButt(px, py, cx, cy - rArc, cx - rArc * 0.66, cy - rArc * 0.46, thick * 0.96);
+                    double dRight = sdSegmentButt(px, py, cx, cy - rArc, cx + rArc * 0.66, cy - rArc * 0.46, thick * 0.96);
                     d = Math.min(dLeft, dRight);
                 } else {
                     d = sdRingArc(px, py, cx, cy, rArc, thick, halfAng, butt);
@@ -880,8 +868,8 @@ public final class ThemeStatusBar {
             ), 0.22), fg, false);
         } else if (doubleWifi) {
             cv.paintFn((px, py) -> covAa(Math.min(
-                    sdRoundBox(px, py, 2.5, 19.5, 5.2, 25.0, 1.1),
-                    sdRoundBox(px, py, w - 5.2, 19.5, w - 2.5, 25.0, 1.1)
+                    sdRoundBox(px, py, 2.0, 19.0, 4.4, 26.5, 1.0),
+                    sdRoundBox(px, py, 5.8, 22.0, 8.2, 26.5, 1.0)
             ), 0.22), fg, false);
         }
         return cv.toPng();
@@ -957,34 +945,40 @@ public final class ThemeStatusBar {
         String fam = styleFamily(style);
         int[] fg = fgColor(dark);
         Canvas cv = new Canvas(w, h);
-        String key = "wifi_" + mode;
-        if ("pixel".equals(fam) && PX_GLYPHS.containsKey(key)) {
-            String[] g = PX_GLYPHS.get(key);
-            int gw = g[0].length() * 2;
-            int gh = g.length * 2;
-            cv.paintPixelGrid(g, Math.max(0, (w - gw) / 2), Math.max(0, (h - gh) / 2), 2, fg, null);
+        boolean drawOut = !"in".equals(mode);
+        boolean drawIn = !"out".equals(mode);
+        if ("pixel".equals(fam)) {
+            if (drawOut) {
+                cv.paintPixelGrid(new String[]{
+                        "...#...", "..###..", ".#####.", "#######"
+                }, 33, 17, 1, fg, null);
+            }
+            if (drawIn) {
+                cv.paintPixelGrid(new String[]{
+                        "#######", ".#####.", "..###..", "...#..."
+                }, 33, 24, 1, fg, null);
+            }
             return cv.toPng();
         }
-        double sw = "soft".equals(fam) ? 1.45 : 1.15;
-        if ("in".equals(mode)) {
-            paintArrow(cv, w * 0.5, 15.0, 6.2, sw, false, fg);
-        } else if ("out".equals(mode)) {
-            paintArrow(cv, w * 0.5, 15.0, 6.2, sw, true, fg);
+        double r;
+        double[][] outPts;
+        double[][] inPts;
+        if ("soft".equals(fam)) {
+            r = 0.65;
+            outPts = new double[][]{{36.0, 16.5}, {38.8, 20.6}, {33.2, 20.6}};
+            inPts = new double[][]{{36.0, 28.5}, {38.8, 24.4}, {33.2, 24.4}};
         } else {
-            paintArrow(cv, w * 0.5 - 4.5, 15.0, 5.6, sw, true, fg);
-            paintArrow(cv, w * 0.5 + 4.5, 15.0, 5.6, sw, false, fg);
+            r = "sleek".equals(fam) ? 0.25 : 0.0;
+            outPts = new double[][]{{36.0, 15.8}, {39.5, 21.0}, {32.5, 21.0}};
+            inPts = new double[][]{{36.0, 29.2}, {39.5, 24.0}, {32.5, 24.0}};
+        }
+        if (drawOut) {
+            cv.paintFn((px, py) -> covAa(sdPoly(px, py, outPts) - r, 0.22), fg, false);
+        }
+        if (drawIn) {
+            cv.paintFn((px, py) -> covAa(sdPoly(px, py, inPts) - r, 0.22), fg, false);
         }
         return cv.toPng();
-    }
-
-    private static void paintArrow(Canvas cv, double cx, double cy, double halfLen, double sw, boolean up, int[] fg) {
-        double tipY = up ? cy - halfLen : cy + halfLen;
-        double wingY = up ? tipY + 3.6 : tipY - 3.6;
-        cv.paintFn((px, py) -> covAa(minOf(
-                sdSegment(px, py, cx, cy - halfLen, cx, cy + halfLen) - sw,
-                sdSegment(px, py, cx - 3.6, wingY, cx, tipY) - sw,
-                sdSegment(px, py, cx + 3.6, wingY, cx, tipY) - sw
-        ), 0.22), fg, false);
     }
 
     private static double strokeW(String fam, String sub) {
@@ -1279,9 +1273,9 @@ public final class ThemeStatusBar {
             out.put("vivo_double_wifi_signal_" + lvl + ".png", renderWifi(lvl, style, false, true, false, 42, BAR_H));
         }
         out.put("vivo_wifi_unavailable.png", renderWifi(2, style, false, false, true, 42, BAR_H));
-        out.put("vivo_wifi_activity_in.png", renderWifiActivity("in", style, false, 24, BAR_H));
-        out.put("vivo_wifi_activity_out.png", renderWifiActivity("out", style, false, 24, BAR_H));
-        out.put("vivo_wifi_activity_inout.png", renderWifiActivity("inout", style, false, 24, BAR_H));
+        out.put("vivo_wifi_activity_in.png", renderWifiActivity("in", style, false, 42, BAR_H));
+        out.put("vivo_wifi_activity_out.png", renderWifiActivity("out", style, false, 42, BAR_H));
+        out.put("vivo_wifi_activity_inout.png", renderWifiActivity("inout", style, false, 42, BAR_H));
         out.put("vivo_wifi_6_white.png", renderCompanion("wifi_6", style, false, 30, BAR_H));
         out.put("vivo_wifi_hotspot_white.png", renderCompanion("hotspot", style, false, 30, BAR_H));
 
