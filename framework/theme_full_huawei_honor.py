@@ -1,6 +1,7 @@
 """Official Huawei HarmonyOS/EMUI 12.0 (.hwt) and Honor MagicOS 8.1 (.hnt) theme module writers.
 
-Derived strictly from official Theme Studio 11.0.20.310 (spec 12.0) and HnThemeEditor 2.6.0 (spec 8.1).
+Derived strictly from official Theme Studio 11.0.20.310 (hwt-template/12.0/spec.json)
+and HnThemeEditor 2.6.0 (hnt-template/8.1/spec-hn.json).
 All .9.png outputs use compiled binary npTc chunks matching official editor exports.
 """
 from __future__ import annotations
@@ -19,6 +20,7 @@ try:
         _maml_colon_nodes,
         _put_nested_zip,
         _render_card_nine_patch_pair,
+        _render_soft_pill_pair,
         _render_solid_nine_patch_pair,
         _with_alpha_hex,
         _xml_esc,
@@ -36,6 +38,7 @@ except ImportError:
         _maml_colon_nodes,
         _put_nested_zip,
         _render_card_nine_patch_pair,
+        _render_soft_pill_pair,
         _render_solid_nine_patch_pair,
         _with_alpha_hex,
         _xml_esc,
@@ -49,6 +52,30 @@ _HW_GREEN = "#FF64BB5C"
 _HN_RED = "#FFFA2A2D"
 _HN_GREEN = "#FF41BA41"
 _TRANSPARENT = "#00000000"
+_HN_STEP_ORANGE = "#FFFF6C0B"
+_HN_STEP_ORANGE_END = "#FFFF450B"
+_HN_CALORIE_AMBER = "#FFFFB414"
+_HN_CALORIE_AMBER_END = "#FFFF9500"
+_HN_STRENGTH_BLUE = "#FF2F95FF"
+_HN_STRENGTH_BLUE_END = "#FF1459FF"
+
+# Official MagicOS 8.1 per-module extra keys inside embedded framework-res-hnext/theme.xml
+_HN_SUBTAB_EXTRAS = ("hwsubtab_emui_subtab_text_off", "hwsubtab_emui_subtab_text_on")
+_HN_SYSUI_HNEXT_EXTRAS = _HN_SUBTAB_EXTRAS + (
+    "magic_activated",
+    "magic_card_bg",
+    "magic_clickeffic_default_color",
+    "magic_color_primary",
+    "magic_color_quaternary",
+    "magic_color_text_primary",
+    "magic_color_text_secondary",
+    "magic_color_text_tertiary",
+)
+_HN_LAUNCHER_HNEXT_EXTRAS = _HN_SUBTAB_EXTRAS + ("magic_color_quaternary",)
+_HN_MMS_HNEXT_EXTRAS = _HN_SUBTAB_EXTRAS + (
+    "magic_color_text_primary",
+    "magic_color_text_secondary",
+)
 
 
 def _hw_unlock_xml() -> bytes:
@@ -213,7 +240,7 @@ def _write_dynamic_unlock(apk: ZipFile, outer, m: dict, lock_wall: bytes, unlock
 
 
 def _hw_framework_colors(m: dict) -> list[tuple[str, str]]:
-    """All 87 official Huawei 12.0 framework-res-hwext/theme.xml color keys."""
+    """All 87 unique official Huawei 12.0 framework-res-hwext/theme.xml color keys."""
     acc = m["accent"]
     bg = m["surfaceLight"]
     card = m["surfaceCardLight"]
@@ -221,7 +248,6 @@ def _hw_framework_colors(m: dict) -> list[tuple[str, str]]:
     pri = m["textPrimaryLight"]
     sec = m["textSecondaryLight"]
     inv = m["surfaceCardLight"]
-    # Semi-transparent light bar/mask tokens derived from card/surface
     toolbar_bg = _with_alpha_hex(card, "F2")
     appbar_e6 = _with_alpha_hex(card, "E6")
     bar_blur = _with_alpha_hex(m["surfaceDark"], "FE")
@@ -330,7 +356,7 @@ def _hw_framework_colors(m: dict) -> list[tuple[str, str]]:
 
 
 def _hw_sysui_colors(m: dict) -> list[tuple[str, str]]:
-    """All 14 official Huawei 12.0 com.android.systemui/theme.xml color keys."""
+    """All 14 unique official Huawei 12.0 com.android.systemui/theme.xml color keys."""
     acc = m["accent"]
     card = m["surfaceCardLight"]
     pri = m["textPrimaryLight"]
@@ -466,9 +492,29 @@ def _hw_incallui_hwext_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
+def _hw_hwext_bundle(fw_xml: bytes, bg_emui_9: bytes, edit_9: bytes, spinner_9: bytes,
+                     spinner_menu_9: bytes, sb_v_9: bytes, sb_h_9: bytes,
+                     thumb_120: bytes | None, prefix: str = "") -> dict[str, bytes]:
+    """Build official framework-res-hwext resource map (reused by phone/telecom/recorder)."""
+    files: dict[str, bytes] = {
+        f"{prefix}theme.xml": fw_xml,
+        f"{prefix}res/drawable-xxhdpi/background_emui.9.png": bg_emui_9,
+        f"{prefix}res/drawable-xxhdpi/bg_edittext_item.9.png": edit_9,
+        f"{prefix}res/drawable-xxhdpi/spinner_menu_background.9.png": spinner_9,
+        f"{prefix}res/drawable-xxhdpi/spinner_menu.9.png": spinner_menu_9,
+        f"{prefix}res/drawable-xxhdpi/bg_scrollbar.9.png": sb_v_9,
+        f"{prefix}res/drawable-xxhdpi/bg_scrollbar_horizontal.9.png": sb_h_9,
+    }
+    if thumb_120 is not None:
+        files[f"{prefix}res/drawable-xxhdpi/scrubber_control_normal_emui.png"] = thumb_120
+        files[f"{prefix}res/drawable-xxhdpi/scrubber_control_pressed_emui.png"] = thumb_120
+        files[f"{prefix}res/drawable-xxhdpi/scrubber_control_disabled_emui.png"] = thumb_120
+    return files
+
+
 def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
                       work_dir: Path, zip_cls, dyn_meta: dict | None = None) -> int:
-    """Write official Huawei HarmonyOS/EMUI 12.0 (.hwt) theme structure (6 core modules, no night/)."""
+    """Write official Huawei HarmonyOS/EMUI 12.0 (.hwt) theme structure (9 official modules, no night/)."""
     var = m["styleVariant"]
     acc = m["accent"]
     card = m["surfaceCardLight"]
@@ -505,64 +551,94 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     outer.put_bytes("preview/preview_land_widget_0.jpg", land_preview)
 
     modules = 0
-    # 1. framework-res-hwext (87 keys + optional scrubbers + compiled npTc .9.png)
     has_thumb = _has_asset(apk, "theme/seek_thumb.png")
+    thumb_120 = render_theme_image(apk, "theme/seek_thumb.png", 120, 120, png=True) if has_thumb else None
     bg_emui_9 = _render_solid_nine_patch_pair(10, 10, bg)[1]
     edit_9 = _render_card_nine_patch_pair(154, 129, card, border, 18, var, 2, 16, 12)[1]
     spinner_9 = _render_card_nine_patch_pair(154, 129, card, border, 20, var, 2, 16, 12)[1]
-    fw_files: dict[str, bytes] = {
-        "theme.xml": fw_xml,
-        "res/drawable-xxhdpi/background_emui.9.png": bg_emui_9,
-        "res/drawable-xxhdpi/bg_edittext_item.9.png": edit_9,
-        "res/drawable-xxhdpi/spinner_menu_background.9.png": spinner_9,
-    }
+    spinner_menu_9 = _render_card_nine_patch_pair(260, 118, card, border, 22, var, 2, 18, 12)[1]
+    sb_v_9 = _render_soft_pill_pair(48, 36, _with_alpha_hex(pri, "33"), _TRANSPARENT, 12)[1]
+    sb_h_9 = _render_soft_pill_pair(84, 48, _with_alpha_hex(pri, "33"), _TRANSPARENT, 12)[1]
+
+    # 1. framework-res-hwext (87 keys + 6 official compiled npTc .9.png + 3 scrubbers)
+    fw_files = _hw_hwext_bundle(fw_xml, bg_emui_9, edit_9, spinner_9, spinner_menu_9, sb_v_9, sb_h_9, thumb_120)
+    _put_nested_zip(outer, "framework-res-hwext", work_dir, zip_cls, fw_files)
+    modules += 1
+
+    # 2. com.android.systemui (14 unique keys + embedded hwext + 4 seekbar thumbs)
     sysui_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hw_sysui_colors(m)),
         "framework-res-hwext/theme.xml": fw_xml,
     }
-    if has_thumb:
-        thumb_120 = render_theme_image(apk, "theme/seek_thumb.png", 120, 120, png=True)
-        fw_files["res/drawable-xxhdpi/scrubber_control_normal_emui.png"] = thumb_120
-        fw_files["res/drawable-xxhdpi/scrubber_control_pressed_emui.png"] = thumb_120
+    if thumb_120 is not None:
         sysui_files["res/drawable-xxhdpi/hwseekbar_slider_thumb_normal_emui.png"] = thumb_120
         sysui_files["res/drawable-xxhdpi/hwseekbar_slider_thumb_pressed_emui.png"] = thumb_120
+        sysui_files["res/drawable-xxhdpi/hwseekbar_slider_thumb_disable_emui.png"] = thumb_120
         sysui_files["res/drawable-xxhdpi/ic_seekbar_thumb.png"] = render_theme_image(apk, "theme/seek_thumb.png", 96, 96, png=True)
-    _put_nested_zip(outer, "framework-res-hwext", work_dir, zip_cls, fw_files)
-    modules += 1
-
-    # 2. com.android.systemui (14 keys + embedded hwext + optional seekbar thumbs)
     _put_nested_zip(outer, "com.android.systemui", work_dir, zip_cls, sysui_files)
     modules += 1
 
-    # 3. com.huawei.android.launcher (13 keys + embedded hwext + ic_mark.9.png)
+    # 3. com.huawei.android.launcher (13 keys + embedded hwext + ic_mark/ic_edit_delete/ic_edit_share .9.png)
     mark_9 = _render_card_nine_patch_pair(54, 54, acc, card, 20, var, 2, 6, 6)[1]
+    edit_del_9 = _render_card_nine_patch_pair(102, 102, _blend_hex(card, _HW_RED, 0.14), _with_alpha_hex(_HW_RED, "55"), 28, var, 2, 12, 12)[1]
+    edit_share_9 = _render_card_nine_patch_pair(102, 102, _blend_hex(card, acc, 0.14), _with_alpha_hex(acc, "55"), 28, var, 2, 12, 12)[1]
     _put_nested_zip(outer, "com.huawei.android.launcher", work_dir, zip_cls, {
         "theme.xml": _color_xml("resources", _hw_launcher_colors(m, dyn_meta)),
         "framework-res-hwext/theme.xml": fw_xml,
         "res/drawable-xxhdpi/ic_mark.9.png": mark_9,
+        "res/drawable-xxhdpi/ic_edit_delete.9.png": edit_del_9,
+        "res/drawable-xxhdpi/ic_edit_share.9.png": edit_share_9,
     })
     modules += 1
 
-    # 4. com.android.contacts (37 keys + embedded hwext + dialpad/profile compiled npTc)
+    # 4. com.android.contacts (37 keys + embedded hwext + 5 official compiled npTc .9.png)
     dial_9 = _render_solid_nine_patch_pair(12, 12, m["dialerBgLight"])[1]
+    header_9 = _render_solid_nine_patch_pair(12, 12, bg)[1]
+    company_9 = _render_card_nine_patch_pair(120, 120, card, border, 20, var, 2, 14, 14)[1]
+    fastscroll_9 = _render_card_nine_patch_pair(180, 180, card, border, 32, var, 2, 18, 18)[1]
     profile_9 = _render_card_nine_patch_pair(256, 256, card, border, 28, var, 2, 20, 20)[1]
     _put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, {
         "theme.xml": _color_xml("resources", _hw_contacts_colors(m)),
         "framework-res-hwext/theme.xml": fw_xml,
         "res/drawable-xxhdpi/dialpad_background_drawable.9.png": dial_9,
+        "res/drawable-xxhdpi/header_background4.9.png": header_9,
+        "res/drawable-xxhdpi/company_pop_background.9.png": company_9,
+        "res/drawable-xxhdpi/fastscroll_familyname_normal.9.png": fastscroll_9,
         "res/drawable-xxhdpi/profile_simple_card_background.9.png": profile_9,
     })
     modules += 1
 
-    # 5. com.android.mms (11 keys + embedded hwext + 161x103 compiled npTc bubbles)
+    # 5. com.android.mms (11 keys + embedded hwext + 15 official compiled npTc bubbles/cards)
+    out_border = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.12)
+    in_press = _blend_hex(m["mmsBubbleInLight"], pri, 0.10)
+    out_press = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.16)
+    card_press = _blend_hex(card, pri, 0.08)
     bub_in_9 = _render_card_nine_patch_pair(161, 103, m["mmsBubbleInLight"], border, 24, var, 2, 20, 14)[1]
-    bub_out_9 = _render_card_nine_patch_pair(161, 103, m["mmsBubbleOut"], _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.12), 24, var, 2, 20, 14)[1]
+    bub_in_press_9 = _render_card_nine_patch_pair(161, 103, in_press, border, 24, var, 2, 20, 14)[1]
+    bub_out_9 = _render_card_nine_patch_pair(161, 103, m["mmsBubbleOut"], out_border, 24, var, 2, 20, 14)[1]
+    bub_out_enc_9 = _render_card_nine_patch_pair(172, 102, m["mmsBubbleOut"], out_border, 24, var, 2, 20, 14)[1]
+    bub_out_press_9 = _render_card_nine_patch_pair(161, 103, out_press, out_border, 24, var, 2, 20, 14)[1]
+    attach_9 = _render_card_nine_patch_pair(161, 103, card, border, 22, var, 2, 18, 14)[1]
+    card_127_9 = _render_card_nine_patch_pair(127, 111, card, border, 20, var, 2, 14, 14)[1]
+    card_127_press_9 = _render_card_nine_patch_pair(127, 111, card_press, border, 20, var, 2, 14, 14)[1]
     _put_nested_zip(outer, "com.android.mms", work_dir, zip_cls, {
         "theme.xml": _color_xml("resources", _hw_mms_colors(m)),
         "framework-res-hwext/theme.xml": fw_xml,
         "res/drawable-xxhdpi/message_pop_incoming_bg.9.png": bub_in_9,
+        "res/drawable-xxhdpi/message_slide_pop_incoming_bg.9.png": bub_in_9,
+        "res/drawable-xxhdpi/message_pop_favorite_bg.9.png": bub_in_9,
+        "res/drawable-xxhdpi/message_pop_rcs_favorite_bg.9.png": bub_in_9,
+        "res/drawable-xxhdpi/message_pop_rcs_receive_bg_long_press.9.png": bub_in_press_9,
         "res/drawable-xxhdpi/message_pop_send_bg.9.png": bub_out_9,
         "res/drawable-xxhdpi/message_pop_rcs_send_bg.9.png": bub_out_9,
+        "res/drawable-xxhdpi/message_slide_pop_send_bg.9.png": bub_out_9,
+        "res/drawable-xxhdpi/message_location_pop_send_bg.9.png": bub_out_9,
+        "res/drawable-xxhdpi/encrypted_message_pop_send_bg.9.png": bub_out_enc_9,
+        "res/drawable-xxhdpi/message_pop_rcs_send_bg_long_press.9.png": bub_out_press_9,
+        "res/drawable-xxhdpi/message_pop_rcs_image_bg_long_press.9.png": bub_out_press_9,
+        "res/drawable-xxhdpi/message_attachment_preview_bg.9.png": attach_9,
+        "res/drawable-xxhdpi/a2p_card_pop_bg_long_press.9.png": card_127_press_9,
+        "res/drawable-xxhdpi/v_bg_3.9.png": card_127_9,
     })
     modules += 1
 
@@ -572,16 +648,25 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         "framework-res-hwext/theme.xml": _color_xml("resources", _hw_incallui_hwext_colors(m)),
     })
     modules += 1
+
+    # 7–9. Official Theme Studio 11.0.20.310 dialer-settings modules (embedded hwext only)
+    hwext_embedded = _hw_hwext_bundle(
+        fw_xml, bg_emui_9, edit_9, spinner_9, spinner_menu_9, sb_v_9, sb_h_9, thumb_120,
+        prefix="framework-res-hwext/",
+    )
+    for mod in ("com.android.phone", "com.android.server.telecom", "com.huawei.phone.recorder"):
+        _put_nested_zip(outer, mod, work_dir, zip_cls, dict(hwext_embedded))
+        modules += 1
     return modules
 
 
-def _hn_framework_colors(m: dict) -> list[tuple[str, str]]:
-    """All 66 official Honor MagicOS 8.1 framework-res-hnext/theme.xml magic_* keys."""
+def _hn_framework_colors(m: dict, night: bool = False, extras: tuple[str, ...] = ()) -> list[tuple[str, str]]:
+    """All 66 official Honor MagicOS 8.1 framework-res-hnext/theme.xml magic_* keys (+ optional module extras)."""
     acc = m["accent"]
-    bg = m["surfaceLight"]
-    card = m["surfaceCardLight"]
-    pri = m["textPrimaryLight"]
-    inv = card
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
+    inv = m["surfaceDark"] if night else card
     subbg = _blend_hex(bg, pri, 0.06)
     toolbar_bg = _with_alpha_hex(card, "F2")
     bar_blur = _with_alpha_hex(card, "FE")
@@ -591,7 +676,7 @@ def _hn_framework_colors(m: dict) -> list[tuple[str, str]]:
     div_33 = _with_alpha_hex(pri, "33")
     edge_4d = _with_alpha_hex(pri, "4D")
     click_0c = _with_alpha_hex(pri, "0C")
-    return [
+    items: list[tuple[str, str]] = [
         ("magic_appbar_bg", _TRANSPARENT),
         ("magic_appbar_bg_blur", _TRANSPARENT),
         ("hwtoolbar_background", _TRANSPARENT),
@@ -659,21 +744,38 @@ def _hn_framework_colors(m: dict) -> list[tuple[str, str]]:
         ("magic_primary_inverse", inv),
         ("magic_listcard_bg_translucent", card),
     ]
+    if extras:
+        extra_map = {
+            "hwsubtab_emui_subtab_text_off": hint_99,
+            "hwsubtab_emui_subtab_text_on": acc,
+            "magic_activated": acc,
+            "magic_card_bg": card,
+            "magic_clickeffic_default_color": click_0c,
+            "magic_color_primary": pri,
+            "magic_color_quaternary": pri,
+            "magic_color_text_primary": pri,
+            "magic_color_text_secondary": hint_99,
+            "magic_color_text_tertiary": _with_alpha_hex(pri, "61"),
+        }
+        for k in extras:
+            items.append((k, extra_map[k]))
+    return items
 
 
-def _hn_sysui_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_sysui_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 40 official Honor MagicOS 8.1 com.android.systemui/theme.xml color keys."""
     acc = m["accent"]
-    card = m["surfaceCardLight"]
-    pri = m["textPrimaryLight"]
-    track_off = _blend_hex(m["surfaceLight"], pri, 0.10)
-    ctrl_3 = _blend_hex(m["surfaceLight"], pri, 0.30)
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
+    track_off = _blend_hex(bg, pri, 0.10)
+    ctrl_3 = _blend_hex(bg, pri, 0.30)
     blur_b8 = _with_alpha_hex(card, "B8")
     return [
         ("qs_customize_background_color1", blur_b8),
         ("qs_tile_icon_color", _with_alpha_hex(pri, "99")),
         ("control_main_color", card),
-        ("ripple_drawable_dark_color", _with_alpha_hex(_blend_hex(m["surfaceLight"], pri, 0.15), "80")),
+        ("ripple_drawable_dark_color", _with_alpha_hex(_blend_hex(bg, pri, 0.15), "80")),
         ("notification_button_pressed_bg_color", _with_alpha_hex(pri, "0D")),
         ("qs_tile_tint_on", m["qsIconActive"]),
         ("volume_image_color", acc),
@@ -713,14 +815,15 @@ def _hn_sysui_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_launcher_colors(m: dict, dyn_meta: dict | None) -> list[tuple[str, str]]:
+def _hn_launcher_colors(m: dict, dyn_meta: dict | None, night: bool = False) -> list[tuple[str, str]]:
     """All 27 official Honor MagicOS 8.1 com.hihonor.android.launcher/theme.xml color keys."""
     acc = m["accent"]
-    card = m["surfaceCardLight"]
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     dk_card = m["surfaceCardDark"]
-    pri = m["textPrimaryLight"]
-    track_off = _blend_hex(m["surfaceLight"], pri, 0.10)
-    ctrl_3 = _blend_hex(m["surfaceLight"], pri, 0.30)
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
+    track_off = _blend_hex(bg, pri, 0.10)
+    ctrl_3 = _blend_hex(bg, pri, 0.30)
     blur_light = _with_alpha_hex(card, "85")
     blur_dark = _with_alpha_hex(dk_card, "85")
     cal_date = (dyn_meta or {}).get("calendarDateColor") or acc
@@ -756,14 +859,21 @@ def _hn_launcher_colors(m: dict, dyn_meta: dict | None) -> list[tuple[str, str]]
     ]
 
 
-def _hn_contacts_colors(m: dict) -> list[tuple[str, str]]:
-    """Core Honor 8.1 com.hihonor.contacts/theme.xml colors (magic_* + preserved hwfab/emui_fab aliases)."""
+def _hn_contacts_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
+    """All 88 official Honor MagicOS 8.1 com.hihonor.contacts/theme.xml color keys."""
     acc = m["accent"]
     acc_p = m["accentPressed"]
-    card = m["surfaceCardLight"]
-    pri = m["textPrimaryLight"]
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
     call = m["dialerCallBtn"]
+    call_p = _blend_hex(call, "#FF000000", 0.14)
     sh = _with_alpha_hex(pri, "4D")
+    track_off = _blend_hex(bg, pri, 0.10)
+    ctrl_3 = _blend_hex(bg, pri, 0.30)
+    seg_bg = _blend_hex(bg, pri, 0.10)
+    gray_2 = _blend_hex(bg, pri, 0.05)
+    hint_99 = _with_alpha_hex(pri, "99")
     return [
         ("hwfab_bg", acc),
         ("emui_fab_bg_normal", acc),
@@ -774,7 +884,7 @@ def _hn_contacts_colors(m: dict) -> list[tuple[str, str]]:
         ("hwfab_shadow_end", sh),
         ("emui_fab_shadow_end", sh),
         ("dial_fab_backgrounp", call),
-        ("dial_fab_backgrounp_pressed", _blend_hex(call, "#FF000000", 0.14)),
+        ("dial_fab_backgrounp_pressed", call_p),
         ("dial_fab_backgrounp_focue", call),
         ("dial_hwfab_shadow_start", _with_alpha_hex(call, "4D")),
         ("dial_hwfab_shadow_end", _with_alpha_hex(call, "4D")),
@@ -783,7 +893,7 @@ def _hn_contacts_colors(m: dict) -> list[tuple[str, str]]:
         ("hwfab_icon_end", "#FFFFFFFF"),
         ("emui_fab_icon_end", "#FFFFFFFF"),
         ("contact_svg_icon_base_green_color_a", call),
-        ("contact_svg_icon_base_grey_color_c", _blend_hex(m["surfaceLight"], pri, 0.16)),
+        ("contact_svg_icon_base_grey_color_c", _blend_hex(bg, pri, 0.16)),
         ("bottom_tab_bg", card),
         ("tips_and_divider_color", _with_alpha_hex(pri, "0C")),
         ("hwsubtab_emui_color_bg", _TRANSPARENT),
@@ -793,25 +903,79 @@ def _hn_contacts_colors(m: dict) -> list[tuple[str, str]]:
         ("hwsubtab_emui_subtab_text_off", pri),
         ("background_change", "#00000002"),
         ("hicall_recent_call_type_image", "#FFFFFFFF"),
+        ("hwdotspageindicator_emui_gray_3", pri),
+        ("emui_accent", acc),
+        ("familyname_overlay_list_divider", _with_alpha_hex(pri, "1F")),
+        ("divider_color", _with_alpha_hex(pri, "14")),
+        ("contacts_header_background", _TRANSPARENT),
+        ("hwsubtab_magic_subtab_text_off", pri),
         ("magic_accent", acc),
-        ("magic_toolbar_bg", _with_alpha_hex(card, "F2")),
-        ("magic_listcard_bg_translucent", card),
-        ("magic_bottombar_icon_on", acc),
+        ("hwsubtab_magic_subtab_text_on", acc),
+        ("magic_fab_icon_start", "#FFFFFFFF"),
+        ("magic_fab_icon_end", "#FFFFFFFF"),
+        ("magic_fab_bg_normal", acc),
+        ("magic_fab_shadow_start", sh),
+        ("magic_fab_shadow_end", _with_alpha_hex(acc, "4D")),
+        ("magic_fab_bg_pressed", acc_p),
+        ("hwdotspageindicator_magic_gray_3", pri),
+        ("hwsubtab_magic_color_bg", _TRANSPARENT),
+        ("magic_bottombar_text_off", hint_99),
+        ("magic_bottombar_icon_off", hint_99),
         ("magic_bottombar_text_on", acc),
-        ("magic_bottombar_icon_off", pri),
-        ("magic_bottombar_text_off", pri),
+        ("magic_bottombar_icon_on", acc),
+        ("magic_color_primary", pri),
+        ("magic_primary", pri),
+        ("magic_color_4_500", call),
+        ("magic_color_fg_inverse", "#FFFFFFFF"),
+        ("magic_color_text_secondary", hint_99),
+        ("magic_text_primary", pri),
+        ("magic_functional_blue", acc),
+        ("hnbannerpattern_background_color_gray", _with_alpha_hex(pri, "0C")),
+        ("magic_color_fg", pri),
+        ("magic_grayblue_400", acc),
+        ("magic_grayblue_50", card),
+        ("magic_color_text_primary", _with_alpha_hex(pri, "E5")),
+        ("magic_color_bg_cardview", _TRANSPARENT),
+        ("magic_activated", acc),
+        ("magic_color_secondary", pri),
+        ("magic_color_bg", _TRANSPARENT),
+        ("magic_control_normal_3", ctrl_3),
+        ("hwswitch_off_track_bg", track_off),
+        ("switch_track_off_bg_magic", track_off),
+        ("switch_off_disable_magic", _with_alpha_hex(pri, "0E")),
+        ("magic_color_quaternary", pri),
+        ("magic_subtab_line_on", acc),
+        ("magic_subtab_text_on", acc),
+        ("magic_toolbar_bg", _with_alpha_hex(card, "F2")),
+        ("magic_color_divider_horizontal", _with_alpha_hex(pri, "33")),
+        ("magic_clickeffic_default_color", _with_alpha_hex(pri, "0D")),
+        ("magic_listcard_bg_translucent", card),
+        ("segment_radiobutton_bg", card),
+        ("segment_radiogroup_bg", seg_bg),
+        ("magic_gray_2", gray_2),
+        ("custom_card_blue_btn_bg", call),
+        ("custom_card_icon_color", "#FFFFFFFF"),
+        ("custom_card_color_text_primary", _with_alpha_hex(pri, "E5")),
+        ("custom_card_text_primary_inverse", "#FFFFFFFF"),
+        ("custom_card_color_text_secondary", hint_99),
+        ("custom_card_icon_color1", "#FFFFFFFF"),
+        ("custom_card_tip_icon_color", call),
+        ("custom_magic_accent_press", _with_alpha_hex(call, "61")),
+        ("custom_extra_small_card_dial_btn_bg_press", call_p),
+        ("custom_extra_small_card_dial_btn_bg", call),
     ]
 
 
-def _hn_mms_colors(m: dict) -> list[tuple[str, str]]:
-    """Core Honor 8.1 com.hihonor.mms/theme.xml colors (magic_* + preserved mms keys)."""
+def _hn_mms_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
+    """All 44 official Honor MagicOS 8.1 com.hihonor.mms/theme.xml color keys."""
     acc = m["accent"]
     acc_p = m["accentPressed"]
-    card = m["surfaceCardLight"]
-    pri = m["textPrimaryLight"]
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
     out_bg = m["mmsBubbleOut"]
     out_txt = m["mmsBubbleOutText"]
-    track_off = _blend_hex(m["surfaceLight"], pri, 0.10)
+    track_off = _blend_hex(bg, pri, 0.10)
     sh = _with_alpha_hex(pri, "4D")
     return [
         ("fab_new_message_bg_press", _with_alpha_hex(pri, "1A")),
@@ -841,7 +1005,7 @@ def _hn_mms_colors(m: dict) -> list[tuple[str, str]]:
         ("magic_card_bg_2", _with_alpha_hex(card, "F2")),
         ("magic_color_secondary", pri),
         ("magic_color_bg", _TRANSPARENT),
-        ("magic_control_normal_3", _blend_hex(m["surfaceLight"], pri, 0.30)),
+        ("magic_control_normal_3", _blend_hex(bg, pri, 0.30)),
         ("magic_accent", acc),
         ("hwswitch_off_track_bg", track_off),
         ("switch_track_off_bg_magic", track_off),
@@ -861,9 +1025,10 @@ def _hn_mms_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
-def _hn_incallui_colors(m: dict) -> list[tuple[str, str]]:
+def _hn_incallui_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     """All 8 official Honor MagicOS 8.1 com.android.incallui/theme.xml color keys."""
     call = m["dialerCallBtn"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     return [
         ("decline_normal_color", _HN_RED),
         ("answer_nornal_color", call),
@@ -872,15 +1037,82 @@ def _hn_incallui_colors(m: dict) -> list[tuple[str, str]]:
         ("magic_color_connected_translucent", call),
         ("magic_color_8_600_dark", _with_alpha_hex(_HN_RED, "E6")),
         ("magic_color_4_500_dark", _with_alpha_hex(call, "E6")),
-        ("magic_listcard_bg_translucent", m["surfaceCardLight"]),
+        ("magic_listcard_bg_translucent", card),
     ]
 
 
-def _hn_incallui_hnext_colors(m: dict) -> list[tuple[str, str]]:
-    inv = m["surfaceCardLight"]
+def _hn_incallui_hnext_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
+    """All 3 official Honor MagicOS 8.1 com.android.incallui/framework-res-hnext/theme.xml keys."""
+    inv = m["surfaceDark"] if night else m["surfaceCardLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
     return [
         ("magic_color_fg_inverse", inv),
         ("magic_primary_inverse", inv),
+        ("magic_listcard_bg_translucent", card),
+    ]
+
+
+def _hn_phone_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
+    """All 18 official Honor MagicOS 8.1 com.android.phone/theme.xml keys."""
+    acc = m["accent"]
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
+    track_off = _blend_hex(bg, pri, 0.10)
+    return [
+        ("magic_color_primary", pri),
+        ("magic_color_text_secondary", pri),
+        ("magic_color_bg", _with_alpha_hex(pri, "4D")),
+        ("magic_control_normal_3", _blend_hex(bg, pri, 0.30)),
+        ("magic_accent", acc),
+        ("hwswitch_off_track_bg", track_off),
+        ("switch_track_off_bg_magic", track_off),
+        ("switch_off_disable_magic", _with_alpha_hex(pri, "0E")),
+        ("magic_color_quaternary", pri),
+        ("magic_color_text_primary", pri),
+        ("hwprogressbar_indeterminate_color", pri),
+        ("magic_activated", acc),
+        ("hwedittext_color_cursor", acc),
+        ("magic_functional_blue", acc),
+        ("magic_text_primary", pri),
+        ("magic_text_hint", _with_alpha_hex(pri, "99")),
+        ("magic_listcard_bg_translucent", card),
+        ("magic_toolbar_bg", _with_alpha_hex(card, "F2")),
+    ]
+
+
+def _hn_telecom_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
+    """All 3 official Honor MagicOS 8.1 com.android.server.telecom/theme.xml keys."""
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
+    return [
+        ("magic_color_quaternary", pri),
+        ("magic_listcard_bg_translucent", card),
+        ("magic_toolbar_bg", _with_alpha_hex(card, "F2")),
+    ]
+
+
+def _hn_recorder_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
+    """All 13 official Honor MagicOS 8.1 com.hihonor.phone.recorder/theme.xml keys."""
+    acc = m["accent"]
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
+    track_off = _blend_hex(bg, pri, 0.10)
+    return [
+        ("magic_color_text_primary", pri),
+        ("magic_color_text_secondary", pri),
+        ("magic_color_bg", _with_alpha_hex(pri, "4D")),
+        ("magic_control_normal_3", _blend_hex(bg, pri, 0.30)),
+        ("magic_accent", acc),
+        ("hwswitch_off_track_bg", track_off),
+        ("switch_track_off_bg_magic", track_off),
+        ("switch_off_disable_magic", _with_alpha_hex(pri, "0E")),
+        ("magic_color_quaternary", pri),
+        ("magic_text_primary", pri),
+        ("magic_color_divider_horizontal", _with_alpha_hex(pri, "33")),
+        ("magic_listcard_bg_translucent", card),
+        ("magic_toolbar_bg", _with_alpha_hex(card, "F2")),
     ]
 
 
@@ -909,19 +1141,20 @@ def _hn_deskclock_colors(m: dict) -> list[tuple[str, str]]:
 
 
 def _hn_calendar_colors(m: dict) -> list[tuple[str, str]]:
-    """Official Honor MagicOS 8.1 com.hihonor.calendar/theme.xml core custom-theme colors."""
+    """All 33 official Honor MagicOS 8.1 com.hihonor.calendar/theme.xml custom-theme keys."""
     dk = m["surfaceDark"]
     dk_card = m["surfaceCardDark"]
+    dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.06)
     txt_d = m["textPrimaryDark"]
     acc = m["accent"]
     sec = m["accentSecondary"]
     light_acc = _blend_hex(txt_d, acc, 0.22)
     return [
-        ("card_bg_start_custom_theme", _blend_hex(dk_card, txt_d, 0.06)),
+        ("card_bg_start_custom_theme", dk_hi),
         ("card_bg_end_custom_theme", dk_card),
         ("magic_color_text_primary_custom_theme", _with_alpha_hex(txt_d, "DB")),
-        ("magic_color_text_secondary_custom_theme", _with_alpha_hex(txt_d, "99")),
         ("magic_color_text_tertiary_custom_theme", _with_alpha_hex(txt_d, "61")),
+        ("magic_color_text_secondary_custom_theme", _with_alpha_hex(txt_d, "99")),
         ("magic_accent_custom_theme", light_acc),
         ("magic_text_primary_inverse_custom_theme", dk),
         ("holiday_text_custom_theme", sec),
@@ -929,11 +1162,27 @@ def _hn_calendar_colors(m: dict) -> list[tuple[str, str]]:
         ("magic_button_default_custom_theme", _with_alpha_hex(txt_d, "19")),
         ("card_calendar_icon_color_custom_theme", dk),
         ("card_calendar_bg_color_custom_theme", light_acc),
-        ("magic_activated_custom_theme", acc),
+        ("magic_activated_custom_theme", light_acc),
+        ("join_meeting_center_color_custom_theme", dk),
+        ("magic_functional_red_custom_theme", acc),
+        ("card_loading_date_background_custom_theme", _with_alpha_hex(txt_d, "0C")),
         ("magic_color_divider_horizontal_custom_theme", _with_alpha_hex(txt_d, "33")),
+        ("widget_div_color_custom_theme", _with_alpha_hex(txt_d, "0C")),
         ("magic_color_bg_custom_theme", dk),
+        ("widget_circleshadow_shadow_custom_theme", _TRANSPARENT),
+        ("widget_col_line_custom_theme", sec),
+        ("magic_placeholder_inverse_custom_theme", acc),
         ("desktop_card_bg_gradient_start_custom_theme", dk_card),
-        ("desktop_card_bg_gradient_end_custom_theme", _blend_hex(dk_card, txt_d, 0.06)),
+        ("desktop_card_bg_gradient_end_custom_theme", dk_hi),
+        ("today_card_simple_icon_bg_start_color_custom_theme", sec),
+        ("today_card_simple_icon_bg_end_color_custom_theme", _blend_hex(txt_d, acc, 0.08)),
+        ("desktop_tomorrow_card_bg_gradient_start_custom_theme", dk_card),
+        ("desktop_tomorrow_card_bg_gradient_end_custom_theme", dk_hi),
+        ("tomorrow_card_simple_icon_bg_start_color_custom_theme", dk_card),
+        ("tomorrow_card_simple_icon_bg_end_color_custom_theme", dk_hi),
+        ("magic_color_fg_inverse_dark_custom_theme", dk),
+        ("magic_accent_dark_custom_theme", acc),
+        ("magic_clickeffic_default_color_custom_theme", acc),
     ]
 
 
@@ -971,17 +1220,227 @@ def _hn_notification_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
+def _hn_photos_colors(m: dict) -> list[tuple[str, str]]:
+    """Official Honor MagicOS 8.1 com.hihonor.photos/theme.xml key."""
+    return [
+        ("widget_main_text", _with_alpha_hex(m["textPrimaryDark"], "99")),
+    ]
+
+
+def _hn_systemmanager_colors(m: dict) -> list[tuple[str, str]]:
+    """All 13 official Honor MagicOS 8.1 com.hihonor.systemmanager/theme.xml keys."""
+    dk_card = m["surfaceCardDark"]
+    dk_end = _blend_hex(dk_card, m["textPrimaryDark"], 0.14)
+    txt_d = m["textPrimaryDark"]
+    acc = m["accent"]
+    btn_txt = _blend_hex(m["surfaceDark"], acc, 0.25)
+    return [
+        ("card_space_bg_start", dk_card),
+        ("card_space_bg_end", dk_end),
+        ("card_space_bg_start_red", dk_card),
+        ("card_space_bg_end_red", dk_end),
+        ("card_empty_placeholder", _with_alpha_hex(acc, "8F")),
+        ("card_data_color", txt_d),
+        ("card_data_sec_color", _with_alpha_hex(txt_d, "99")),
+        ("magic_launchercard_public_bg_color_start", dk_card),
+        ("magic_launchercard_public_bg_color_end", _blend_hex(dk_card, txt_d, 0.20)),
+        ("magic_launchercard_public_btn_bg", acc),
+        ("magic_launchercard_public_btn_text_icon", btn_txt),
+        ("magic_launchercard_public_color_text_primary", _with_alpha_hex(txt_d, "DB")),
+        ("magic_launchercard_public_color_text_secondary", _with_alpha_hex(txt_d, "99")),
+    ]
+
+
+def _hn_phoneservice_colors(m: dict) -> list[tuple[str, str]]:
+    """All 15 official Honor MagicOS 8.1 com.hihonor.phoneservice/theme.xml keys."""
+    dk = m["surfaceDark"]
+    dk_card = m["surfaceCardDark"]
+    dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
+    txt_d = m["textPrimaryDark"]
+    acc = m["accent"]
+    region_bg = _blend_hex(dk_card, acc, 0.18)
+    return [
+        ("magic_myhonor_widget_bg_start_color", dk_hi),
+        ("magic_myhonor_widget_bg_end_color", dk_card),
+        ("magic_myhonor_widget_button_bg_color", acc),
+        ("magic_myhonor_widget_button_text_color", dk),
+        ("magic_myhonor_widget_title_text_color", _with_alpha_hex(txt_d, "DB")),
+        ("magic_myhonor_widget_more_bg_color", _with_alpha_hex(txt_d, "99")),
+        ("magic_myhonor_widget_more_text_color", _with_alpha_hex(txt_d, "99")),
+        ("magic_myhonor_widget_text_color", _with_alpha_hex(txt_d, "DB")),
+        ("magic_myhonor_widget_sub_text_color", _with_alpha_hex(txt_d, "99")),
+        ("magic_myhonor_gift_middle_card_bg_left_color", dk_hi),
+        ("magic_myhonor_gift_middle_card_bg_right_color", dk_card),
+        ("magic_myhonor_widget_button_regions_bg_color", region_bg),
+        ("magic_myhonor_widget_button_regions_text_color", acc),
+        ("magic_myhonor_widget_white_card_bg_start_color", dk_hi),
+        ("magic_myhonor_widget_white_card_bg_end_color", dk_card),
+    ]
+
+
+def _hn_health_colors(m: dict) -> list[tuple[str, str]]:
+    """All 16 official Honor MagicOS 8.1 com.hihonor.health/theme.xml keys."""
+    dk_card = m["surfaceCardDark"]
+    dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
+    txt_d = m["textPrimaryDark"]
+    return [
+        ("step_widget_magic_color_blur_card_extrathick_start", dk_card),
+        ("step_widget_magic_color_blur_card_extrathick_end", dk_hi),
+        ("step_widget_magic_color_text_secondary", txt_d),
+        ("step_widget_magic_color_text_primary", _with_alpha_hex(txt_d, "CC")),
+        ("step_widget_three_ring_step_bg", _with_alpha_hex(_HN_STEP_ORANGE, "4D")),
+        ("step_widget_three_ring_step_ring_start", _with_alpha_hex(_HN_STEP_ORANGE, "D9")),
+        ("step_widget_three_ring_step_ring_end", _with_alpha_hex(_HN_STEP_ORANGE_END, "D9")),
+        ("step_widget_three_ring_step_icon", _HN_STEP_ORANGE),
+        ("step_widget_three_ring_calorie_bg", _with_alpha_hex(_HN_CALORIE_AMBER, "4D")),
+        ("step_widget_three_ring_calorie_ring_start", _with_alpha_hex(_HN_CALORIE_AMBER, "D9")),
+        ("step_widget_three_ring_calorie_ring_end", _with_alpha_hex(_HN_CALORIE_AMBER_END, "D9")),
+        ("step_widget_three_ring_calorie_icon", _HN_CALORIE_AMBER),
+        ("step_widget_three_ring_strength_bg", _with_alpha_hex(_HN_STRENGTH_BLUE, "4D")),
+        ("step_widget_three_ring_strength_ring_start", _with_alpha_hex(_HN_STRENGTH_BLUE, "D9")),
+        ("step_widget_three_ring_strength_ring_end", _with_alpha_hex(_HN_STRENGTH_BLUE_END, "D9")),
+        ("step_widget_three_ring_strength_icon", _with_alpha_hex(_HN_STRENGTH_BLUE_END, "D9")),
+    ]
+
+
+def _hn_magichome_colors(m: dict) -> list[tuple[str, str]]:
+    """All 16 official Honor MagicOS 8.1 com.hihonor.magichome/theme.xml keys."""
+    dk_card = m["surfaceCardDark"]
+    dk_end = _blend_hex(dk_card, m["textPrimaryDark"], 0.14)
+    txt_d = m["textPrimaryDark"]
+    acc = m["accent"]
+    btn_txt = _blend_hex(m["surfaceDark"], acc, 0.25)
+    return [
+        ("magic_launchercard_bg_aispace_start", dk_card),
+        ("magic_launchercard_bg_aispace_end", dk_end),
+        ("magic_launchercard_public_btn_bg", acc),
+        ("magic_launchercard_public_btn_text_icon", btn_txt),
+        ("magic_launchercard_public_color_text_primary", txt_d),
+        ("magic_launchercard_public_color_text_secondary", _with_alpha_hex(txt_d, "99")),
+        ("magic_launchercard_public_color_eartext_primary", _with_alpha_hex(txt_d, "DB")),
+        ("magic_color_secondary", _with_alpha_hex(txt_d, "DB")),
+        ("magic_launchercard_bg_earphone", _with_alpha_hex(txt_d, "DB")),
+        ("magic_launchercard_public_blur_1", _with_alpha_hex(dk_end, "9E")),
+        ("magic_launchercard_public_color_control_normal", _with_alpha_hex(txt_d, "33")),
+        ("magic_launchercard_bg_family_start", dk_card),
+        ("magic_launchercard_bg_family_end", dk_end),
+        ("magic_launchercard_bg_family_btn_corner_bg", acc),
+        ("magic_launchercard_public_color_primary", _with_alpha_hex(txt_d, "DB")),
+        ("magic_launchercard_public_color_secondary", _with_alpha_hex(txt_d, "99")),
+    ]
+
+
+def _hn_parentcontrol_colors(m: dict) -> list[tuple[str, str]]:
+    """All 6 official Honor MagicOS 8.1 com.hihonor.parentcontrol/theme.xml keys."""
+    dk_card = m["surfaceCardDark"]
+    dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
+    txt_d = m["textPrimaryDark"]
+    return [
+        ("magic_launchercard_public_bg_color_start", dk_hi),
+        ("magic_launchercard_public_bg_color_end", dk_card),
+        ("magic_launchercard_public_color_text_primary", _with_alpha_hex(txt_d, "DB")),
+        ("card_app_usage_others", _with_alpha_hex(txt_d, "33")),
+        ("magic_launchercard_public_color_text_secondary", _with_alpha_hex(txt_d, "99")),
+        ("card_no_used", _with_alpha_hex(txt_d, "1A")),
+    ]
+
+
+def _hn_assistant_colors(m: dict) -> list[tuple[str, str]]:
+    """All 55 official Honor MagicOS 8.1 com.hihonor.assistant/theme.xml keys."""
+    dk = m["surfaceDark"]
+    dk_card = m["surfaceCardDark"]
+    dk_hi = _blend_hex(dk_card, m["textPrimaryDark"], 0.08)
+    dk_end = _blend_hex(dk_card, m["textPrimaryDark"], 0.14)
+    txt_d = m["textPrimaryDark"]
+    acc = m["accent"]
+    sec = m["accentSecondary"]
+    light_acc = _blend_hex(txt_d, acc, 0.22)
+    btn_txt = _blend_hex(dk, acc, 0.25)
+    return [
+        ("magic_launchercard_public_color_text_primary", _with_alpha_hex(txt_d, "DB")),
+        ("magic_launchercard_public_color_text_secondary", _with_alpha_hex(txt_d, "99")),
+        ("magic_launchercard_public_bg_color2_start", dk_card),
+        ("magic_launchercard_public_bg_color2_end", dk_hi),
+        ("magic_launchercard_public_btn_bg_1", light_acc),
+        ("magic_launchercard_public_btn_text_icon_2", dk),
+        ("train_lauchered_background_color_start", dk_card),
+        ("train_lauchered_background_color_end", dk_hi),
+        ("magic_launchercard_public_btn_text_icon_3", dk),
+        ("magic_launchercard_public_bg_color_start", dk_card),
+        ("magic_launchercard_public_bg_color_end", dk_hi),
+        ("magic_launchercard_public_color_4", light_acc),
+        ("magic_launchercard_public_btn_text_icon", dk),
+        ("magic_launchercard_bg_repayment_start", dk_card),
+        ("magic_launchercard_bg_repayment_end", dk_end),
+        ("magic_repayment_right_btn_bg", acc),
+        ("magic_repayment_left_btn_bg", _with_alpha_hex(txt_d, "0C")),
+        ("repayment_to_repay_text_color", btn_txt),
+        ("repayment_repaid_text_color", _with_alpha_hex(txt_d, "33")),
+        ("magic_repayment_card_line_bg", _with_alpha_hex(txt_d, "33")),
+        ("express_magic_launchercard_public_bg_color6_start", dk_card),
+        ("express_magic_launchercard_public_bg_color6_end", dk_hi),
+        ("express_magic_color_fg_inverse", sec),
+        ("magic_launchercard_public_btn_text_icon_6", btn_txt),
+        ("express_color_new_ux", dk),
+        ("magic_color_fg_inverse", light_acc),
+        ("magic_launchercard_public_color_1", sec),
+        ("magic_launchercard_public_btn_bg_2", _with_alpha_hex(txt_d, "19")),
+        ("magic_launchercard_public_bg_color5_start", dk_card),
+        ("magic_launchercard_public_bg_color5_end", dk_hi),
+        ("magic_launchercard_public_btn_text_icon_5", dk),
+        ("magic_launchercard_bg_movie_start", dk_card),
+        ("magic_launchercard_bg_movie_end", dk_hi),
+        ("custom_movie_guide_bind_start_color", dk_card),
+        ("custom_movie_guide_bind_mid_color", dk_card),
+        ("custom_movie_guide_bind_end_color", dk_hi),
+        ("magic_color_8_600", acc),
+        ("magic_color_8_600_light", sec),
+        ("custom_movie_card_fail_bg", _with_alpha_hex(dk_card, "9E")),
+        ("magic_launchercard_bg_battery_start", dk_card),
+        ("magic_launchercard_bg_battery_end", dk_hi),
+        ("magic_functional_red", _HN_RED),
+        ("magic_color_10", _HN_CALORIE_AMBER_END),
+        ("magic_color_connected", _HN_GREEN),
+        ("charge_progress_outer_ring", _with_alpha_hex(txt_d, "19")),
+        ("magic_launchercard_public_btn_icon_bg", _with_alpha_hex(dk, "33")),
+        ("magic_icon_color_inverse", _with_alpha_hex(txt_d, "E5")),
+        ("magic_launchercard_public_bg_color2_1_start", dk_card),
+        ("magic_launchercard_public_bg_color2_1_end", dk_hi),
+        ("magic_launchercard_public_btn_bg", acc),
+        ("navigation_accent", light_acc),
+        ("navigation_fg_inverse", dk),
+        ("navigation_primary_inverse", dk),
+        ("navigation_color_text_primary", txt_d),
+        ("navigation_color_text_secondary", _with_alpha_hex(txt_d, "99")),
+    ]
+
+
+def _hn_pair_xml(files: dict[str, bytes], day_colors: list[tuple[str, str]],
+                 night_colors: list[tuple[str, str]] | None = None, prefix: str = "") -> None:
+    day_xml = _color_xml("resources", day_colors)
+    night_xml = day_xml if night_colors is None else _color_xml("resources", night_colors)
+    files[f"{prefix}theme.xml"] = day_xml
+    files[f"{prefix}night/theme.xml"] = night_xml
+
+
 def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
                      work_dir: Path, zip_cls, dyn_meta: dict | None = None) -> int:
-    """Write official Honor MagicOS 8.1 (.hnt) theme structure (11 core modules, res/drawable-night-xxhdpi/)."""
+    """Write official Honor MagicOS 8.1 (.hnt) theme structure (21 official modules, full night/theme.xml, res/drawable-night-xxhdpi/)."""
     var = m["styleVariant"]
+    acc = m["accent"]
     bg_l = m["surfaceLight"]
     bg_d = m["surfaceDark"]
     card_l = m["surfaceCardLight"]
     card_d = m["surfaceCardDark"]
-    border_l = _blend_hex(bg_l, m["textPrimaryLight"], 0.14)
-    border_d = _blend_hex(bg_d, m["textPrimaryDark"], 0.18)
-    hnext_xml = _color_xml("resources", _hn_framework_colors(m))
+    pri_l = m["textPrimaryLight"]
+    pri_d = m["textPrimaryDark"]
+    border_l = _blend_hex(bg_l, pri_l, 0.14)
+    border_d = _blend_hex(bg_d, pri_d, 0.18)
+
+    hnext_l = _color_xml("resources", _hn_framework_colors(m, False))
+    hnext_d = _color_xml("resources", _hn_framework_colors(m, True))
+    hnext_sub_l = _color_xml("resources", _hn_framework_colors(m, False, _HN_SUBTAB_EXTRAS))
+    hnext_sub_d = _color_xml("resources", _hn_framework_colors(m, True, _HN_SUBTAB_EXTRAS))
 
     # Wallpapers + 11 preview JPGs (omit bulky tablet/foldable 3200x2560 duplicates to keep <= 96 MiB)
     home_preview = render_full_preview(apk, samples, m, "home", 1080, 2160)
@@ -1005,79 +1464,191 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     outer.put_bytes("preview/preview_land_widget_0.jpg", land_preview)
 
     modules = 0
-    # 1. framework-res-hnext (66 magic_* keys + light/night compiled npTc background_magic.9.png)
-    bg_magic_l = _render_solid_nine_patch_pair(12, 12, bg_l)[1]
-    bg_magic_d = _render_solid_nine_patch_pair(12, 12, bg_d)[1]
-    _put_nested_zip(outer, "framework-res-hnext", work_dir, zip_cls, {
-        "theme.xml": hnext_xml,
-        "res/drawable-xxhdpi/background_magic.9.png": bg_magic_l,
-        "res/drawable-night-xxhdpi/background_magic.9.png": bg_magic_d,
-    })
+    has_thumb = _has_asset(apk, "theme/seek_thumb.png")
+    thumb_120 = render_theme_image(apk, "theme/seek_thumb.png", 120, 120, png=True) if has_thumb else None
+    thumb_96 = render_theme_image(apk, "theme/seek_thumb.png", 96, 96, png=True) if has_thumb else None
+
+    # 1. framework-res-hnext (66 magic_* keys day/night + 13 compiled npTc .9.png day/night + scrubbers)
+    fw_files: dict[str, bytes] = {
+        "theme.xml": hnext_l,
+        "night/theme.xml": hnext_d,
+        "res/drawable-xxhdpi/background_magic.9.png": _render_solid_nine_patch_pair(16, 16, bg_l)[1],
+        "res/drawable-night-xxhdpi/background_magic.9.png": _render_solid_nine_patch_pair(16, 16, bg_d)[1],
+        "res/drawable-xxhdpi/bg_edittext_item.9.png": _render_card_nine_patch_pair(154, 129, card_l, border_l, 18, var, 2, 16, 12)[1],
+        "res/drawable-night-xxhdpi/bg_edittext_item.9.png": _render_card_nine_patch_pair(154, 129, card_d, border_d, 18, var, 2, 16, 12)[1],
+        "res/drawable-xxhdpi/spinner_menu.9.png": _render_card_nine_patch_pair(260, 118, card_l, border_l, 22, var, 2, 18, 12)[1],
+        "res/drawable-night-xxhdpi/spinner_menu.9.png": _render_card_nine_patch_pair(260, 118, card_d, border_d, 22, var, 2, 18, 12)[1],
+        "res/drawable-xxhdpi/search_bg_normal.9.png": _render_soft_pill_pair(144, 108, card_l, border_l, 54)[1],
+        "res/drawable-night-xxhdpi/search_bg_normal.9.png": _render_soft_pill_pair(144, 108, card_d, border_d, 54)[1],
+        "res/drawable-xxhdpi/search_bg_actived.9.png": _render_soft_pill_pair(144, 108, card_l, acc, 54)[1],
+        "res/drawable-night-xxhdpi/search_bg_actived.9.png": _render_soft_pill_pair(144, 108, card_d, acc, 54)[1],
+        "res/drawable-xxhdpi/textfield_default_bubble_magic.9.png": _render_card_nine_patch_pair(144, 108, card_l, border_l, 20, var, 2, 16, 12)[1],
+        "res/drawable-night-xxhdpi/textfield_default_bubble_magic.9.png": _render_card_nine_patch_pair(144, 108, card_d, border_d, 20, var, 2, 16, 12)[1],
+        "res/drawable-xxhdpi/bg_scrollbar.9.png": _render_soft_pill_pair(48, 36, _with_alpha_hex(pri_l, "33"), _TRANSPARENT, 12)[1],
+        "res/drawable-night-xxhdpi/bg_scrollbar.9.png": _render_soft_pill_pair(48, 36, _with_alpha_hex(pri_d, "33"), _TRANSPARENT, 12)[1],
+        "res/drawable-xxhdpi/bg_scrollbar_horizontal.9.png": _render_soft_pill_pair(84, 48, _with_alpha_hex(pri_l, "33"), _TRANSPARENT, 12)[1],
+        "res/drawable-night-xxhdpi/bg_scrollbar_horizontal.9.png": _render_soft_pill_pair(84, 48, _with_alpha_hex(pri_d, "33"), _TRANSPARENT, 12)[1],
+        "res/drawable-xxhdpi/progress_bg_magic.9.png": _render_soft_pill_pair(24, 72, _with_alpha_hex(pri_l, "19"), _TRANSPARENT, 12)[1],
+        "res/drawable-night-xxhdpi/progress_bg_magic.9.png": _render_soft_pill_pair(24, 72, _with_alpha_hex(pri_d, "26"), _TRANSPARENT, 12)[1],
+        "res/drawable-xxhdpi/progress_primary_magic.9.png": _render_soft_pill_pair(24, 72, acc, _TRANSPARENT, 12)[1],
+        "res/drawable-night-xxhdpi/progress_primary_magic.9.png": _render_soft_pill_pair(24, 72, acc, _TRANSPARENT, 12)[1],
+        "res/drawable-xxhdpi/button_big_bg_stroked.9.png": _render_card_nine_patch_pair(144, 108, card_l, border_l, 54, var, 2, 20, 12)[1],
+        "res/drawable-night-xxhdpi/button_big_bg_stroked.9.png": _render_card_nine_patch_pair(144, 108, card_d, border_d, 54, var, 2, 20, 12)[1],
+        "res/drawable-xxhdpi/button_big_bg_stroked_pressed.9.png": _render_card_nine_patch_pair(144, 108, _blend_hex(card_l, pri_l, 0.08), border_l, 54, var, 2, 20, 12)[1],
+        "res/drawable-night-xxhdpi/button_big_bg_stroked_pressed.9.png": _render_card_nine_patch_pair(144, 108, _blend_hex(card_d, pri_d, 0.12), border_d, 54, var, 2, 20, 12)[1],
+        "res/drawable-xxhdpi/button_big_bg_stroked_disable.9.png": _render_card_nine_patch_pair(144, 108, _with_alpha_hex(card_l, "99"), _with_alpha_hex(border_l, "66"), 54, var, 2, 20, 12)[1],
+        "res/drawable-night-xxhdpi/button_big_bg_stroked_disable.9.png": _render_card_nine_patch_pair(144, 108, _with_alpha_hex(card_d, "99"), _with_alpha_hex(border_d, "66"), 54, var, 2, 20, 12)[1],
+    }
+    if thumb_120 is not None:
+        for nm in ("scrubber_control_normal_magic.png", "scrubber_control_pressed_magic.png", "scrubber_control_disabled_magic.png"):
+            fw_files[f"res/drawable-xxhdpi/{nm}"] = thumb_120
+            fw_files[f"res/drawable-night-xxhdpi/{nm}"] = thumb_120
+    _put_nested_zip(outer, "framework-res-hnext", work_dir, zip_cls, fw_files)
     modules += 1
 
-    # 2. com.android.systemui (40 keys + volume_popup.9.png npTc + optional ic_seekbar_thumb.png 96x96)
-    vol_pop_l = _render_card_nine_patch_pair(120, 120, card_l, border_l, 28, var, 2, 16, 16)[1]
-    vol_pop_d = _render_card_nine_patch_pair(120, 120, card_d, border_d, 28, var, 2, 16, 16)[1]
+    # 2. com.android.systemui (40 keys day/night + 76-key embedded hnext + volume_popup 234x134 + ic_seekbar_thumb)
     hn_sysui_files: dict[str, bytes] = {
-        "theme.xml": _color_xml("resources", _hn_sysui_colors(m)),
-        "framework-res-hnext/theme.xml": hnext_xml,
-        "res/drawable-xxhdpi/volume_popup.9.png": vol_pop_l,
-        "res/drawable-night-xxhdpi/volume_popup.9.png": vol_pop_d,
+        "theme.xml": _color_xml("resources", _hn_sysui_colors(m, False)),
+        "night/theme.xml": _color_xml("resources", _hn_sysui_colors(m, True)),
+        "framework-res-hnext/theme.xml": _color_xml("resources", _hn_framework_colors(m, False, _HN_SYSUI_HNEXT_EXTRAS)),
+        "framework-res-hnext/night/theme.xml": _color_xml("resources", _hn_framework_colors(m, True, _HN_SYSUI_HNEXT_EXTRAS)),
+        "res/drawable-xxhdpi/volume_popup.9.png": _render_card_nine_patch_pair(234, 134, card_l, border_l, 28, var, 2, 18, 16)[1],
+        "res/drawable-night-xxhdpi/volume_popup.9.png": _render_card_nine_patch_pair(234, 134, card_d, border_d, 28, var, 2, 18, 16)[1],
     }
-    if _has_asset(apk, "theme/seek_thumb.png"):
-        hn_sysui_files["res/drawable-xxhdpi/ic_seekbar_thumb.png"] = render_theme_image(apk, "theme/seek_thumb.png", 96, 96, png=True)
+    if thumb_96 is not None:
+        hn_sysui_files["res/drawable-xxhdpi/ic_seekbar_thumb.png"] = thumb_96
+        hn_sysui_files["res/drawable-night-xxhdpi/ic_seekbar_thumb.png"] = thumb_96
     _put_nested_zip(outer, "com.android.systemui", work_dir, zip_cls, hn_sysui_files)
     modules += 1
 
-    # 3. com.hihonor.android.launcher (27 keys)
+    # 3. com.hihonor.android.launcher (27 keys day/night + 69-key embedded hnext)
     _put_nested_zip(outer, "com.hihonor.android.launcher", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_launcher_colors(m, dyn_meta)),
-        "framework-res-hnext/theme.xml": hnext_xml,
+        "theme.xml": _color_xml("resources", _hn_launcher_colors(m, dyn_meta, False)),
+        "night/theme.xml": _color_xml("resources", _hn_launcher_colors(m, dyn_meta, True)),
+        "framework-res-hnext/theme.xml": _color_xml("resources", _hn_framework_colors(m, False, _HN_LAUNCHER_HNEXT_EXTRAS)),
+        "framework-res-hnext/night/theme.xml": _color_xml("resources", _hn_framework_colors(m, True, _HN_LAUNCHER_HNEXT_EXTRAS)),
     })
     modules += 1
 
-    # 4. com.hihonor.contacts (core magic_* + hwfab/emui_fab + dialpad_background_drawable.9.png)
-    dial_l = _render_solid_nine_patch_pair(12, 12, m["dialerBgLight"])[1]
-    dial_d = _render_solid_nine_patch_pair(12, 12, m["dialerBgDark"])[1]
+    # 4. com.hihonor.contacts (88 keys day/night + 68-key embedded hnext + 7 compiled npTc .9.png day/night)
     _put_nested_zip(outer, "com.hihonor.contacts", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_contacts_colors(m)),
-        "framework-res-hnext/theme.xml": hnext_xml,
-        "res/drawable-xxhdpi/dialpad_background_drawable.9.png": dial_l,
-        "res/drawable-night-xxhdpi/dialpad_background_drawable.9.png": dial_d,
+        "theme.xml": _color_xml("resources", _hn_contacts_colors(m, False)),
+        "night/theme.xml": _color_xml("resources", _hn_contacts_colors(m, True)),
+        "framework-res-hnext/theme.xml": hnext_sub_l,
+        "framework-res-hnext/night/theme.xml": hnext_sub_d,
+        "res/drawable-xxhdpi/dialpad_background_drawable.9.png": _render_solid_nine_patch_pair(12, 12, m["dialerBgLight"])[1],
+        "res/drawable-night-xxhdpi/dialpad_background_drawable.9.png": _render_solid_nine_patch_pair(12, 12, m["dialerBgDark"])[1],
+        "res/drawable-xxhdpi/contact_detail_list_background.9.png": _render_solid_nine_patch_pair(22, 22, card_l)[1],
+        "res/drawable-night-xxhdpi/contact_detail_list_background.9.png": _render_solid_nine_patch_pair(22, 22, card_d)[1],
+        "res/drawable-xxhdpi/header_background4.9.png": _render_solid_nine_patch_pair(12, 12, bg_l)[1],
+        "res/drawable-night-xxhdpi/header_background4.9.png": _render_solid_nine_patch_pair(12, 12, bg_d)[1],
+        "res/drawable-xxhdpi/company_pop_background.9.png": _render_card_nine_patch_pair(48, 48, card_l, border_l, 12, var, 2, 8, 8)[1],
+        "res/drawable-night-xxhdpi/company_pop_background.9.png": _render_card_nine_patch_pair(48, 48, card_d, border_d, 12, var, 2, 8, 8)[1],
+        "res/drawable-xxhdpi/fastscroll_familyname_normal.9.png": _render_card_nine_patch_pair(180, 210, card_l, border_l, 32, var, 2, 18, 18)[1],
+        "res/drawable-night-xxhdpi/fastscroll_familyname_normal.9.png": _render_card_nine_patch_pair(180, 210, card_d, border_d, 32, var, 2, 18, 18)[1],
+        "res/drawable-xxhdpi/hwspinner_menu_bg.9.png": _render_card_nine_patch_pair(260, 118, card_l, border_l, 22, var, 2, 18, 12)[1],
+        "res/drawable-night-xxhdpi/hwspinner_menu_bg.9.png": _render_card_nine_patch_pair(260, 118, card_d, border_d, 22, var, 2, 18, 12)[1],
+        "res/drawable-xxhdpi/profile_simple_card_background.9.png": _render_card_nine_patch_pair(256, 256, card_l, border_l, 28, var, 2, 20, 20)[1],
+        "res/drawable-night-xxhdpi/profile_simple_card_background.9.png": _render_card_nine_patch_pair(256, 256, card_d, border_d, 28, var, 2, 20, 20)[1],
     })
     modules += 1
 
-    # 5. com.hihonor.mms (44 keys + compiled npTc message_pop_{incoming,send}_bg.9.png)
-    bub_in_l = _render_card_nine_patch_pair(161, 103, m["mmsBubbleInLight"], border_l, 24, var, 2, 20, 14)[1]
-    bub_in_d = _render_card_nine_patch_pair(161, 103, m["mmsBubbleInDark"], border_d, 24, var, 2, 20, 14)[1]
-    bub_out = _render_card_nine_patch_pair(161, 103, m["mmsBubbleOut"], _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.12), 24, var, 2, 20, 14)[1]
+    # 5. com.hihonor.mms (44 keys day/night + 70-key embedded hnext + 15 official compiled npTc .9.png day/night)
+    out_border = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.12)
+    out_press = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.16)
+    bub_in_l = _render_card_nine_patch_pair(172, 102, m["mmsBubbleInLight"], border_l, 24, var, 2, 20, 14)[1]
+    bub_in_d = _render_card_nine_patch_pair(172, 102, m["mmsBubbleInDark"], border_d, 24, var, 2, 20, 14)[1]
+    bub_in_press_l = _render_card_nine_patch_pair(172, 102, _blend_hex(m["mmsBubbleInLight"], pri_l, 0.10), border_l, 24, var, 2, 20, 14)[1]
+    bub_in_press_d = _render_card_nine_patch_pair(172, 102, _blend_hex(m["mmsBubbleInDark"], pri_d, 0.12), border_d, 24, var, 2, 20, 14)[1]
+    bub_out = _render_card_nine_patch_pair(172, 102, m["mmsBubbleOut"], out_border, 24, var, 2, 20, 14)[1]
+    bub_out_press = _render_card_nine_patch_pair(172, 102, out_press, out_border, 24, var, 2, 20, 14)[1]
+    attach_l = _render_card_nine_patch_pair(172, 102, card_l, border_l, 22, var, 2, 18, 14)[1]
+    attach_d = _render_card_nine_patch_pair(172, 102, card_d, border_d, 22, var, 2, 18, 14)[1]
+    menu_l = _render_card_nine_patch_pair(140, 132, card_l, border_l, 22, var, 2, 16, 14)[1]
+    menu_d = _render_card_nine_patch_pair(140, 132, card_d, border_d, 22, var, 2, 16, 14)[1]
     _put_nested_zip(outer, "com.hihonor.mms", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_mms_colors(m)),
-        "framework-res-hnext/theme.xml": hnext_xml,
+        "theme.xml": _color_xml("resources", _hn_mms_colors(m, False)),
+        "night/theme.xml": _color_xml("resources", _hn_mms_colors(m, True)),
+        "framework-res-hnext/theme.xml": _color_xml("resources", _hn_framework_colors(m, False, _HN_MMS_HNEXT_EXTRAS)),
+        "framework-res-hnext/night/theme.xml": _color_xml("resources", _hn_framework_colors(m, True, _HN_MMS_HNEXT_EXTRAS)),
         "res/drawable-xxhdpi/message_pop_incoming_bg.9.png": bub_in_l,
         "res/drawable-night-xxhdpi/message_pop_incoming_bg.9.png": bub_in_d,
+        "res/drawable-xxhdpi/message_slide_pop_incoming_bg.9.png": bub_in_l,
+        "res/drawable-night-xxhdpi/message_slide_pop_incoming_bg.9.png": bub_in_d,
+        "res/drawable-xxhdpi/message_pop_favorite_bg.9.png": bub_in_l,
+        "res/drawable-night-xxhdpi/message_pop_favorite_bg.9.png": bub_in_d,
+        "res/drawable-xxhdpi/message_pop_rcs_favorite_bg.9.png": bub_in_l,
+        "res/drawable-night-xxhdpi/message_pop_rcs_favorite_bg.9.png": bub_in_d,
+        "res/drawable-xxhdpi/message_pop_rcs_receive_bg_long_press.9.png": bub_in_press_l,
+        "res/drawable-night-xxhdpi/message_pop_rcs_receive_bg_long_press.9.png": bub_in_press_d,
         "res/drawable-xxhdpi/message_pop_send_bg.9.png": bub_out,
         "res/drawable-night-xxhdpi/message_pop_send_bg.9.png": bub_out,
+        "res/drawable-xxhdpi/message_pop_rcs_send_bg.9.png": bub_out,
+        "res/drawable-night-xxhdpi/message_pop_rcs_send_bg.9.png": bub_out,
+        "res/drawable-xxhdpi/message_slide_pop_send_bg.9.png": bub_out,
+        "res/drawable-night-xxhdpi/message_slide_pop_send_bg.9.png": bub_out,
+        "res/drawable-xxhdpi/message_location_pop_send_bg.9.png": bub_out,
+        "res/drawable-night-xxhdpi/message_location_pop_send_bg.9.png": bub_out,
+        "res/drawable-xxhdpi/encrypted_message_pop_send_bg.9.png": bub_out,
+        "res/drawable-night-xxhdpi/encrypted_message_pop_send_bg.9.png": bub_out,
+        "res/drawable-xxhdpi/message_pop_rcs_send_bg_long_press.9.png": bub_out_press,
+        "res/drawable-night-xxhdpi/message_pop_rcs_send_bg_long_press.9.png": bub_out_press,
+        "res/drawable-xxhdpi/message_pop_rcs_image_bg_long_press.9.png": bub_out_press,
+        "res/drawable-night-xxhdpi/message_pop_rcs_image_bg_long_press.9.png": bub_out_press,
+        "res/drawable-xxhdpi/message_attachment_preview_bg.9.png": attach_l,
+        "res/drawable-night-xxhdpi/message_attachment_preview_bg.9.png": attach_d,
+        "res/drawable-xxhdpi/duoqu_menu_bg.9.png": menu_l,
+        "res/drawable-night-xxhdpi/duoqu_menu_bg.9.png": menu_d,
+        "res/drawable-xxhdpi/v_bg_3.9.png": attach_l,
+        "res/drawable-night-xxhdpi/v_bg_3.9.png": attach_d,
     })
     modules += 1
 
-    # 6. com.android.incallui (8 keys + minimal 2-key embedded hnext)
+    # 6. com.android.incallui (8 keys day/night + 3-key embedded hnext day/night)
     _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_incallui_colors(m)),
-        "framework-res-hnext/theme.xml": _color_xml("resources", _hn_incallui_hnext_colors(m)),
+        "theme.xml": _color_xml("resources", _hn_incallui_colors(m, False)),
+        "night/theme.xml": _color_xml("resources", _hn_incallui_colors(m, True)),
+        "framework-res-hnext/theme.xml": _color_xml("resources", _hn_incallui_hnext_colors(m, False)),
+        "framework-res-hnext/night/theme.xml": _color_xml("resources", _hn_incallui_hnext_colors(m, True)),
     })
     modules += 1
 
-    # 7. com.hihonor.filemanager (6 keys)
-    _put_nested_zip(outer, "com.hihonor.filemanager", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_filemanager_colors(m)),
+    # 7. com.android.phone (18 keys day/night + 68-key embedded hnext day/night)
+    _put_nested_zip(outer, "com.android.phone", work_dir, zip_cls, {
+        "theme.xml": _color_xml("resources", _hn_phone_colors(m, False)),
+        "night/theme.xml": _color_xml("resources", _hn_phone_colors(m, True)),
+        "framework-res-hnext/theme.xml": hnext_sub_l,
+        "framework-res-hnext/night/theme.xml": hnext_sub_d,
     })
     modules += 1
 
-    # 8. com.hihonor.deskclock (2 keys + optional 360x360 clock widget dial/second drawables)
-    hn_dc_files: dict[str, bytes] = {
-        "theme.xml": _color_xml("resources", _hn_deskclock_colors(m)),
-    }
+    # 8. com.android.server.telecom (3 keys day/night + 68-key embedded hnext day/night)
+    _put_nested_zip(outer, "com.android.server.telecom", work_dir, zip_cls, {
+        "theme.xml": _color_xml("resources", _hn_telecom_colors(m, False)),
+        "night/theme.xml": _color_xml("resources", _hn_telecom_colors(m, True)),
+        "framework-res-hnext/theme.xml": hnext_sub_l,
+        "framework-res-hnext/night/theme.xml": hnext_sub_d,
+    })
+    modules += 1
+
+    # 9. com.hihonor.phone.recorder (13 keys day/night + 68-key embedded hnext day/night)
+    _put_nested_zip(outer, "com.hihonor.phone.recorder", work_dir, zip_cls, {
+        "theme.xml": _color_xml("resources", _hn_recorder_colors(m, False)),
+        "night/theme.xml": _color_xml("resources", _hn_recorder_colors(m, True)),
+        "framework-res-hnext/theme.xml": hnext_sub_l,
+        "framework-res-hnext/night/theme.xml": hnext_sub_d,
+    })
+    modules += 1
+
+    # 10. com.hihonor.filemanager (6 keys day/night)
+    fm_files: dict[str, bytes] = {}
+    _hn_pair_xml(fm_files, _hn_filemanager_colors(m))
+    _put_nested_zip(outer, "com.hihonor.filemanager", work_dir, zip_cls, fm_files)
+    modules += 1
+
+    # 11. com.hihonor.deskclock (2 keys day/night + optional 360x360 clock widget dial/second drawables)
+    hn_dc_files: dict[str, bytes] = {}
+    _hn_pair_xml(hn_dc_files, _hn_deskclock_colors(m))
     if _has_asset(apk, "theme/clock_dial_day.png"):
         dial_l = render_theme_image(apk, "theme/clock_dial_day.png", 360, 360, png=True)
         dial_d = (
@@ -1096,21 +1667,21 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     _put_nested_zip(outer, "com.hihonor.deskclock", work_dir, zip_cls, hn_dc_files)
     modules += 1
 
-    # 9. com.hihonor.calendar (17 core custom-theme keys)
-    _put_nested_zip(outer, "com.hihonor.calendar", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_calendar_colors(m)),
-    })
-    modules += 1
-
-    # 10. com.hihonor.notepad (15 official MagicOS 8.1 keys)
-    _put_nested_zip(outer, "com.hihonor.notepad", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_notepad_colors(m)),
-    })
-    modules += 1
-
-    # 11. com.android.systemui.notification (hnnotification_center_theme_color)
-    _put_nested_zip(outer, "com.android.systemui.notification", work_dir, zip_cls, {
-        "theme.xml": _color_xml("resources", _hn_notification_colors(m)),
-    })
-    modules += 1
+    # 12–21. Official MagicOS 8.1 card/system modules (all with theme.xml + night/theme.xml)
+    for mod, colors in (
+        ("com.hihonor.calendar", _hn_calendar_colors(m)),
+        ("com.hihonor.notepad", _hn_notepad_colors(m)),
+        ("com.android.systemui.notification", _hn_notification_colors(m)),
+        ("com.hihonor.photos", _hn_photos_colors(m)),
+        ("com.hihonor.systemmanager", _hn_systemmanager_colors(m)),
+        ("com.hihonor.phoneservice", _hn_phoneservice_colors(m)),
+        ("com.hihonor.health", _hn_health_colors(m)),
+        ("com.hihonor.magichome", _hn_magichome_colors(m)),
+        ("com.hihonor.parentcontrol", _hn_parentcontrol_colors(m)),
+        ("com.hihonor.assistant", _hn_assistant_colors(m)),
+    ):
+        mod_files: dict[str, bytes] = {}
+        _hn_pair_xml(mod_files, colors)
+        _put_nested_zip(outer, mod, work_dir, zip_cls, mod_files)
+        modules += 1
     return modules
