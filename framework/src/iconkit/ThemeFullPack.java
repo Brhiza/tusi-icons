@@ -862,147 +862,14 @@ final class ThemeFullPack {
         );
     }
 
-    private static double[][] boltPoly(double cxB, double cyB, double scB) {
-        return new double[][]{
-                {cxB + 2.2 * scB, cyB - 9.5 * scB},
-                {cxB - 5.2 * scB, cyB + 0.8 * scB},
-                {cxB - 0.3 * scB, cyB + 0.8 * scB},
-                {cxB - 2.4 * scB, cyB + 9.5 * scB},
-                {cxB + 5.2 * scB, cyB - 1.1 * scB},
-                {cxB + 0.4 * scB, cyB - 1.1 * scB}
-        };
-    }
-
     private static byte[] renderVivoBattery(int level, boolean white, boolean charging, boolean engineCharge,
                                             String kind, ThemeArchive.FullThemeMeta m) {
-        int scale = 4;
-        boolean isCharge = charging || "charge".equals(kind) || "engine".equals(kind)
-                || "flash".equals(kind) || "percent_in_charge".equals(kind) || "save_charge".equals(kind);
-        boolean isDoubleBolt = engineCharge || "engine".equals(kind) || "flash".equals(kind);
-        boolean isPercentIn = "percent_in".equals(kind) || "percent_in_charge".equals(kind);
-        boolean isSave = "save".equals(kind) || "save_charge".equals(kind);
-        int w, h;
-        if ("flash".equals(kind)) {
-            w = 112; h = 30;
-        } else if (isDoubleBolt) {
-            w = 108; h = 30;
-        } else if ("percent_in".equals(kind)) {
-            w = 72; h = 30;
-        } else if (isCharge) {
-            w = 96; h = 30;
-        } else {
-            w = 72; h = 30;
+        String effKind = kind;
+        if ("normal".equals(effKind)) {
+            if (engineCharge) effKind = "engine";
+            else if (charging) effKind = "charge";
         }
-        String variant = m.styleVariant;
-        double bodyR = "voxel".equals(variant) ? 2.0 : 5.0;
-        double fillR = "voxel".equals(variant) ? 1.0 : 2.2;
-        double strokeW = 1.8;
-        double bx0 = 2.5, by0 = 4.0, bx1 = 62.5, by1 = h - 4.0;
-        int[] stroke = white ? new int[]{255, 255, 255, 255} : new int[]{38, 30, 24, 255};
-        int[] trough = white ? new int[]{255, 255, 255, 52} : new int[]{38, 30, 24, 28};
-        int[] baseFill;
-        if (white) {
-            baseFill = new int[]{255, 255, 255, isPercentIn ? 112 : 255};
-        } else if (isSave) {
-            baseFill = new int[]{212, 138, 43, 255};
-        } else if ("flash".equals(kind)) {
-            baseFill = new int[]{217, 107, 39, 255};
-        } else if ("engine".equals(kind) || engineCharge) {
-            baseFill = new int[]{212, 138, 43, 255};
-        } else if (isCharge) {
-            baseFill = new int[]{59, 154, 96, isPercentIn ? 124 : 255};
-        } else if (level <= 3) {
-            baseFill = new int[]{201, 74, 56, isPercentIn ? 124 : 255};
-        } else {
-            int[] txt = parseArgb(m.textPrimaryLight);
-            baseFill = new int[]{txt[0], txt[1], txt[2], isPercentIn ? 108 : 255};
-        }
-        int[] boltCol = white ? stroke
-                : ("flash".equals(kind) ? new int[]{217, 107, 39, 255}
-                : (("engine".equals(kind) || engineCharge) ? new int[]{212, 138, 43, 255}
-                : new int[]{59, 154, 96, 255}));
-        List<double[][]> boltPolys = new ArrayList<>(2);
-        if (isCharge) {
-            boltPolys.add(boltPoly(82.0, h / 2.0, 1.0));
-            if (isDoubleBolt) {
-                boltPolys.add(boltPoly("flash".equals(kind) ? 98.0 : 96.5, h / 2.0, 0.92));
-            }
-        }
-        double ratio = (level + 1) / 20.0;
-        double ix0 = bx0 + strokeW + 1.5, iy0 = by0 + strokeW + 1.5;
-        double ix1 = bx1 - strokeW - 1.5, iy1 = by1 - strokeW - 1.5;
-        double fillX1 = ix0 + Math.max(2.2, (ix1 - ix0) * ratio);
-        double nubX0 = bx1 + 1.5, nubY0 = h / 2.0 - 4.2, nubX1 = bx1 + 4.8, nubY1 = h / 2.0 + 4.2;
-
-        int sw = w * scale, sh = h * scale;
-        byte[] hi = new byte[sw * sh * 4];
-        double invS = 1.0 / scale;
-        for (int sy = 0; sy < sh; sy++) {
-            double py = (sy + 0.5) * invS;
-            int rowOff = sy * sw * 4;
-            for (int sx = 0; sx < sw; sx++) {
-                double pxF = (sx + 0.5) * invS;
-                int[] col = null;
-                boolean inOuter = roundedRectAlpha(pxF, py, bx0, by0, bx1, by1, bodyR) > 0;
-                boolean inInner = roundedRectAlpha(pxF, py, bx0 + strokeW, by0 + strokeW, bx1 - strokeW, by1 - strokeW,
-                        Math.max(0.0, bodyR - strokeW)) > 0;
-                if (inOuter && !inInner) {
-                    col = stroke;
-                } else if (roundedRectAlpha(pxF, py, nubX0, nubY0, nubX1, nubY1, 1.8) > 0) {
-                    col = stroke;
-                } else if (inInner) {
-                    col = trough;
-                    if (pxF >= ix0 && pxF <= fillX1 && py >= iy0 && py <= iy1
-                            && !("voxel".equals(variant) && (((int) (pxF - ix0)) % 7 == 6))
-                            && roundedRectAlpha(pxF, py, ix0, iy0, fillX1, iy1, fillR) > 0) {
-                        col = baseFill;
-                    }
-                } else if (!boltPolys.isEmpty()) {
-                    for (double[][] poly : boltPolys) {
-                        if (pointInPoly(pxF, py, poly)) {
-                            col = boltCol;
-                            break;
-                        }
-                    }
-                }
-                if (col != null) {
-                    int i = rowOff + sx * 4;
-                    hi[i] = (byte) col[0];
-                    hi[i + 1] = (byte) col[1];
-                    hi[i + 2] = (byte) col[2];
-                    hi[i + 3] = (byte) col[3];
-                }
-            }
-        }
-        // Exact 4x4 premultiplied-alpha box downsample to avoid straight-alpha halos.
-        byte[] raw = new byte[h * (1 + w * 4)];
-        double invSamples = 1.0 / (scale * scale);
-        for (int y = 0; y < h; y++) {
-            int outRow = y * (1 + w * 4) + 1;
-            for (int x = 0; x < w; x++) {
-                double sr = 0.0, sg = 0.0, sb = 0.0, sa = 0.0;
-                for (int dy = 0; dy < scale; dy++) {
-                    int hiRow = (y * scale + dy) * sw * 4;
-                    for (int dx = 0; dx < scale; dx++) {
-                        int i = hiRow + (x * scale + dx) * 4;
-                        double a = (hi[i + 3] & 0xFF) / 255.0;
-                        sr += (hi[i] & 0xFF) * a;
-                        sg += (hi[i + 1] & 0xFF) * a;
-                        sb += (hi[i + 2] & 0xFF) * a;
-                        sa += a;
-                    }
-                }
-                double pa = sa * invSamples;
-                int off = outRow + x * 4;
-                if (pa > 1e-4) {
-                    raw[off] = (byte) Math.min(255, Math.max(0, (int) Math.round((sr * invSamples) / pa)));
-                    raw[off + 1] = (byte) Math.min(255, Math.max(0, (int) Math.round((sg * invSamples) / pa)));
-                    raw[off + 2] = (byte) Math.min(255, Math.max(0, (int) Math.round((sb * invSamples) / pa)));
-                    raw[off + 3] = (byte) Math.min(255, Math.max(0, (int) Math.round(pa * 255.0)));
-                }
-            }
-        }
-        return encodeRgbaPng(w, h, raw);
+        return ThemeStatusBar.renderBattery(level, white, effKind, m.style, m.textPrimaryLight);
     }
 
     private static byte[] buildNestedZipBytes(File tempDir, LinkedHashMap<String, byte[]> files,
@@ -1430,25 +1297,7 @@ final class ThemeFullPack {
             sysuiColors.put("vivo_upslide_divider_background", withAlphaHex(m.textSecondaryLight, "33"));
             LinkedHashMap<String, byte[]> sysui = new LinkedHashMap<>();
             sysui.put("theme_values.xml", vivoThemeValuesXml(sysuiColors, null, null, null).getBytes(StandardCharsets.UTF_8));
-            for (int lvl = 0; lvl < 20; lvl++) {
-                String tag = lvl < 10 ? "0" + lvl : Integer.toString(lvl);
-                sysui.put("vivo_battery_20_" + tag + "_color.png", renderVivoBattery(lvl, false, false, false, "normal", m));
-                sysui.put("vivo_battery_20_" + tag + "_white.png", renderVivoBattery(lvl, true, false, false, "normal", m));
-                sysui.put("vivo_battery_charge_20_" + tag + "_color.png", renderVivoBattery(lvl, false, true, false, "charge", m));
-                sysui.put("vivo_battery_charge_20_" + tag + "_white.png", renderVivoBattery(lvl, true, true, false, "charge", m));
-                sysui.put("vivo_battery_engine_charge_20_" + tag + "_color.png", renderVivoBattery(lvl, false, true, true, "engine", m));
-                sysui.put("vivo_battery_engine_charge_20_" + tag + "_white.png", renderVivoBattery(lvl, true, true, true, "engine", m));
-                sysui.put("vivo_battery_flash_charge_20_" + tag + "_color.png", renderVivoBattery(lvl, false, true, false, "flash", m));
-                sysui.put("vivo_battery_flash_charge_20_" + tag + "_white.png", renderVivoBattery(lvl, true, true, false, "flash", m));
-                sysui.put("vivo_battery_percent_in_20_" + tag + "_color.png", renderVivoBattery(lvl, false, false, false, "percent_in", m));
-                sysui.put("vivo_battery_percent_in_20_" + tag + "_white.png", renderVivoBattery(lvl, true, false, false, "percent_in", m));
-                sysui.put("vivo_battery_percent_in_charge_20_" + tag + "_color.png", renderVivoBattery(lvl, false, true, false, "percent_in_charge", m));
-                sysui.put("vivo_battery_percent_in_charge_20_" + tag + "_white.png", renderVivoBattery(lvl, true, true, false, "percent_in_charge", m));
-                sysui.put("vivo_save_mode_battery_20_" + tag + "_color.png", renderVivoBattery(lvl, false, false, false, "save", m));
-                sysui.put("vivo_save_mode_battery_20_" + tag + "_white.png", renderVivoBattery(lvl, true, false, false, "save", m));
-                sysui.put("vivo_save_mode_battery_charge_20_" + tag + "_color.png", renderVivoBattery(lvl, false, true, false, "save_charge", m));
-                sysui.put("vivo_save_mode_battery_charge_20_" + tag + "_white.png", renderVivoBattery(lvl, true, true, false, "save_charge", m));
-            }
+            sysui.putAll(ThemeStatusBar.renderVivoStatusBarIcons(m));
             if (r.hasFullThemeAsset("theme/qs_tile_on.png") && r.hasFullThemeAsset("theme/qs_tile_off.png")) {
                 byte[] qsOn120 = renderAsset(r, "theme/qs_tile_on.png", 120, 120, true);
                 byte[] qsOff120 = renderAsset(r, "theme/qs_tile_off.png", 120, 120, true);
@@ -1472,13 +1321,7 @@ final class ThemeFullPack {
             }
             sysui.put("vivo_upslide_seekbar_progress_background.9.png", renderCardNinePatch(64, 16, m.qsInactiveBgLight, m.qsInactiveBgLight, 8, variant, 0, 4, 2));
             sysui.put("vivo_upslide_seekbar_progress_progress.9.png", renderCardNinePatch(64, 16, m.accent, m.accent, 8, variant, 0, 4, 2));
-            // Status bar companion icons
-            byte[] stAlarm = readRawIfPresent(r, "theme/status_alarm.png");
-            if (stAlarm != null) sysui.put("stat_sys_alarm.png", stAlarm);
-            byte[] stSilent = readRawIfPresent(r, "theme/status_silent.png");
-            if (stSilent != null) sysui.put("stat_sys_ringer_silent.png", stSilent);
-            byte[] stVibrate = readRawIfPresent(r, "theme/status_vibrate.png");
-            if (stVibrate != null) sysui.put("stat_sys_ringer_vibrate.png", stVibrate);
+            // Status bar companion icons already emitted by ThemeStatusBar.renderVivoStatusBarIcons(m).
 
             // v9.0: keep native vector switches; only inject theme colors, music/footer bg, vol/*, power/*, lockscreen sprites.
             LinkedHashMap<String, byte[]> pluginExtra = new LinkedHashMap<>();

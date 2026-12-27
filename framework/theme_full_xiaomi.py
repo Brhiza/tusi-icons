@@ -1072,13 +1072,13 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _tf._blend_hex(card_l, m["accent"], 0.12), _tf._blend_hex(card_d, m["accent"], 0.18),
         _tf._with_alpha_hex(m["accent"], "44"), _tf._with_alpha_hex(m["accent"], "55"), hu_rad, variant, 2, 24, 18,
     )
-    for lvl in range(5):
-        _put_both_img(sysui_files, apk, f"theme/status_signal_{lvl}.png", f"stat_sys_signal_{lvl}.png", 64, 64)
-        _put_both_img(sysui_files, apk, f"theme/status_wifi_{lvl}.png", f"stat_sys_wifi_signal_{lvl}.png", 64, 64)
-    _put_both_img(sysui_files, apk, "theme/status_battery_frame.png", "stat_sys_battery_bg.png", 64, 64)
-    _put_both_img(sysui_files, apk, "theme/status_alarm.png", "stat_sys_alarm.png", 64, 64)
-    _put_both_img(sysui_files, apk, "theme/status_silent.png", "stat_sys_ringer_silent.png", 64, 64)
-    _put_both_img(sysui_files, apk, "theme/status_vibrate.png", "stat_sys_ringer_vibrate.png", 64, 64)
+    try:
+        import theme_statusbar as _tsb
+    except ImportError:
+        from . import theme_statusbar as _tsb
+    for st_name, st_bytes in _tsb.render_generic_statusbar_icons(m).items():
+        sysui_files[_DAY_DIR + st_name] = st_bytes
+        sysui_files[_NIGHT_DIR + st_name] = st_bytes
     for v_kind, dst_name in MIUI_SYSUI_VOL_ICONS:
         _put_day_night_img(
             sysui_files, apk, f"theme/vol/vol_{v_kind}_light.png", f"theme/vol/vol_{v_kind}_dark.png", dst_name, 68, 68,

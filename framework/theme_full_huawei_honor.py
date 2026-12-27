@@ -1442,7 +1442,7 @@ def _hn_pair_xml(files: dict[str, bytes], day_colors: list[tuple[str, str]],
 
 def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
                      work_dir: Path, zip_cls, dyn_meta: dict | None = None) -> int:
-    """Write official Honor MagicOS 8.1 (.hnt) theme structure (21 official modules, full night/theme.xml, res/drawable-night-xxhdpi/)."""
+    """Write official Honor MagicOS 8.1 (.hnt) theme structure (22 official modules, full night/theme.xml, res/drawable-night-xxhdpi/)."""
     var = m["styleVariant"]
     acc = m["accent"]
     bg_l = m["surfaceLight"]
@@ -1701,4 +1701,19 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         _hn_pair_xml(mod_files, day_cols, night_cols)
         _put_nested_zip(outer, mod, work_dir, zip_cls, mod_files)
         modules += 1
+
+    # 22. com.android.systemui.status (lightweight compact 10dp status-bar suite)
+    try:
+        import theme_statusbar as _tsb
+    except ImportError:
+        from . import theme_statusbar as _tsb
+    st_files: dict[str, bytes] = {}
+    _hn_pair_xml(
+        st_files,
+        [("status_bar_icon_color", pri_l), ("status_bar_battery_color", acc)],
+        [("status_bar_icon_color", pri_d), ("status_bar_battery_color", m["accentDark"])],
+    )
+    st_files.update(_tsb.render_honor_statusbar_icons(m))
+    _put_nested_zip(outer, "com.android.systemui.status", work_dir, zip_cls, st_files)
+    modules += 1
     return modules
