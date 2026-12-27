@@ -412,24 +412,28 @@ def needs_huawei_honor_launcher(apk: ZipFile, fmt: str) -> bool:
     return has_asset(apk, CALENDAR_BG)
 
 
-def miui_transform_config(use_dynamic: bool) -> bytes:
+def miui_transform_config(use_dynamic: bool, legacy_miui: bool = False) -> bytes:
     flag = "true" if use_dynamic else "false"
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        "<IconTransform>\n"
-        '  <Config name="SupportLayerIcon" value="false"/>\n'
-        f'  <Config name="UseDynamicIcon" value="{flag}"/>\n'
-        '  <Config name="ConfigIconMask" value="M100 63.2218C100 73.8128 100 79.1083 98.1974 84.809C95.9321 91.0327 91.0295 95.9353 84.8058 98.2006C79.7827 99.7891 75.0686 99.9776 66.7731 100H50H33.2269C24.9314 99.9776 20.2173 99.7891 15.1942 98.2006C8.97051 95.9353 4.06795 91.0327 1.80256 84.809C0 79.1083 0 73.8128 0 63.2218V50V36.7782C0 26.1872 0 20.8917 1.80256 15.191C4.06795 8.96731 8.97051 4.06474 15.1942 1.79936C20.2173 0.210897 24.9314 0.0224359 33.2269 0H50H66.7731C75.0686 0.0224359 79.7827 0.210897 84.8058 1.79936C91.0295 4.06474 95.9321 8.96731 98.1974 15.191C100 20.8917 100 26.1872 100 36.7782V50V63.2218Z"/>\n'
-        "  <PointsMapping>\n"
-        '    <Point fromX="0.0" fromY="0.0" toX="9.0" toY="9.0"/>\n'
-        '    <Point fromX="0.0" fromY="90.0" toX="9.0" toY="81.0"/>\n'
-        '    <Point fromX="90.0" fromY="90.0" toX="81.0" toY="81.0"/>\n'
-        '    <Point fromX="90.0" fromY="0.0" toX="81.0" toY="9.0"/>\n'
-        "  </PointsMapping>\n"
-        '  <OverridedIrregularContentWidth value="54dp"/>\n'
-        '  <OverridedIrregularContentHeight value="54dp"/>\n'
-        "</IconTransform>\n"
-    ).encode("utf-8")
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>\n',
+        "<IconTransform>\n",
+        '  <Config name="SupportLayerIcon" value="false"/>\n',
+        f'  <Config name="UseDynamicIcon" value="{flag}"/>\n',
+        '  <Config name="ConfigIconMask" value="M100 63.2218C100 73.8128 100 79.1083 98.1974 84.809C95.9321 91.0327 91.0295 95.9353 84.8058 98.2006C79.7827 99.7891 75.0686 99.9776 66.7731 100H50H33.2269C24.9314 99.9776 20.2173 99.7891 15.1942 98.2006C8.97051 95.9353 4.06795 91.0327 1.80256 84.809C0 79.1083 0 73.8128 0 63.2218V50V36.7782C0 26.1872 0 20.8917 1.80256 15.191C4.06795 8.96731 8.97051 4.06474 15.1942 1.79936C20.2173 0.210897 24.9314 0.0224359 33.2269 0H50H66.7731C75.0686 0.0224359 79.7827 0.210897 84.8058 1.79936C91.0295 4.06474 95.9321 8.96731 98.1974 15.191C100 20.8917 100 26.1872 100 36.7782V50V63.2218Z"/>\n',
+    ]
+    if legacy_miui:
+        parts.extend([
+            "  <PointsMapping>\n",
+            '    <Point fromX="0.0" fromY="0.0" toX="9.0" toY="9.0"/>\n',
+            '    <Point fromX="0.0" fromY="90.0" toX="9.0" toY="81.0"/>\n',
+            '    <Point fromX="90.0" fromY="90.0" toX="81.0" toY="81.0"/>\n',
+            '    <Point fromX="90.0" fromY="0.0" toX="81.0" toY="9.0"/>\n',
+            "  </PointsMapping>\n",
+            '  <OverridedIrregularContentWidth value="54dp"/>\n',
+            '  <OverridedIrregularContentHeight value="54dp"/>\n',
+        ])
+    parts.append("</IconTransform>\n")
+    return "".join(parts).encode("utf-8")
 
 
 def _calendar_sprite_manifest(size: int, include_miui_extra: bool) -> bytes:
