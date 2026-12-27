@@ -3,9 +3,10 @@
   "style": "sticker",
   "displayName": "吐司贴纸主题",
   "palette": {
-    "accent": "#FF5E62",
+    "accent": "#D93D45",
     "accentSecondary": "#2E4A7D",
-    "accentPressed": "#E5484D",
+    "accentPressed": "#B82D35",
+    "accentDark": "#FF6B70",
     "surfaceLight": "#FFFBF2",
     "surfaceDark": "#1E2438",
     "surfaceCardLight": "#FFFFFC",
@@ -18,7 +19,7 @@
     "folderBgDark": "#D82A324C",
     "folderTextLight": "#2E3856",
     "folderTextDark": "#FFFBF2",
-    "qsActiveBg": "#FF5E62",
+    "qsActiveBg": "#D93D45",
     "qsInactiveBgLight": "#CCE8E2D8",
     "qsInactiveBgDark": "#CC2A324C",
     "qsIconActive": "#FFFFFF",
@@ -31,7 +32,7 @@
     "dialerKeyBgLight": "#FFFFFC",
     "dialerKeyBgDark": "#2A324C",
     "dialerCallBtn": "#2EC28A",
-    "mmsBubbleOut": "#FF5E62",
+    "mmsBubbleOut": "#D93D45",
     "mmsBubbleOutText": "#FFFFFF",
     "mmsBubbleInLight": "#E8E2D8",
     "mmsBubbleInDark": "#2A324C",
@@ -56,7 +57,7 @@
   },
   "launcher": {
     "folderCornerRadius": 26,
-    "indicatorActive": "#FF5E62",
+    "indicatorActive": "#D93D45",
     "indicatorInactive": "#886A7692"
   }
 }
