@@ -939,6 +939,123 @@ public class JavaV81Parity {
                                     with Image.open(BytesIO(pm.read(fn))) as pi, Image.open(BytesIO(jm.read(fn))) as ji:
                                         self.assertEqual(pi.size, ji.size, f"v9 size mismatch in {mod}/{fn}")
 
+    def test_v12_2_accent_dark_python_java_parity(self):
+        mac_meta = (
+            '{"schemaVersion":1,"style":"mac84","displayName":"Mac84",'
+            '"palette":{"accent":"#000000","accentSecondary":"#555555","accentPressed":"#222222",'
+            '"accentDark":"#FFFFFF","accentPressedDark":"#CCCCCC",'
+            '"surfaceLight":"#FFFFFF","surfaceDark":"#000000",'
+            '"surfaceCardLight":"#FFFFFF","surfaceCardDark":"#000000",'
+            '"textPrimaryLight":"#000000","textPrimaryDark":"#FFFFFF",'
+            '"textSecondaryLight":"#000000","textSecondaryDark":"#FFFFFF",'
+            '"qsActiveBg":"#000000","qsIconActive":"#FFFFFF",'
+            '"mmsBubbleOut":"#000000","mmsBubbleOutText":"#FFFFFF"}}'
+        ).encode("utf-8")
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (255, 255, 255)).save(wall_buf, "WEBP", quality=80)
+        land_buf = BytesIO()
+        Image.new("RGB", (640, 400), (255, 255, 255)).save(land_buf, "WEBP", quality=80)
+        png_buf = BytesIO()
+        Image.new("RGBA", (32, 32), (0, 0, 0, 255)).save(png_buf, "PNG")
+        assets = {
+            "theme/theme.json": mac_meta,
+            "theme/wallpaper_home_light.webp": wall_buf.getvalue(),
+            "theme/wallpaper_home_dark.webp": wall_buf.getvalue(),
+            "theme/wallpaper_lock.webp": wall_buf.getvalue(),
+            "theme/wallpaper_land.webp": land_buf.getvalue(),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            apk_path = tmp_path / "mac84_parity.apk"
+            with ZipFile(apk_path, "w") as z:
+                z.writestr(
+                    "assets/appfilter.xml",
+                    b'<resources><item component="ComponentInfo{com.demo.app/com.demo.app.Main}" drawable="toast_self"/></resources>',
+                )
+                z.writestr("assets/aliases.tsv", b"")
+                z.writestr("res/drawable-nodpi-v4/toast_self.png", png_buf.getvalue())
+                for rel, raw in assets.items():
+                    z.writestr(f"assets/{rel}", raw)
+            classes_dir = tmp_path / "classes"
+            classes_dir.mkdir()
+            driver = tmp_path / "JavaMac84Parity.java"
+            driver.write_text(
+                '''import iconkit.ThemeArchive;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+import javax.imageio.ImageIO;
+public class JavaMac84Parity {
+    public static void main(String[] args) throws Exception {
+        File apkFile = new File(args[0]);
+        File outDir = new File(args[1]);
+        ThemeArchive.Format fmt = ThemeArchive.Format.valueOf(args[2]);
+        Map<String, String> base = new LinkedHashMap<>();
+        base.put("com.demo.app", "toast_self");
+        try (ZipFile z = new ZipFile(apkFile)) {
+            LinkedHashMap<String, String> exp = ThemeArchive.expandAliases(fmt, base);
+            File out = new File(outDir, "java_mac84_" + args[2].toLowerCase(Locale.ROOT) + "." + args[3]);
+            ThemeArchive.Renderer renderer = new ThemeArchive.Renderer() {
+                @Override public void icon(String key, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(fmt.canvas(), fmt.canvas(), BufferedImage.TYPE_INT_ARGB), "png", os);
+                }
+                @Override public void preview(int off, int cols, int rows, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public boolean hasFullThemeAsset(String relPath) { return z.getEntry("assets/" + relPath) != null; }
+                @Override public byte[] readFullThemeMeta() throws IOException {
+                    try (InputStream is = z.getInputStream(z.getEntry("assets/theme/theme.json"))) { return is.readAllBytes(); }
+                }
+                @Override public byte[] readFullThemeAssetBytes(String relPath) throws IOException {
+                    ZipEntry e = z.getEntry("assets/" + relPath);
+                    if (e == null) return null;
+                    try (InputStream is = z.getInputStream(e)) { return is.readAllBytes(); }
+                }
+                @Override public void themeImage(String relPath, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public void renderFullPreview(String kind, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+            };
+            try (OutputStream os = new FileOutputStream(out)) {
+                ThemeArchive.write(os, fmt, "Mac84", "Mac84", "Brhiza", "1.0.0", "16000", exp, renderer, outDir, null, false, true);
+            }
+        }
+    }
+}
+''',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["javac", "--release", "11", "-encoding", "UTF-8", "-d", classes_dir,
+                 *(ROOT / "framework/src/iconkit").glob("*.java"), driver],
+                check=True,
+            )
+            for py_fmt, java_fmt, check_mods in (
+                ("itz", "ITZ", ("vivo", "com.vivo.systemuiplugin", "com.vivo.timerwidget", "com.vivo.devicepower", "com.android.mms")),
+                ("mtz", "MTZ", ("com.android.settings", "com.android.systemui", "miui.systemui.plugin", "com.miui.notes", "com.android.calendar")),
+                ("hnt", "HNT", ("framework-res-hnext", "com.hihonor.contacts", "com.hihonor.mms", "com.hihonor.calendar", "com.hihonor.assistant")),
+            ):
+                py_out = tmp_path / f"py_mac84.{py_fmt}"
+                subprocess.run(
+                    [sys.executable, str(ROOT / "framework/export_themes.py"),
+                     str(apk_path), str(py_out),
+                     "--title", "Mac84", "--version", "1.0.0", "--author", "Brhiza", "--full-theme"],
+                    check=True, capture_output=True,
+                )
+                subprocess.run(["java", "-ea", "-cp", str(classes_dir), "JavaMac84Parity", str(apk_path), str(tmp_path), java_fmt, py_fmt], check=True)
+                java_out = tmp_path / f"java_mac84_{java_fmt.lower()}.{py_fmt}"
+                self.assertTrue(audit_themes.audit_theme(py_out, fmt=py_fmt)["ok"])
+                self.assertTrue(audit_themes.audit_theme(java_out, fmt=py_fmt)["ok"])
+                with ZipFile(py_out) as pz, ZipFile(java_out) as jz:
+                    for mod in check_mods:
+                        with ZipFile(BytesIO(pz.read(mod))) as pm, ZipFile(BytesIO(jz.read(mod))) as jm:
+                            for xn in pm.namelist():
+                                if xn.endswith(".xml"):
+                                    self.assertEqual(pm.read(xn), jm.read(xn), f"mac84 xml mismatch {py_fmt}:{mod}/{xn}")
+
 
 if __name__ == "__main__":
     unittest.main()
