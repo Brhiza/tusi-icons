@@ -23,7 +23,10 @@ final class ThemeFullPack {
     static final String[] COLOR_PACKAGES = new String[]{
             "assets", "icons", "wallpaper", "lockscreen", "com.android.systemui",
             "com.android.launcher", "com.android.settings", "com.android.contacts",
-            "com.android.incallui", "com.android.mms", "com.coloros.alarmclock"
+            "com.android.incallui", "com.android.mms", "com.coloros.alarmclock",
+            "com.coloros.calculator", "com.coloros.calendar", "com.coloros.filemanager",
+            "com.coloros.note", "com.coloros.weather2", "com.coloros.phonemanager",
+            "com.coloros.gallery3d", "com.oplus.battery", "com.oplus.notificationmanager"
     };
 
     private static final String[] VIVO_BACKDROP_SLOTS = new String[]{
@@ -1716,6 +1719,41 @@ final class ThemeFullPack {
             vColors.put("edittext_hint_color_dark", m.textSecondaryDark);
             vColors.put("round_edittext_color_light", m.textPrimaryLight);
             vColors.put("round_edittext_color_dark", m.textPrimaryDark);
+            // v12.1 OriginUI AAR master gate (vivo-re #235/#238: OS4+ non-ID global injection into all whitelisted apps)
+            vColors.put("originui_button_fill_blue_color_rom13_0", m.accent);
+            vColors.put("originui_button_fill_color_rom13_0", m.accent);
+            vColors.put("originui_button_vivo_blue_rom13_0", m.accent);
+            vColors.put("originui_dialog_btn_text_color", m.accent);
+            vColors.put("originui_progressbar_horizontal_progress_rom13_5", m.accent);
+            vColors.put("originui_selection_checkbox_background_color_rom13_5", m.accent);
+            vColors.put("originui_vlistitem_text_type_color_normal_rom13_0", m.accent);
+            vColors.put("originui_vspinner_tick_color_rom13_0", m.accent);
+            vColors.put("originui_vtablayout_item_indicator_color_rom13_0", m.accent);
+            vColors.put("originui_vtoolbar_button_text_normal_light_rom13_5", m.accent);
+            vColors.put("originui_vsearchview_text_cursor_color_rom13_0", m.accent);
+            vColors.put("originui_dialog_background", m.surfaceCardLight);
+            vColors.put("originui_vtablayout_icon_bg_color_rom13_0", m.surfaceCardLight);
+            vColors.put("originui_vsearchview_result_background_light_rom13_0", m.surfaceCardLight);
+            vColors.put("originui_divider_default_rom13_0", m.indicatorInactive);
+            vColors.put("originui_divider_dialog_rom13_0", m.indicatorInactive);
+            vColors.put("originui_vtoolbar_divider_color_rom13_5", m.indicatorInactive);
+            vColors.put("originui_vtoolbar_horizontal_line_color_light_rom13_5", m.indicatorInactive);
+            vColors.put("originui_vsearchview_search_content_line_rom13_0", m.indicatorInactive);
+            vColors.put("originui_dialog_title_color", m.textPrimaryLight);
+            vColors.put("originui_dialog_message_text_color", m.textPrimaryLight);
+            vColors.put("originui_vlistitem_content_title_color_rom13_0", m.textPrimaryLight);
+            vColors.put("originui_vlistitem_content_title_color_rom14_0", m.textPrimaryLight);
+            vColors.put("originui_vlistpopupwindow_item_normal_text_color_light_rom13_0", m.textPrimaryLight);
+            vColors.put("originui_vtablayout_item_select_color_rom13_0", m.textPrimaryLight);
+            vColors.put("originui_vtoolbar_title_text_color_rom13_5", m.textPrimaryLight);
+            vColors.put("originui_vtoolbar_menu_text_color_rom13_5", m.textPrimaryLight);
+            vColors.put("originui_vtoolbar_menu_icon_color_rom13_5", m.textPrimaryLight);
+            vColors.put("originui_vsearchview_edit_text_color_rom13_0", m.textPrimaryLight);
+            vColors.put("originui_vlistitem_heading_title_color_rom13_0", m.textSecondaryLight);
+            vColors.put("originui_vlistitem_subtitle_color_rom13_0", m.textSecondaryLight);
+            vColors.put("originui_vlistitem_summary_color_rom13_0", m.textSecondaryLight);
+            vColors.put("originui_vtablayout_item_normal_color_rom13_0", m.textSecondaryLight);
+            vColors.put("originui_vscrollbar_thumbDrawable_color_rom13_5", m.textSecondaryLight);
 
             LinkedHashMap<String, byte[]> vivoFw = new LinkedHashMap<>();
             vivoFw.put("theme_values.xml", vivoThemeValuesXml(vColors, vDrawables, vDimens, null).getBytes(StandardCharsets.UTF_8));
@@ -1743,10 +1781,14 @@ final class ThemeFullPack {
             putVivoPair(vivoFw, "vigour_window_settting_background_dark.9.png", new byte[][]{winD1600, winD1600C}, legacySw360NpTc);
             vivoFw.put("res/drawable-19x5-9/vigour_window_settting_background_light.9.png", winL19x5);
             vivoFw.put("res/drawable-20x5-9/vigour_window_settting_background_light.9.png", winL20x5);
-            putVivoPair(vivoFw, "vigour_activity_title_bar_bg_light.9.png", renderCleanBarPair(176, 138, m.surfaceLight, null, false), legacySw360NpTc);
-            putVivoPair(vivoFw, "vigour_activity_title_bar_bg_dark.9.png", renderCleanBarPair(176, 138, m.surfaceDark, null, false), legacySw360NpTc);
-            putVivoPair(vivoFw, "vigour_bottom_bar_bg_light.9.png", renderCleanBarPair(176, 138, warmCard, "#18261E18", true), legacySw360NpTc);
-            putVivoPair(vivoFw, "vigour_bottom_bar_bg_dark.9.png", renderCleanBarPair(176, 138, m.surfaceCardDark, "#20FFFFFF", true), legacySw360NpTc);
+            byte[][] titleLPair = renderCleanBarPair(176, 138, m.surfaceLight, null, false);
+            byte[][] titleDPair = renderCleanBarPair(176, 138, m.surfaceDark, null, false);
+            byte[][] bottomLPair = renderCleanBarPair(176, 138, warmCard, "#18261E18", true);
+            byte[][] bottomDPair = renderCleanBarPair(176, 138, m.surfaceCardDark, "#20FFFFFF", true);
+            putVivoPair(vivoFw, "vigour_activity_title_bar_bg_light.9.png", titleLPair, legacySw360NpTc);
+            putVivoPair(vivoFw, "vigour_activity_title_bar_bg_dark.9.png", titleDPair, legacySw360NpTc);
+            putVivoPair(vivoFw, "vigour_bottom_bar_bg_light.9.png", bottomLPair, legacySw360NpTc);
+            putVivoPair(vivoFw, "vigour_bottom_bar_bg_dark.9.png", bottomDPair, legacySw360NpTc);
             int cardR = Math.min(rad, 28);
             byte[][] pref176T = renderTransparentNinePatchPair(176, 138);
             byte[][] pref50T = renderTransparentNinePatchPair(50, 140);
@@ -1866,6 +1908,38 @@ final class ThemeFullPack {
             stColors.put("originui_vtoolbar_aiosbg_color_light", m.surfaceLight);
             stColors.put("originui_vtoolbar_aiosbg_color_dark", m.surfaceDark);
             stColors.put("dashboard_summary_color", m.textSecondaryLight);
+            // v12.1 verified Settings keys (vivo-re #239 §E)
+            stColors.put("color_preference_background", m.surfaceLight);
+            stColors.put("dashboard_background_color", m.surfaceLight);
+            stColors.put("vivo_recommend_bg_color", m.surfaceLight);
+            stColors.put("cardview_light_background", m.surfaceCardLight);
+            stColors.put("pad_user_card_bg_color", m.surfaceCardLight);
+            stColors.put("settings_dashboard_preference_background", warmCard);
+            stColors.put("search_panel_background", warmCard);
+            stColors.put("preference_selected_background_color", m.mmsBubbleInLight);
+            stColors.put("origin_split_line", m.indicatorInactive);
+            stColors.put("origin_settings_title_deliver", m.indicatorInactive);
+            stColors.put("vigour_preference_category_divider_color_light", m.indicatorInactive);
+            stColors.put("privacy_chart_divider_color", m.indicatorInactive);
+            stColors.put("wifi_divider", m.indicatorInactive);
+            stColors.put("vedittext_divider_color", m.indicatorInactive);
+            stColors.put("settings_theme_color", m.accent);
+            stColors.put("btn_color_rom12", m.accent);
+            stColors.put("bottom_btn_text_color", m.accent);
+            stColors.put("tab_selected_color", m.accent);
+            stColors.put("search_text_color", m.accent);
+            stColors.put("preference_title_color", m.accent);
+            stColors.put("vigour_preference_edit_text_cursor_color", m.accent);
+            stColors.put("vivo_recommend_list_item_text_color", m.accent);
+            stColors.put("origin_settings_content", m.textPrimaryLight);
+            stColors.put("vigour_preference_title_text_color", m.textPrimaryLight);
+            stColors.put("vivo_search_record_title_color", m.textPrimaryLight);
+            stColors.put("category_title_color", m.textSecondaryLight);
+            stColors.put("origin_settings_title", m.textSecondaryLight);
+            stColors.put("vigour_preference_category_text_color_light", m.textSecondaryLight);
+            stColors.put("vigour_preference_subtitle_text_color", m.textSecondaryLight);
+            stColors.put("vigour_preference_summary_text_color", m.textSecondaryLight);
+            stColors.put("preference_summary_color", m.textSecondaryLight);
             LinkedHashMap<String, byte[]> settings = new LinkedHashMap<>();
             settings.put("theme_values.xml", vivoThemeValuesXml(stColors, null, null, null).getBytes(StandardCharsets.UTF_8));
             settings.put("divider_62dip.9.png", renderSolidNinePatch(64, 2, m.indicatorInactive, null, null));
@@ -2022,7 +2096,6 @@ final class ThemeFullPack {
             dColors.put("dialButton_text_color", m.textPrimaryLight);
             dColors.put("dialer_text_color", m.textPrimaryLight);
             dColors.put("fab_new_icon_bg", m.accent);
-            dColors.put("theme_fab_bg_color", m.accent);
             dColors.put("dialer_fab_icon_bg", m.accent);
             dColors.put("floatingbtn_stroke_color", m.accent);
             dColors.put("colorPopupBackground", m.surfaceCardLight);
@@ -2043,8 +2116,28 @@ final class ThemeFullPack {
             cColors.put("contact_tab_unpressed_rom13", m.textSecondaryLight);
             cColors.put("contact_list_title_color", m.textPrimaryLight);
             cColors.put("dialer_text_color", m.textPrimaryLight);
-            cColors.put("dialer_call_bg", m.dialerBgLight);
+            cColors.put("dialer_call_bg", m.dialerCallBtn);
             cColors.put("vivo_contacts_list_and_index_header_bg_color", "#00000000");
+            // v12.1 verified Contacts/Dialer keys (vivo-re #239 §F; dialer_theme_fab_bg_color kept transparent/omitted)
+            cColors.put("calllog_fragment_bg", m.surfaceLight);
+            cColors.put("dialpad_normal_bg_color", m.surfaceLight);
+            cColors.put("dialpad_top_line_bg", m.surfaceLight);
+            cColors.put("dialer_bottom_line_bg", m.surfaceLight);
+            cColors.put("vivo_list_section_background", m.surfaceCardLight);
+            cColors.put("dialer_list_popup_window_background_color", m.surfaceCardLight);
+            cColors.put("floatingbtn_bg_color", m.surfaceCardLight);
+            cColors.put("common_divider_split_view", m.indicatorInactive);
+            cColors.put("contact_window_divider_color", m.indicatorInactive);
+            cColors.put("dialer_window_divider_color", m.indicatorInactive);
+            cColors.put("dialpad_singlehand_bg_stroke_color", m.indicatorInactive);
+            cColors.put("vigour_preference_category_divider_color_light", m.indicatorInactive);
+            cColors.put("contact_tab_pressed", m.accent);
+            cColors.put("vivo_contacts_theme_color", m.dialerCallBtn);
+            cColors.put("dialer_fab_point", m.dialerCallBtn);
+            cColors.put("tab_selected_text_color", m.textPrimaryLight);
+            cColors.put("contact_tab_unpressed", m.textSecondaryLight);
+            cColors.put("bbk_dialpad_bottom_text_color", m.textSecondaryLight);
+            cColors.put("fos_dialer_bottom_gray", m.textSecondaryLight);
             LinkedHashMap<String, List<String>> cArrays = new LinkedHashMap<>();
             cArrays.put("letter_tile_colors", Arrays.asList(
                     m.accent, m.accentSecondary, m.dialerCallBtn, m.qsActiveBg, m.accentPressed, m.indicatorActive
@@ -2075,7 +2168,7 @@ final class ThemeFullPack {
 
             // MMS
             LinkedHashMap<String, String> mColors = new LinkedHashMap<>();
-            mColors.put("mms_title_text_color", m.accent);
+            mColors.put("mms_title_text_color", m.textPrimaryLight);
             mColors.put("compose_send_text_color", m.accent);
             mColors.put("compose_send_text_color_alpha", accentAlpha);
             mColors.put("context_font_color", m.mmsBubbleOutText);
@@ -2085,6 +2178,30 @@ final class ThemeFullPack {
             mColors.put("rcs_progress_bar_color", m.accent);
             mColors.put("rcs_new_conversation_bg_color", m.accent);
             mColors.put("rcs_header_view_bg_color", m.accent);
+            // v12.1 verified MMS keys (vivo-re #239 §G)
+            mColors.put("mms_bg_color", m.surfaceLight);
+            mColors.put("conversation_list_item_bg_color", m.surfaceCardLight);
+            mColors.put("conversation_list_search_divider_bg_color", m.surfaceCardLight);
+            mColors.put("rcs_service_bg_color", m.surfaceLight);
+            mColors.put("rcs_list_item_normal", m.surfaceCardLight);
+            mColors.put("block_divider_color", m.indicatorInactive);
+            mColors.put("maap_card_view_ation_divider_color", m.indicatorInactive);
+            mColors.put("divider_split_view", m.indicatorInactive);
+            mColors.put("rcs_general_header_divider_color", m.indicatorInactive);
+            mColors.put("switch_bottom_menu_divider_color", m.indicatorInactive);
+            mColors.put("vigour_preference_category_divider_color_light", m.indicatorInactive);
+            mColors.put("bottom_menu_item_text_color", m.accent);
+            mColors.put("tab_indicator_color", m.accent);
+            mColors.put("message_list_item_bg_color_sms", m.accent);
+            mColors.put("rcs_recv_text_color", m.accent);
+            mColors.put("tab_selected_text_color", m.textPrimaryLight);
+            mColors.put("sms_card_title_color", m.textPrimaryLight);
+            mColors.put("sms_card_body_value_color", m.textPrimaryLight);
+            mColors.put("conversation_list_item_sub_font_color", m.textSecondaryLight);
+            mColors.put("conversation_list_time_sub_font_color", m.textSecondaryLight);
+            mColors.put("compose_counter_text_color", m.textSecondaryLight);
+            mColors.put("sms_card_body_key_color", m.textSecondaryLight);
+            mColors.put("sms_card_special_place_color", m.textSecondaryLight);
             int bubbleR = Math.min(rad, 22);
             byte[][] smsL = renderCardNinePatchPair(176, 138, m.mmsBubbleInLight, m.indicatorInactive, bubbleR, variant, 2, 16, 12);
             byte[][] smsR = renderCardNinePatchPair(176, 138, m.mmsBubbleOut, m.accentPressed, bubbleR, variant, 2, 16, 12);
@@ -2132,16 +2249,42 @@ final class ThemeFullPack {
 
             // FileManager
             LinkedHashMap<String, String> fmColors = new LinkedHashMap<>();
-            fmColors.put("global_theme_color_black", m.accent);
+            fmColors.put("global_theme_color_black", m.textPrimaryLight);
             fmColors.put("bottom_tab_bar_background_color", m.surfaceLight);
             fmColors.put("bottom_tab_bar_bg_shadow_color", m.surfaceLight);
             fmColors.put("bottom_tab_bar_bg_stroke", m.dialerKeyBgLight);
             fmColors.put("recent_lv_title_header_bg", m.surfaceLight);
             fmColors.put("category_button_normal", "#00FFFFFF");
-            fmColors.put("app_item_bg_color", "#00FFFFFF");
+            fmColors.put("app_item_bg_color", m.surfaceCardLight);
             fmColors.put("category_name_color", m.textPrimaryLight);
             fmColors.put("text_color_primary", m.textPrimaryLight);
-            fmColors.put("common_bottom_text_pressed", accentAlpha);
+            fmColors.put("common_bottom_text_pressed", withAlphaHex(m.textPrimaryLight, "4D"));
+            // v12.1 verified FileManager keys (vivo-re #239 §D)
+            fmColors.put("general_background_color_light", m.surfaceLight);
+            fmColors.put("recent_lv_title_header_bg_earlier", warmCard);
+            fmColors.put("origin_privacy_view_background_color_rom13_5", m.surfaceCardLight);
+            fmColors.put("list_item_head_background", m.surfaceCardLight);
+            fmColors.put("navigation_divider_color", m.indicatorInactive);
+            fmColors.put("local_apk_divider_color", m.indicatorInactive);
+            fmColors.put("splitview_divider_color", m.indicatorInactive);
+            fmColors.put("empty_app_model_divider_color", m.indicatorInactive);
+            fmColors.put("vivo_popup_menu_item_divider_color", m.indicatorInactive);
+            fmColors.put("filemanager_empty_button_color", m.accent);
+            fmColors.put("filemanager_home_tab_color", m.accent);
+            fmColors.put("linearmenuview_icon_selected", m.accent);
+            fmColors.put("linearmenuview_text_selected", m.accent);
+            fmColors.put("vigour_tips_background_color", m.accent);
+            fmColors.put("category_file_name_color_new", m.textPrimaryLight);
+            fmColors.put("category_name_color_new", m.textPrimaryLight);
+            fmColors.put("tab_indicator_text_selected_light", m.textPrimaryLight);
+            fmColors.put("bottom_tab_item_main", m.textPrimaryLight);
+            fmColors.put("bottom_tab_bar_text_color", m.textPrimaryLight);
+            fmColors.put("bottom_tab_bar_icon_color", m.textPrimaryLight);
+            fmColors.put("text_color_secondary", m.textSecondaryLight);
+            fmColors.put("category_detail_color_new", m.textSecondaryLight);
+            fmColors.put("category_num_sum", m.textSecondaryLight);
+            fmColors.put("tab_indicator_text_normal_light", m.textSecondaryLight);
+            fmColors.put("linearmenuview_text_normal", m.textSecondaryLight);
             byte[][] fmSearch = renderSoftPillPair(160, 90, "#F2FAF3E8", "#288C6D53", 44);
             LinkedHashMap<String, byte[]> fm = new LinkedHashMap<>();
             fm.put("theme_values.xml", vivoThemeValuesXml(fmColors, null, null, null).getBytes(StandardCharsets.UTF_8));
@@ -2175,11 +2318,34 @@ final class ThemeFullPack {
             clkColors.put("alarm_label_normal", m.textPrimaryLight);
             clkColors.put("alarm_repeat_select", m.accent);
             clkColors.put("text_dark", m.textPrimaryLight);
-            clkColors.put("theme_color_secondary", m.indicatorInactive);
+            clkColors.put("theme_color_secondary", blendHex(m.surfaceCardLight, m.accent, 0.14));
             clkColors.put("card_background", clockCard);
             clkColors.put("world_list_nomal", clockCard);
             clkColors.put("color_timer_list_item_normal_background", clockCard);
             clkColors.put("jishi_picker_bg", m.dialerKeyBgLight);
+            // v12.1 verified BBKClock keys (vivo-re #238 §C)
+            clkColors.put("color_fragment_bg", m.surfaceLight);
+            clkColors.put("tab_fill_color", m.surfaceLight);
+            clkColors.put("color_drag_item_background", clockCard);
+            clkColors.put("shift_grid_unselect_bg_color", m.surfaceCardLight);
+            clkColors.put("clock_plate_circle_color", m.surfaceCardLight);
+            clkColors.put("edit_text_bottom_line", m.indicatorInactive);
+            clkColors.put("sleep_alarm_guide_border", m.indicatorInactive);
+            clkColors.put("clock_plate_drop_color", m.indicatorInactive);
+            clkColors.put("clock_plate_scale_color", m.textSecondaryLight);
+            clkColors.put("theme_color_back_up", m.accent);
+            clkColors.put("switch_on_ring_end_color", m.accentSecondary);
+            clkColors.put("snooze_button_background", m.accentSecondary);
+            clkColors.put("sleep_alarm_guide_action_color", m.accent);
+            clkColors.put("alarm_time_color", m.textPrimaryLight);
+            clkColors.put("tab_selected", m.textPrimaryLight);
+            clkColors.put("color_indicator_selected", m.textPrimaryLight);
+            clkColors.put("clock_hand_minute_color", m.textPrimaryLight);
+            clkColors.put("alarm_card_days", m.textSecondaryLight);
+            clkColors.put("tab_unselected", m.textSecondaryLight);
+            clkColors.put("alarm_example_text_color", m.textSecondaryLight);
+            clkColors.put("sleep_alarm_tip_color", m.textSecondaryLight);
+            clkColors.put("analog_clock_dial_number_color", m.textSecondaryLight);
             LinkedHashMap<String, byte[]> clk = new LinkedHashMap<>();
             clk.put("theme_values.xml", vivoThemeValuesXml(clkColors, null, null, null).getBytes(StandardCharsets.UTF_8));
             clk.put("bbk_clockstyle_bg.9.png", winL1600);
@@ -2453,6 +2619,14 @@ final class ThemeFullPack {
             putObfBucket(cardFiles, SUPERCARD_OBF_MEM_576, mem576W);
             putObfBucket(cardFiles, SUPERCARD_OBF_STG_864, stg864W);
             if (!cardFiles.isEmpty()) {
+                // v12.1 verified SuperCard (supportmode=1) theme_values (vivo-re #239 §H)
+                LinkedHashMap<String, String> cardColors = new LinkedHashMap<>();
+                cardColors.put("vigour_color_btn_hightlight_text", m.accent);
+                cardColors.put("ic_card_set_text_color", m.accent);
+                cardColors.put("vivo_side_slide_app_bar_bg_color_light", m.surfaceLight);
+                cardColors.put("cardview_light_background", m.surfaceCardLight);
+                cardColors.put("vigour_color_btn_normal_text", m.textPrimaryLight);
+                cardFiles.put("theme_values.xml", vivoThemeValuesXml(cardColors, null, null, null).getBytes(StandardCharsets.UTF_8));
                 putNestedZip(outer, "com.vivo.card", tempDir, cardFiles, cancelled);
                 modules++;
             }
@@ -2529,6 +2703,113 @@ final class ThemeFullPack {
             piFiles.put("theme_values.xml", vivoThemeValuesXml(piColors, null, null, null).getBytes(StandardCharsets.UTF_8));
             putNestedZip(outer, "com.android.packageinstaller", tempDir, piFiles, cancelled);
             modules++;
+
+            // Remaining core Vivo system app modules (v12.0): verified package names + Vigour/OriginUI 0-npTc assets
+            // & standard <vivo_theme_values> tokens (no unverified private app drawable names).
+            LinkedHashMap<String, String> appBaseColors = new LinkedHashMap<>();
+            appBaseColors.put("theme_color", m.accent);
+            appBaseColors.put("color_accent", m.accent);
+            appBaseColors.put("window_background", m.surfaceLight);
+            appBaseColors.put("text_primary", m.textPrimaryLight);
+            appBaseColors.put("text_secondary", m.textSecondaryLight);
+            appBaseColors.put("dialog_title_color", m.textPrimaryLight);
+            appBaseColors.put("dialog_text_color", m.textSecondaryLight);
+            appBaseColors.put("dialog_btn_text_normal", m.accent);
+            appBaseColors.put("originui_dialog_bg_color_light", m.surfaceCardLight);
+            appBaseColors.put("originui_dialog_bg_color_dark", m.surfaceCardDark);
+            appBaseColors.put("originui_vclickdrawable_card_click_background_global_theme", "#00FFFFFF");
+            appBaseColors.put("originui_vtoolbar_aiosbg_color_light", m.surfaceLight);
+            appBaseColors.put("originui_vtoolbar_aiosbg_color_dark", m.surfaceDark);
+            byte[] appBaseXml = vivoThemeValuesXml(appBaseColors, null, null, null).getBytes(StandardCharsets.UTF_8);
+            Object[][] extraApps = new Object[][]{
+                {"com.vivo.notes", Boolean.TRUE, Boolean.TRUE},
+                {"com.android.notes", Boolean.TRUE, Boolean.TRUE},
+                {"com.vivo.gallery", Boolean.FALSE, Boolean.FALSE},
+                {"com.vivo.browser", Boolean.FALSE, Boolean.TRUE},
+                {"com.android.bbkmusic", Boolean.TRUE, Boolean.TRUE},
+                {"com.bbk.calendar", Boolean.TRUE, Boolean.FALSE},
+                {"com.vivo.soundrecorder", Boolean.TRUE, Boolean.FALSE},
+                {"com.android.bbksoundrecorder", Boolean.TRUE, Boolean.FALSE},
+                {"com.iqoo.secure", Boolean.TRUE, Boolean.FALSE},
+                {"com.vivo.imanager", Boolean.TRUE, Boolean.FALSE},
+            };
+            // Verified whitelisted SoundRecorder module (vivo-re #238 §B: never override window_background=#ff000000)
+            LinkedHashMap<String, String> recColors = new LinkedHashMap<>();
+            recColors.put("white_window_background_color", m.surfaceLight);
+            recColors.put("window_background_color", m.surfaceLight);
+            recColors.put("record_view_background", m.surfaceLight);
+            recColors.put("header_bg_color", m.surfaceCardLight);
+            recColors.put("linearmenuview_background_color", m.surfaceCardLight);
+            recColors.put("item_select_background", m.surfaceLight);
+            recColors.put("full_wave_unselect_background", m.surfaceLight);
+            recColors.put("preview_wave_unselect_background", m.surfaceLight);
+            recColors.put("header_border_color", m.indicatorInactive);
+            recColors.put("centre_line", m.indicatorInactive);
+            recColors.put("split_view_split_line_color", m.indicatorInactive);
+            recColors.put("mark_splite_line", m.indicatorInactive);
+            recColors.put("os4_main_color", m.accent);
+            recColors.put("button_progress_color", m.accent);
+            recColors.put("trackView_wave", m.accent);
+            recColors.put("playback_line_gradient_center", m.accent);
+            recColors.put("can_click_text_color_highlight", m.accent);
+            recColors.put("item_text_color", m.textPrimaryLight);
+            recColors.put("list_textview_playtime_color", m.textPrimaryLight);
+            recColors.put("text_view_record_time_show_color", m.textPrimaryLight);
+            recColors.put("linearmenuview_text_normal", m.textPrimaryLight);
+            recColors.put("list_item_time_color", withAlphaHex(m.textSecondaryLight, "BF"));
+            recColors.put("list_item_duration_time_color", withAlphaHex(m.textSecondaryLight, "BF"));
+            recColors.put("bottom_sheet_rate_text_color", m.textSecondaryLight);
+            recColors.put("tab_unselector", m.textSecondaryLight);
+            recColors.put("dialog_title_color", m.textPrimaryLight);
+            recColors.put("dialog_text_color", m.textSecondaryLight);
+            recColors.put("dialog_btn_text_normal", m.accent);
+            recColors.put("originui_dialog_bg_color_light", m.surfaceCardLight);
+            recColors.put("originui_dialog_bg_color_dark", m.surfaceCardDark);
+            byte[] recorderXml = vivoThemeValuesXml(recColors, null, null, null).getBytes(StandardCharsets.UTF_8);
+            for (Object[] spec : extraApps) {
+                String appMod = (String) spec[0];
+                boolean useWinBg = Boolean.TRUE.equals(spec[1]);
+                boolean useSearchBg = Boolean.TRUE.equals(spec[2]);
+                LinkedHashMap<String, byte[]> appFiles = new LinkedHashMap<>();
+                appFiles.put("theme_values.xml", "com.android.bbksoundrecorder".equals(appMod) ? recorderXml : appBaseXml);
+                appFiles.put("vigour_activity_title_bar_bg_light.9.png", titleLPair[0]);
+                appFiles.put("vigour_activity_title_bar_bg_dark.9.png", titleDPair[0]);
+                appFiles.put("vigour_bottom_bar_bg_light.9.png", bottomLPair[0]);
+                appFiles.put("vigour_bottom_bar_bg_dark.9.png", bottomDPair[0]);
+                appFiles.put("vigour_dialog_full_light.9.png", dlgLSrc9);
+                appFiles.put("vigour_dialog_full_dark.9.png", dlgDSrc9);
+                appFiles.put("originui_dialog_background_rom13_5.9.png", dlgLSrc9);
+                appFiles.put("originui_sheet_bg_rom14_0.9.png", dlgLSrc9);
+                if (useWinBg) {
+                    appFiles.put("vigour_window_bg_light.9.png", winL1600);
+                    appFiles.put("vigour_window_bg_dark.9.png", winD1600);
+                }
+                if (useSearchBg) {
+                    appFiles.put("vigour_list_search_bg_normal_light.9.png", searchLPair[0]);
+                    appFiles.put("vigour_list_search_bg_normal_dark.9.png", searchDPair[0]);
+                }
+                putNestedZip(outer, appMod, tempDir, appFiles, cancelled);
+                modules++;
+            }
+
+            // Remaining BBKTheme NO_RESTORE_BY_THEME_PACKAGE_LIST atomic widget modules (v12.0, palette tokens only)
+            LinkedHashMap<String, String> widgetAccentColors = new LinkedHashMap<>();
+            widgetAccentColors.put("theme_color", m.accent);
+            widgetAccentColors.put("color_accent", m.accent);
+            widgetAccentColors.put("text_primary", m.textPrimaryLight);
+            widgetAccentColors.put("text_secondary", m.textSecondaryLight);
+            byte[] widgetAccentXml = vivoThemeValuesXml(widgetAccentColors, null, null, null).getBytes(StandardCharsets.UTF_8);
+            for (String extraWMod : new String[]{
+                "com.vivo.musicwidgetmix",
+                "com.vivo.widgetweather",
+                "com.vivo.doubletimezoneclock",
+                "com.vivo.widget.timemanager",
+            }) {
+                LinkedHashMap<String, byte[]> wm = new LinkedHashMap<>();
+                wm.put("theme_values.xml", widgetAccentXml);
+                putNestedZip(outer, extraWMod, tempDir, wm, cancelled);
+                modules++;
+            }
 
             // framework-res
             LinkedHashMap<String, String> fColors = new LinkedHashMap<>();
