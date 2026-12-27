@@ -23,6 +23,9 @@ COLOR_PACKAGES = (
     "assets", "icons", "wallpaper", "lockscreen", "com.android.systemui",
     "com.android.launcher", "com.android.settings", "com.android.contacts",
     "com.android.incallui", "com.android.mms", "com.coloros.alarmclock",
+    "com.coloros.calculator", "com.coloros.calendar", "com.coloros.filemanager",
+    "com.coloros.note", "com.coloros.weather2", "com.coloros.phonemanager",
+    "com.coloros.gallery3d", "com.oplus.battery", "com.oplus.notificationmanager",
 )
 
 VIVO_BACKDROP_SLOTS = (
@@ -1678,6 +1681,41 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                     ("edittext_hint_color_dark", m["textSecondaryDark"]),
                     ("round_edittext_color_light", m["textPrimaryLight"]),
                     ("round_edittext_color_dark", m["textPrimaryDark"]),
+                    # v12.1 OriginUI AAR master gate (vivo-re #235/#238: OS4+ non-ID global injection into all whitelisted apps)
+                    ("originui_button_fill_blue_color_rom13_0", m["accent"]),
+                    ("originui_button_fill_color_rom13_0", m["accent"]),
+                    ("originui_button_vivo_blue_rom13_0", m["accent"]),
+                    ("originui_dialog_btn_text_color", m["accent"]),
+                    ("originui_progressbar_horizontal_progress_rom13_5", m["accent"]),
+                    ("originui_selection_checkbox_background_color_rom13_5", m["accent"]),
+                    ("originui_vlistitem_text_type_color_normal_rom13_0", m["accent"]),
+                    ("originui_vspinner_tick_color_rom13_0", m["accent"]),
+                    ("originui_vtablayout_item_indicator_color_rom13_0", m["accent"]),
+                    ("originui_vtoolbar_button_text_normal_light_rom13_5", m["accent"]),
+                    ("originui_vsearchview_text_cursor_color_rom13_0", m["accent"]),
+                    ("originui_dialog_background", m["surfaceCardLight"]),
+                    ("originui_vtablayout_icon_bg_color_rom13_0", m["surfaceCardLight"]),
+                    ("originui_vsearchview_result_background_light_rom13_0", m["surfaceCardLight"]),
+                    ("originui_divider_default_rom13_0", m["indicatorInactive"]),
+                    ("originui_divider_dialog_rom13_0", m["indicatorInactive"]),
+                    ("originui_vtoolbar_divider_color_rom13_5", m["indicatorInactive"]),
+                    ("originui_vtoolbar_horizontal_line_color_light_rom13_5", m["indicatorInactive"]),
+                    ("originui_vsearchview_search_content_line_rom13_0", m["indicatorInactive"]),
+                    ("originui_dialog_title_color", m["textPrimaryLight"]),
+                    ("originui_dialog_message_text_color", m["textPrimaryLight"]),
+                    ("originui_vlistitem_content_title_color_rom13_0", m["textPrimaryLight"]),
+                    ("originui_vlistitem_content_title_color_rom14_0", m["textPrimaryLight"]),
+                    ("originui_vlistpopupwindow_item_normal_text_color_light_rom13_0", m["textPrimaryLight"]),
+                    ("originui_vtablayout_item_select_color_rom13_0", m["textPrimaryLight"]),
+                    ("originui_vtoolbar_title_text_color_rom13_5", m["textPrimaryLight"]),
+                    ("originui_vtoolbar_menu_text_color_rom13_5", m["textPrimaryLight"]),
+                    ("originui_vtoolbar_menu_icon_color_rom13_5", m["textPrimaryLight"]),
+                    ("originui_vsearchview_edit_text_color_rom13_0", m["textPrimaryLight"]),
+                    ("originui_vlistitem_heading_title_color_rom13_0", m["textSecondaryLight"]),
+                    ("originui_vlistitem_subtitle_color_rom13_0", m["textSecondaryLight"]),
+                    ("originui_vlistitem_summary_color_rom13_0", m["textSecondaryLight"]),
+                    ("originui_vtablayout_item_normal_color_rom13_0", m["textSecondaryLight"]),
+                    ("originui_vscrollbar_thumbDrawable_color_rom13_5", m["textSecondaryLight"]),
                 ],
             ),
         }
@@ -1704,10 +1742,14 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         vivo_files["res/drawable-19x5-9/vigour_window_settting_background_light.9.png"] = win_l_19x5
         vivo_files["res/drawable-20x5-9/vigour_window_settting_background_light.9.png"] = win_l_20x5
 
-        _put_vivo_pair("vigour_activity_title_bar_bg_light.9.png", _render_clean_bar_pair(176, 138, m["surfaceLight"]))
-        _put_vivo_pair("vigour_activity_title_bar_bg_dark.9.png", _render_clean_bar_pair(176, 138, m["surfaceDark"]))
-        _put_vivo_pair("vigour_bottom_bar_bg_light.9.png", _render_clean_bar_pair(176, 138, warm_card, "#18261E18", True))
-        _put_vivo_pair("vigour_bottom_bar_bg_dark.9.png", _render_clean_bar_pair(176, 138, m["surfaceCardDark"], "#20FFFFFF", True))
+        title_l_pair = _render_clean_bar_pair(176, 138, m["surfaceLight"])
+        title_d_pair = _render_clean_bar_pair(176, 138, m["surfaceDark"])
+        bottom_l_pair = _render_clean_bar_pair(176, 138, warm_card, "#18261E18", True)
+        bottom_d_pair = _render_clean_bar_pair(176, 138, m["surfaceCardDark"], "#20FFFFFF", True)
+        _put_vivo_pair("vigour_activity_title_bar_bg_light.9.png", title_l_pair)
+        _put_vivo_pair("vigour_activity_title_bar_bg_dark.9.png", title_d_pair)
+        _put_vivo_pair("vigour_bottom_bar_bg_light.9.png", bottom_l_pair)
+        _put_vivo_pair("vigour_bottom_bar_bg_dark.9.png", bottom_d_pair)
 
         card_r = min(rad, 28)
         pref_176_t = _render_transparent_nine_patch_pair(176, 138)
@@ -1833,6 +1875,38 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("originui_vtoolbar_aiosbg_color_light", m["surfaceLight"]),
                 ("originui_vtoolbar_aiosbg_color_dark", m["surfaceDark"]),
                 ("dashboard_summary_color", m["textSecondaryLight"]),
+                # v12.1 verified Settings keys (vivo-re #239 §E)
+                ("color_preference_background", m["surfaceLight"]),
+                ("dashboard_background_color", m["surfaceLight"]),
+                ("vivo_recommend_bg_color", m["surfaceLight"]),
+                ("cardview_light_background", m["surfaceCardLight"]),
+                ("pad_user_card_bg_color", m["surfaceCardLight"]),
+                ("settings_dashboard_preference_background", warm_card),
+                ("search_panel_background", warm_card),
+                ("preference_selected_background_color", m["mmsBubbleInLight"]),
+                ("origin_split_line", m["indicatorInactive"]),
+                ("origin_settings_title_deliver", m["indicatorInactive"]),
+                ("vigour_preference_category_divider_color_light", m["indicatorInactive"]),
+                ("privacy_chart_divider_color", m["indicatorInactive"]),
+                ("wifi_divider", m["indicatorInactive"]),
+                ("vedittext_divider_color", m["indicatorInactive"]),
+                ("settings_theme_color", m["accent"]),
+                ("btn_color_rom12", m["accent"]),
+                ("bottom_btn_text_color", m["accent"]),
+                ("tab_selected_color", m["accent"]),
+                ("search_text_color", m["accent"]),
+                ("preference_title_color", m["accent"]),
+                ("vigour_preference_edit_text_cursor_color", m["accent"]),
+                ("vivo_recommend_list_item_text_color", m["accent"]),
+                ("origin_settings_content", m["textPrimaryLight"]),
+                ("vigour_preference_title_text_color", m["textPrimaryLight"]),
+                ("vivo_search_record_title_color", m["textPrimaryLight"]),
+                ("category_title_color", m["textSecondaryLight"]),
+                ("origin_settings_title", m["textSecondaryLight"]),
+                ("vigour_preference_category_text_color_light", m["textSecondaryLight"]),
+                ("vigour_preference_subtitle_text_color", m["textSecondaryLight"]),
+                ("vigour_preference_summary_text_color", m["textSecondaryLight"]),
+                ("preference_summary_color", m["textSecondaryLight"]),
             ]),
             "divider_62dip.9.png": _render_solid_nine_patch(64, 2, m["indicatorInactive"]),
         }
@@ -1981,7 +2055,6 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("dialButton_text_color", m["textPrimaryLight"]),
                 ("dialer_text_color", m["textPrimaryLight"]),
                 ("fab_new_icon_bg", m["accent"]),
-                ("theme_fab_bg_color", m["accent"]),
                 ("dialer_fab_icon_bg", m["accent"]),
                 ("floatingbtn_stroke_color", m["accent"]),
                 ("colorPopupBackground", m["surfaceCardLight"]),
@@ -2004,8 +2077,28 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                     ("contact_tab_unpressed_rom13", m["textSecondaryLight"]),
                     ("contact_list_title_color", m["textPrimaryLight"]),
                     ("dialer_text_color", m["textPrimaryLight"]),
-                    ("dialer_call_bg", m["dialerBgLight"]),
+                    ("dialer_call_bg", m["dialerCallBtn"]),
                     ("vivo_contacts_list_and_index_header_bg_color", "#00000000"),
+                    # v12.1 verified Contacts/Dialer keys (vivo-re #239 §F; dialer_theme_fab_bg_color kept transparent/omitted)
+                    ("calllog_fragment_bg", m["surfaceLight"]),
+                    ("dialpad_normal_bg_color", m["surfaceLight"]),
+                    ("dialpad_top_line_bg", m["surfaceLight"]),
+                    ("dialer_bottom_line_bg", m["surfaceLight"]),
+                    ("vivo_list_section_background", m["surfaceCardLight"]),
+                    ("dialer_list_popup_window_background_color", m["surfaceCardLight"]),
+                    ("floatingbtn_bg_color", m["surfaceCardLight"]),
+                    ("common_divider_split_view", m["indicatorInactive"]),
+                    ("contact_window_divider_color", m["indicatorInactive"]),
+                    ("dialer_window_divider_color", m["indicatorInactive"]),
+                    ("dialpad_singlehand_bg_stroke_color", m["indicatorInactive"]),
+                    ("vigour_preference_category_divider_color_light", m["indicatorInactive"]),
+                    ("contact_tab_pressed", m["accent"]),
+                    ("vivo_contacts_theme_color", m["dialerCallBtn"]),
+                    ("dialer_fab_point", m["dialerCallBtn"]),
+                    ("tab_selected_text_color", m["textPrimaryLight"]),
+                    ("contact_tab_unpressed", m["textSecondaryLight"]),
+                    ("bbk_dialpad_bottom_text_color", m["textSecondaryLight"]),
+                    ("fos_dialer_bottom_gray", m["textSecondaryLight"]),
                 ],
                 arrays=[
                     ("letter_tile_colors", [m["accent"], m["accentSecondary"], m["dialerCallBtn"], m["qsActiveBg"], m["accentPressed"], m["indicatorActive"]]),
@@ -2046,7 +2139,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         sms_card_p_src = _read_raw_if_present(apk, "theme/sms_card_bg_pressed.9.png") or sms_card_src
         mms_files: dict[str, bytes] = {
             "theme_values.xml": _vivo_theme_values_xml(colors=[
-                ("mms_title_text_color", m["accent"]),
+                ("mms_title_text_color", m["textPrimaryLight"]),
                 ("compose_send_text_color", m["accent"]),
                 ("compose_send_text_color_alpha", accent_alpha),
                 ("context_font_color", m["mmsBubbleOutText"]),
@@ -2056,6 +2149,30 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("rcs_progress_bar_color", m["accent"]),
                 ("rcs_new_conversation_bg_color", m["accent"]),
                 ("rcs_header_view_bg_color", m["accent"]),
+                # v12.1 verified MMS keys (vivo-re #239 §G)
+                ("mms_bg_color", m["surfaceLight"]),
+                ("conversation_list_item_bg_color", m["surfaceCardLight"]),
+                ("conversation_list_search_divider_bg_color", m["surfaceCardLight"]),
+                ("rcs_service_bg_color", m["surfaceLight"]),
+                ("rcs_list_item_normal", m["surfaceCardLight"]),
+                ("block_divider_color", m["indicatorInactive"]),
+                ("maap_card_view_ation_divider_color", m["indicatorInactive"]),
+                ("divider_split_view", m["indicatorInactive"]),
+                ("rcs_general_header_divider_color", m["indicatorInactive"]),
+                ("switch_bottom_menu_divider_color", m["indicatorInactive"]),
+                ("vigour_preference_category_divider_color_light", m["indicatorInactive"]),
+                ("bottom_menu_item_text_color", m["accent"]),
+                ("tab_indicator_color", m["accent"]),
+                ("message_list_item_bg_color_sms", m["accent"]),
+                ("rcs_recv_text_color", m["accent"]),
+                ("tab_selected_text_color", m["textPrimaryLight"]),
+                ("sms_card_title_color", m["textPrimaryLight"]),
+                ("sms_card_body_value_color", m["textPrimaryLight"]),
+                ("conversation_list_item_sub_font_color", m["textSecondaryLight"]),
+                ("conversation_list_time_sub_font_color", m["textSecondaryLight"]),
+                ("compose_counter_text_color", m["textSecondaryLight"]),
+                ("sms_card_body_key_color", m["textSecondaryLight"]),
+                ("sms_card_special_place_color", m["textSecondaryLight"]),
             ]),
             "sms_left_bg.9.png": sms_l_u,
             "sms_left_pressed_bg.9.png": sms_l_u,
@@ -2093,16 +2210,42 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         fm_search_u, fm_search_c = _render_soft_pill_pair(160, 90, "#F2FAF3E8", "#288C6D53", 44)
         fm_files: dict[str, bytes] = {
             "theme_values.xml": _vivo_theme_values_xml(colors=[
-                ("global_theme_color_black", m["accent"]),
+                ("global_theme_color_black", m["textPrimaryLight"]),
                 ("bottom_tab_bar_background_color", m["surfaceLight"]),
                 ("bottom_tab_bar_bg_shadow_color", m["surfaceLight"]),
                 ("bottom_tab_bar_bg_stroke", m["dialerKeyBgLight"]),
                 ("recent_lv_title_header_bg", m["surfaceLight"]),
                 ("category_button_normal", "#00FFFFFF"),
-                ("app_item_bg_color", "#00FFFFFF"),
+                ("app_item_bg_color", m["surfaceCardLight"]),
                 ("category_name_color", m["textPrimaryLight"]),
                 ("text_color_primary", m["textPrimaryLight"]),
-                ("common_bottom_text_pressed", accent_alpha),
+                ("common_bottom_text_pressed", _with_alpha_hex(m["textPrimaryLight"], "4D")),
+                # v12.1 verified FileManager keys (vivo-re #239 §D)
+                ("general_background_color_light", m["surfaceLight"]),
+                ("recent_lv_title_header_bg_earlier", warm_card),
+                ("origin_privacy_view_background_color_rom13_5", m["surfaceCardLight"]),
+                ("list_item_head_background", m["surfaceCardLight"]),
+                ("navigation_divider_color", m["indicatorInactive"]),
+                ("local_apk_divider_color", m["indicatorInactive"]),
+                ("splitview_divider_color", m["indicatorInactive"]),
+                ("empty_app_model_divider_color", m["indicatorInactive"]),
+                ("vivo_popup_menu_item_divider_color", m["indicatorInactive"]),
+                ("filemanager_empty_button_color", m["accent"]),
+                ("filemanager_home_tab_color", m["accent"]),
+                ("linearmenuview_icon_selected", m["accent"]),
+                ("linearmenuview_text_selected", m["accent"]),
+                ("vigour_tips_background_color", m["accent"]),
+                ("category_file_name_color_new", m["textPrimaryLight"]),
+                ("category_name_color_new", m["textPrimaryLight"]),
+                ("tab_indicator_text_selected_light", m["textPrimaryLight"]),
+                ("bottom_tab_item_main", m["textPrimaryLight"]),
+                ("bottom_tab_bar_text_color", m["textPrimaryLight"]),
+                ("bottom_tab_bar_icon_color", m["textPrimaryLight"]),
+                ("text_color_secondary", m["textSecondaryLight"]),
+                ("category_detail_color_new", m["textSecondaryLight"]),
+                ("category_num_sum", m["textSecondaryLight"]),
+                ("tab_indicator_text_normal_light", m["textSecondaryLight"]),
+                ("linearmenuview_text_normal", m["textSecondaryLight"]),
             ]),
             "file_list_search_bg_normal_light.9.png": fm_search_u,
         }
@@ -2140,11 +2283,34 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("alarm_label_normal", m["textPrimaryLight"]),
                 ("alarm_repeat_select", m["accent"]),
                 ("text_dark", m["textPrimaryLight"]),
-                ("theme_color_secondary", m["indicatorInactive"]),
+                ("theme_color_secondary", _blend_hex(m["surfaceCardLight"], m["accent"], 0.14)),
                 ("card_background", clock_card),
                 ("world_list_nomal", clock_card),
                 ("color_timer_list_item_normal_background", clock_card),
                 ("jishi_picker_bg", m["dialerKeyBgLight"]),
+                # v12.1 verified BBKClock keys (vivo-re #238 §C)
+                ("color_fragment_bg", m["surfaceLight"]),
+                ("tab_fill_color", m["surfaceLight"]),
+                ("color_drag_item_background", clock_card),
+                ("shift_grid_unselect_bg_color", m["surfaceCardLight"]),
+                ("clock_plate_circle_color", m["surfaceCardLight"]),
+                ("edit_text_bottom_line", m["indicatorInactive"]),
+                ("sleep_alarm_guide_border", m["indicatorInactive"]),
+                ("clock_plate_drop_color", m["indicatorInactive"]),
+                ("clock_plate_scale_color", m["textSecondaryLight"]),
+                ("theme_color_back_up", m["accent"]),
+                ("switch_on_ring_end_color", m["accentSecondary"]),
+                ("snooze_button_background", m["accentSecondary"]),
+                ("sleep_alarm_guide_action_color", m["accent"]),
+                ("alarm_time_color", m["textPrimaryLight"]),
+                ("tab_selected", m["textPrimaryLight"]),
+                ("color_indicator_selected", m["textPrimaryLight"]),
+                ("clock_hand_minute_color", m["textPrimaryLight"]),
+                ("alarm_card_days", m["textSecondaryLight"]),
+                ("tab_unselected", m["textSecondaryLight"]),
+                ("alarm_example_text_color", m["textSecondaryLight"]),
+                ("sleep_alarm_tip_color", m["textSecondaryLight"]),
+                ("analog_clock_dial_number_color", m["textSecondaryLight"]),
             ]),
             "bbk_clockstyle_bg.9.png": win_l_1600,
         }
@@ -2394,6 +2560,14 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 for fn in arr:
                     card_files[fn] = data
         if card_files:
+            # v12.1 verified SuperCard (supportmode=1) theme_values (vivo-re #239 §H)
+            card_files["theme_values.xml"] = _vivo_theme_values_xml(colors=[
+                ("vigour_color_btn_hightlight_text", m["accent"]),
+                ("ic_card_set_text_color", m["accent"]),
+                ("vivo_side_slide_app_bar_bg_color_light", m["surfaceLight"]),
+                ("cardview_light_background", m["surfaceCardLight"]),
+                ("vigour_color_btn_normal_text", m["textPrimaryLight"]),
+            ])
             _put_nested_zip(outer, "com.vivo.card", work_dir, zip_cls, card_files)
             modules += 1
 
@@ -2484,6 +2658,106 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             ]),
         })
         modules += 1
+
+        # Remaining core Vivo system app modules (v12.0): verified package names + Vigour/OriginUI 0-npTc assets
+        # & standard <vivo_theme_values> tokens (no unverified private app drawable names).
+        app_base_xml = _vivo_theme_values_xml(colors=[
+            ("theme_color", m["accent"]),
+            ("color_accent", m["accent"]),
+            ("window_background", m["surfaceLight"]),
+            ("text_primary", m["textPrimaryLight"]),
+            ("text_secondary", m["textSecondaryLight"]),
+            ("dialog_title_color", m["textPrimaryLight"]),
+            ("dialog_text_color", m["textSecondaryLight"]),
+            ("dialog_btn_text_normal", m["accent"]),
+            ("originui_dialog_bg_color_light", m["surfaceCardLight"]),
+            ("originui_dialog_bg_color_dark", m["surfaceCardDark"]),
+            ("originui_vclickdrawable_card_click_background_global_theme", "#00FFFFFF"),
+            ("originui_vtoolbar_aiosbg_color_light", m["surfaceLight"]),
+            ("originui_vtoolbar_aiosbg_color_dark", m["surfaceDark"]),
+        ])
+        # Verified whitelisted SoundRecorder module (vivo-re #238 §B: never override window_background=#ff000000)
+        recorder_xml = _vivo_theme_values_xml(colors=[
+            ("white_window_background_color", m["surfaceLight"]),
+            ("window_background_color", m["surfaceLight"]),
+            ("record_view_background", m["surfaceLight"]),
+            ("header_bg_color", m["surfaceCardLight"]),
+            ("linearmenuview_background_color", m["surfaceCardLight"]),
+            ("item_select_background", m["surfaceLight"]),
+            ("full_wave_unselect_background", m["surfaceLight"]),
+            ("preview_wave_unselect_background", m["surfaceLight"]),
+            ("header_border_color", m["indicatorInactive"]),
+            ("centre_line", m["indicatorInactive"]),
+            ("split_view_split_line_color", m["indicatorInactive"]),
+            ("mark_splite_line", m["indicatorInactive"]),
+            ("os4_main_color", m["accent"]),
+            ("button_progress_color", m["accent"]),
+            ("trackView_wave", m["accent"]),
+            ("playback_line_gradient_center", m["accent"]),
+            ("can_click_text_color_highlight", m["accent"]),
+            ("item_text_color", m["textPrimaryLight"]),
+            ("list_textview_playtime_color", m["textPrimaryLight"]),
+            ("text_view_record_time_show_color", m["textPrimaryLight"]),
+            ("linearmenuview_text_normal", m["textPrimaryLight"]),
+            ("list_item_time_color", _with_alpha_hex(m["textSecondaryLight"], "BF")),
+            ("list_item_duration_time_color", _with_alpha_hex(m["textSecondaryLight"], "BF")),
+            ("bottom_sheet_rate_text_color", m["textSecondaryLight"]),
+            ("tab_unselector", m["textSecondaryLight"]),
+            ("dialog_title_color", m["textPrimaryLight"]),
+            ("dialog_text_color", m["textSecondaryLight"]),
+            ("dialog_btn_text_normal", m["accent"]),
+            ("originui_dialog_bg_color_light", m["surfaceCardLight"]),
+            ("originui_dialog_bg_color_dark", m["surfaceCardDark"]),
+        ])
+        for app_mod, use_win_bg, use_search_bg in (
+            ("com.vivo.notes", True, True),
+            ("com.android.notes", True, True),
+            ("com.vivo.gallery", False, False),
+            ("com.vivo.browser", False, True),
+            ("com.android.bbkmusic", True, True),
+            ("com.bbk.calendar", True, False),
+            ("com.vivo.soundrecorder", True, False),
+            ("com.android.bbksoundrecorder", True, False),
+            ("com.iqoo.secure", True, False),
+            ("com.vivo.imanager", True, False),
+        ):
+            app_files: dict[str, bytes] = {
+                "theme_values.xml": recorder_xml if app_mod == "com.android.bbksoundrecorder" else app_base_xml,
+                "vigour_activity_title_bar_bg_light.9.png": title_l_pair[0],
+                "vigour_activity_title_bar_bg_dark.9.png": title_d_pair[0],
+                "vigour_bottom_bar_bg_light.9.png": bottom_l_pair[0],
+                "vigour_bottom_bar_bg_dark.9.png": bottom_d_pair[0],
+                "vigour_dialog_full_light.9.png": dlg_l_src9,
+                "vigour_dialog_full_dark.9.png": dlg_d_src9,
+                "originui_dialog_background_rom13_5.9.png": dlg_l_src9,
+                "originui_sheet_bg_rom14_0.9.png": dlg_l_src9,
+            }
+            if use_win_bg:
+                app_files["vigour_window_bg_light.9.png"] = win_l_1600
+                app_files["vigour_window_bg_dark.9.png"] = win_d_1600
+            if use_search_bg:
+                app_files["vigour_list_search_bg_normal_light.9.png"] = search_l_pair[0]
+                app_files["vigour_list_search_bg_normal_dark.9.png"] = search_d_pair[0]
+            _put_nested_zip(outer, app_mod, work_dir, zip_cls, app_files)
+            modules += 1
+
+        # Remaining BBKTheme NO_RESTORE_BY_THEME_PACKAGE_LIST atomic widget modules (v12.0, palette tokens only)
+        widget_accent_xml = _vivo_theme_values_xml(colors=[
+            ("theme_color", m["accent"]),
+            ("color_accent", m["accent"]),
+            ("text_primary", m["textPrimaryLight"]),
+            ("text_secondary", m["textSecondaryLight"]),
+        ])
+        for extra_w_mod in (
+            "com.vivo.musicwidgetmix",
+            "com.vivo.widgetweather",
+            "com.vivo.doubletimezoneclock",
+            "com.vivo.widget.timemanager",
+        ):
+            _put_nested_zip(outer, extra_w_mod, work_dir, zip_cls, {
+                "theme_values.xml": widget_accent_xml,
+            })
+            modules += 1
 
         _put_nested_zip(outer, "framework-res", work_dir, zip_cls, {
             "theme_values.xml": _vivo_theme_values_xml(colors=[

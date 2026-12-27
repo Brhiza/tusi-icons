@@ -404,7 +404,7 @@ internal fun ExportSheet(
                 OrangeNavigationPreference(
                     title = ExportDialog.VIVO.label,
                     summary = when {
-                        isFull -> "含壁纸 / 3 模交互锁屏 / 充电动效 / 系统配色 · 热替换生效"
+                        isFull -> "45 模块 · 含 3 模锁屏 / 充电动效 / 核心应用 · 热替换"
                         compat192 -> "兼容 192 px（无额外留边）· ≤2000 图"
                         else -> "默认 320 px · 自动控容 ≤2000 图"
                     },
@@ -425,10 +425,10 @@ internal fun ExportSheet(
                     OrangeText("vivo 192 px 兼容模式", fontSize = 12.sp, color = colors.textSecondary)
                 }
                 val restThemes = listOf(
-                    ExportDialog.HUAWEI to if (isFull) "含壁纸 / 动态锁屏 / 全局配色 · 放入 Huawei/Themes" else "完整主题壳，混搭只选「图标」",
-                    ExportDialog.HONOR to if (isFull) "含壁纸 / 动态锁屏 / 时钟与记事本 · 自动控容 ≤96 MB" else "完整主题壳，自动控容 ≤96 MB",
-                    ExportDialog.XIAOMI to if (isFull) "含 3 模锁屏 / 2×4 双模时钟 / 系统配色" else "完整主题壳，需设计师或工具导入",
-                    ExportDialog.OPPO to if (isFull) "含多比例交互锁屏 / 系统配色（仍推荐 APK）" else "ColorOS 12+ 优先建议用 APK",
+                    ExportDialog.HUAWEI to if (isFull) "9 模块 · 动态锁屏 / 电话录音 / 全局配色 · 放 Huawei/Themes" else "完整主题壳，混搭只选「图标」",
+                    ExportDialog.HONOR to if (isFull) "21 模块 · 日夜双色 / 动态锁屏 / 系统应用 · ≤96 MB" else "完整主题壳，自动控容 ≤96 MB",
+                    ExportDialog.XIAOMI to if (isFull) "22 模块 · 3 模锁屏 / 2×4 与 2×2 时钟 / 系统应用" else "完整主题壳，需设计师或工具导入",
+                    ExportDialog.OPPO to if (isFull) "19 模块 · 多比例锁屏 / 核心应用（仍推荐 APK）" else "ColorOS 12+ 优先建议用 APK",
                 )
                 restThemes.forEach { (fmt, sub) ->
                     OrangePreferenceDivider()
