@@ -602,6 +602,79 @@ fun ToastCloseIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimar
     }
 
 @Composable
+fun ToastLockIcon(locked: Boolean, size: Dp = 14.dp, tint: Color = OrangeTheme.colors.textPrimary) =
+    VectorGlyph(size, tint) { u, color, st ->
+        val shackle = Path().apply {
+            if (locked) {
+                moveTo(8f * u, 11f * u)
+                lineTo(8f * u, 7.6f * u)
+                cubicTo(8f * u, 4.4f * u, 16f * u, 4.4f * u, 16f * u, 7.6f * u)
+                lineTo(16f * u, 11f * u)
+            } else {
+                moveTo(8f * u, 11f * u)
+                lineTo(8f * u, 7.4f * u)
+                cubicTo(8f * u, 4.2f * u, 15.6f * u, 4.2f * u, 15.8f * u, 7.2f * u)
+            }
+        }
+        drawPath(shackle, color, style = st)
+        drawRoundRect(color, Offset(5.5f * u, 11f * u), Size(13f * u, 9f * u), CornerRadius(2.4f * u), st)
+        if (locked) drawCircle(color, 1.3f * u, Offset(12f * u, 15.5f * u))
+    }
+
+@Composable
+fun ToastStarIcon(filled: Boolean, size: Dp = 16.dp, tint: Color = OrangeTheme.colors.textPrimary) =
+    VectorGlyph(size, tint) { u, color, st ->
+        val p = Path().apply {
+            moveTo(12f * u, 3.2f * u)
+            lineTo(14.7f * u, 8.7f * u)
+            lineTo(20.8f * u, 9.6f * u)
+            lineTo(16.4f * u, 13.8f * u)
+            lineTo(17.4f * u, 19.8f * u)
+            lineTo(12f * u, 17f * u)
+            lineTo(6.6f * u, 19.8f * u)
+            lineTo(7.6f * u, 13.8f * u)
+            lineTo(3.2f * u, 9.6f * u)
+            lineTo(9.3f * u, 8.7f * u)
+            close()
+        }
+        if (filled) drawPath(p, color) else drawPath(p, color, style = st)
+    }
+
+@Composable
+fun ToastUndoIcon(size: Dp = 18.dp, tint: Color = OrangeTheme.colors.textPrimary) =
+    VectorGlyph(size, tint) { u, color, st ->
+        val p = Path().apply {
+            moveTo(9f * u, 7f * u)
+            lineTo(4.6f * u, 11.2f * u)
+            lineTo(9f * u, 15.4f * u)
+        }
+        drawPath(p, color, style = st)
+        val arc = Path().apply {
+            moveTo(5.2f * u, 11.2f * u)
+            lineTo(14.2f * u, 11.2f * u)
+            cubicTo(19f * u, 11.2f * u, 19.8f * u, 17.8f * u, 14.5f * u, 18.4f * u)
+        }
+        drawPath(arc, color, style = st)
+    }
+
+@Composable
+fun ToastRedoIcon(size: Dp = 18.dp, tint: Color = OrangeTheme.colors.textPrimary) =
+    VectorGlyph(size, tint) { u, color, st ->
+        val p = Path().apply {
+            moveTo(15f * u, 7f * u)
+            lineTo(19.4f * u, 11.2f * u)
+            lineTo(15f * u, 15.4f * u)
+        }
+        drawPath(p, color, style = st)
+        val arc = Path().apply {
+            moveTo(18.8f * u, 11.2f * u)
+            lineTo(9.8f * u, 11.2f * u)
+            cubicTo(5f * u, 11.2f * u, 4.2f * u, 17.8f * u, 9.5f * u, 18.4f * u)
+        }
+        drawPath(arc, color, style = st)
+    }
+
+@Composable
 fun ToastChevronDownIcon(size: Dp = 16.dp, tint: Color = OrangeTheme.colors.textSecondary) =
     VectorGlyph(size, tint) { u, color, st ->
         val p = Path().apply {
