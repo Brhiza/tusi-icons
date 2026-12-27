@@ -118,7 +118,9 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
                         item.backdrop.takeIf { it.isEnabled }?.let { bd ->
                             if (bd.tintOverride == 0 && brandHint != 0) bd.withTintOverride(brandHint) else bd
                         }
-                    } else null
+                    } else item.backdrop.takeIf { it.hasOverlay() }?.let {
+                        IconBackdrop.NONE.withOverlay(it.plateOverlay, it.plateOverlayStrength)
+                    }
                     val itemTone = item.tone.copy(scale = IconTone.DEFAULT_SCALE).let { tn ->
                         if (tn.brandHint == 0 && brandHint != 0) tn.withBrandHint(brandHint) else tn
                     }
@@ -167,14 +169,16 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
                                 minHeight = 30.dp,
                                 onClick = {
                                     state.ensureAppearanceDraftInitialized()
-                                    if (Product.BACKDROP) {
-                                        state.updateBackdropDraft(
+                                    state.updateBackdropDraft(
+                                        if (Product.BACKDROP) {
                                             item.backdrop.copy(
                                                 official = currentBackdrop.official,
                                                 local = currentBackdrop.local,
-                                            ),
-                                        )
-                                    }
+                                            )
+                                        } else {
+                                            IconBackdrop.NONE.withOverlay(item.backdrop.plateOverlay, item.backdrop.plateOverlayStrength)
+                                        },
+                                    )
                                     state.updateToneDraft(
                                         item.tone.copy(
                                             official = currentTone.official,
