@@ -5,6 +5,7 @@ import android.graphics.*;
 import android.net.Uri;
 import iconkit.PackMapping;
 import iconkit.ThemeArchive;
+import iconkit.ThemeVendorRules;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -111,11 +112,12 @@ final class ThemeExport implements ThemeArchive.Renderer {
     private final Map<String,byte[]> encodedCache=new HashMap<>();
     private final Map<String,byte[]> batchCache=new HashMap<>();
     private final Map<String,Bitmap> previewBitmaps=new HashMap<>();
+    private final ThemeArchive.Format format;
     private final int size,inset;
     private final Bitmap reusable;
     private final Canvas reusableCanvas;
     private final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-    private final Rect iconArea;
+    private final Rect fullCanvas;
     private final File tmpDir;
     private File dynamicFontFile;
     private Typeface dynamicTypeface;
@@ -145,11 +147,12 @@ final class ThemeExport implements ThemeArchive.Renderer {
         this.progress=progress;
         this.cancelled=cancelled;
         this.tmpDir=tmpDir;
+        this.format=format;
         size=format.canvas();
         inset=format.inset();
         reusable=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
         reusableCanvas=new Canvas(reusable);
-        iconArea=new Rect(inset,inset,size-inset,size-inset);
+        fullCanvas=new Rect(0,0,size,size);
         int workers=Math.min(4,Math.max(2,Runtime.getRuntime().availableProcessors()/2));
         renderPool=Executors.newFixedThreadPool(workers,r->{
             Thread t=new Thread(r,"toast-theme-worker");
@@ -741,7 +744,49 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
-    private void draw(Canvas canvas,String key,Rect area,Paint localPaint) throws IOException {
+    private int computeStaticDrawSide(File file, Bitmap raw, int targetSize) {
+        int drawSide = ThemeVendorRules.packDrawSide(format, file == null ? Product.STYLE : null);
+        int safeBox = targetSize - 2 * inset;
+        if (drawSide <= safeBox) return drawSide;
+        int w = raw.getWidth(), h = raw.getHeight();
+        int[] px = new int[w * h];
+        raw.getPixels(px, 0, w, 0, 0, w, h);
+        int minX = w, minY = h, maxX = -1, maxY = -1;
+        for (int y = 0; y < h; y++) {
+            int row = y * w;
+            for (int x = 0; x < w; x++) {
+                if (((px[row + x] >>> 24) & 0xFF) > 12) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return safeBox;
+        int bw = Math.max(1, maxX - minX + 1);
+        int bh = Math.max(1, maxY - minY + 1);
+        int maxNoClip = (int) (safeBox * Math.min((float) w / bw, (float) h / bh));
+        int pad = inset == 0 ? 2 : 0;
+        return Math.min(drawSide, Math.max(safeBox, maxNoClip - pad));
+    }
+
+    private RectF plateRect(Rect area, boolean applyFormatScale) {
+        if (!applyFormatScale) return new RectF(area);
+        int pi = ThemeVendorRules.plateInset(format);
+        return new RectF(pi, pi, size - pi, size - pi);
+    }
+
+    private RectF scaledDynamicDst(int targetSize, int targetInset) {
+        if (tone != null && tone.global != null && tone.global.scale != IconTone.DEFAULT_SCALE) {
+            float c = targetSize / 2f;
+            float half = (targetSize - 2 * targetInset) * tone.global.scaleFactor() / 2f;
+            return new RectF(c - half, c - half, c + half, c + half);
+        }
+        return new RectF(targetInset, targetInset, targetSize - targetInset, targetSize - targetInset);
+    }
+
+    private void draw(Canvas canvas,String key,Rect area,Paint localPaint,boolean applyFormatScale) throws IOException {
         File file=local.get(key);
         RegionSeries.Spec regionSpec=file==null?RegionSeries.parseSynthetic(key):null;
         String openKey=regionSpec!=null?regionSpec.baseDrawableId:key;
@@ -756,20 +801,58 @@ final class ThemeExport implements ThemeArchive.Renderer {
             IconBackdrop bg=tone==null?null:tone.resolveBackdrop(selKey);
             if(regionSpec!=null) {
                 // Composite backdrop/tone on the clean base icon first, then overlay the region badge last.
-                composed=IconTone.applyBitmap(raw,active,bg,Math.max(area.width(),area.height()));
-                badged=RegionBadge.apply(composed,regionSpec.badge);
-                localPaint.setColorFilter(null);
+                if(bg!=null) {
+                    RectF plateArea=plateRect(area,applyFormatScale);
+                    composed=IconTone.applyBitmap(raw,active,bg,Math.max(Math.round(plateArea.width()),Math.round(plateArea.height())));
+                    badged=RegionBadge.apply(composed,regionSpec.badge);
+                    localPaint.setColorFilter(null);
+                    canvas.save();
+                    canvas.clipRect(area);
+                    canvas.drawBitmap(badged,null,plateArea,localPaint);
+                    canvas.restore();
+                } else {
+                    int baseSize=applyFormatScale?size:Math.max(area.width(),area.height());
+                    composed=IconTone.applyBitmap(raw,active,null,baseSize);
+                    badged=RegionBadge.apply(composed,regionSpec.badge);
+                    localPaint.setColorFilter(null);
+                    canvas.save();
+                    canvas.clipRect(area);
+                    if(applyFormatScale) {
+                        float baseSide=computeStaticDrawSide(file,raw,size);
+                        float scale=baseSide/Math.max(badged.getWidth(),badged.getHeight());
+                        float x=badged.getWidth()*scale/2f, y=badged.getHeight()*scale/2f;
+                        canvas.drawBitmap(badged,null,new RectF(area.centerX()-x,area.centerY()-y,
+                                area.centerX()+x,area.centerY()+y),localPaint);
+                    } else {
+                        canvas.drawBitmap(badged,null,new RectF(area),localPaint);
+                    }
+                    canvas.restore();
+                }
+            } else if(bg!=null) {
+                RectF plateArea=plateRect(area,applyFormatScale);
                 canvas.save();
                 canvas.clipRect(area);
-                canvas.drawBitmap(badged,null,new RectF(area),localPaint);
+                IconBackdrop.drawForegroundOnBackdrop(canvas,plateArea,raw,active,bg,localPaint);
                 canvas.restore();
-            } else if(bg!=null || (active!=null && (active.hasPixelEffect() || active.hasPreGrade()))) {
-                IconBackdrop.drawForegroundOnBackdrop(canvas,new RectF(area),raw,active,bg,localPaint);
+            } else if(active!=null && (active.hasPixelEffect() || active.hasPreGrade())) {
+                RectF fgArea;
+                if(applyFormatScale) {
+                    float half=computeStaticDrawSide(file,raw,size)/2f;
+                    fgArea=new RectF(area.centerX()-half,area.centerY()-half,
+                            area.centerX()+half,area.centerY()+half);
+                } else {
+                    fgArea=new RectF(area);
+                }
+                canvas.save();
+                canvas.clipRect(area);
+                IconBackdrop.drawForegroundOnBackdrop(canvas,fgArea,raw,active,null,localPaint);
+                canvas.restore();
             } else {
                 localPaint.setColorFilter(active==null?null:active.filter);
-                float scale=Math.min((float)area.width()/raw.getWidth(),(float)area.height()/raw.getHeight());
+                float baseSide=applyFormatScale?computeStaticDrawSide(file,raw,size):Math.min((float)area.width(),(float)area.height());
+                float scale=baseSide/Math.max(raw.getWidth(),raw.getHeight());
                 if(active!=null) scale*=active.scaleFactor();
-                float x=raw.getWidth()*scale/2, y=raw.getHeight()*scale/2;
+                float x=raw.getWidth()*scale/2f, y=raw.getHeight()*scale/2f;
                 canvas.save();
                 canvas.clipRect(area);
                 canvas.drawBitmap(raw,null,new RectF(area.centerX()-x,area.centerY()-y,
@@ -791,7 +874,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
         Canvas c=new Canvas(bmp);
         Paint p=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         try {
-            draw(c,key,new Rect(0,0,previewEdge,previewEdge),p);
+            draw(c,key,new Rect(0,0,previewEdge,previewEdge),p,false);
         } catch(IOException | RuntimeException e) {
             bmp.recycle();
             throw e;
@@ -816,7 +899,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 checkCancel(cancelled);
                 WorkerScratch ws=workerScratch.get();
                 ws.bitmap.eraseColor(Color.TRANSPARENT);
-                draw(ws.canvas,key,iconArea,ws.paint);
+                draw(ws.canvas,key,fullCanvas,ws.paint,true);
                 ByteArrayOutputStream buf=new ByteArrayOutputStream(32768);
                 if(!ws.bitmap.compress(Bitmap.CompressFormat.PNG,100,buf))
                     throw new IOException("图标写入失败，请检查存储空间");
@@ -860,7 +943,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
             return;
         }
         reusable.eraseColor(Color.TRANSPARENT);
-        draw(reusableCanvas,key,iconArea,paint);
+        draw(reusableCanvas,key,fullCanvas,paint,true);
         if(sharedKeys.contains(key) && cachedBytes<PNG_CACHE_LIMIT) {
             ByteArrayOutputStream buf=new ByteArrayOutputStream(32768);
             if(!reusable.compress(Bitmap.CompressFormat.PNG,100,buf)) throw new IOException("图标写入失败，请检查存储空间");
@@ -989,8 +1072,8 @@ final class ThemeExport implements ThemeArchive.Renderer {
             Canvas c=new Canvas(canvasBmp);
             int flags=m.calendarAntiAlias?(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG):0;
             Paint imgPaint=new Paint(flags);
-            Rect dst=new Rect(targetInset,targetInset,targetSize-targetInset,targetSize-targetInset);
-            c.drawBitmap(bg,null,new RectF(dst),imgPaint);
+            RectF dst=scaledDynamicDst(targetSize,targetInset);
+            c.drawBitmap(bg,null,dst,imgPaint);
 
             String text=Integer.toString(day);
             float side=dst.width();
@@ -1050,8 +1133,8 @@ final class ThemeExport implements ThemeArchive.Renderer {
         try {
             Canvas c=new Canvas(canvasBmp);
             Paint imgPaint=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-            Rect dst=new Rect(targetInset,targetInset,targetSize-targetInset,targetSize-targetInset);
-            c.drawBitmap(raw,null,new RectF(dst),imgPaint);
+            RectF dst=scaledDynamicDst(targetSize,targetInset);
+            c.drawBitmap(raw,null,dst,imgPaint);
 
             float side=dst.width();
             float cx=dst.left+side*0.50f;
@@ -1111,6 +1194,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 c.rotate(rotateDegrees,targetSize/2f,targetSize/2f);
             }
             Paint p=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            RectF dstF=scaledDynamicDst(targetSize,targetInset);
             Rect dst=new Rect(targetInset,targetInset,targetSize-targetInset,targetSize-targetInset);
             if(relPath.startsWith("dynamic/")) {
                 byte[] rawBytes;
@@ -1129,7 +1213,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 if(raw==null) throw new IOException("动态图标素材损坏："+relPath);
                 try {
                     // Keep dynamic PNG layers (especially rotating clock hands and digit sprites) on a clean transparent canvas.
-                    c.drawBitmap(raw,null,new RectF(dst),p);
+                    c.drawBitmap(raw,null,dstF,p);
                 } finally {
                     raw.recycle();
                 }
