@@ -9,6 +9,7 @@ import java.util.function.BooleanSupplier;
 /**
  * Official Huawei HarmonyOS/EMUI 12.0 (.hwt) and Honor MagicOS 8.1 (.hnt) theme module writers.
  * Byte-for-byte mirror of framework/theme_full_huawei_honor.py.
+ * Derived strictly from official Theme Studio 11.0.20.310 and HnThemeEditor 2.6.0.
  * All .9.png outputs use compiled binary npTc chunks matching official editor exports.
  */
 final class ThemeFullHuaweiHonor {
@@ -17,6 +18,40 @@ final class ThemeFullHuaweiHonor {
     private static final String HN_RED = "#FFFA2A2D";
     private static final String HN_GREEN = "#FF41BA41";
     private static final String TRANSPARENT = "#00000000";
+    private static final String HN_STEP_ORANGE = "#FFFF6C0B";
+    private static final String HN_STEP_ORANGE_END = "#FFFF450B";
+    private static final String HN_CALORIE_AMBER = "#FFFFB414";
+    private static final String HN_CALORIE_AMBER_END = "#FFFF9500";
+    private static final String HN_STRENGTH_BLUE = "#FF2F95FF";
+    private static final String HN_STRENGTH_BLUE_END = "#FF1459FF";
+
+    private static final String[] HN_SUBTAB_EXTRAS = {
+            "hwsubtab_emui_subtab_text_off",
+            "hwsubtab_emui_subtab_text_on",
+    };
+    private static final String[] HN_SYSUI_HNEXT_EXTRAS = {
+            "hwsubtab_emui_subtab_text_off",
+            "hwsubtab_emui_subtab_text_on",
+            "magic_activated",
+            "magic_card_bg",
+            "magic_clickeffic_default_color",
+            "magic_color_primary",
+            "magic_color_quaternary",
+            "magic_color_text_primary",
+            "magic_color_text_secondary",
+            "magic_color_text_tertiary",
+    };
+    private static final String[] HN_LAUNCHER_HNEXT_EXTRAS = {
+            "hwsubtab_emui_subtab_text_off",
+            "hwsubtab_emui_subtab_text_on",
+            "magic_color_quaternary",
+    };
+    private static final String[] HN_MMS_HNEXT_EXTRAS = {
+            "hwsubtab_emui_subtab_text_off",
+            "hwsubtab_emui_subtab_text_on",
+            "magic_color_text_primary",
+            "magic_color_text_secondary",
+    };
 
     private ThemeFullHuaweiHonor() {}
 
@@ -444,6 +479,25 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
+    private static LinkedHashMap<String, byte[]> hwHwextBundle(
+            byte[] fwXml, byte[] bgEmui9, byte[] edit9, byte[] spinner9,
+            byte[] spinnerMenu9, byte[] sbV9, byte[] sbH9, byte[] thumb120, String prefix) {
+        LinkedHashMap<String, byte[]> files = new LinkedHashMap<>();
+        files.put(prefix + "theme.xml", fwXml);
+        files.put(prefix + "res/drawable-xxhdpi/background_emui.9.png", bgEmui9);
+        files.put(prefix + "res/drawable-xxhdpi/bg_edittext_item.9.png", edit9);
+        files.put(prefix + "res/drawable-xxhdpi/spinner_menu_background.9.png", spinner9);
+        files.put(prefix + "res/drawable-xxhdpi/spinner_menu.9.png", spinnerMenu9);
+        files.put(prefix + "res/drawable-xxhdpi/bg_scrollbar.9.png", sbV9);
+        files.put(prefix + "res/drawable-xxhdpi/bg_scrollbar_horizontal.9.png", sbH9);
+        if (thumb120 != null) {
+            files.put(prefix + "res/drawable-xxhdpi/scrubber_control_normal_emui.png", thumb120);
+            files.put(prefix + "res/drawable-xxhdpi/scrubber_control_pressed_emui.png", thumb120);
+            files.put(prefix + "res/drawable-xxhdpi/scrubber_control_disabled_emui.png", thumb120);
+        }
+        return files;
+    }
+
     static int writeHuawei(ThemeArchive.Renderer r, ThemeZip outer, ThemeArchive.FullThemeMeta m,
                            ThemeArchive.DynamicMeta dynMeta, File tempDir,
                            BooleanSupplier cancelled) throws IOException {
@@ -482,28 +536,29 @@ final class ThemeFullHuaweiHonor {
 
         int modules = 0;
         boolean hasThumb = ThemeFullPack.hasAsset(r, "theme/seek_thumb.png");
+        byte[] thumb120 = hasThumb ? ThemeFullPack.renderAsset(r, "theme/seek_thumb.png", 120, 120, true) : null;
+        byte[] bgEmui9 = ThemeFullPack.renderSolidNinePatchPair(10, 10, bg, null, null)[1];
+        byte[] edit9 = ThemeFullPack.renderCardNinePatchPair(154, 129, card, border, 18, var, 2, 16, 12)[1];
+        byte[] spinner9 = ThemeFullPack.renderCardNinePatchPair(154, 129, card, border, 20, var, 2, 16, 12)[1];
+        byte[] spinnerMenu9 = ThemeFullPack.renderCardNinePatchPair(260, 118, card, border, 22, var, 2, 18, 12)[1];
+        byte[] sbV9 = ThemeFullPack.renderSoftPillPair(48, 36, ThemeFullPack.withAlphaHex(pri, "33"), TRANSPARENT, 12)[1];
+        byte[] sbH9 = ThemeFullPack.renderSoftPillPair(84, 48, ThemeFullPack.withAlphaHex(pri, "33"), TRANSPARENT, 12)[1];
 
         // 1. framework-res-hwext
-        LinkedHashMap<String, byte[]> fw = new LinkedHashMap<>();
-        fw.put("theme.xml", fwXml);
-        fw.put("res/drawable-xxhdpi/background_emui.9.png", ThemeFullPack.renderSolidNinePatchPair(10, 10, bg, null, null)[1]);
-        fw.put("res/drawable-xxhdpi/bg_edittext_item.9.png", ThemeFullPack.renderCardNinePatchPair(154, 129, card, border, 18, var, 2, 16, 12)[1]);
-        fw.put("res/drawable-xxhdpi/spinner_menu_background.9.png", ThemeFullPack.renderCardNinePatchPair(154, 129, card, border, 20, var, 2, 16, 12)[1]);
+        LinkedHashMap<String, byte[]> fw = hwHwextBundle(fwXml, bgEmui9, edit9, spinner9, spinnerMenu9, sbV9, sbH9, thumb120, "");
+        ThemeFullPack.putNestedZip(outer, "framework-res-hwext", tempDir, fw, cancelled);
+        modules++;
 
         // 2. com.android.systemui
         LinkedHashMap<String, byte[]> sysui = new LinkedHashMap<>();
         sysui.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hwSysuiColors(m))));
         sysui.put("framework-res-hwext/theme.xml", fwXml);
-        if (hasThumb) {
-            byte[] thumb120 = ThemeFullPack.renderAsset(r, "theme/seek_thumb.png", 120, 120, true);
-            fw.put("res/drawable-xxhdpi/scrubber_control_normal_emui.png", thumb120);
-            fw.put("res/drawable-xxhdpi/scrubber_control_pressed_emui.png", thumb120);
+        if (thumb120 != null) {
             sysui.put("res/drawable-xxhdpi/hwseekbar_slider_thumb_normal_emui.png", thumb120);
             sysui.put("res/drawable-xxhdpi/hwseekbar_slider_thumb_pressed_emui.png", thumb120);
+            sysui.put("res/drawable-xxhdpi/hwseekbar_slider_thumb_disable_emui.png", thumb120);
             sysui.put("res/drawable-xxhdpi/ic_seekbar_thumb.png", ThemeFullPack.renderAsset(r, "theme/seek_thumb.png", 96, 96, true));
         }
-        ThemeFullPack.putNestedZip(outer, "framework-res-hwext", tempDir, fw, cancelled);
-        modules++;
         ThemeFullPack.putNestedZip(outer, "com.android.systemui", tempDir, sysui, cancelled);
         modules++;
 
@@ -512,6 +567,8 @@ final class ThemeFullHuaweiHonor {
         launcher.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hwLauncherColors(m, dynMeta))));
         launcher.put("framework-res-hwext/theme.xml", fwXml);
         launcher.put("res/drawable-xxhdpi/ic_mark.9.png", ThemeFullPack.renderCardNinePatchPair(54, 54, acc, card, 20, var, 2, 6, 6)[1]);
+        launcher.put("res/drawable-xxhdpi/ic_edit_delete.9.png", ThemeFullPack.renderCardNinePatchPair(102, 102, ThemeFullPack.blendHex(card, HW_RED, 0.14), ThemeFullPack.withAlphaHex(HW_RED, "55"), 28, var, 2, 12, 12)[1]);
+        launcher.put("res/drawable-xxhdpi/ic_edit_share.9.png", ThemeFullPack.renderCardNinePatchPair(102, 102, ThemeFullPack.blendHex(card, acc, 0.14), ThemeFullPack.withAlphaHex(acc, "55"), 28, var, 2, 12, 12)[1]);
         ThemeFullPack.putNestedZip(outer, "com.huawei.android.launcher", tempDir, launcher, cancelled);
         modules++;
 
@@ -520,19 +577,44 @@ final class ThemeFullHuaweiHonor {
         contacts.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hwContactsColors(m))));
         contacts.put("framework-res-hwext/theme.xml", fwXml);
         contacts.put("res/drawable-xxhdpi/dialpad_background_drawable.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, m.dialerBgLight, null, null)[1]);
+        contacts.put("res/drawable-xxhdpi/header_background4.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, bg, null, null)[1]);
+        contacts.put("res/drawable-xxhdpi/company_pop_background.9.png", ThemeFullPack.renderCardNinePatchPair(120, 120, card, border, 20, var, 2, 14, 14)[1]);
+        contacts.put("res/drawable-xxhdpi/fastscroll_familyname_normal.9.png", ThemeFullPack.renderCardNinePatchPair(180, 180, card, border, 32, var, 2, 18, 18)[1]);
         contacts.put("res/drawable-xxhdpi/profile_simple_card_background.9.png", ThemeFullPack.renderCardNinePatchPair(256, 256, card, border, 28, var, 2, 20, 20)[1]);
         ThemeFullPack.putNestedZip(outer, "com.android.contacts", tempDir, contacts, cancelled);
         modules++;
 
         // 5. com.android.mms
+        String outBorder = ThemeFullPack.blendHex(m.mmsBubbleOut, "#FF000000", 0.12);
+        String inPress = ThemeFullPack.blendHex(m.mmsBubbleInLight, pri, 0.10);
+        String outPress = ThemeFullPack.blendHex(m.mmsBubbleOut, "#FF000000", 0.16);
+        String cardPress = ThemeFullPack.blendHex(card, pri, 0.08);
         byte[] bubIn9 = ThemeFullPack.renderCardNinePatchPair(161, 103, m.mmsBubbleInLight, border, 24, var, 2, 20, 14)[1];
-        byte[] bubOut9 = ThemeFullPack.renderCardNinePatchPair(161, 103, m.mmsBubbleOut, ThemeFullPack.blendHex(m.mmsBubbleOut, "#FF000000", 0.12), 24, var, 2, 20, 14)[1];
+        byte[] bubInPress9 = ThemeFullPack.renderCardNinePatchPair(161, 103, inPress, border, 24, var, 2, 20, 14)[1];
+        byte[] bubOut9 = ThemeFullPack.renderCardNinePatchPair(161, 103, m.mmsBubbleOut, outBorder, 24, var, 2, 20, 14)[1];
+        byte[] bubOutEnc9 = ThemeFullPack.renderCardNinePatchPair(172, 102, m.mmsBubbleOut, outBorder, 24, var, 2, 20, 14)[1];
+        byte[] bubOutPress9 = ThemeFullPack.renderCardNinePatchPair(161, 103, outPress, outBorder, 24, var, 2, 20, 14)[1];
+        byte[] attach9 = ThemeFullPack.renderCardNinePatchPair(161, 103, card, border, 22, var, 2, 18, 14)[1];
+        byte[] card1279 = ThemeFullPack.renderCardNinePatchPair(127, 111, card, border, 20, var, 2, 14, 14)[1];
+        byte[] card127Press9 = ThemeFullPack.renderCardNinePatchPair(127, 111, cardPress, border, 20, var, 2, 14, 14)[1];
         LinkedHashMap<String, byte[]> mms = new LinkedHashMap<>();
         mms.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hwMmsColors(m))));
         mms.put("framework-res-hwext/theme.xml", fwXml);
         mms.put("res/drawable-xxhdpi/message_pop_incoming_bg.9.png", bubIn9);
+        mms.put("res/drawable-xxhdpi/message_slide_pop_incoming_bg.9.png", bubIn9);
+        mms.put("res/drawable-xxhdpi/message_pop_favorite_bg.9.png", bubIn9);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_favorite_bg.9.png", bubIn9);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_receive_bg_long_press.9.png", bubInPress9);
         mms.put("res/drawable-xxhdpi/message_pop_send_bg.9.png", bubOut9);
         mms.put("res/drawable-xxhdpi/message_pop_rcs_send_bg.9.png", bubOut9);
+        mms.put("res/drawable-xxhdpi/message_slide_pop_send_bg.9.png", bubOut9);
+        mms.put("res/drawable-xxhdpi/message_location_pop_send_bg.9.png", bubOut9);
+        mms.put("res/drawable-xxhdpi/encrypted_message_pop_send_bg.9.png", bubOutEnc9);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_send_bg_long_press.9.png", bubOutPress9);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_image_bg_long_press.9.png", bubOutPress9);
+        mms.put("res/drawable-xxhdpi/message_attachment_preview_bg.9.png", attach9);
+        mms.put("res/drawable-xxhdpi/a2p_card_pop_bg_long_press.9.png", card127Press9);
+        mms.put("res/drawable-xxhdpi/v_bg_3.9.png", card1279);
         ThemeFullPack.putNestedZip(outer, "com.android.mms", tempDir, mms, cancelled);
         modules++;
 
@@ -542,15 +624,25 @@ final class ThemeFullHuaweiHonor {
         incall.put("framework-res-hwext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hwIncalluiHwextColors(m))));
         ThemeFullPack.putNestedZip(outer, "com.android.incallui", tempDir, incall, cancelled);
         modules++;
+
+        // 7–9. Official Theme Studio 11.0.20.310 dialer-settings modules (embedded hwext only)
+        LinkedHashMap<String, byte[]> hwextEmbedded = hwHwextBundle(
+                fwXml, bgEmui9, edit9, spinner9, spinnerMenu9, sbV9, sbH9, thumb120,
+                "framework-res-hwext/");
+        for (String mod : new String[]{"com.android.phone", "com.android.server.telecom", "com.huawei.phone.recorder"}) {
+            ThemeFullPack.putNestedZip(outer, mod, tempDir, new LinkedHashMap<>(hwextEmbedded), cancelled);
+            modules++;
+        }
         return modules;
     }
 
-    private static LinkedHashMap<String, String> hnFrameworkColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnFrameworkColors(ThemeArchive.FullThemeMeta m,
+                                                                   boolean night, String[] extras) {
         String acc = m.accent;
-        String bg = m.surfaceLight;
-        String card = m.surfaceCardLight;
-        String pri = m.textPrimaryLight;
-        String inv = card;
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
+        String inv = night ? m.surfaceDark : card;
         String subbg = ThemeFullPack.blendHex(bg, pri, 0.06);
         String toolbarBg = ThemeFullPack.withAlphaHex(card, "F2");
         String barBlur = ThemeFullPack.withAlphaHex(card, "FE");
@@ -627,21 +719,48 @@ final class ThemeFullHuaweiHonor {
         c.put("magic_text_primary_inverse", inv);
         c.put("magic_primary_inverse", inv);
         c.put("magic_listcard_bg_translucent", card);
+        if (extras != null) {
+            for (String k : extras) {
+                switch (k) {
+                    case "hwsubtab_emui_subtab_text_off":
+                    case "magic_color_text_secondary":
+                        c.put(k, hint99);
+                        break;
+                    case "hwsubtab_emui_subtab_text_on":
+                    case "magic_activated":
+                        c.put(k, acc);
+                        break;
+                    case "magic_card_bg":
+                        c.put(k, card);
+                        break;
+                    case "magic_clickeffic_default_color":
+                        c.put(k, click0C);
+                        break;
+                    case "magic_color_text_tertiary":
+                        c.put(k, ThemeFullPack.withAlphaHex(pri, "61"));
+                        break;
+                    default:
+                        c.put(k, pri);
+                        break;
+                }
+            }
+        }
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnSysuiColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnSysuiColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String acc = m.accent;
-        String card = m.surfaceCardLight;
-        String pri = m.textPrimaryLight;
-        String trackOff = ThemeFullPack.blendHex(m.surfaceLight, pri, 0.10);
-        String ctrl3 = ThemeFullPack.blendHex(m.surfaceLight, pri, 0.30);
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
+        String trackOff = ThemeFullPack.blendHex(bg, pri, 0.10);
+        String ctrl3 = ThemeFullPack.blendHex(bg, pri, 0.30);
         String blurB8 = ThemeFullPack.withAlphaHex(card, "B8");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("qs_customize_background_color1", blurB8);
         c.put("qs_tile_icon_color", ThemeFullPack.withAlphaHex(pri, "99"));
         c.put("control_main_color", card);
-        c.put("ripple_drawable_dark_color", ThemeFullPack.withAlphaHex(ThemeFullPack.blendHex(m.surfaceLight, pri, 0.15), "80"));
+        c.put("ripple_drawable_dark_color", ThemeFullPack.withAlphaHex(ThemeFullPack.blendHex(bg, pri, 0.15), "80"));
         c.put("notification_button_pressed_bg_color", ThemeFullPack.withAlphaHex(pri, "0D"));
         c.put("qs_tile_tint_on", m.qsIconActive);
         c.put("volume_image_color", acc);
@@ -682,13 +801,15 @@ final class ThemeFullHuaweiHonor {
     }
 
     private static LinkedHashMap<String, String> hnLauncherColors(ThemeArchive.FullThemeMeta m,
-                                                                  ThemeArchive.DynamicMeta dynMeta) {
+                                                                  ThemeArchive.DynamicMeta dynMeta,
+                                                                  boolean night) {
         String acc = m.accent;
-        String card = m.surfaceCardLight;
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String dkCard = m.surfaceCardDark;
-        String pri = m.textPrimaryLight;
-        String trackOff = ThemeFullPack.blendHex(m.surfaceLight, pri, 0.10);
-        String ctrl3 = ThemeFullPack.blendHex(m.surfaceLight, pri, 0.30);
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
+        String trackOff = ThemeFullPack.blendHex(bg, pri, 0.10);
+        String ctrl3 = ThemeFullPack.blendHex(bg, pri, 0.30);
         String blurLight = ThemeFullPack.withAlphaHex(card, "85");
         String blurDark = ThemeFullPack.withAlphaHex(dkCard, "85");
         String calDate = (dynMeta != null && dynMeta.calendarDateColor != null && !dynMeta.calendarDateColor.isEmpty())
@@ -726,13 +847,20 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnContactsColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnContactsColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String acc = m.accent;
         String accP = m.accentPressed;
-        String card = m.surfaceCardLight;
-        String pri = m.textPrimaryLight;
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
         String call = m.dialerCallBtn;
+        String callP = ThemeFullPack.blendHex(call, "#FF000000", 0.14);
         String sh = ThemeFullPack.withAlphaHex(pri, "4D");
+        String trackOff = ThemeFullPack.blendHex(bg, pri, 0.10);
+        String ctrl3 = ThemeFullPack.blendHex(bg, pri, 0.30);
+        String segBg = ThemeFullPack.blendHex(bg, pri, 0.10);
+        String gray2 = ThemeFullPack.blendHex(bg, pri, 0.05);
+        String hint99 = ThemeFullPack.withAlphaHex(pri, "99");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("hwfab_bg", acc);
         c.put("emui_fab_bg_normal", acc);
@@ -743,7 +871,7 @@ final class ThemeFullHuaweiHonor {
         c.put("hwfab_shadow_end", sh);
         c.put("emui_fab_shadow_end", sh);
         c.put("dial_fab_backgrounp", call);
-        c.put("dial_fab_backgrounp_pressed", ThemeFullPack.blendHex(call, "#FF000000", 0.14));
+        c.put("dial_fab_backgrounp_pressed", callP);
         c.put("dial_fab_backgrounp_focue", call);
         c.put("dial_hwfab_shadow_start", ThemeFullPack.withAlphaHex(call, "4D"));
         c.put("dial_hwfab_shadow_end", ThemeFullPack.withAlphaHex(call, "4D"));
@@ -752,7 +880,7 @@ final class ThemeFullHuaweiHonor {
         c.put("hwfab_icon_end", "#FFFFFFFF");
         c.put("emui_fab_icon_end", "#FFFFFFFF");
         c.put("contact_svg_icon_base_green_color_a", call);
-        c.put("contact_svg_icon_base_grey_color_c", ThemeFullPack.blendHex(m.surfaceLight, pri, 0.16));
+        c.put("contact_svg_icon_base_grey_color_c", ThemeFullPack.blendHex(bg, pri, 0.16));
         c.put("bottom_tab_bg", card);
         c.put("tips_and_divider_color", ThemeFullPack.withAlphaHex(pri, "0C"));
         c.put("hwsubtab_emui_color_bg", TRANSPARENT);
@@ -762,24 +890,78 @@ final class ThemeFullHuaweiHonor {
         c.put("hwsubtab_emui_subtab_text_off", pri);
         c.put("background_change", "#00000002");
         c.put("hicall_recent_call_type_image", "#FFFFFFFF");
+        c.put("hwdotspageindicator_emui_gray_3", pri);
+        c.put("emui_accent", acc);
+        c.put("familyname_overlay_list_divider", ThemeFullPack.withAlphaHex(pri, "1F"));
+        c.put("divider_color", ThemeFullPack.withAlphaHex(pri, "14"));
+        c.put("contacts_header_background", TRANSPARENT);
+        c.put("hwsubtab_magic_subtab_text_off", pri);
         c.put("magic_accent", acc);
-        c.put("magic_toolbar_bg", ThemeFullPack.withAlphaHex(card, "F2"));
-        c.put("magic_listcard_bg_translucent", card);
-        c.put("magic_bottombar_icon_on", acc);
+        c.put("hwsubtab_magic_subtab_text_on", acc);
+        c.put("magic_fab_icon_start", "#FFFFFFFF");
+        c.put("magic_fab_icon_end", "#FFFFFFFF");
+        c.put("magic_fab_bg_normal", acc);
+        c.put("magic_fab_shadow_start", sh);
+        c.put("magic_fab_shadow_end", ThemeFullPack.withAlphaHex(acc, "4D"));
+        c.put("magic_fab_bg_pressed", accP);
+        c.put("hwdotspageindicator_magic_gray_3", pri);
+        c.put("hwsubtab_magic_color_bg", TRANSPARENT);
+        c.put("magic_bottombar_text_off", hint99);
+        c.put("magic_bottombar_icon_off", hint99);
         c.put("magic_bottombar_text_on", acc);
-        c.put("magic_bottombar_icon_off", pri);
-        c.put("magic_bottombar_text_off", pri);
+        c.put("magic_bottombar_icon_on", acc);
+        c.put("magic_color_primary", pri);
+        c.put("magic_primary", pri);
+        c.put("magic_color_4_500", call);
+        c.put("magic_color_fg_inverse", "#FFFFFFFF");
+        c.put("magic_color_text_secondary", hint99);
+        c.put("magic_text_primary", pri);
+        c.put("magic_functional_blue", acc);
+        c.put("hnbannerpattern_background_color_gray", ThemeFullPack.withAlphaHex(pri, "0C"));
+        c.put("magic_color_fg", pri);
+        c.put("magic_grayblue_400", acc);
+        c.put("magic_grayblue_50", card);
+        c.put("magic_color_text_primary", ThemeFullPack.withAlphaHex(pri, "E5"));
+        c.put("magic_color_bg_cardview", TRANSPARENT);
+        c.put("magic_activated", acc);
+        c.put("magic_color_secondary", pri);
+        c.put("magic_color_bg", TRANSPARENT);
+        c.put("magic_control_normal_3", ctrl3);
+        c.put("hwswitch_off_track_bg", trackOff);
+        c.put("switch_track_off_bg_magic", trackOff);
+        c.put("switch_off_disable_magic", ThemeFullPack.withAlphaHex(pri, "0E"));
+        c.put("magic_color_quaternary", pri);
+        c.put("magic_subtab_line_on", acc);
+        c.put("magic_subtab_text_on", acc);
+        c.put("magic_toolbar_bg", ThemeFullPack.withAlphaHex(card, "F2"));
+        c.put("magic_color_divider_horizontal", ThemeFullPack.withAlphaHex(pri, "33"));
+        c.put("magic_clickeffic_default_color", ThemeFullPack.withAlphaHex(pri, "0D"));
+        c.put("magic_listcard_bg_translucent", card);
+        c.put("segment_radiobutton_bg", card);
+        c.put("segment_radiogroup_bg", segBg);
+        c.put("magic_gray_2", gray2);
+        c.put("custom_card_blue_btn_bg", call);
+        c.put("custom_card_icon_color", "#FFFFFFFF");
+        c.put("custom_card_color_text_primary", ThemeFullPack.withAlphaHex(pri, "E5"));
+        c.put("custom_card_text_primary_inverse", "#FFFFFFFF");
+        c.put("custom_card_color_text_secondary", hint99);
+        c.put("custom_card_icon_color1", "#FFFFFFFF");
+        c.put("custom_card_tip_icon_color", call);
+        c.put("custom_magic_accent_press", ThemeFullPack.withAlphaHex(call, "61"));
+        c.put("custom_extra_small_card_dial_btn_bg_press", callP);
+        c.put("custom_extra_small_card_dial_btn_bg", call);
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnMmsColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnMmsColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String acc = m.accent;
         String accP = m.accentPressed;
-        String card = m.surfaceCardLight;
-        String pri = m.textPrimaryLight;
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
         String outBg = m.mmsBubbleOut;
         String outTxt = m.mmsBubbleOutText;
-        String trackOff = ThemeFullPack.blendHex(m.surfaceLight, pri, 0.10);
+        String trackOff = ThemeFullPack.blendHex(bg, pri, 0.10);
         String sh = ThemeFullPack.withAlphaHex(pri, "4D");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("fab_new_message_bg_press", ThemeFullPack.withAlphaHex(pri, "1A"));
@@ -809,7 +991,7 @@ final class ThemeFullHuaweiHonor {
         c.put("magic_card_bg_2", ThemeFullPack.withAlphaHex(card, "F2"));
         c.put("magic_color_secondary", pri);
         c.put("magic_color_bg", TRANSPARENT);
-        c.put("magic_control_normal_3", ThemeFullPack.blendHex(m.surfaceLight, pri, 0.30));
+        c.put("magic_control_normal_3", ThemeFullPack.blendHex(bg, pri, 0.30));
         c.put("magic_accent", acc);
         c.put("hwswitch_off_track_bg", trackOff);
         c.put("switch_track_off_bg_magic", trackOff);
@@ -829,8 +1011,9 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnIncalluiColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnIncalluiColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String call = m.dialerCallBtn;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("decline_normal_color", HN_RED);
         c.put("answer_nornal_color", call);
@@ -839,14 +1022,78 @@ final class ThemeFullHuaweiHonor {
         c.put("magic_color_connected_translucent", call);
         c.put("magic_color_8_600_dark", ThemeFullPack.withAlphaHex(HN_RED, "E6"));
         c.put("magic_color_4_500_dark", ThemeFullPack.withAlphaHex(call, "E6"));
-        c.put("magic_listcard_bg_translucent", m.surfaceCardLight);
+        c.put("magic_listcard_bg_translucent", card);
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnIncalluiHnextColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnIncalluiHnextColors(ThemeArchive.FullThemeMeta m, boolean night) {
+        String inv = night ? m.surfaceDark : m.surfaceCardLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
-        c.put("magic_color_fg_inverse", m.surfaceCardLight);
-        c.put("magic_primary_inverse", m.surfaceCardLight);
+        c.put("magic_color_fg_inverse", inv);
+        c.put("magic_primary_inverse", inv);
+        c.put("magic_listcard_bg_translucent", card);
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnPhoneColors(ThemeArchive.FullThemeMeta m, boolean night) {
+        String acc = m.accent;
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
+        String trackOff = ThemeFullPack.blendHex(bg, pri, 0.10);
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_color_primary", pri);
+        c.put("magic_color_text_secondary", pri);
+        c.put("magic_color_bg", ThemeFullPack.withAlphaHex(pri, "4D"));
+        c.put("magic_control_normal_3", ThemeFullPack.blendHex(bg, pri, 0.30));
+        c.put("magic_accent", acc);
+        c.put("hwswitch_off_track_bg", trackOff);
+        c.put("switch_track_off_bg_magic", trackOff);
+        c.put("switch_off_disable_magic", ThemeFullPack.withAlphaHex(pri, "0E"));
+        c.put("magic_color_quaternary", pri);
+        c.put("magic_color_text_primary", pri);
+        c.put("hwprogressbar_indeterminate_color", pri);
+        c.put("magic_activated", acc);
+        c.put("hwedittext_color_cursor", acc);
+        c.put("magic_functional_blue", acc);
+        c.put("magic_text_primary", pri);
+        c.put("magic_text_hint", ThemeFullPack.withAlphaHex(pri, "99"));
+        c.put("magic_listcard_bg_translucent", card);
+        c.put("magic_toolbar_bg", ThemeFullPack.withAlphaHex(card, "F2"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnTelecomColors(ThemeArchive.FullThemeMeta m, boolean night) {
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_color_quaternary", pri);
+        c.put("magic_listcard_bg_translucent", card);
+        c.put("magic_toolbar_bg", ThemeFullPack.withAlphaHex(card, "F2"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnRecorderColors(ThemeArchive.FullThemeMeta m, boolean night) {
+        String acc = m.accent;
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
+        String trackOff = ThemeFullPack.blendHex(bg, pri, 0.10);
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_color_text_primary", pri);
+        c.put("magic_color_text_secondary", pri);
+        c.put("magic_color_bg", ThemeFullPack.withAlphaHex(pri, "4D"));
+        c.put("magic_control_normal_3", ThemeFullPack.blendHex(bg, pri, 0.30));
+        c.put("magic_accent", acc);
+        c.put("hwswitch_off_track_bg", trackOff);
+        c.put("switch_track_off_bg_magic", trackOff);
+        c.put("switch_off_disable_magic", ThemeFullPack.withAlphaHex(pri, "0E"));
+        c.put("magic_color_quaternary", pri);
+        c.put("magic_text_primary", pri);
+        c.put("magic_color_divider_horizontal", ThemeFullPack.withAlphaHex(pri, "33"));
+        c.put("magic_listcard_bg_translucent", card);
+        c.put("magic_toolbar_bg", ThemeFullPack.withAlphaHex(card, "F2"));
         return c;
     }
 
@@ -875,16 +1122,17 @@ final class ThemeFullHuaweiHonor {
     private static LinkedHashMap<String, String> hnCalendarColors(ThemeArchive.FullThemeMeta m) {
         String dk = m.surfaceDark;
         String dkCard = m.surfaceCardDark;
+        String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.06);
         String txtD = m.textPrimaryDark;
         String acc = m.accent;
         String sec = m.accentSecondary;
         String lightAcc = ThemeFullPack.blendHex(txtD, acc, 0.22);
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
-        c.put("card_bg_start_custom_theme", ThemeFullPack.blendHex(dkCard, txtD, 0.06));
+        c.put("card_bg_start_custom_theme", dkHi);
         c.put("card_bg_end_custom_theme", dkCard);
         c.put("magic_color_text_primary_custom_theme", ThemeFullPack.withAlphaHex(txtD, "DB"));
-        c.put("magic_color_text_secondary_custom_theme", ThemeFullPack.withAlphaHex(txtD, "99"));
         c.put("magic_color_text_tertiary_custom_theme", ThemeFullPack.withAlphaHex(txtD, "61"));
+        c.put("magic_color_text_secondary_custom_theme", ThemeFullPack.withAlphaHex(txtD, "99"));
         c.put("magic_accent_custom_theme", lightAcc);
         c.put("magic_text_primary_inverse_custom_theme", dk);
         c.put("holiday_text_custom_theme", sec);
@@ -892,11 +1140,27 @@ final class ThemeFullHuaweiHonor {
         c.put("magic_button_default_custom_theme", ThemeFullPack.withAlphaHex(txtD, "19"));
         c.put("card_calendar_icon_color_custom_theme", dk);
         c.put("card_calendar_bg_color_custom_theme", lightAcc);
-        c.put("magic_activated_custom_theme", acc);
+        c.put("magic_activated_custom_theme", lightAcc);
+        c.put("join_meeting_center_color_custom_theme", dk);
+        c.put("magic_functional_red_custom_theme", acc);
+        c.put("card_loading_date_background_custom_theme", ThemeFullPack.withAlphaHex(txtD, "0C"));
         c.put("magic_color_divider_horizontal_custom_theme", ThemeFullPack.withAlphaHex(txtD, "33"));
+        c.put("widget_div_color_custom_theme", ThemeFullPack.withAlphaHex(txtD, "0C"));
         c.put("magic_color_bg_custom_theme", dk);
+        c.put("widget_circleshadow_shadow_custom_theme", TRANSPARENT);
+        c.put("widget_col_line_custom_theme", sec);
+        c.put("magic_placeholder_inverse_custom_theme", acc);
         c.put("desktop_card_bg_gradient_start_custom_theme", dkCard);
-        c.put("desktop_card_bg_gradient_end_custom_theme", ThemeFullPack.blendHex(dkCard, txtD, 0.06));
+        c.put("desktop_card_bg_gradient_end_custom_theme", dkHi);
+        c.put("today_card_simple_icon_bg_start_color_custom_theme", sec);
+        c.put("today_card_simple_icon_bg_end_color_custom_theme", ThemeFullPack.blendHex(txtD, acc, 0.08));
+        c.put("desktop_tomorrow_card_bg_gradient_start_custom_theme", dkCard);
+        c.put("desktop_tomorrow_card_bg_gradient_end_custom_theme", dkHi);
+        c.put("tomorrow_card_simple_icon_bg_start_color_custom_theme", dkCard);
+        c.put("tomorrow_card_simple_icon_bg_end_color_custom_theme", dkHi);
+        c.put("magic_color_fg_inverse_dark_custom_theme", dk);
+        c.put("magic_accent_dark_custom_theme", acc);
+        c.put("magic_clickeffic_default_color_custom_theme", acc);
         return c;
     }
 
@@ -932,17 +1196,221 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
+    private static LinkedHashMap<String, String> hnPhotosColors(ThemeArchive.FullThemeMeta m) {
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("widget_main_text", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "99"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnSystemmanagerColors(ThemeArchive.FullThemeMeta m) {
+        String dkCard = m.surfaceCardDark;
+        String dkEnd = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.14);
+        String txtD = m.textPrimaryDark;
+        String acc = m.accent;
+        String btnTxt = ThemeFullPack.blendHex(m.surfaceDark, acc, 0.25);
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("card_space_bg_start", dkCard);
+        c.put("card_space_bg_end", dkEnd);
+        c.put("card_space_bg_start_red", dkCard);
+        c.put("card_space_bg_end_red", dkEnd);
+        c.put("card_empty_placeholder", ThemeFullPack.withAlphaHex(acc, "8F"));
+        c.put("card_data_color", txtD);
+        c.put("card_data_sec_color", ThemeFullPack.withAlphaHex(txtD, "99"));
+        c.put("magic_launchercard_public_bg_color_start", dkCard);
+        c.put("magic_launchercard_public_bg_color_end", ThemeFullPack.blendHex(dkCard, txtD, 0.20));
+        c.put("magic_launchercard_public_btn_bg", acc);
+        c.put("magic_launchercard_public_btn_text_icon", btnTxt);
+        c.put("magic_launchercard_public_color_text_primary", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_launchercard_public_color_text_secondary", ThemeFullPack.withAlphaHex(txtD, "99"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnPhoneserviceColors(ThemeArchive.FullThemeMeta m) {
+        String dk = m.surfaceDark;
+        String dkCard = m.surfaceCardDark;
+        String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
+        String txtD = m.textPrimaryDark;
+        String acc = m.accent;
+        String regionBg = ThemeFullPack.blendHex(dkCard, acc, 0.18);
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_myhonor_widget_bg_start_color", dkHi);
+        c.put("magic_myhonor_widget_bg_end_color", dkCard);
+        c.put("magic_myhonor_widget_button_bg_color", acc);
+        c.put("magic_myhonor_widget_button_text_color", dk);
+        c.put("magic_myhonor_widget_title_text_color", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_myhonor_widget_more_bg_color", ThemeFullPack.withAlphaHex(txtD, "99"));
+        c.put("magic_myhonor_widget_more_text_color", ThemeFullPack.withAlphaHex(txtD, "99"));
+        c.put("magic_myhonor_widget_text_color", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_myhonor_widget_sub_text_color", ThemeFullPack.withAlphaHex(txtD, "99"));
+        c.put("magic_myhonor_gift_middle_card_bg_left_color", dkHi);
+        c.put("magic_myhonor_gift_middle_card_bg_right_color", dkCard);
+        c.put("magic_myhonor_widget_button_regions_bg_color", regionBg);
+        c.put("magic_myhonor_widget_button_regions_text_color", acc);
+        c.put("magic_myhonor_widget_white_card_bg_start_color", dkHi);
+        c.put("magic_myhonor_widget_white_card_bg_end_color", dkCard);
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnHealthColors(ThemeArchive.FullThemeMeta m) {
+        String dkCard = m.surfaceCardDark;
+        String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
+        String txtD = m.textPrimaryDark;
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("step_widget_magic_color_blur_card_extrathick_start", dkCard);
+        c.put("step_widget_magic_color_blur_card_extrathick_end", dkHi);
+        c.put("step_widget_magic_color_text_secondary", txtD);
+        c.put("step_widget_magic_color_text_primary", ThemeFullPack.withAlphaHex(txtD, "CC"));
+        c.put("step_widget_three_ring_step_bg", ThemeFullPack.withAlphaHex(HN_STEP_ORANGE, "4D"));
+        c.put("step_widget_three_ring_step_ring_start", ThemeFullPack.withAlphaHex(HN_STEP_ORANGE, "D9"));
+        c.put("step_widget_three_ring_step_ring_end", ThemeFullPack.withAlphaHex(HN_STEP_ORANGE_END, "D9"));
+        c.put("step_widget_three_ring_step_icon", HN_STEP_ORANGE);
+        c.put("step_widget_three_ring_calorie_bg", ThemeFullPack.withAlphaHex(HN_CALORIE_AMBER, "4D"));
+        c.put("step_widget_three_ring_calorie_ring_start", ThemeFullPack.withAlphaHex(HN_CALORIE_AMBER, "D9"));
+        c.put("step_widget_three_ring_calorie_ring_end", ThemeFullPack.withAlphaHex(HN_CALORIE_AMBER_END, "D9"));
+        c.put("step_widget_three_ring_calorie_icon", HN_CALORIE_AMBER);
+        c.put("step_widget_three_ring_strength_bg", ThemeFullPack.withAlphaHex(HN_STRENGTH_BLUE, "4D"));
+        c.put("step_widget_three_ring_strength_ring_start", ThemeFullPack.withAlphaHex(HN_STRENGTH_BLUE, "D9"));
+        c.put("step_widget_three_ring_strength_ring_end", ThemeFullPack.withAlphaHex(HN_STRENGTH_BLUE_END, "D9"));
+        c.put("step_widget_three_ring_strength_icon", ThemeFullPack.withAlphaHex(HN_STRENGTH_BLUE_END, "D9"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnMagichomeColors(ThemeArchive.FullThemeMeta m) {
+        String dkCard = m.surfaceCardDark;
+        String dkEnd = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.14);
+        String txtD = m.textPrimaryDark;
+        String acc = m.accent;
+        String btnTxt = ThemeFullPack.blendHex(m.surfaceDark, acc, 0.25);
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_launchercard_bg_aispace_start", dkCard);
+        c.put("magic_launchercard_bg_aispace_end", dkEnd);
+        c.put("magic_launchercard_public_btn_bg", acc);
+        c.put("magic_launchercard_public_btn_text_icon", btnTxt);
+        c.put("magic_launchercard_public_color_text_primary", txtD);
+        c.put("magic_launchercard_public_color_text_secondary", ThemeFullPack.withAlphaHex(txtD, "99"));
+        c.put("magic_launchercard_public_color_eartext_primary", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_color_secondary", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_launchercard_bg_earphone", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_launchercard_public_blur_1", ThemeFullPack.withAlphaHex(dkEnd, "9E"));
+        c.put("magic_launchercard_public_color_control_normal", ThemeFullPack.withAlphaHex(txtD, "33"));
+        c.put("magic_launchercard_bg_family_start", dkCard);
+        c.put("magic_launchercard_bg_family_end", dkEnd);
+        c.put("magic_launchercard_bg_family_btn_corner_bg", acc);
+        c.put("magic_launchercard_public_color_primary", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_launchercard_public_color_secondary", ThemeFullPack.withAlphaHex(txtD, "99"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnParentcontrolColors(ThemeArchive.FullThemeMeta m) {
+        String dkCard = m.surfaceCardDark;
+        String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
+        String txtD = m.textPrimaryDark;
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_launchercard_public_bg_color_start", dkHi);
+        c.put("magic_launchercard_public_bg_color_end", dkCard);
+        c.put("magic_launchercard_public_color_text_primary", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("card_app_usage_others", ThemeFullPack.withAlphaHex(txtD, "33"));
+        c.put("magic_launchercard_public_color_text_secondary", ThemeFullPack.withAlphaHex(txtD, "99"));
+        c.put("card_no_used", ThemeFullPack.withAlphaHex(txtD, "1A"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> hnAssistantColors(ThemeArchive.FullThemeMeta m) {
+        String dk = m.surfaceDark;
+        String dkCard = m.surfaceCardDark;
+        String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
+        String dkEnd = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.14);
+        String txtD = m.textPrimaryDark;
+        String acc = m.accent;
+        String sec = m.accentSecondary;
+        String lightAcc = ThemeFullPack.blendHex(txtD, acc, 0.22);
+        String btnTxt = ThemeFullPack.blendHex(dk, acc, 0.25);
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_launchercard_public_color_text_primary", ThemeFullPack.withAlphaHex(txtD, "DB"));
+        c.put("magic_launchercard_public_color_text_secondary", ThemeFullPack.withAlphaHex(txtD, "99"));
+        c.put("magic_launchercard_public_bg_color2_start", dkCard);
+        c.put("magic_launchercard_public_bg_color2_end", dkHi);
+        c.put("magic_launchercard_public_btn_bg_1", lightAcc);
+        c.put("magic_launchercard_public_btn_text_icon_2", dk);
+        c.put("train_lauchered_background_color_start", dkCard);
+        c.put("train_lauchered_background_color_end", dkHi);
+        c.put("magic_launchercard_public_btn_text_icon_3", dk);
+        c.put("magic_launchercard_public_bg_color_start", dkCard);
+        c.put("magic_launchercard_public_bg_color_end", dkHi);
+        c.put("magic_launchercard_public_color_4", lightAcc);
+        c.put("magic_launchercard_public_btn_text_icon", dk);
+        c.put("magic_launchercard_bg_repayment_start", dkCard);
+        c.put("magic_launchercard_bg_repayment_end", dkEnd);
+        c.put("magic_repayment_right_btn_bg", acc);
+        c.put("magic_repayment_left_btn_bg", ThemeFullPack.withAlphaHex(txtD, "0C"));
+        c.put("repayment_to_repay_text_color", btnTxt);
+        c.put("repayment_repaid_text_color", ThemeFullPack.withAlphaHex(txtD, "33"));
+        c.put("magic_repayment_card_line_bg", ThemeFullPack.withAlphaHex(txtD, "33"));
+        c.put("express_magic_launchercard_public_bg_color6_start", dkCard);
+        c.put("express_magic_launchercard_public_bg_color6_end", dkHi);
+        c.put("express_magic_color_fg_inverse", sec);
+        c.put("magic_launchercard_public_btn_text_icon_6", btnTxt);
+        c.put("express_color_new_ux", dk);
+        c.put("magic_color_fg_inverse", lightAcc);
+        c.put("magic_launchercard_public_color_1", sec);
+        c.put("magic_launchercard_public_btn_bg_2", ThemeFullPack.withAlphaHex(txtD, "19"));
+        c.put("magic_launchercard_public_bg_color5_start", dkCard);
+        c.put("magic_launchercard_public_bg_color5_end", dkHi);
+        c.put("magic_launchercard_public_btn_text_icon_5", dk);
+        c.put("magic_launchercard_bg_movie_start", dkCard);
+        c.put("magic_launchercard_bg_movie_end", dkHi);
+        c.put("custom_movie_guide_bind_start_color", dkCard);
+        c.put("custom_movie_guide_bind_mid_color", dkCard);
+        c.put("custom_movie_guide_bind_end_color", dkHi);
+        c.put("magic_color_8_600", acc);
+        c.put("magic_color_8_600_light", sec);
+        c.put("custom_movie_card_fail_bg", ThemeFullPack.withAlphaHex(dkCard, "9E"));
+        c.put("magic_launchercard_bg_battery_start", dkCard);
+        c.put("magic_launchercard_bg_battery_end", dkHi);
+        c.put("magic_functional_red", HN_RED);
+        c.put("magic_color_10", HN_CALORIE_AMBER_END);
+        c.put("magic_color_connected", HN_GREEN);
+        c.put("charge_progress_outer_ring", ThemeFullPack.withAlphaHex(txtD, "19"));
+        c.put("magic_launchercard_public_btn_icon_bg", ThemeFullPack.withAlphaHex(dk, "33"));
+        c.put("magic_icon_color_inverse", ThemeFullPack.withAlphaHex(txtD, "E5"));
+        c.put("magic_launchercard_public_bg_color2_1_start", dkCard);
+        c.put("magic_launchercard_public_bg_color2_1_end", dkHi);
+        c.put("magic_launchercard_public_btn_bg", acc);
+        c.put("navigation_accent", lightAcc);
+        c.put("navigation_fg_inverse", dk);
+        c.put("navigation_primary_inverse", dk);
+        c.put("navigation_color_text_primary", txtD);
+        c.put("navigation_color_text_secondary", ThemeFullPack.withAlphaHex(txtD, "99"));
+        return c;
+    }
+
+    private static void hnPairXml(LinkedHashMap<String, byte[]> files,
+                                  LinkedHashMap<String, String> dayColors,
+                                  LinkedHashMap<String, String> nightColors) {
+        byte[] dayXml = utf8(ThemeFullPack.colorXml("resources", dayColors));
+        byte[] nightXml = (nightColors == null) ? dayXml : utf8(ThemeFullPack.colorXml("resources", nightColors));
+        files.put("theme.xml", dayXml);
+        files.put("night/theme.xml", nightXml);
+    }
+
     static int writeHonor(ThemeArchive.Renderer r, ThemeZip outer, ThemeArchive.FullThemeMeta m,
                           ThemeArchive.DynamicMeta dynMeta, File tempDir,
                           BooleanSupplier cancelled) throws IOException {
         String var = m.styleVariant;
+        String acc = m.accent;
         String bgL = m.surfaceLight;
         String bgD = m.surfaceDark;
         String cardL = m.surfaceCardLight;
         String cardD = m.surfaceCardDark;
-        String borderL = ThemeFullPack.blendHex(bgL, m.textPrimaryLight, 0.14);
-        String borderD = ThemeFullPack.blendHex(bgD, m.textPrimaryDark, 0.18);
-        byte[] hnextXml = utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m)));
+        String priL = m.textPrimaryLight;
+        String priD = m.textPrimaryDark;
+        String borderL = ThemeFullPack.blendHex(bgL, priL, 0.14);
+        String borderD = ThemeFullPack.blendHex(bgD, priD, 0.18);
+
+        byte[] hnextL = utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, false, null)));
+        byte[] hnextD = utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, true, null)));
+        byte[] hnextSubL = utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, false, HN_SUBTAB_EXTRAS)));
+        byte[] hnextSubD = utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, true, HN_SUBTAB_EXTRAS)));
 
         byte[] homePreview = ThemeFullPack.renderFullPreviewBytes(r, "home", 1080, 2160, false);
         byte[] lockPreview = ThemeFullPack.renderFullPreviewBytes(r, "lock", 1080, 2160, false);
@@ -965,72 +1433,192 @@ final class ThemeFullHuaweiHonor {
         requirePut(outer, "preview/preview_land_widget_0.jpg", landPreview, false);
 
         int modules = 0;
+        boolean hasThumb = ThemeFullPack.hasAsset(r, "theme/seek_thumb.png");
+        byte[] thumb120 = hasThumb ? ThemeFullPack.renderAsset(r, "theme/seek_thumb.png", 120, 120, true) : null;
+        byte[] thumb96 = hasThumb ? ThemeFullPack.renderAsset(r, "theme/seek_thumb.png", 96, 96, true) : null;
+
         // 1. framework-res-hnext
         LinkedHashMap<String, byte[]> fw = new LinkedHashMap<>();
-        fw.put("theme.xml", hnextXml);
-        fw.put("res/drawable-xxhdpi/background_magic.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, bgL, null, null)[1]);
-        fw.put("res/drawable-night-xxhdpi/background_magic.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, bgD, null, null)[1]);
+        fw.put("theme.xml", hnextL);
+        fw.put("night/theme.xml", hnextD);
+        fw.put("res/drawable-xxhdpi/background_magic.9.png", ThemeFullPack.renderSolidNinePatchPair(16, 16, bgL, null, null)[1]);
+        fw.put("res/drawable-night-xxhdpi/background_magic.9.png", ThemeFullPack.renderSolidNinePatchPair(16, 16, bgD, null, null)[1]);
+        fw.put("res/drawable-xxhdpi/bg_edittext_item.9.png", ThemeFullPack.renderCardNinePatchPair(154, 129, cardL, borderL, 18, var, 2, 16, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/bg_edittext_item.9.png", ThemeFullPack.renderCardNinePatchPair(154, 129, cardD, borderD, 18, var, 2, 16, 12)[1]);
+        fw.put("res/drawable-xxhdpi/spinner_menu.9.png", ThemeFullPack.renderCardNinePatchPair(260, 118, cardL, borderL, 22, var, 2, 18, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/spinner_menu.9.png", ThemeFullPack.renderCardNinePatchPair(260, 118, cardD, borderD, 22, var, 2, 18, 12)[1]);
+        fw.put("res/drawable-xxhdpi/search_bg_normal.9.png", ThemeFullPack.renderSoftPillPair(144, 108, cardL, borderL, 54)[1]);
+        fw.put("res/drawable-night-xxhdpi/search_bg_normal.9.png", ThemeFullPack.renderSoftPillPair(144, 108, cardD, borderD, 54)[1]);
+        fw.put("res/drawable-xxhdpi/search_bg_actived.9.png", ThemeFullPack.renderSoftPillPair(144, 108, cardL, acc, 54)[1]);
+        fw.put("res/drawable-night-xxhdpi/search_bg_actived.9.png", ThemeFullPack.renderSoftPillPair(144, 108, cardD, acc, 54)[1]);
+        fw.put("res/drawable-xxhdpi/textfield_default_bubble_magic.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, cardL, borderL, 20, var, 2, 16, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/textfield_default_bubble_magic.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, cardD, borderD, 20, var, 2, 16, 12)[1]);
+        fw.put("res/drawable-xxhdpi/bg_scrollbar.9.png", ThemeFullPack.renderSoftPillPair(48, 36, ThemeFullPack.withAlphaHex(priL, "33"), TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/bg_scrollbar.9.png", ThemeFullPack.renderSoftPillPair(48, 36, ThemeFullPack.withAlphaHex(priD, "33"), TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-xxhdpi/bg_scrollbar_horizontal.9.png", ThemeFullPack.renderSoftPillPair(84, 48, ThemeFullPack.withAlphaHex(priL, "33"), TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/bg_scrollbar_horizontal.9.png", ThemeFullPack.renderSoftPillPair(84, 48, ThemeFullPack.withAlphaHex(priD, "33"), TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-xxhdpi/progress_bg_magic.9.png", ThemeFullPack.renderSoftPillPair(24, 72, ThemeFullPack.withAlphaHex(priL, "19"), TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/progress_bg_magic.9.png", ThemeFullPack.renderSoftPillPair(24, 72, ThemeFullPack.withAlphaHex(priD, "26"), TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-xxhdpi/progress_primary_magic.9.png", ThemeFullPack.renderSoftPillPair(24, 72, acc, TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/progress_primary_magic.9.png", ThemeFullPack.renderSoftPillPair(24, 72, acc, TRANSPARENT, 12)[1]);
+        fw.put("res/drawable-xxhdpi/button_big_bg_stroked.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, cardL, borderL, 54, var, 2, 20, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/button_big_bg_stroked.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, cardD, borderD, 54, var, 2, 20, 12)[1]);
+        fw.put("res/drawable-xxhdpi/button_big_bg_stroked_pressed.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, ThemeFullPack.blendHex(cardL, priL, 0.08), borderL, 54, var, 2, 20, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/button_big_bg_stroked_pressed.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, ThemeFullPack.blendHex(cardD, priD, 0.12), borderD, 54, var, 2, 20, 12)[1]);
+        fw.put("res/drawable-xxhdpi/button_big_bg_stroked_disable.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, ThemeFullPack.withAlphaHex(cardL, "99"), ThemeFullPack.withAlphaHex(borderL, "66"), 54, var, 2, 20, 12)[1]);
+        fw.put("res/drawable-night-xxhdpi/button_big_bg_stroked_disable.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, ThemeFullPack.withAlphaHex(cardD, "99"), ThemeFullPack.withAlphaHex(borderD, "66"), 54, var, 2, 20, 12)[1]);
+        if (thumb120 != null) {
+            for (String nm : new String[]{"scrubber_control_normal_magic.png", "scrubber_control_pressed_magic.png", "scrubber_control_disabled_magic.png"}) {
+                fw.put("res/drawable-xxhdpi/" + nm, thumb120);
+                fw.put("res/drawable-night-xxhdpi/" + nm, thumb120);
+            }
+        }
         ThemeFullPack.putNestedZip(outer, "framework-res-hnext", tempDir, fw, cancelled);
         modules++;
 
         // 2. com.android.systemui
         LinkedHashMap<String, byte[]> sysui = new LinkedHashMap<>();
-        sysui.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnSysuiColors(m))));
-        sysui.put("framework-res-hnext/theme.xml", hnextXml);
-        sysui.put("res/drawable-xxhdpi/volume_popup.9.png", ThemeFullPack.renderCardNinePatchPair(120, 120, cardL, borderL, 28, var, 2, 16, 16)[1]);
-        sysui.put("res/drawable-night-xxhdpi/volume_popup.9.png", ThemeFullPack.renderCardNinePatchPair(120, 120, cardD, borderD, 28, var, 2, 16, 16)[1]);
-        if (ThemeFullPack.hasAsset(r, "theme/seek_thumb.png")) {
-            sysui.put("res/drawable-xxhdpi/ic_seekbar_thumb.png", ThemeFullPack.renderAsset(r, "theme/seek_thumb.png", 96, 96, true));
+        sysui.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnSysuiColors(m, false))));
+        sysui.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnSysuiColors(m, true))));
+        sysui.put("framework-res-hnext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, false, HN_SYSUI_HNEXT_EXTRAS))));
+        sysui.put("framework-res-hnext/night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, true, HN_SYSUI_HNEXT_EXTRAS))));
+        sysui.put("res/drawable-xxhdpi/volume_popup.9.png", ThemeFullPack.renderCardNinePatchPair(234, 134, cardL, borderL, 28, var, 2, 18, 16)[1]);
+        sysui.put("res/drawable-night-xxhdpi/volume_popup.9.png", ThemeFullPack.renderCardNinePatchPair(234, 134, cardD, borderD, 28, var, 2, 18, 16)[1]);
+        if (thumb96 != null) {
+            sysui.put("res/drawable-xxhdpi/ic_seekbar_thumb.png", thumb96);
+            sysui.put("res/drawable-night-xxhdpi/ic_seekbar_thumb.png", thumb96);
         }
         ThemeFullPack.putNestedZip(outer, "com.android.systemui", tempDir, sysui, cancelled);
         modules++;
 
         // 3. com.hihonor.android.launcher
         LinkedHashMap<String, byte[]> launcher = new LinkedHashMap<>();
-        launcher.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnLauncherColors(m, dynMeta))));
-        launcher.put("framework-res-hnext/theme.xml", hnextXml);
+        launcher.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnLauncherColors(m, dynMeta, false))));
+        launcher.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnLauncherColors(m, dynMeta, true))));
+        launcher.put("framework-res-hnext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, false, HN_LAUNCHER_HNEXT_EXTRAS))));
+        launcher.put("framework-res-hnext/night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, true, HN_LAUNCHER_HNEXT_EXTRAS))));
         ThemeFullPack.putNestedZip(outer, "com.hihonor.android.launcher", tempDir, launcher, cancelled);
         modules++;
 
         // 4. com.hihonor.contacts
         LinkedHashMap<String, byte[]> contacts = new LinkedHashMap<>();
-        contacts.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnContactsColors(m))));
-        contacts.put("framework-res-hnext/theme.xml", hnextXml);
+        contacts.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnContactsColors(m, false))));
+        contacts.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnContactsColors(m, true))));
+        contacts.put("framework-res-hnext/theme.xml", hnextSubL);
+        contacts.put("framework-res-hnext/night/theme.xml", hnextSubD);
         contacts.put("res/drawable-xxhdpi/dialpad_background_drawable.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, m.dialerBgLight, null, null)[1]);
         contacts.put("res/drawable-night-xxhdpi/dialpad_background_drawable.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, m.dialerBgDark, null, null)[1]);
+        contacts.put("res/drawable-xxhdpi/contact_detail_list_background.9.png", ThemeFullPack.renderSolidNinePatchPair(22, 22, cardL, null, null)[1]);
+        contacts.put("res/drawable-night-xxhdpi/contact_detail_list_background.9.png", ThemeFullPack.renderSolidNinePatchPair(22, 22, cardD, null, null)[1]);
+        contacts.put("res/drawable-xxhdpi/header_background4.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, bgL, null, null)[1]);
+        contacts.put("res/drawable-night-xxhdpi/header_background4.9.png", ThemeFullPack.renderSolidNinePatchPair(12, 12, bgD, null, null)[1]);
+        contacts.put("res/drawable-xxhdpi/company_pop_background.9.png", ThemeFullPack.renderCardNinePatchPair(48, 48, cardL, borderL, 12, var, 2, 8, 8)[1]);
+        contacts.put("res/drawable-night-xxhdpi/company_pop_background.9.png", ThemeFullPack.renderCardNinePatchPair(48, 48, cardD, borderD, 12, var, 2, 8, 8)[1]);
+        contacts.put("res/drawable-xxhdpi/fastscroll_familyname_normal.9.png", ThemeFullPack.renderCardNinePatchPair(180, 210, cardL, borderL, 32, var, 2, 18, 18)[1]);
+        contacts.put("res/drawable-night-xxhdpi/fastscroll_familyname_normal.9.png", ThemeFullPack.renderCardNinePatchPair(180, 210, cardD, borderD, 32, var, 2, 18, 18)[1]);
+        contacts.put("res/drawable-xxhdpi/hwspinner_menu_bg.9.png", ThemeFullPack.renderCardNinePatchPair(260, 118, cardL, borderL, 22, var, 2, 18, 12)[1]);
+        contacts.put("res/drawable-night-xxhdpi/hwspinner_menu_bg.9.png", ThemeFullPack.renderCardNinePatchPair(260, 118, cardD, borderD, 22, var, 2, 18, 12)[1]);
+        contacts.put("res/drawable-xxhdpi/profile_simple_card_background.9.png", ThemeFullPack.renderCardNinePatchPair(256, 256, cardL, borderL, 28, var, 2, 20, 20)[1]);
+        contacts.put("res/drawable-night-xxhdpi/profile_simple_card_background.9.png", ThemeFullPack.renderCardNinePatchPair(256, 256, cardD, borderD, 28, var, 2, 20, 20)[1]);
         ThemeFullPack.putNestedZip(outer, "com.hihonor.contacts", tempDir, contacts, cancelled);
         modules++;
 
         // 5. com.hihonor.mms
-        byte[] bubInL = ThemeFullPack.renderCardNinePatchPair(161, 103, m.mmsBubbleInLight, borderL, 24, var, 2, 20, 14)[1];
-        byte[] bubInD = ThemeFullPack.renderCardNinePatchPair(161, 103, m.mmsBubbleInDark, borderD, 24, var, 2, 20, 14)[1];
-        byte[] bubOut = ThemeFullPack.renderCardNinePatchPair(161, 103, m.mmsBubbleOut, ThemeFullPack.blendHex(m.mmsBubbleOut, "#FF000000", 0.12), 24, var, 2, 20, 14)[1];
+        String outBorder = ThemeFullPack.blendHex(m.mmsBubbleOut, "#FF000000", 0.12);
+        String outPress = ThemeFullPack.blendHex(m.mmsBubbleOut, "#FF000000", 0.16);
+        byte[] bubInL = ThemeFullPack.renderCardNinePatchPair(172, 102, m.mmsBubbleInLight, borderL, 24, var, 2, 20, 14)[1];
+        byte[] bubInD = ThemeFullPack.renderCardNinePatchPair(172, 102, m.mmsBubbleInDark, borderD, 24, var, 2, 20, 14)[1];
+        byte[] bubInPressL = ThemeFullPack.renderCardNinePatchPair(172, 102, ThemeFullPack.blendHex(m.mmsBubbleInLight, priL, 0.10), borderL, 24, var, 2, 20, 14)[1];
+        byte[] bubInPressD = ThemeFullPack.renderCardNinePatchPair(172, 102, ThemeFullPack.blendHex(m.mmsBubbleInDark, priD, 0.12), borderD, 24, var, 2, 20, 14)[1];
+        byte[] bubOut = ThemeFullPack.renderCardNinePatchPair(172, 102, m.mmsBubbleOut, outBorder, 24, var, 2, 20, 14)[1];
+        byte[] bubOutPress = ThemeFullPack.renderCardNinePatchPair(172, 102, outPress, outBorder, 24, var, 2, 20, 14)[1];
+        byte[] attachL = ThemeFullPack.renderCardNinePatchPair(172, 102, cardL, borderL, 22, var, 2, 18, 14)[1];
+        byte[] attachD = ThemeFullPack.renderCardNinePatchPair(172, 102, cardD, borderD, 22, var, 2, 18, 14)[1];
+        byte[] menuL = ThemeFullPack.renderCardNinePatchPair(140, 132, cardL, borderL, 22, var, 2, 16, 14)[1];
+        byte[] menuD = ThemeFullPack.renderCardNinePatchPair(140, 132, cardD, borderD, 22, var, 2, 16, 14)[1];
         LinkedHashMap<String, byte[]> mms = new LinkedHashMap<>();
-        mms.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnMmsColors(m))));
-        mms.put("framework-res-hnext/theme.xml", hnextXml);
+        mms.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnMmsColors(m, false))));
+        mms.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnMmsColors(m, true))));
+        mms.put("framework-res-hnext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, false, HN_MMS_HNEXT_EXTRAS))));
+        mms.put("framework-res-hnext/night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, true, HN_MMS_HNEXT_EXTRAS))));
         mms.put("res/drawable-xxhdpi/message_pop_incoming_bg.9.png", bubInL);
         mms.put("res/drawable-night-xxhdpi/message_pop_incoming_bg.9.png", bubInD);
+        mms.put("res/drawable-xxhdpi/message_slide_pop_incoming_bg.9.png", bubInL);
+        mms.put("res/drawable-night-xxhdpi/message_slide_pop_incoming_bg.9.png", bubInD);
+        mms.put("res/drawable-xxhdpi/message_pop_favorite_bg.9.png", bubInL);
+        mms.put("res/drawable-night-xxhdpi/message_pop_favorite_bg.9.png", bubInD);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_favorite_bg.9.png", bubInL);
+        mms.put("res/drawable-night-xxhdpi/message_pop_rcs_favorite_bg.9.png", bubInD);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_receive_bg_long_press.9.png", bubInPressL);
+        mms.put("res/drawable-night-xxhdpi/message_pop_rcs_receive_bg_long_press.9.png", bubInPressD);
         mms.put("res/drawable-xxhdpi/message_pop_send_bg.9.png", bubOut);
         mms.put("res/drawable-night-xxhdpi/message_pop_send_bg.9.png", bubOut);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_send_bg.9.png", bubOut);
+        mms.put("res/drawable-night-xxhdpi/message_pop_rcs_send_bg.9.png", bubOut);
+        mms.put("res/drawable-xxhdpi/message_slide_pop_send_bg.9.png", bubOut);
+        mms.put("res/drawable-night-xxhdpi/message_slide_pop_send_bg.9.png", bubOut);
+        mms.put("res/drawable-xxhdpi/message_location_pop_send_bg.9.png", bubOut);
+        mms.put("res/drawable-night-xxhdpi/message_location_pop_send_bg.9.png", bubOut);
+        mms.put("res/drawable-xxhdpi/encrypted_message_pop_send_bg.9.png", bubOut);
+        mms.put("res/drawable-night-xxhdpi/encrypted_message_pop_send_bg.9.png", bubOut);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_send_bg_long_press.9.png", bubOutPress);
+        mms.put("res/drawable-night-xxhdpi/message_pop_rcs_send_bg_long_press.9.png", bubOutPress);
+        mms.put("res/drawable-xxhdpi/message_pop_rcs_image_bg_long_press.9.png", bubOutPress);
+        mms.put("res/drawable-night-xxhdpi/message_pop_rcs_image_bg_long_press.9.png", bubOutPress);
+        mms.put("res/drawable-xxhdpi/message_attachment_preview_bg.9.png", attachL);
+        mms.put("res/drawable-night-xxhdpi/message_attachment_preview_bg.9.png", attachD);
+        mms.put("res/drawable-xxhdpi/duoqu_menu_bg.9.png", menuL);
+        mms.put("res/drawable-night-xxhdpi/duoqu_menu_bg.9.png", menuD);
+        mms.put("res/drawable-xxhdpi/v_bg_3.9.png", attachL);
+        mms.put("res/drawable-night-xxhdpi/v_bg_3.9.png", attachD);
         ThemeFullPack.putNestedZip(outer, "com.hihonor.mms", tempDir, mms, cancelled);
         modules++;
 
         // 6. com.android.incallui
         LinkedHashMap<String, byte[]> incall = new LinkedHashMap<>();
-        incall.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiColors(m))));
-        incall.put("framework-res-hnext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiHnextColors(m))));
+        incall.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiColors(m, false))));
+        incall.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiColors(m, true))));
+        incall.put("framework-res-hnext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiHnextColors(m, false))));
+        incall.put("framework-res-hnext/night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiHnextColors(m, true))));
         ThemeFullPack.putNestedZip(outer, "com.android.incallui", tempDir, incall, cancelled);
         modules++;
 
-        // 7. com.hihonor.filemanager
+        // 7. com.android.phone
+        LinkedHashMap<String, byte[]> phone = new LinkedHashMap<>();
+        phone.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnPhoneColors(m, false))));
+        phone.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnPhoneColors(m, true))));
+        phone.put("framework-res-hnext/theme.xml", hnextSubL);
+        phone.put("framework-res-hnext/night/theme.xml", hnextSubD);
+        ThemeFullPack.putNestedZip(outer, "com.android.phone", tempDir, phone, cancelled);
+        modules++;
+
+        // 8. com.android.server.telecom
+        LinkedHashMap<String, byte[]> telecom = new LinkedHashMap<>();
+        telecom.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnTelecomColors(m, false))));
+        telecom.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnTelecomColors(m, true))));
+        telecom.put("framework-res-hnext/theme.xml", hnextSubL);
+        telecom.put("framework-res-hnext/night/theme.xml", hnextSubD);
+        ThemeFullPack.putNestedZip(outer, "com.android.server.telecom", tempDir, telecom, cancelled);
+        modules++;
+
+        // 9. com.hihonor.phone.recorder
+        LinkedHashMap<String, byte[]> recorder = new LinkedHashMap<>();
+        recorder.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnRecorderColors(m, false))));
+        recorder.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnRecorderColors(m, true))));
+        recorder.put("framework-res-hnext/theme.xml", hnextSubL);
+        recorder.put("framework-res-hnext/night/theme.xml", hnextSubD);
+        ThemeFullPack.putNestedZip(outer, "com.hihonor.phone.recorder", tempDir, recorder, cancelled);
+        modules++;
+
+        // 10. com.hihonor.filemanager
         LinkedHashMap<String, byte[]> fm = new LinkedHashMap<>();
-        fm.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFilemanagerColors(m))));
+        hnPairXml(fm, hnFilemanagerColors(m), null);
         ThemeFullPack.putNestedZip(outer, "com.hihonor.filemanager", tempDir, fm, cancelled);
         modules++;
 
-        // 8. com.hihonor.deskclock
+        // 11. com.hihonor.deskclock
         LinkedHashMap<String, byte[]> dc = new LinkedHashMap<>();
-        dc.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnDeskclockColors(m))));
+        hnPairXml(dc, hnDeskclockColors(m), null);
         if (ThemeFullPack.hasAsset(r, "theme/clock_dial_day.png")) {
             byte[] dialL = ThemeFullPack.renderAsset(r, "theme/clock_dial_day.png", 360, 360, true);
             byte[] dialD = ThemeFullPack.hasAsset(r, "theme/clock_dial_night.png")
@@ -1056,23 +1644,58 @@ final class ThemeFullHuaweiHonor {
         ThemeFullPack.putNestedZip(outer, "com.hihonor.deskclock", tempDir, dc, cancelled);
         modules++;
 
-        // 9. com.hihonor.calendar
-        LinkedHashMap<String, byte[]> cal = new LinkedHashMap<>();
-        cal.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnCalendarColors(m))));
-        ThemeFullPack.putNestedZip(outer, "com.hihonor.calendar", tempDir, cal, cancelled);
-        modules++;
-
-        // 10. com.hihonor.notepad
-        LinkedHashMap<String, byte[]> notepad = new LinkedHashMap<>();
-        notepad.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnNotepadColors(m))));
-        ThemeFullPack.putNestedZip(outer, "com.hihonor.notepad", tempDir, notepad, cancelled);
-        modules++;
-
-        // 11. com.android.systemui.notification
-        LinkedHashMap<String, byte[]> notif = new LinkedHashMap<>();
-        notif.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hnNotificationColors(m))));
-        ThemeFullPack.putNestedZip(outer, "com.android.systemui.notification", tempDir, notif, cancelled);
-        modules++;
+        // 12–21. Official MagicOS 8.1 card/system modules (all with theme.xml + night/theme.xml)
+        String[] extraMods = {
+                "com.hihonor.calendar",
+                "com.hihonor.notepad",
+                "com.android.systemui.notification",
+                "com.hihonor.photos",
+                "com.hihonor.systemmanager",
+                "com.hihonor.phoneservice",
+                "com.hihonor.health",
+                "com.hihonor.magichome",
+                "com.hihonor.parentcontrol",
+                "com.hihonor.assistant",
+        };
+        for (String mod : extraMods) {
+            LinkedHashMap<String, byte[]> modFiles = new LinkedHashMap<>();
+            LinkedHashMap<String, String> colors;
+            switch (mod) {
+                case "com.hihonor.calendar":
+                    colors = hnCalendarColors(m);
+                    break;
+                case "com.hihonor.notepad":
+                    colors = hnNotepadColors(m);
+                    break;
+                case "com.android.systemui.notification":
+                    colors = hnNotificationColors(m);
+                    break;
+                case "com.hihonor.photos":
+                    colors = hnPhotosColors(m);
+                    break;
+                case "com.hihonor.systemmanager":
+                    colors = hnSystemmanagerColors(m);
+                    break;
+                case "com.hihonor.phoneservice":
+                    colors = hnPhoneserviceColors(m);
+                    break;
+                case "com.hihonor.health":
+                    colors = hnHealthColors(m);
+                    break;
+                case "com.hihonor.magichome":
+                    colors = hnMagichomeColors(m);
+                    break;
+                case "com.hihonor.parentcontrol":
+                    colors = hnParentcontrolColors(m);
+                    break;
+                default:
+                    colors = hnAssistantColors(m);
+                    break;
+            }
+            hnPairXml(modFiles, colors, null);
+            ThemeFullPack.putNestedZip(outer, mod, tempDir, modFiles, cancelled);
+            modules++;
+        }
         return modules;
     }
 }
