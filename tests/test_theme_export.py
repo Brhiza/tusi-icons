@@ -1513,6 +1513,33 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         bad_rep = audit_theme(bloat_itz)
         self.assertTrue(any("电池过宽" in e for e in bad_rep["errors"]), bad_rep["errors"])
 
+    def test_v12_3_3_wifi_activity_zero_overlap(self):
+        fw_dir = str(ROOT / "framework")
+        if fw_dir not in sys.path:
+            sys.path.insert(0, fw_dir)
+        from theme_statusbar import render_wifi, render_wifi_activity
+
+        for style in ("toast", "sugar", "dotmatrix", "braun", "blackgold", "origami", "line", "sketch"):
+            sig3 = Image.open(BytesIO(render_wifi(3, style, dark=False))).convert("RGBA")
+            dsig3 = Image.open(BytesIO(render_wifi(3, style, dark=False, double_wifi=True))).convert("RGBA")
+            in_img = Image.open(BytesIO(render_wifi_activity("in", style, dark=False))).convert("RGBA")
+            out_img = Image.open(BytesIO(render_wifi_activity("out", style, dark=False))).convert("RGBA")
+            inout_img = Image.open(BytesIO(render_wifi_activity("inout", style, dark=False))).convert("RGBA")
+
+            for name, img in (("in", in_img), ("out", out_img), ("inout", inout_img)):
+                self.assertEqual(img.size, (42, 30), f"{style} wifi_activity_{name} size {img.size}")
+
+            sig_a = [p[3] > 0 for p in sig3.getdata()]
+            dsig_a = [p[3] > 0 for p in dsig3.getdata()]
+            in_a = [p[3] > 0 for p in in_img.getdata()]
+            out_a = [p[3] > 0 for p in out_img.getdata()]
+            in_out_overlap = sum(1 for a, b in zip(in_a, out_a) if a and b)
+            wifi_overlap = sum(1 for s, a, b in zip(sig_a, in_a, out_a) if s and (a or b))
+            double_overlap = sum(1 for s, a, b in zip(dsig_a, in_a, out_a) if s and (a or b))
+            self.assertEqual(in_out_overlap, 0, f"{style} in/out overlap={in_out_overlap}")
+            self.assertEqual(wifi_overlap, 0, f"{style} wifi/activity overlap={wifi_overlap}")
+            self.assertEqual(double_overlap, 0, f"{style} double_wifi/activity overlap={double_overlap}")
+
 
 if __name__ == "__main__":
     unittest.main()
