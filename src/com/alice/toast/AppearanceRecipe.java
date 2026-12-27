@@ -23,11 +23,14 @@ final class AppearanceRecipe {
     private static final int PACKET_LEN_V3 = PAYLOAD_LEN_V3 + 1;
     private static final int PAYLOAD_LEN_V4 = 55;
     private static final int PACKET_LEN_V4 = PAYLOAD_LEN_V4 + 1;
+    private static final int PAYLOAD_LEN_V5 = 57;
+    private static final int PACKET_LEN_V5 = PAYLOAD_LEN_V5 + 1;
     private static final int FORMAT_VERSION_V1 = 1;
     private static final int FORMAT_VERSION_V2 = 2;
     private static final int FORMAT_VERSION_V3 = 3;
     private static final int FORMAT_VERSION_V4 = 4;
-    private static final Pattern CODE_PATTERN = Pattern.compile("TR1-[A-Za-z0-9_-]{46,96}");
+    private static final int FORMAT_VERSION_V5 = 5;
+    private static final Pattern CODE_PATTERN = Pattern.compile("TR1-[A-Za-z0-9_-]{46,108}");
 
     private AppearanceRecipe() {}
 
@@ -83,7 +86,10 @@ final class AppearanceRecipe {
     static String encode(IconBackdrop b, IconTone t) {
         IconBackdrop bd = b == null ? IconBackdrop.NONE : (Product.BACKDROP ? b : IconBackdrop.NONE.withOverlay(b.plateOverlay, b.plateOverlayStrength));
         IconTone tn = t == null ? IconTone.DEFAULT : t;
-        boolean needsV4 = bd.plateOverlay != IconBackdrop.OVERLAY_NONE || bd.plateOverlayStrength != 0;
+        boolean needsV5 = tn.preShadows != IconTone.DEFAULT_PRE_SHADOWS
+                || tn.effectMix != IconTone.DEFAULT_EFFECT_MIX
+                || tn.fgStyle > IconTone.FG_VOXEL_Y2K;
+        boolean needsV4 = needsV5 || bd.plateOverlay != IconBackdrop.OVERLAY_NONE || bd.plateOverlayStrength != 0;
         boolean needsV3 = needsV4
                 || bd.style >= IconBackdrop.STYLE_KEYCAP
                 || bd.plateVariant != IconBackdrop.DEFAULT_PLATE_VARIANT
@@ -97,9 +103,9 @@ final class AppearanceRecipe {
                 || tn.fgStyle >= IconTone.FG_OUTLINE_BRAND
                 || tn.colorHarmony != IconTone.HARMONY_NONE
                 || tn.colorHarmonyStrength != 0;
-        int payloadLen = needsV4 ? PAYLOAD_LEN_V4 : (needsV3 ? PAYLOAD_LEN_V3 : (needsV2 ? PAYLOAD_LEN_V2 : PAYLOAD_LEN_V1));
+        int payloadLen = needsV5 ? PAYLOAD_LEN_V5 : (needsV4 ? PAYLOAD_LEN_V4 : (needsV3 ? PAYLOAD_LEN_V3 : (needsV2 ? PAYLOAD_LEN_V2 : PAYLOAD_LEN_V1)));
         byte[] buf = new byte[payloadLen + 1];
-        buf[0] = (byte) (needsV4 ? FORMAT_VERSION_V4 : (needsV3 ? FORMAT_VERSION_V3 : (needsV2 ? FORMAT_VERSION_V2 : FORMAT_VERSION_V1)));
+        buf[0] = (byte) (needsV5 ? FORMAT_VERSION_V5 : (needsV4 ? FORMAT_VERSION_V4 : (needsV3 ? FORMAT_VERSION_V3 : (needsV2 ? FORMAT_VERSION_V2 : FORMAT_VERSION_V1))));
         // Backdrop (23 bytes: [1..23])
         buf[1] = (byte) (bd.style & 0xFF);
         buf[2] = (byte) (bd.corner & 0xFF);
@@ -165,6 +171,11 @@ final class AppearanceRecipe {
             buf[53] = (byte) (bd.plateOverlay & 0xFF);
             buf[54] = (byte) (bd.plateOverlayStrength & 0xFF);
         }
+        if (needsV5) {
+            // V5 extension (2 bytes: [55..56])
+            buf[55] = (byte) ((tn.preShadows + 50) & 0xFF);
+            buf[56] = (byte) (tn.effectMix & 0xFF);
+        }
         buf[payloadLen] = crc8(buf, payloadLen);
         return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
@@ -190,6 +201,8 @@ final class AppearanceRecipe {
                 payloadLen = PAYLOAD_LEN_V3;
             } else if (ver == FORMAT_VERSION_V4 && buf.length == PACKET_LEN_V4) {
                 payloadLen = PAYLOAD_LEN_V4;
+            } else if (ver == FORMAT_VERSION_V5 && buf.length == PACKET_LEN_V5) {
+                payloadLen = PAYLOAD_LEN_V5;
             } else {
                 continue;
             }
@@ -206,6 +219,8 @@ final class AppearanceRecipe {
             int plateDepth = IconBackdrop.DEFAULT_PLATE_DEPTH;
             int plateOverlay = IconBackdrop.OVERLAY_NONE;
             int plateOverlayStrength = 0;
+            int preShadows = IconTone.DEFAULT_PRE_SHADOWS;
+            int effectMix = IconTone.DEFAULT_EFFECT_MIX;
             if (ver >= FORMAT_VERSION_V2) {
                 plateTexture = u8(buf[40]);
                 plateTextureStrength = u8(buf[41]);
@@ -219,9 +234,13 @@ final class AppearanceRecipe {
                 plateVariant = u8(buf[51]);
                 plateDepth = u8(buf[52]);
             }
-            if (ver == FORMAT_VERSION_V4) {
+            if (ver >= FORMAT_VERSION_V4) {
                 plateOverlay = u8(buf[53]);
                 plateOverlayStrength = u8(buf[54]);
+            }
+            if (ver == FORMAT_VERSION_V5) {
+                preShadows = u8(buf[55]) - 50;
+                effectMix = u8(buf[56]);
             }
 
             IconBackdrop backdrop = IconBackdrop.NONE;
@@ -247,7 +266,8 @@ final class AppearanceRecipe {
                 tOff, tLoc,
                 u8(buf[29]), fgCustomColor, u8(buf[33]), u8(buf[34]),
                 u8(buf[35]), u8(buf[36]), u8(buf[37]) - 1, fgLightAngle,
-                fgSecondaryColor, colorHarmony, colorHarmonyStrength
+                fgSecondaryColor, colorHarmony, colorHarmonyStrength,
+                preShadows, effectMix, 0
             );
             return new Entry(backdrop, tone);
         }
