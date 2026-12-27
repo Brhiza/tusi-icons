@@ -187,8 +187,10 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 self.assertIn("res/drawable-xxhdpi/com.miui.browser.png", names)
                 self.assertIn("res/drawable-xxhdpi/com.miui.cloudservice.png", names)
                 tc = icons.read("transform_config.xml")
-                self.assertIn(b"<PointsMapping>", tc)
-                self.assertIn(b"54dp", tc)
+                self.assertIn(b"ConfigIconMask", tc)
+                self.assertNotIn(b"<PointsMapping>", tc)
+                self.assertNotIn(b"OverridedIrregularContentWidth", tc)
+                self.assertNotIn(b"OverridedIrregularContentHeight", tc)
                 self.assertIn("res/drawable-xxhdpi/com.miui.micloudsync.png", names)
                 self.assertIn("res/drawable-xxhdpi/com.demo.multi.DialerActivity.png", names)
                 self.assertIn("res/drawable-xxhdpi/com.demo.multi.ContactsActivity.png", names)
@@ -684,6 +686,77 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         self.assertTrue(any("enableWeather" in e for e in w_errs))
         self.assertTrue(any("dynamic_weather_degree.png" in e for e in w_errs))
 
+        # 3f. HyperOS (uiVersion=15) MTZ with legacy PointsMapping / 54dp must fail audit; legacy uiVersion=14 passes
+        legacy_mtz = self.root / "legacy_miui14.mtz"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(self.apk), str(legacy_mtz),
+             "--title", "吐司测试", "--author", "Brhiza", "--version", "1.9.8", "--ui", "14"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        with ZipFile(legacy_mtz) as zf:
+            desc = ET.fromstring(zf.read("description.xml"))
+            self.assertEqual(desc.findtext("uiVersion"), "14")
+            self.assertEqual(desc.findtext("miuiAdapterVersion"), "2.0")
+            with ZipFile(BytesIO(zf.read("icons"))) as icons:
+                ltc = icons.read("transform_config.xml")
+                self.assertIn(b"<PointsMapping>", ltc)
+                self.assertIn(b"54dp", ltc)
+        legacy_report = audit_theme(legacy_mtz)
+        self.assertTrue(legacy_report["ok"], f"MIUI 14 MTZ 体检应通过：{legacy_report['errors']}")
+
+        bad_hyperos_tc = self.root / "bad_hyperos_tc.mtz"
+        def poison_hyperos_tc(entries):
+            out = []
+            for i, d in entries:
+                if i.filename == "icons":
+                    buf = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(buf, "w") as zout:
+                        for ii in zin.infolist():
+                            data = zin.read(ii.filename)
+                            if ii.filename == "transform_config.xml":
+                                data = data.replace(
+                                    b"</IconTransform>",
+                                    b'  <PointsMapping/>\n  <OverridedIrregularContentWidth value="54dp"/>\n</IconTransform>',
+                                )
+                            zi = ZipInfo(ii.filename, date_time=ii.date_time)
+                            zi.create_system = ii.create_system
+                            zi.compress_type = ii.compress_type
+                            zi.external_attr = ii.external_attr
+                            zi.flag_bits = ii.flag_bits
+                            zout.writestr(zi, data)
+                    d = buf.getvalue()
+                out.append((i, d))
+            return out
+        _rewrite_zip(self.outputs["mtz"], bad_hyperos_tc, poison_hyperos_tc)
+        tc_errs = audit_theme(bad_hyperos_tc)["errors"]
+        self.assertTrue(any("PointsMapping" in e for e in tc_errs), f"应拦截澎湃 OS 老版 PointsMapping：{tc_errs}")
+
+        bad_missing_mask = self.root / "bad_missing_mask.mtz"
+        def drop_mask(entries):
+            out = []
+            for i, d in entries:
+                if i.filename == "icons":
+                    buf = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(buf, "w") as zout:
+                        for ii in zin.infolist():
+                            data = zin.read(ii.filename)
+                            if ii.filename == "transform_config.xml":
+                                data = b'<?xml version="1.0" encoding="UTF-8"?>\n<IconTransform><Config name="UseDynamicIcon" value="false"/></IconTransform>\n'
+                            zi = ZipInfo(ii.filename, date_time=ii.date_time)
+                            zi.create_system = ii.create_system
+                            zi.compress_type = ii.compress_type
+                            zi.external_attr = ii.external_attr
+                            zi.flag_bits = ii.flag_bits
+                            zout.writestr(zi, data)
+                    d = buf.getvalue()
+                out.append((i, d))
+            return out
+        _rewrite_zip(self.outputs["mtz"], bad_missing_mask, drop_mask)
+        mask_errs = audit_theme(bad_missing_mask)["errors"]
+        self.assertTrue(any("ConfigIconMask" in e for e in mask_errs), f"应拦截缺少 ConfigIconMask：{mask_errs}")
+
     def test_stage_apk_dynamic_resources(self):
         sys.path.insert(0, str(ROOT / "framework"))
         import theme_dynamic
@@ -840,7 +913,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 dst.writestr(f"assets/dynamic/{name}", ui_png)
             dst.writestr("assets/dynamic/meta.json", b'{"calendarDateColor":"#262320","calendarWeekdayColor":"#D93829"}')
 
-        for fmt_name, exp_min in (("itz", 43), ("hwt", 9), ("hnt", 21), ("mtz", 22), ("theme", 18)):
+        for fmt_name, exp_min in (("itz", 43), ("hwt", 9), ("hnt", 22), ("mtz", 22), ("theme", 18)):
             out = self.root / f"toast_full_test.{fmt_name}"
             subprocess.run(
                 [sys.executable, str(EXPORT_SCRIPT), str(full_apk), str(out),
@@ -925,7 +998,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         "com.android.phone", "com.android.server.telecom", "com.hihonor.phone.recorder",
                         "com.hihonor.photos", "com.hihonor.systemmanager", "com.hihonor.phoneservice",
                         "com.hihonor.health", "com.hihonor.magichome", "com.hihonor.parentcontrol",
-                        "com.hihonor.assistant",
+                        "com.hihonor.assistant", "com.android.systemui.status",
                     ):
                         self.assertIn(req, zf.namelist())
                     self.assertIn(b'dynamicPath="lockscreen"', zf.read("unlock/theme.xml"))
@@ -941,6 +1014,16 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     with ZipFile(BytesIO(zf.read("com.hihonor.android.launcher"))) as lz:
                         self.assertIn(b"calendar_dynamic_date", lz.read("theme.xml"))
                         self.assertEqual(ET.fromstring(lz.read("theme.xml")).tag, "resources")
+                    with ZipFile(BytesIO(zf.read("com.android.systemui.status"))) as st_mod:
+                        st_names = set(st_mod.namelist())
+                        self.assertIn("theme.xml", st_names)
+                        self.assertIn("night/theme.xml", st_names)
+                        self.assertIn("res/drawable-xxhdpi/stat_sys_wifi_signal_4.png", st_names)
+                        self.assertIn("res/drawable-xxhdpi/ic_statusbar_battery_supercharge.png", st_names)
+                        with Image.open(BytesIO(st_mod.read("res/drawable-xxhdpi/stat_sys_wifi_signal_4.png"))) as wi:
+                            self.assertEqual(wi.size, (42, 30))
+                        with Image.open(BytesIO(st_mod.read("res/drawable-xxhdpi/ic_statusbar_battery.png"))) as bi:
+                            self.assertEqual(bi.size, (42, 30))
                     with ZipFile(BytesIO(zf.read("com.android.systemui"))) as stz:
                         self.assertIn("res/drawable-night-xxhdpi/volume_popup.9.png", stz.namelist())
             if fmt_name == "hwt":
@@ -1353,6 +1436,82 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             pm = theme_full.load_meta(zf)
             self.assertEqual(pm["accentDark"], "#FF38BDF8")
             self.assertNotEqual(pm["accentPressedDark"], pm["accentPressed"])
+
+    def test_v12_3_compact_statusbar_and_battery_audit_guard(self):
+        sys.path.insert(0, str(ROOT / "framework"))
+        import theme_statusbar as tsb
+
+        # 5 families distinct + exact 10dp=30px dimensions
+        imgs = {
+            st: tsb.render_battery(10, False, "charge", st)
+            for st in ("toast", "sugar", "dotmatrix", "braun", "blackgold")
+        }
+        self.assertEqual(len(set(imgs.values())), 5)
+        for st, raw in imgs.items():
+            with Image.open(BytesIO(raw)) as im:
+                self.assertEqual(im.size, (42, 30), st)
+        for kind, exp_w in (
+            ("normal", 42), ("save", 42), ("percent_in", 56), ("charge", 42),
+            ("save_charge", 42), ("engine", 46), ("flash", 46), ("percent_in_charge", 66),
+        ):
+            with Image.open(BytesIO(tsb.render_battery(15, True, kind, "toast"))) as im:
+                self.assertEqual(im.size, (exp_w, 30), kind)
+
+        # Honor module size stays tiny (<40 KB uncompressed icons)
+        hn_sb = tsb.render_honor_statusbar_icons({"style": "toast", "textPrimaryLight": "#FF261E18"})
+        self.assertEqual(len(hn_sb), 30)
+        self.assertLess(sum(len(v) for v in hn_sb.values()), 40 * 1024)
+        vivo_sb = tsb.render_vivo_statusbar_icons({"style": "toast", "textPrimaryLight": "#FF261E18"})
+        self.assertEqual(len(vivo_sb), 374)
+
+        # Audit rejects bloated legacy 72x30 normal battery
+        base_itz = self.root / "toast_full_test.itz"
+        if not base_itz.exists():
+            # Build standalone minimal ITZ with a poisoned battery
+            full_apk = self.root / "sb_guard.apk"
+            ui_png = _make_png((200, 100, 50, 220), size=32)
+            with ZipFile(full_apk, "w", compression=ZIP_DEFLATED) as dst:
+                dst.writestr("res/drawable-nodpi/com_example_a.png", _make_png((10, 20, 30, 255)))
+                dst.writestr("assets/appfilter.xml", '<resources><item component="ComponentInfo{com.example.a/.Main}" drawable="com_example_a"/></resources>')
+                dst.writestr("assets/theme/theme.json", b'{"style":"toast","displayName":"Toast"}')
+                for rel in ("wallpaper_home_light.webp", "wallpaper_home_dark.webp", "wallpaper_lock.webp", "wallpaper_land.webp"):
+                    wb = BytesIO()
+                    Image.new("RGB", (320, 640) if "land" not in rel else (640, 400), (245, 240, 232)).save(wb, "WEBP", quality=80)
+                    dst.writestr(f"assets/theme/{rel}", wb.getvalue())
+                dst.writestr("assets/theme/lock_clock_frame.png", ui_png)
+            base_itz = self.root / "sb_guard_base.itz"
+            subprocess.run(
+                [sys.executable, str(EXPORT_SCRIPT), str(full_apk), str(base_itz),
+                 "--title", "SBGuard", "--author", "Brhiza", "--version", "1.0.0", "--full-theme"],
+                check=True, capture_output=True, text=True,
+            )
+        bloat_itz = self.root / "bloat_battery.itz"
+        wide_png = _make_png((255, 255, 255, 255), size=30)
+        buf_wide = BytesIO()
+        Image.new("RGBA", (72, 30), (255, 255, 255, 255)).save(buf_wide, "PNG")
+        wide_bytes = buf_wide.getvalue()
+
+        def poison_bat(entries):
+            out = []
+            for i, d in entries:
+                if i.filename == "com.android.systemui":
+                    nb = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(nb, "w") as zout:
+                        for ii in zin.infolist():
+                            pl = wide_bytes if ii.filename == "vivo_battery_20_10_color.png" else zin.read(ii.filename)
+                            zi = ZipInfo(ii.filename, date_time=ii.date_time)
+                            zi.create_system = ii.create_system
+                            zi.compress_type = ii.compress_type
+                            zi.external_attr = ii.external_attr
+                            zi.flag_bits = ii.flag_bits
+                            zout.writestr(zi, pl)
+                    d = nb.getvalue()
+                out.append((i, d))
+            return out
+
+        _rewrite_zip(base_itz, bloat_itz, poison_bat)
+        bad_rep = audit_theme(bloat_itz)
+        self.assertTrue(any("电池过宽" in e for e in bad_rep["errors"]), bad_rep["errors"])
 
 
 if __name__ == "__main__":
