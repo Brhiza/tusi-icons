@@ -1025,14 +1025,10 @@ final class ThemeFullXiaomi {
                 ThemeFullPack.blendHex(cardL, m.accent, 0.12), ThemeFullPack.blendHex(cardD, m.accent, 0.18),
                 ThemeFullPack.withAlphaHex(m.accent, "44"), ThemeFullPack.withAlphaHex(m.accent, "55"),
                 huRad, variant, 2, 24, 18);
-        for (int lvl = 0; lvl < 5; lvl++) {
-            putBothImg(sysuiFiles, r, "theme/status_signal_" + lvl + ".png", "stat_sys_signal_" + lvl + ".png", 64, 64);
-            putBothImg(sysuiFiles, r, "theme/status_wifi_" + lvl + ".png", "stat_sys_wifi_signal_" + lvl + ".png", 64, 64);
+        for (Map.Entry<String, byte[]> e : ThemeStatusBar.renderGenericStatusBarIcons(m).entrySet()) {
+            sysuiFiles.put(DAY_DIR + e.getKey(), e.getValue());
+            sysuiFiles.put(NIGHT_DIR + e.getKey(), e.getValue());
         }
-        putBothImg(sysuiFiles, r, "theme/status_battery_frame.png", "stat_sys_battery_bg.png", 64, 64);
-        putBothImg(sysuiFiles, r, "theme/status_alarm.png", "stat_sys_alarm.png", 64, 64);
-        putBothImg(sysuiFiles, r, "theme/status_silent.png", "stat_sys_ringer_silent.png", 64, 64);
-        putBothImg(sysuiFiles, r, "theme/status_vibrate.png", "stat_sys_ringer_vibrate.png", 64, 64);
         for (String[] pair : MIUI_SYSUI_VOL_ICONS) {
             putDayNightImg(sysuiFiles, r,
                     "theme/vol/vol_" + pair[0] + "_light.png",
