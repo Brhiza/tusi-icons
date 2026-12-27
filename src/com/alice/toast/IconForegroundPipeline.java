@@ -467,12 +467,16 @@ final class IconForegroundPipeline {
         boolean doFgStyle = !darkBranch && !lightTone && fgStyle > IconTone.FG_ORIGINAL
                 && (!isOutlineStyle || (width >= 4 && height >= 4))
                 && (!isCraftStyle || (width >= 3 && height >= 3));
+        boolean doPreGrade = toneCfg.hasPreGrade();
         boolean doHarmony = toneCfg.colorHarmony > IconTone.HARMONY_NONE && toneCfg.colorHarmonyStrength > 0
                 && (fgStyle == IconTone.FG_ORIGINAL || fgStyle == IconTone.FG_AUTO
                 || fgStyle == IconTone.FG_TINTED_GLASS || fgStyle == IconTone.FG_DEBOSSED
-                || fgStyle == IconTone.FG_INK_OUTLINE);
+                || fgStyle == IconTone.FG_INK_OUTLINE || fgStyle == IconTone.FG_STICKER_BORDER
+                || fgStyle == IconTone.FG_MINIMAL_IOS18 || fgStyle == IconTone.FG_VOXEL_Y2K
+                || fgStyle == IconTone.FG_SDF_RELIGHT || fgStyle == IconTone.FG_EXTRUDE_3D
+                || fgStyle == IconTone.FG_CEL_GOUACHE);
         boolean doEmboss = toneCfg.fgEmboss > 0 && fgStyle < IconTone.FG_LINE_NEON && width >= 3 && height >= 3;
-        if (!doDarkLift && !doLightTone && !doFgStyle && !doHarmony && !doEmboss) {
+        if (!doPreGrade && !doDarkLift && !doLightTone && !doFgStyle && !doHarmony && !doEmboss) {
             return source;
         }
 
@@ -488,6 +492,36 @@ final class IconForegroundPipeline {
         int[] cur = srcPixels;
         int[] alt = pool.ensureDst(len);
         boolean modified = false;
+
+        // Stage 0: Non-destructive pre-process grading BEFORE any stylization / harmony / emboss.
+        if (doPreGrade) {
+            if (!DesignerStylizeEngine.applyPreProcessPixels(cur, alt, len,
+                    toneCfg.brightness, toneCfg.warmth, toneCfg.saturation,
+                    toneCfg.contrast, toneCfg.preShadows, cancelled)) return null;
+            int[] swap = cur; cur = alt; alt = swap;
+            modified = true;
+        }
+
+        boolean hasStage1Fx = doDarkLift || doLightTone || doFgStyle || doHarmony || doEmboss;
+        int[] preGradedSnapshot = null;
+        if (hasStage1Fx && toneCfg.effectMix < IconTone.DEFAULT_EFFECT_MIX) {
+            preGradedSnapshot = new int[len];
+            System.arraycopy(cur, 0, preGradedSnapshot, 0, len);
+        }
+
+        // Run color harmony BEFORE geometric/lighting crafts so speculars, extrusions & ink lines stay crisp.
+        boolean harmonyBeforeCraft = doHarmony && (
+                fgStyle == IconTone.FG_SDF_RELIGHT
+                || fgStyle == IconTone.FG_EXTRUDE_3D
+                || fgStyle == IconTone.FG_CEL_GOUACHE
+                || fgStyle == IconTone.FG_INK_OUTLINE
+                || fgStyle == IconTone.FG_STICKER_BORDER);
+        if (harmonyBeforeCraft) {
+            if (!applyColorHarmonyPixels(cur, alt, len, toneCfg.colorHarmony,
+                    toneCfg.colorHarmonyStrength, toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, pool, cancelled)) return null;
+            int[] swap = cur; cur = alt; alt = swap;
+            modified = true;
+        }
 
         if (doDarkLift) {
             if (!liftDarkPixels(cur, alt, len, analysis, cancelled)) return null;
@@ -556,6 +590,30 @@ final class IconForegroundPipeline {
                 if (!applyVoxelY2kPixels(cur, alt, width, height, toneCfg, pool, cancelled)) return null;
                 int[] swap = cur; cur = alt; alt = swap;
                 modified = true;
+            } else if (fgStyle == IconTone.FG_SDF_RELIGHT) {
+                if (!DesignerStylizeEngine.applySdfRelightPixels(cur, alt, width, height, toneCfg, lightAngle, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
+            } else if (fgStyle == IconTone.FG_EXTRUDE_3D) {
+                if (!DesignerStylizeEngine.applyExtrude3DPixels(cur, alt, width, height, toneCfg, lightAngle, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
+            } else if (fgStyle == IconTone.FG_CEL_GOUACHE) {
+                if (!DesignerStylizeEngine.applyCelGouachePixels(cur, alt, width, height, toneCfg, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
+            } else if (fgStyle == IconTone.FG_RISOGRAPH) {
+                if (!DesignerStylizeEngine.applyRisographPixels(cur, alt, width, height, toneCfg, lightAngle, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
+            } else if (fgStyle == IconTone.FG_HALFTONE_DITHER) {
+                if (!DesignerStylizeEngine.applyHalftoneDitherPixels(cur, alt, width, height, toneCfg, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
+            } else if (fgStyle == IconTone.FG_GRADIENT_MAP) {
+                if (!DesignerStylizeEngine.applyGradientMapPixels(cur, alt, width, height, toneCfg, lightAngle, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
             } else {
                 if (!transformPixels(cur, alt, width, height, analysis, fgStyle,
                         toneCfg.fgTint, toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, lightAngle, cancelled)) {
@@ -566,7 +624,7 @@ final class IconForegroundPipeline {
             }
         }
 
-        if (doHarmony) {
+        if (doHarmony && !harmonyBeforeCraft) {
             if (!applyColorHarmonyPixels(cur, alt, len, toneCfg.colorHarmony,
                     toneCfg.colorHarmonyStrength, toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, pool, cancelled)) return null;
             int[] swap = cur; cur = alt; alt = swap;
@@ -575,6 +633,12 @@ final class IconForegroundPipeline {
 
         if (doEmboss) {
             if (!applyEmbossPixels(cur, alt, width, height, toneCfg.fgEmboss, lightAngle, cancelled)) return null;
+            int[] swap = cur; cur = alt; alt = swap;
+            modified = true;
+        }
+
+        if (preGradedSnapshot != null) {
+            DesignerStylizeEngine.blendWithMix(preGradedSnapshot, cur, alt, len, toneCfg.effectMix);
             int[] swap = cur; cur = alt; alt = swap;
             modified = true;
         }
