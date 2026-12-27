@@ -1474,6 +1474,8 @@ class CheckThemes {
         check(macSysUi.containsKey("vivo_wifi_signal_3.png")
                 && macSysUi.containsKey("vivo_double_wifi_signal_3.png")
                 && macSysUi.containsKey("vivo_wifi_unavailable.png")
+                && macSysUi.containsKey("vivo_wifi_activity_in.png")
+                && macSysUi.containsKey("vivo_wifi_activity_out.png")
                 && macSysUi.containsKey("vivo_wifi_activity_inout.png")
                 && macSysUi.containsKey("vivo_wifi_6_white.png")
                 && macSysUi.containsKey("vivo_signal_strength_4_combine.png")
@@ -1485,6 +1487,15 @@ class CheckThemes {
                 && macSysUi.containsKey("vivo_hd_white.png")
                 && macSysUi.containsKey("vivo_volte.png"),
                 "Vivo com.android.systemui 缺少完整紧凑状态栏图标");
+        for (String name : new String[]{"vivo_wifi_activity_in.png", "vivo_wifi_activity_out.png", "vivo_wifi_activity_inout.png"}) {
+            byte[] png = macSysUi.get(name);
+            check(png != null && png.length >= 24
+                    && png[12] == 'I' && png[13] == 'H' && png[14] == 'D' && png[15] == 'R',
+                    name + " PNG IHDR 无效");
+            int pw = ((png[16] & 0xFF) << 24) | ((png[17] & 0xFF) << 16) | ((png[18] & 0xFF) << 8) | (png[19] & 0xFF);
+            int ph = ((png[20] & 0xFF) << 24) | ((png[21] & 0xFF) << 16) | ((png[22] & 0xFF) << 8) | (png[23] & 0xFF);
+            check(pw == 42 && ph == 30, name + " 尺寸应为 42x30，实际为 " + pw + "x" + ph);
+        }
         check(macSysUi.keySet().stream().filter(k -> k.startsWith("vivo_battery_") || k.startsWith("vivo_save_mode_battery_")).count() == 320,
                 "Vivo 电池精灵数量应为 320");
 
