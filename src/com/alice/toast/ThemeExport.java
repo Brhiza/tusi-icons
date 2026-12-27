@@ -302,19 +302,45 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
-    private static String readColorOsEditorVersion() {
+    private static String readSystemProperty(String key) {
         try {
             Class<?> sp = Class.forName("android.os.SystemProperties");
             Object val = sp.getMethod("get", String.class, String.class)
-                    .invoke(null, "ro.oplus.theme.version", "");
-            if (val instanceof String) {
-                String digits = ((String) val).trim();
-                if (digits.matches("\\d{4,6}")) return digits;
-            }
+                    .invoke(null, key, "");
+            return val instanceof String ? ((String) val).trim() : "";
         } catch (Throwable ignored) {
-            // Fall back to default ColorOS EditorVersion on non-Oplus / restricted builds.
+            return "";
         }
-        return ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION;
+    }
+
+    private static String readColorOsEditorVersion() {
+        String digits = readSystemProperty("ro.oplus.theme.version");
+        return digits.matches("\\d{4,6}") ? digits : ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION;
+    }
+
+    static boolean isXiaomiDevice() {
+        String brand = (android.os.Build.BRAND == null ? "" : android.os.Build.BRAND).toLowerCase(Locale.ROOT);
+        String maker = (android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER).toLowerCase(Locale.ROOT);
+        if (brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") || brand.contains("blackshark")
+                || maker.contains("xiaomi") || maker.contains("redmi") || maker.contains("poco") || maker.contains("blackshark")) {
+            return true;
+        }
+        return !readSystemProperty("ro.mi.os.version.name").isEmpty()
+                || !readSystemProperty("ro.miui.ui.version.name").isEmpty()
+                || !readSystemProperty("ro.miui.ui.version.code").isEmpty();
+    }
+
+    static boolean isLegacyMiuiDevice() {
+        return ThemeArchive.isLegacyMiuiSystem(
+                readSystemProperty("ro.mi.os.version.name"),
+                readSystemProperty("ro.mi.os.version.code"),
+                readSystemProperty("ro.miui.ui.version.name"),
+                readSystemProperty("ro.miui.ui.version.code"));
+    }
+
+    static String xiaomiProfileHint() {
+        if (!isXiaomiDevice()) return null;
+        return isLegacyMiuiDevice() ? "已自动适配经典 MIUI" : "已自动适配澎湃 OS";
     }
 
     private static boolean isVivoDevice() {
@@ -652,19 +678,27 @@ final class ThemeExport implements ThemeArchive.Renderer {
             String editorVersion = format == ThemeArchive.Format.COLOR
                     ? readColorOsEditorVersion()
                     : ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION;
+            boolean legacyMiui = (format == ThemeArchive.Format.MTZ || format == ThemeArchive.Format.MAGISK)
+                    && isLegacyMiuiDevice();
             progress.accept("正在生成 "+format.suffix.toUpperCase(Locale.ROOT));
             try(OutputStream rawOut=app.getContentResolver().openOutputStream(uri,"wt")) {
                 if(rawOut==null) throw new IOException("无法写入，请重新选择保存位置");
                 try(OutputStream buffered=new BufferedOutputStream(rawOut,131072)) {
                     stats=ThemeArchive.write(buffered,format,title,asciiTitle,"Brhiza",version,
                             editorVersion,icons,export,tmpDir,
-                            ()->cancelled!=null && cancelled.get(),includeDynamicIcons,fullTheme);
+                            ()->cancelled!=null && cancelled.get(),includeDynamicIcons,fullTheme,false,legacyMiui);
                 }
             }
             checkCancel(cancelled);
             saved=true;
             String sizeText=String.format(Locale.ROOT,"%.1f MiB",stats.bytes/(1024.0*1024.0));
             StringBuilder result=new StringBuilder("已写入 "+stats.written+" 个图标（"+sizeText+"）· ."+format.suffix);
+            if(format == ThemeArchive.Format.MTZ || format == ThemeArchive.Format.MAGISK) {
+                String profileHint = xiaomiProfileHint();
+                if(profileHint != null) {
+                    result.append(" · ").append(profileHint);
+                }
+            }
             if(stats.fullThemeModules>0) {
                 result.append("（含 ").append(stats.fullThemeModules).append(" 组完整主题模块）");
             }
