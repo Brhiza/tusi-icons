@@ -1246,6 +1246,114 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             self.assertIn('name="vivo_qs_battery_black_thme_fill_color">#FFA8CFDE</color>', xml)
             self.assertIn('name="vivo_qs_battery_merge_dark_fill_color">#FFB5D7E4</color>', xml)
 
+    def test_v12_2_accent_dark_and_monochrome_mms_title_audit(self):
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (255, 255, 255)).save(wall_buf, "WEBP", quality=80)
+        land_buf = BytesIO()
+        Image.new("RGB", (640, 400), (255, 255, 255)).save(land_buf, "WEBP", quality=80)
+        mac_apk = self.root / "mac84_v122.apk"
+        mac_meta = (
+            '{"schemaVersion":1,"style":"mac84","displayName":"吐司麦金塔主题",'
+            '"palette":{"accent":"#000000","accentPressed":"#222222",'
+            '"accentDark":"#FFFFFF","accentPressedDark":"#CCCCCC",'
+            '"surfaceLight":"#FFFFFF","surfaceDark":"#000000",'
+            '"surfaceCardLight":"#FFFFFF","surfaceCardDark":"#000000",'
+            '"textPrimaryLight":"#000000","textPrimaryDark":"#FFFFFF",'
+            '"textSecondaryLight":"#000000","textSecondaryDark":"#FFFFFF",'
+            '"qsActiveBg":"#000000","qsIconActive":"#FFFFFF",'
+            '"mmsBubbleOut":"#000000","mmsBubbleOutText":"#FFFFFF"}}'
+        ).encode("utf-8")
+        with ZipFile(self.apk, "r") as src, ZipFile(mac_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            dst.writestr("assets/theme/theme.json", mac_meta)
+            dst.writestr("assets/theme/wallpaper_home_light.webp", wall_buf.getvalue())
+            dst.writestr("assets/theme/wallpaper_home_dark.webp", wall_buf.getvalue())
+            dst.writestr("assets/theme/wallpaper_lock.webp", wall_buf.getvalue())
+            dst.writestr("assets/theme/wallpaper_land.webp", land_buf.getvalue())
+
+        # mac84 ITZ: accent == textPrimaryLight (#000000) must NOT false-positive on mms_title_text_color
+        mac_itz = self.root / "mac84.itz"
+        mac_mtz = self.root / "mac84.mtz"
+        mac_hnt = self.root / "mac84.hnt"
+        for out_p in (mac_itz, mac_mtz, mac_hnt):
+            subprocess.run(
+                [sys.executable, str(EXPORT_SCRIPT), str(mac_apk), str(out_p),
+                 "--title", "Mac84", "--author", "Brhiza", "--version", "1.0.0", "--full-theme"],
+                check=True, capture_output=True, text=True,
+            )
+            rep = audit_theme(out_p)
+            self.assertTrue(rep["ok"], f"{out_p.name} errors: {rep['errors']}")
+        with ZipFile(mac_itz) as zf, ZipFile(BytesIO(zf.read("vivo"))) as vz:
+            vxml = vz.read("theme_values.xml").decode("utf-8")
+            self.assertIn('name="dialog_btn_text_normal_light">#FF000000</color>', vxml)
+            self.assertIn('name="dialog_btn_text_normal_dark">#FFFFFFFF</color>', vxml)
+        with ZipFile(mac_mtz) as zf, ZipFile(BytesIO(zf.read("com.android.settings"))) as sz:
+            self.assertIn(b'name="miuix_color_blue_light_primary_default">#FF000000</color>', sz.read("theme_values.xml"))
+            nxml = sz.read("nightmode/theme_values.xml")
+            self.assertIn(b'name="miuix_color_blue_light_primary_default">#FFFFFFFF</color>', nxml)
+            self.assertIn(b'name="miuix_color_blue_light_primary_pressed">#FFCCCCCC</color>', nxml)
+        with ZipFile(mac_hnt) as zf, ZipFile(BytesIO(zf.read("com.hihonor.contacts"))) as cz:
+            nxml = cz.read("night/theme.xml")
+            self.assertIn(b'name="magic_fab_bg_normal">#FFFFFFFF</color>', nxml)
+            self.assertIn(b'name="magic_fab_bg_pressed">#FFCCCCCC</color>', nxml)
+            self.assertIn(b'name="magic_fab_icon_start">#FF000000</color>', nxml)
+
+        # Negative: distinct accent vs textPrimaryLight MUST still fail if mms_title_text_color == compose_send_text_color
+        bad_mms_itz = self.root / "bad_mms_title.itz"
+        def poison_mms_title(entries):
+            out_entries = []
+            for i, d in entries:
+                if i.filename == "com.android.mms":
+                    buf = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(buf, "w") as zout:
+                        for ii in zin.infolist():
+                            payload = zin.read(ii.filename)
+                            if ii.filename == "theme_values.xml":
+                                payload = payload.replace(
+                                    b'name="mms_title_text_color">#FF000000</color>',
+                                    b'name="mms_title_text_color">#FFC85A2B</color>',
+                                ).replace(
+                                    b'name="compose_send_text_color">#FF000000</color>',
+                                    b'name="compose_send_text_color">#FFC85A2B</color>',
+                                )
+                            zi = ZipInfo(ii.filename, date_time=ii.date_time)
+                            zi.create_system = ii.create_system
+                            zi.compress_type = ii.compress_type
+                            zi.external_attr = ii.external_attr
+                            zi.flag_bits = ii.flag_bits
+                            zout.writestr(zi, payload)
+                    d = buf.getvalue()
+                out_entries.append((i, d))
+            return out_entries
+        _rewrite_zip(mac_itz, bad_mms_itz, poison_mms_title)
+        bad_rep = audit_theme(bad_mms_itz)
+        self.assertTrue(any("mms_title_text_color" in e for e in bad_rep["errors"]), bad_rep["errors"])
+
+        # Fallback: omitting accentDark/accentPressedDark keeps accent/accentPressed
+        sys.path.insert(0, str(ROOT / "framework"))
+        import theme_full
+        legacy_apk = self.root / "legacy_no_dark_accent.apk"
+        with ZipFile(legacy_apk, "w", compression=ZIP_DEFLATED) as dst:
+            dst.writestr(
+                "assets/theme/theme.json",
+                b'{"palette":{"accent":"#2E86AB","accentPressed":"#1B5E7A"}}',
+            )
+        with ZipFile(legacy_apk) as zf:
+            lm = theme_full.load_meta(zf)
+            self.assertEqual(lm["accentDark"], lm["accent"])
+            self.assertEqual(lm["accentPressedDark"], lm["accentPressed"])
+        partial_apk = self.root / "partial_dark_accent.apk"
+        with ZipFile(partial_apk, "w", compression=ZIP_DEFLATED) as dst:
+            dst.writestr(
+                "assets/theme/theme.json",
+                b'{"palette":{"accent":"#0284C7","accentPressed":"#0369A1","accentDark":"#38BDF8"}}',
+            )
+        with ZipFile(partial_apk) as zf:
+            pm = theme_full.load_meta(zf)
+            self.assertEqual(pm["accentDark"], "#FF38BDF8")
+            self.assertNotEqual(pm["accentPressedDark"], pm["accentPressed"])
+
 
 if __name__ == "__main__":
     unittest.main()
