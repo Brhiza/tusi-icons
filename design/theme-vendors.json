@@ -203,6 +203,66 @@
         [
           "com.xiaomi.calendar",
           "com.android.calendar"
+        ],
+        [
+          "com.miui.player",
+          "com.miui.playerlite"
+        ],
+        [
+          "com.miui.themestore",
+          "com.miui.theme.lite"
+        ],
+        [
+          "com.xiaomi.gamecenter",
+          "com.xiaomi.glgm"
+        ],
+        [
+          "com.miui.huanji",
+          "com.mi.global.mimover"
+        ],
+        [
+          "com.xiaomi.bbs",
+          "com.xiaomi.vipaccount"
+        ],
+        [
+          "com.xiaomi.bbs",
+          "com.miui.enbbs"
+        ],
+        [
+          "com.miui.voiceassist",
+          "com.xiaomi.xiaoailite"
+        ],
+        [
+          "com.miui.voiceassist",
+          "com.miui.voiceassistProxy"
+        ],
+        [
+          "com.miui.miservice",
+          "com.miui.bugreport"
+        ],
+        [
+          "com.miui.calculator",
+          "com.miui.calculator.go"
+        ],
+        [
+          "com.miui.video",
+          "com.miui.videoplayer"
+        ],
+        [
+          "com.xiaomi.shop",
+          "com.xiaomi.shopgl"
+        ],
+        [
+          "com.xiaomi.shop",
+          "com.mi.global.shop"
+        ],
+        [
+          "com.android.deskclock",
+          "com.miui.deskclock"
+        ],
+        [
+          "com.android.fileexplorer",
+          "com.mi.android.globalFileexplorer"
         ]
       ],
       "fallbacks": [
@@ -290,6 +350,56 @@
           "target": "com.xiaomi.mirror",
           "drawable": "toast_moto_connect",
           "always": false
+        },
+        {
+          "target": "com.miui.notes",
+          "drawable": "icon10af872e",
+          "always": false
+        },
+        {
+          "target": "com.miui.gallery",
+          "drawable": "icon1755db2a",
+          "always": false
+        },
+        {
+          "target": "com.miui.deskclock",
+          "drawable": "icon1b207903",
+          "always": false
+        },
+        {
+          "target": "com.miui.camera",
+          "drawable": "iconf7872952",
+          "always": false
+        },
+        {
+          "target": "com.miui.compass",
+          "drawable": "icon8bc45f6f",
+          "always": false
+        },
+        {
+          "target": "com.miui.screenrecorder",
+          "drawable": "iconb1252bc1",
+          "always": false
+        },
+        {
+          "target": "com.miui.player",
+          "drawable": "iconeb4af34d",
+          "always": false
+        },
+        {
+          "target": "com.miui.huanji",
+          "drawable": "icon800b12e9",
+          "always": false
+        },
+        {
+          "target": "com.miui.securitycenter",
+          "drawable": "icon56a529ba",
+          "always": false
+        },
+        {
+          "target": "com.miui.voiceassistProxy",
+          "drawable": "toast_mail_2d7da5df00",
+          "always": false
         }
       ]
     },
@@ -338,6 +448,38 @@
         [
           "com.huawei.gamebox",
           "com.huawei.gamebox.global"
+        ],
+        [
+          "com.huawei.himovie",
+          "com.huawei.himovie.local"
+        ],
+        [
+          "com.huawei.himovie",
+          "com.huawei.hwvplayer"
+        ],
+        [
+          "com.huawei.himovie",
+          "com.huawei.hwvplayer.youku"
+        ],
+        [
+          "com.huawei.music",
+          "com.huawei.music.local"
+        ],
+        [
+          "com.huawei.android.tips",
+          "com.huawei.tipsove"
+        ],
+        [
+          "com.huawei.android.totemweather",
+          "com.huawei.android.totemweatherapp"
+        ],
+        [
+          "com.huawei.filemanager",
+          "com.huawei.hidisk"
+        ],
+        [
+          "com.huawei.vassistant",
+          "com.huawei.hiassistantoversea"
         ]
       ],
       "fallbacks": [
@@ -389,6 +531,51 @@
         {
           "target": "com.huawei.gamebox.global",
           "drawable": "iconfe909574",
+          "always": false
+        },
+        {
+          "target": "com.huawei.notepad",
+          "drawable": "icon10af872e",
+          "always": false
+        },
+        {
+          "target": "com.huawei.soundrecorder",
+          "drawable": "iconf77dd4e4",
+          "always": false
+        },
+        {
+          "target": "com.huawei.systemmanager",
+          "drawable": "icon56a529ba",
+          "always": false
+        },
+        {
+          "target": "com.huawei.photos",
+          "drawable": "icon1755db2a",
+          "always": false
+        },
+        {
+          "target": "com.huawei.calendar",
+          "drawable": "iconf68411cf",
+          "always": false
+        },
+        {
+          "target": "com.huawei.deskclock",
+          "drawable": "icon1b207903",
+          "always": false
+        },
+        {
+          "target": "com.huawei.calculator",
+          "drawable": "icon3c302a2d",
+          "always": false
+        },
+        {
+          "target": "com.huawei.compass",
+          "drawable": "icon8bc45f6f",
+          "always": false
+        },
+        {
+          "target": "com.huawei.android.hwouc",
+          "drawable": "toast_mail_2b18067efe",
           "always": false
         }
       ]
@@ -535,6 +722,58 @@
         [
           "com.huawei.photos",
           "com.hihonor.photos"
+        ],
+        [
+          "com.huawei.systemmanager",
+          "com.hihonor.systemmanager"
+        ],
+        [
+          "com.hihonor.systemmanager",
+          "com.hihonor.devicemanager"
+        ],
+        [
+          "com.huawei.notepad",
+          "com.hihonor.notepad"
+        ],
+        [
+          "com.huawei.soundrecorder",
+          "com.hihonor.soundrecorder"
+        ],
+        [
+          "com.huawei.compass",
+          "com.hihonor.compass"
+        ],
+        [
+          "com.huawei.filemanager",
+          "com.hihonor.filemanager"
+        ],
+        [
+          "com.huawei.android.thememanager",
+          "com.hihonor.android.thememanager"
+        ],
+        [
+          "com.huawei.android.hwouc",
+          "com.hihonor.ouc"
+        ],
+        [
+          "com.huawei.android.remotecontroller",
+          "com.hihonor.android.remotecontroller"
+        ],
+        [
+          "com.huawei.android.FMRadio",
+          "com.hihonor.android.fmradio"
+        ],
+        [
+          "com.hihonor.hnoffice",
+          "com.hihonor.hnofficelauncher"
+        ],
+        [
+          "com.huawei.health",
+          "com.hihonor.health"
+        ],
+        [
+          "com.huawei.phoneservice",
+          "com.hihonor.phoneservice"
         ]
       ],
       "fallbacks": [
@@ -581,6 +820,61 @@
         {
           "target": "com.hihonor.KoBackup",
           "drawable": "app_databackup_foss",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.devicemanager",
+          "drawable": "toast_mail_36bd41a2f2",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.devicefinder",
+          "drawable": "toast_mail_f0077b42d7",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.systemmanager",
+          "drawable": "icon56a529ba",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.notepad",
+          "drawable": "icon10af872e",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.soundrecorder",
+          "drawable": "iconf77dd4e4",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.compass",
+          "drawable": "icon8bc45f6f",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.ouc",
+          "drawable": "toast_mail_2b18067efe",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.magicvoice",
+          "drawable": "toast_honor_yoyo",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.magictranslate",
+          "drawable": "toast_honor_translate",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.phoneservice",
+          "drawable": "toast_my_honor",
+          "always": false
+        },
+        {
+          "target": "com.hihonor.appmarket",
+          "drawable": "toast13_1_03",
           "always": false
         }
       ]
@@ -650,6 +944,54 @@
         [
           "com.vivo.weather",
           "com.vivo.weather.WeatherMain"
+        ],
+        [
+          "com.android.bbksoundrecorder",
+          "com.vivo.soundrecorder"
+        ],
+        [
+          "com.vivo.soundrecorder",
+          "com.android.bbksoundrecorder"
+        ],
+        [
+          "com.iqoo.secure",
+          "com.vivo.imanager"
+        ],
+        [
+          "com.vivo.imanager",
+          "com.iqoo.secure"
+        ],
+        [
+          "com.bbk.appstore",
+          "com.vivo.appstore"
+        ],
+        [
+          "com.vivo.appstore",
+          "com.bbk.appstore"
+        ],
+        [
+          "com.vivo.feedback",
+          "com.bbk.iqoo.feedback"
+        ],
+        [
+          "com.vivo.game",
+          "com.vivo.gamecube"
+        ],
+        [
+          "com.vivo.exhealth",
+          "com.vivo.health"
+        ],
+        [
+          "com.vivo.space",
+          "com.vivo.website"
+        ],
+        [
+          "com.vivo.space",
+          "com.vivo.website.gdpr"
+        ],
+        [
+          "com.vivo.Tips",
+          "com.vivo.tips"
         ]
       ],
       "fallbacks": [
@@ -706,6 +1048,51 @@
         {
           "target": "com.vivo.videoeditor",
           "drawable": "icon4a49a4da",
+          "always": false
+        },
+        {
+          "target": "com.vivo.imanager",
+          "drawable": "os_manager",
+          "always": false
+        },
+        {
+          "target": "com.iqoo.secure",
+          "drawable": "os_manager",
+          "always": false
+        },
+        {
+          "target": "com.vivo.appstore",
+          "drawable": "toast13_1_01",
+          "always": false
+        },
+        {
+          "target": "com.vivo.ai.copilot",
+          "drawable": "os_blueheart",
+          "always": false
+        },
+        {
+          "target": "com.vivo.notes",
+          "drawable": "icon10af872e",
+          "always": false
+        },
+        {
+          "target": "com.vivo.gallery",
+          "drawable": "icon1755db2a",
+          "always": false
+        },
+        {
+          "target": "com.bbk.calendar",
+          "drawable": "iconf68411cf",
+          "always": false
+        },
+        {
+          "target": "com.vivo.browser",
+          "drawable": "iconb3978f8a",
+          "always": false
+        },
+        {
+          "target": "com.vivo.carlauncher",
+          "drawable": "toast_vivo_car",
           "always": false
         }
       ]
@@ -796,6 +1183,170 @@
         [
           "com.coloros.alarmclock",
           "com.oneplus.deskclock"
+        ],
+        [
+          "com.coloros.phonemanager",
+          "com.coloros.safecenter"
+        ],
+        [
+          "com.coloros.phonemanager",
+          "com.oplus.phonemanager"
+        ],
+        [
+          "com.coloros.phonemanager",
+          "com.oplus.phonemanagerlite"
+        ],
+        [
+          "com.coloros.phonemanager",
+          "com.oneplus.security"
+        ],
+        [
+          "com.coloros.calculator",
+          "com.oneplus.calculator"
+        ],
+        [
+          "com.coloros.note",
+          "com.oneplus.note"
+        ],
+        [
+          "com.coloros.filemanager",
+          "com.oppo.filemanager"
+        ],
+        [
+          "com.coloros.filemanager",
+          "com.oneplus.filemanager"
+        ],
+        [
+          "com.coloros.gallery3d",
+          "com.oppo.gallery3d"
+        ],
+        [
+          "com.coloros.gallery3d",
+          "com.oneplus.gallery"
+        ],
+        [
+          "com.coloros.backuprestore",
+          "com.oplus.phoneclone"
+        ],
+        [
+          "com.coloros.backuprestore",
+          "com.oneplus.backuprestore"
+        ],
+        [
+          "com.coloros.backuprestore",
+          "com.realme.backuprestore"
+        ],
+        [
+          "com.coloros.compass2",
+          "com.coloros.compass"
+        ],
+        [
+          "com.coloros.compass2",
+          "com.oppo.compass"
+        ],
+        [
+          "com.coloros.wallet",
+          "com.finshell.wallet"
+        ],
+        [
+          "com.coloros.wallet",
+          "com.heytap.wallet"
+        ],
+        [
+          "com.coloros.calendar",
+          "com.oppo.calendar"
+        ],
+        [
+          "com.oplus.camera",
+          "com.oppo.camera"
+        ],
+        [
+          "com.oplus.camera",
+          "com.oneplus.camera"
+        ],
+        [
+          "com.oplus.dialer",
+          "com.oneplus.dialer"
+        ],
+        [
+          "com.heytap.themestore",
+          "com.oplus.themestore"
+        ],
+        [
+          "com.coloros.operationtips",
+          "com.oplus.tips"
+        ],
+        [
+          "com.coloros.videoeditor",
+          "com.oplus.videoeditor"
+        ],
+        [
+          "com.heytap.music",
+          "com.oppo.music"
+        ],
+        [
+          "com.heytap.music",
+          "com.realme.as.music"
+        ],
+        [
+          "com.heytap.yoli",
+          "com.coloros.yoli"
+        ],
+        [
+          "com.heytap.yoli",
+          "com.oppo.video"
+        ],
+        [
+          "com.heytap.vip",
+          "com.oppo.usercenter"
+        ],
+        [
+          "com.oplus.member",
+          "com.oneplus.member"
+        ],
+        [
+          "com.heytap.reader",
+          "com.oppo.reader"
+        ],
+        [
+          "com.heytap.book",
+          "com.oppo.book"
+        ],
+        [
+          "com.heytap.store",
+          "com.heytap.mall"
+        ],
+        [
+          "com.heytap.store",
+          "com.oppo.store.saas"
+        ],
+        [
+          "com.heytap.health",
+          "com.heytap.health.international"
+        ],
+        [
+          "com.heytap.health",
+          "com.oneplus.health.international"
+        ],
+        [
+          "com.oneplus.store",
+          "com.oneplus.mall"
+        ],
+        [
+          "com.coloros.speechassist",
+          "com.heytap.speechassist"
+        ],
+        [
+          "com.coloros.bbs",
+          "com.oppo.community"
+        ],
+        [
+          "com.coloros.bbs",
+          "com.oppo.community.global"
+        ],
+        [
+          "com.oplus.logkit",
+          "com.oneplus.opbugreport"
         ]
       ],
       "fallbacks": [
@@ -887,6 +1438,71 @@
         {
           "target": "com.oplus.linker",
           "drawable": "toast_moto_connect",
+          "always": false
+        },
+        {
+          "target": "com.oplus.phonemanager",
+          "drawable": "icon56a529ba",
+          "always": false
+        },
+        {
+          "target": "com.coloros.phonemanager",
+          "drawable": "icon56a529ba",
+          "always": false
+        },
+        {
+          "target": "com.coloros.calculator",
+          "drawable": "icon3c302a2d",
+          "always": false
+        },
+        {
+          "target": "com.coloros.note",
+          "drawable": "icon10af872e",
+          "always": false
+        },
+        {
+          "target": "com.coloros.filemanager",
+          "drawable": "icon4bd10688",
+          "always": false
+        },
+        {
+          "target": "com.coloros.gallery3d",
+          "drawable": "icon1755db2a",
+          "always": false
+        },
+        {
+          "target": "com.coloros.screenrecorder",
+          "drawable": "iconb1252bc1",
+          "always": false
+        },
+        {
+          "target": "com.coloros.backuprestore",
+          "drawable": "icon35b8380b",
+          "always": false
+        },
+        {
+          "target": "com.coloros.compass2",
+          "drawable": "icon8bc45f6f",
+          "always": false
+        },
+        {
+          "target": "com.coloros.wallet",
+          "drawable": "icon8af3ce61",
+          "always": false
+        },
+        {
+          "target": "com.coloros.calendar",
+          "drawable": "iconf68411cf",
+          "always": false
+        },
+        {
+          "target": "com.oplus.camera",
+          "drawable": "iconf7872952",
+          "always": false
+        },
+        {
+          "target": "com.heytap.market",
+          "drawable": "toast13_1_04",
           "always": false
         }
       ]
