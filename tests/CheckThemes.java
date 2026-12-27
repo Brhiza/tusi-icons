@@ -522,9 +522,11 @@ class CheckThemes {
                 check(images.containsKey("transform_config.xml"), "MTZ icons 缺少 transform_config.xml");
                 String mtzTc = new String(images.get("transform_config.xml"), StandardCharsets.UTF_8);
                 check("IconTransform".equals(parseXml(images.get("transform_config.xml")).getDocumentElement().getTagName())
-                        && mtzTc.contains("<PointsMapping>")
-                        && mtzTc.contains("OverridedIrregularContentWidth value=\"54dp\""),
-                        "MTZ transform_config.xml 缺少异形缩放配置");
+                        && mtzTc.contains("ConfigIconMask")
+                        && !mtzTc.contains("<PointsMapping>")
+                        && !mtzTc.contains("OverridedIrregularContentWidth")
+                        && !mtzTc.contains("OverridedIrregularContentHeight"),
+                        "MTZ 默认澎湃 OS transform_config.xml 应仅含标准 ConfigIconMask 且不含老版 PointsMapping/54dp");
             }
             if (f.vivo()) {
                 String desc = new String(outer.get("description.xml"), StandardCharsets.UTF_8);
@@ -567,9 +569,11 @@ class CheckThemes {
                     check(images.containsKey("transform_config.xml"), f + " 内嵌 icons 缺少 transform_config.xml");
                     String magiskTc = new String(images.get("transform_config.xml"), StandardCharsets.UTF_8);
                     check("IconTransform".equals(parseXml(images.get("transform_config.xml")).getDocumentElement().getTagName())
-                            && magiskTc.contains("<PointsMapping>")
-                            && magiskTc.contains("OverridedIrregularContentWidth value=\"54dp\""),
-                            f + " transform_config.xml 缺少异形缩放配置");
+                            && magiskTc.contains("ConfigIconMask")
+                            && !magiskTc.contains("<PointsMapping>")
+                            && !magiskTc.contains("OverridedIrregularContentWidth")
+                            && !magiskTc.contains("OverridedIrregularContentHeight"),
+                            f + " 默认澎湃 OS transform_config.xml 应仅含标准 ConfigIconMask 且不含老版 PointsMapping/54dp");
                 }
                 check(images.containsKey("res/drawable-xxhdpi/a.b.png")
                         && images.containsKey("res/drawable-xxhdpi/com.synology.DSfile.png")
@@ -1014,7 +1018,7 @@ class CheckThemes {
             ThemeArchive.Result fRes = ThemeArchive.write(fOut, fmt, "完整主题测试", "Toast Full",
                     "Brhiza", "1.0", "16000", sampleIcons, fullThemeRenderer, null, null, true, true);
             int minMods = fmt == ThemeArchive.Format.HWT ? 9
-                    : (fmt == ThemeArchive.Format.HNT ? 21
+                    : (fmt == ThemeArchive.Format.HNT ? 22
                     : (fmt == ThemeArchive.Format.MTZ ? 22
                     : (fmt == ThemeArchive.Format.COLOR ? 19 : 43)));
             check(fRes.fullThemeModules >= minMods, fmt + " fullThemeModules 过少: " + fRes.fullThemeModules);
@@ -1045,8 +1049,16 @@ class CheckThemes {
                         && outerMap.containsKey("com.hihonor.phoneservice") && outerMap.containsKey("com.hihonor.health")
                         && outerMap.containsKey("com.hihonor.magichome") && outerMap.containsKey("com.hihonor.parentcontrol")
                         && outerMap.containsKey("com.hihonor.assistant")
+                        && outerMap.containsKey("com.android.systemui.status")
                         && !outerMap.containsKey("com.android.settings"),
                         "HNT 完整模块异常");
+                Map<String, byte[]> stMap = entries(outerMap.get("com.android.systemui.status"), "HNT:status");
+                long stFileCount = stMap.keySet().stream().filter(k -> !k.endsWith("/")).count();
+                check(stMap.containsKey("theme.xml") && stMap.containsKey("night/theme.xml")
+                        && stMap.containsKey("res/drawable-xxhdpi/stat_sys_wifi_signal_4.png")
+                        && stMap.containsKey("res/drawable-xxhdpi/ic_statusbar_battery_supercharge.png")
+                        && stFileCount == 32,
+                        "HNT com.android.systemui.status 文件数异常: " + stFileCount);
                 check("HnTheme".equals(parseXml(outerMap.get("unlock/theme.xml")).getDocumentElement().getTagName())
                         && !outerMap.containsKey("unlock/lock_clock_frame.png"),
                         "HNT unlock 异常");
@@ -1435,6 +1447,86 @@ class CheckThemes {
                 && "#FF000000".equals(macCtNight.get("magic_fab_icon_start")),
                 "mac84 HNT 暗色 FAB 对比度反转异常");
 
-        System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心与上限校验通过");
+        // v12.3 ThemeStatusBar compact 10dp (30px) & 5-family verification
+        check("sleek".equals(iconkit.ThemeStatusBar.styleFamily("toast"))
+                && "soft".equals(iconkit.ThemeStatusBar.styleFamily("sugar"))
+                && "pixel".equals(iconkit.ThemeStatusBar.styleFamily("mac84"))
+                && "braun".equals(iconkit.ThemeStatusBar.styleFamily("braun"))
+                && "deco".equals(iconkit.ThemeStatusBar.styleFamily("blackgold")),
+                "ThemeStatusBar 5 大家族映射异常");
+        check(iconkit.ThemeStatusBar.batterySize("normal")[0] == 42 && iconkit.ThemeStatusBar.batterySize("normal")[1] == 30
+                && iconkit.ThemeStatusBar.batterySize("charge")[0] == 42
+                && iconkit.ThemeStatusBar.batterySize("engine")[0] == 46
+                && iconkit.ThemeStatusBar.batterySize("flash")[0] == 46
+                && iconkit.ThemeStatusBar.batterySize("percent_in")[0] == 56
+                && iconkit.ThemeStatusBar.batterySize("percent_in_charge")[0] == 66,
+                "ThemeStatusBar 紧凑电池尺寸异常");
+        byte[] bToast = iconkit.ThemeStatusBar.renderBattery(12, false, "charge", "toast", "#FF261E18");
+        byte[] bSugar = iconkit.ThemeStatusBar.renderBattery(12, false, "charge", "sugar", "#FF261E18");
+        byte[] bPixel = iconkit.ThemeStatusBar.renderBattery(12, false, "charge", "dotmatrix", "#FF261E18");
+        byte[] bBraun = iconkit.ThemeStatusBar.renderBattery(12, false, "charge", "braun", "#FF261E18");
+        byte[] bGold = iconkit.ThemeStatusBar.renderBattery(12, false, "charge", "blackgold", "#FF261E18");
+        check(!Arrays.equals(bToast, bSugar) && !Arrays.equals(bToast, bPixel)
+                && !Arrays.equals(bToast, bBraun) && !Arrays.equals(bToast, bGold)
+                && !Arrays.equals(bPixel, bBraun),
+                "ThemeStatusBar 5 大家族电池渲染应具备显著差异");
+        Map<String, byte[]> macSysUi = entries(entries(macItz.toByteArray(), "MAC84-ITZ-SB").get("com.android.systemui"), "MAC84:sysui-sb");
+        check(macSysUi.containsKey("vivo_wifi_signal_3.png")
+                && macSysUi.containsKey("vivo_double_wifi_signal_3.png")
+                && macSysUi.containsKey("vivo_wifi_unavailable.png")
+                && macSysUi.containsKey("vivo_wifi_activity_inout.png")
+                && macSysUi.containsKey("vivo_wifi_6_white.png")
+                && macSysUi.containsKey("vivo_signal_strength_4_combine.png")
+                && macSysUi.containsKey("vivo_signal_flightmode_sim2.png")
+                && macSysUi.containsKey("vivo_bluetooth_connected_dark.png")
+                && macSysUi.containsKey("stat_sys_dnd.png")
+                && macSysUi.containsKey("stat_sys_vpn_ic.png")
+                && macSysUi.containsKey("stat_sys_headset_mic.png")
+                && macSysUi.containsKey("vivo_hd_white.png")
+                && macSysUi.containsKey("vivo_volte.png"),
+                "Vivo com.android.systemui 缺少完整紧凑状态栏图标");
+        check(macSysUi.keySet().stream().filter(k -> k.startsWith("vivo_battery_") || k.startsWith("vivo_save_mode_battery_")).count() == 320,
+                "Vivo 电池精灵数量应为 320");
+
+        // Xiaomi HyperOS vs legacy MIUI auto-detection & transform_config profile switch
+        check(!ThemeArchive.isLegacyMiuiSystem("OS1.0", "1", "V816", "15"), "HyperOS 1.0 不应判定为经典 MIUI");
+        check(!ThemeArchive.isLegacyMiuiSystem("OS2.0", "2", "V816", "15"), "HyperOS 2.0 不应判定为经典 MIUI");
+        check(!ThemeArchive.isLegacyMiuiSystem("OS3.0", "3", "V816", "16"), "HyperOS 3.0 不应判定为经典 MIUI");
+        check(!ThemeArchive.isLegacyMiuiSystem("OS1.0", "", "V140", "14"), "存在 ro.mi.os.version.name 时应优先判定为澎湃 OS");
+        check(!ThemeArchive.isLegacyMiuiSystem("", "2", "V140", "14"), "存在 ro.mi.os.version.code 时应优先判定为澎湃 OS");
+        check(!ThemeArchive.isLegacyMiuiSystem("", "", "V816", "14"), "V816 应优先判定为澎湃 OS");
+        check(!ThemeArchive.isLegacyMiuiSystem("", "", "", "15"), "ui.version.code>=15 应判定为澎湃 OS");
+        check(!ThemeArchive.isLegacyMiuiSystem("", "", "", ""), "非小米/空属性应默认走澎湃 OS 精简配置");
+        check(ThemeArchive.isLegacyMiuiSystem("", "", "V140", "14"), "MIUI 14 应判定为经典 MIUI");
+        check(ThemeArchive.isLegacyMiuiSystem("", "", "V130", "13"), "MIUI 13 应判定为经典 MIUI");
+        check(ThemeArchive.isLegacyMiuiSystem("", "", "V125", "11"), "MIUI 12.5 应判定为经典 MIUI");
+        check(ThemeArchive.isLegacyMiuiSystem("", "", "V12", "10"), "MIUI 12 应判定为经典 MIUI");
+
+        ByteArrayOutputStream legacyMtzOut = new ByteArrayOutputStream();
+        ThemeArchive.write(legacyMtzOut, ThemeArchive.Format.MTZ, "Legacy", "Legacy", "Brhiza", "1.0",
+                "16000", sampleIcons, renderer, null, null, false, false, false, true);
+        Map<String, byte[]> legacyMtzOuter = entries(legacyMtzOut.toByteArray(), "LEGACY-MTZ");
+        Element legacyDesc = parseXml(legacyMtzOuter.get("description.xml")).getDocumentElement();
+        check("14".equals(tagText(legacyDesc, "uiVersion"))
+                && "2.0".equals(tagText(legacyDesc, "miuiAdapterVersion")),
+                "经典 MIUI MTZ 应写入 uiVersion=14 与 miuiAdapterVersion=2.0");
+        Map<String, byte[]> legacyMtzInner = entries(legacyMtzOuter.get("icons"), "LEGACY-MTZ:icons");
+        String legacyMtzTc = new String(legacyMtzInner.get("transform_config.xml"), StandardCharsets.UTF_8);
+        check(legacyMtzTc.contains("<PointsMapping>")
+                && legacyMtzTc.contains("OverridedIrregularContentWidth value=\"54dp\"")
+                && legacyMtzTc.contains("OverridedIrregularContentHeight value=\"54dp\""),
+                "经典 MIUI MTZ transform_config.xml 应保留 PointsMapping 与 54dp 约束");
+
+        ByteArrayOutputStream legacyMagiskOut = new ByteArrayOutputStream();
+        ThemeArchive.write(legacyMagiskOut, ThemeArchive.Format.MAGISK, "Legacy", "Legacy", "Brhiza", "1.0",
+                "16000", sampleIcons, renderer, null, null, false, false, false, true);
+        Map<String, byte[]> legacyMagiskInner = entries(entries(legacyMagiskOut.toByteArray(), "LEGACY-MAGISK").get("icons"), "LEGACY-MAGISK:icons");
+        String legacyMagiskTc = new String(legacyMagiskInner.get("transform_config.xml"), StandardCharsets.UTF_8);
+        check(legacyMagiskTc.contains("<PointsMapping>")
+                && legacyMagiskTc.contains("OverridedIrregularContentWidth value=\"54dp\"")
+                && legacyMagiskTc.contains("OverridedIrregularContentHeight value=\"54dp\""),
+                "经典 MIUI MAGISK transform_config.xml 应保留 PointsMapping 与 54dp 约束");
+
+        System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心、紧凑状态栏与上限校验通过");
     }
 }
