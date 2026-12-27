@@ -12,10 +12,12 @@ import java.util.zip.CheckedOutputStream;
 /** Optional cross-vendor dynamic icon writers (calendar, clock, weather). */
 final class ThemeDynamicIcons {
     static final int MIUI_SIZE = 182;
+    static final int MIUI_INSET = 2;
     static final int HW_SIZE = 192;
     static final int HW_CLOCK_HAND_W = 18;
     static final int COLOR_SIZE = 192;
     static final int COLOR_CLOCK_SIZE = 190;
+    static final int COLOR_INSET = 2;
 
     static final String CALENDAR_BG = "dynamic/calendar_bg.png";
     static final String CALENDAR_BG_DARK = "dynamic/calendar_bg_dark.png";
@@ -542,12 +544,12 @@ final class ThemeDynamicIcons {
     }
 
     private static List<Map.Entry<String, byte[]>> renderFancyCalendarFiles(
-            int size, boolean includeMiuiExtra,
+            int size, int inset, boolean includeMiuiExtra,
             ThemeArchive.Renderer renderer, ThemeArchive.DynamicMeta meta,
             BooleanSupplier cancelled) throws IOException {
         if (useStyledCalendar(renderer, meta)) {
             List<Map.Entry<String, byte[]>> styled = renderStyledCalendarFiles(
-                    "calendar_d_", ".png", size, 0, renderer, cancelled);
+                    "calendar_d_", ".png", size, inset, renderer, cancelled);
             if (styled != null) {
                 styled.add(new AbstractMap.SimpleImmutableEntry<>(
                         "manifest.xml",
@@ -561,7 +563,7 @@ final class ThemeDynamicIcons {
                 checkCancel(cancelled);
                 files.add(new AbstractMap.SimpleImmutableEntry<>(
                         "calendar_d_" + day + ".png",
-                        render(renderer, calendarSpriteKey(day), size, 0)));
+                        render(renderer, calendarSpriteKey(day), size, inset)));
             }
             files.add(new AbstractMap.SimpleImmutableEntry<>(
                     "manifest.xml",
@@ -571,14 +573,14 @@ final class ThemeDynamicIcons {
         if (renderer.hasDynamicAsset(CALENDAR_BG)) {
             checkCancel(cancelled);
             files.add(new AbstractMap.SimpleImmutableEntry<>(
-                    "icon_bg.png", render(renderer, CALENDAR_BG, size, 0)));
+                    "icon_bg.png", render(renderer, CALENDAR_BG, size, inset)));
             boolean hasDigits = hasAllCalendarDigits(renderer);
             if (hasDigits) {
                 for (int d = 0; d <= 9; d++) {
                     checkCancel(cancelled);
                     files.add(new AbstractMap.SimpleImmutableEntry<>(
                             "date_" + d + ".png",
-                            render(renderer, calendarDigitKey(d), size, 0)));
+                            render(renderer, calendarDigitKey(d), size, inset)));
                 }
             }
             files.add(new AbstractMap.SimpleImmutableEntry<>(
@@ -589,10 +591,10 @@ final class ThemeDynamicIcons {
         return null;
     }
 
-    private static boolean writeFancyCalendar(ThemeZip inner, String dir, int size, boolean includeMiuiExtra,
+    private static boolean writeFancyCalendar(ThemeZip inner, String dir, int size, int inset, boolean includeMiuiExtra,
                                                 ThemeArchive.Renderer renderer, ThemeArchive.DynamicMeta meta,
                                                 BooleanSupplier cancelled) throws IOException {
-        List<Map.Entry<String, byte[]>> payload = renderFancyCalendarFiles(size, includeMiuiExtra, renderer, meta, cancelled);
+        List<Map.Entry<String, byte[]>> payload = renderFancyCalendarFiles(size, inset, includeMiuiExtra, renderer, meta, cancelled);
         if (payload == null) return false;
         List<Map.Entry<String, byte[]>> prefixed = new ArrayList<>(payload.size());
         for (Map.Entry<String, byte[]> entry : payload) {
@@ -601,14 +603,14 @@ final class ThemeDynamicIcons {
         return putAllOrStop(inner, prefixed, cancelled);
     }
 
-    private static boolean writeFancyClock(ThemeZip inner, String dir, int size, boolean includeMiuiExtra,
+    private static boolean writeFancyClock(ThemeZip inner, String dir, int size, int inset, boolean includeMiuiExtra,
                                              ThemeArchive.Renderer renderer,
                                              BooleanSupplier cancelled) throws IOException {
-        return writeFancyClock(inner, dir, size, includeMiuiExtra, renderer, cancelled,
+        return writeFancyClock(inner, dir, size, inset, includeMiuiExtra, renderer, cancelled,
                 "icon_bg.png", "clock_hour.png", "clock_minute.png");
     }
 
-    private static boolean writeFancyClock(ThemeZip inner, String dir, int size, boolean includeMiuiExtra,
+    private static boolean writeFancyClock(ThemeZip inner, String dir, int size, int inset, boolean includeMiuiExtra,
                                              ThemeArchive.Renderer renderer,
                                              BooleanSupplier cancelled,
                                              String bgName, String hourName, String minuteName) throws IOException {
@@ -619,26 +621,26 @@ final class ThemeDynamicIcons {
         checkCancel(cancelled);
         files.add(new AbstractMap.SimpleImmutableEntry<>(
                 dir + "/" + bgName,
-                render(renderer, hasBg ? CLOCK_BG : CLOCK_DIAL, size, 0)));
+                render(renderer, hasBg ? CLOCK_BG : CLOCK_DIAL, size, inset)));
         if (hasBg) {
             checkCancel(cancelled);
             files.add(new AbstractMap.SimpleImmutableEntry<>(
                     dir + "/clock_dial.png",
-                    render(renderer, CLOCK_DIAL, size, 0)));
+                    render(renderer, CLOCK_DIAL, size, inset)));
         }
         checkCancel(cancelled);
         files.add(new AbstractMap.SimpleImmutableEntry<>(
                 dir + "/" + hourName,
-                render(renderer, CLOCK_HOUR, size, 0)));
+                render(renderer, CLOCK_HOUR, size, inset)));
         checkCancel(cancelled);
         files.add(new AbstractMap.SimpleImmutableEntry<>(
                 dir + "/" + minuteName,
-                render(renderer, CLOCK_MINUTE, size, 0)));
+                render(renderer, CLOCK_MINUTE, size, inset)));
         if (hasSecond) {
             checkCancel(cancelled);
             files.add(new AbstractMap.SimpleImmutableEntry<>(
                     dir + "/clock_second.png",
-                    render(renderer, CLOCK_SECOND, size, 0)));
+                    render(renderer, CLOCK_SECOND, size, inset)));
         }
         files.add(new AbstractMap.SimpleImmutableEntry<>(
                 dir + "/manifest.xml",
@@ -646,7 +648,7 @@ final class ThemeDynamicIcons {
         return putAllOrStop(inner, files, cancelled);
     }
 
-    private static boolean writeMiuiWeather(ThemeZip inner, ThemeArchive.Renderer renderer,
+    private static boolean writeMiuiWeather(ThemeZip inner, int inset, ThemeArchive.Renderer renderer,
                                             ThemeArchive.DynamicMeta meta, BooleanSupplier cancelled) throws IOException {
         if (!renderer.hasDynamicAsset(WEATHER_KEYS[0])) return false;
         List<Map.Entry<String, byte[]>> files = new ArrayList<>();
@@ -655,7 +657,7 @@ final class ThemeDynamicIcons {
             String key = renderer.hasDynamicAsset(WEATHER_KEYS[i]) ? WEATHER_KEYS[i] : WEATHER_KEYS[0];
             files.add(new AbstractMap.SimpleImmutableEntry<>(
                     "fancy_icons/com.miui.weather2/weather_" + i + ".png",
-                    render(renderer, key, MIUI_SIZE, 0)));
+                    render(renderer, key, MIUI_SIZE, inset)));
         }
         byte[] fontBytes = renderer.hasDynamicFont() ? renderer.readDynamicFont() : null;
         boolean hasFont = fontBytes != null && fontBytes.length > 0;
@@ -677,7 +679,7 @@ final class ThemeDynamicIcons {
         boolean needsLauncher = false;
 
         if (format == ThemeArchive.Format.MTZ || format == ThemeArchive.Format.MAGISK) {
-            List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(MIUI_SIZE, true, renderer, meta, cancelled);
+            List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(MIUI_SIZE, MIUI_INSET, true, renderer, meta, cancelled);
             if (calPayload != null) {
                 List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
                 for (String pkg : new String[]{"com.android.calendar", "com.xiaomi.calendar"}) {
@@ -688,17 +690,17 @@ final class ThemeDynamicIcons {
                 }
                 if (putAllOrStop(inner, calFiles, cancelled)) groups++;
             }
-            if (writeFancyClock(inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, true, renderer, cancelled)) {
+            if (writeFancyClock(inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, MIUI_INSET, true, renderer, cancelled)) {
                 groups++;
             }
-            if (writeMiuiWeather(inner, renderer, meta, cancelled)) {
+            if (writeMiuiWeather(inner, MIUI_INSET, renderer, meta, cancelled)) {
                 groups++;
             }
             return new Outcome(groups, false);
         }
 
         if (format == ThemeArchive.Format.COLOR) {
-            List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(COLOR_SIZE, false, renderer, meta, cancelled);
+            List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(COLOR_SIZE, COLOR_INSET, false, renderer, meta, cancelled);
             if (calPayload != null) {
                 List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
                 for (String calDir : new String[]{"ic_launcher_calender", "ic_launcher_calendar"}) {
@@ -709,7 +711,7 @@ final class ThemeDynamicIcons {
                 }
                 if (putAllOrStop(inner, calFiles, cancelled)) groups++;
             }
-            if (writeFancyClock(inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, false, renderer, cancelled,
+            if (writeFancyClock(inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, COLOR_INSET, false, renderer, cancelled,
                     "clock_day_bg.png", "clock_day_hour.png", "clock_day_minute.png")) {
                 groups++;
             }
@@ -718,7 +720,7 @@ final class ThemeDynamicIcons {
 
         if (format == ThemeArchive.Format.HWT || format == ThemeArchive.Format.HNT) {
             boolean isHonor = format == ThemeArchive.Format.HNT;
-            int hwInset = isHonor ? 10 : 0;
+            int hwInset = isHonor ? 10 : 2;
             String calPkg = isHonor ? "com.hihonor.calendar" : "com.huawei.calendar";
             String clockPkg = isHonor ? "com.hihonor.deskclock" : "com.huawei.deskclock";
             String weatherPkg = isHonor
@@ -879,9 +881,8 @@ final class ThemeDynamicIcons {
         if (!format.vivo()) return 0;
         int size = format.canvas();
         int inset = format.inset();
-        // OriginOS DynamicCalendarIcon / DynamicWeatherIcon draw assets directly onto the cell without
-        // static icon_mask scaling; use zero extra inset so dynamic icons match static icon dimensions.
-        int dynInset = 0;
+        // Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 192->2px).
+        int dynInset = size >= 300 ? 4 : 2;
         // DynamicClockIcon scales manifest offsets by 4/3 (320/240) and draws full 320x320 hand bitmaps
         // starting from the dial center, so shift left/top by -(size * 3 / 8) = -120 (-> -160 px).
         int clockOffset = size >= 300 ? -(size * 3 / 8) : -(size / 2);
