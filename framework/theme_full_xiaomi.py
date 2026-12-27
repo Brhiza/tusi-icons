@@ -173,7 +173,25 @@ def _put_clean_bar_9p(
     dst[_NIGHT_DIR + dst_name] = _tf._render_clean_bar_pair(w, h, fill_d, div_d, bottom_bar)[1]
 
 
+def _dark_accent_pair(m: dict, dark: bool) -> tuple[str, str]:
+    if dark:
+        return m["accentDark"], m["accentPressedDark"]
+    return m["accent"], m["accentPressed"]
+
+
+def _accent_fg(m: dict, dark: bool, acc: str) -> str:
+    if dark and acc != m["accent"]:
+        h = acc.lstrip("#")
+        rgb = h[2:] if len(h) == 8 else h
+        r, g, b = int(rgb[0:2], 16), int(rgb[2:4], 16), int(rgb[4:6], 16)
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        if lum > 155:
+            return "#FF000000"
+    return m["qsIconActive"]
+
+
 def _miuix_shared_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -182,10 +200,10 @@ def _miuix_shared_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     off_bar = _tf._with_alpha_hex(text_main, "24")
     div_col = _tf._with_alpha_hex(text_main, "14")
     return [
-        ("miuix_color_blue_light_primary_default", m["accent"]),
-        ("miuix_color_blue_light_primary_hover", m["accentPressed"]),
-        ("miuix_color_blue_light_primary_pressed", m["accentPressed"]),
-        ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(m["accent"], "1A")),
+        ("miuix_color_blue_light_primary_default", acc),
+        ("miuix_color_blue_light_primary_hover", acc_p),
+        ("miuix_color_blue_light_primary_pressed", acc_p),
+        ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(acc, "1A")),
         ("miuix_appcompat_action_bar_title_text_color_light", text_main),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
@@ -199,13 +217,15 @@ def _miuix_shared_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("miuix_appcompat_button_bg_color_normal_light", off_bar),
         ("miuix_preference_first_last_divider_line_light", div_col),
         ("card_view_background_color", card_bg),
-        ("card_view_checked_color", m["accent"]),
+        ("card_view_checked_color", acc),
         ("card_view_value_color", text_main),
         ("miuix_appcompat_window_bg_color_light", win_bg),
     ]
 
 
 def _plugin_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
     card_off = m["qsInactiveBgDark"] if dark else m["qsInactiveBgLight"]
     card_unavail = _tf._with_alpha_hex(card_off, "55")
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
@@ -233,11 +253,11 @@ def _plugin_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("detail_panel_header_text_color", text_main),
         ("detail_panel_button_background_color", btn_bg),
         ("detail_panel_button_text_color", text_main),
-        ("toggle_slider_progress_color", m["accent"]),
+        ("toggle_slider_progress_color", acc),
         ("toggle_slider_progress_background_color", card_off),
         ("toggle_slider_icon_color", icon_on),
         ("qs_enabled_color", m["qsActiveBg"]),
-        ("qs_warning_color", m["accentPressed"]),
+        ("qs_warning_color", acc_p),
         ("qs_disabled_color", card_off),
         ("qs_unavailable_color", card_unavail),
         ("qs_text_enabled_color", text_main),
@@ -250,13 +270,13 @@ def _plugin_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("qs_page_indicator_dot_color", m["indicatorActive"]),
         ("customize_panel_added_primary_text_color", text_main),
         ("customize_panel_added_secondary_text_color", text_dim),
-        ("customize_panel_save_button_background_color", m["accent"]),
-        ("customize_panel_save_button_text_color", icon_on),
+        ("customize_panel_save_button_background_color", acc),
+        ("customize_panel_save_button_text_color", acc_fg),
         ("customize_panel_not_added_background_color", panel_bg),
         ("customize_panel_not_added_indicator_color", m["accentSecondary"]),
         # OS 1.0.3 live volume panel keys
         ("miui_volume_bg_color", panel_bg),
-        ("miui_volume_color_accent", m["accent"]),
+        ("miui_volume_color_accent", acc),
         ("miui_volume_color_primary", text_main),
         ("miui_volume_ringer_btn_bg_color", card_off),
         ("miui_volume_expand_background", panel_bg),
@@ -264,11 +284,11 @@ def _plugin_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         # HyperOS 2/3 expanded control center & volume stream accents
         ("miui_volume_slider_bg_color", card_off),
         ("miui_volume_bg_color_expand", panel_bg),
-        ("miui_volume_ringer_btn_bg_color_selected", m["accent"]),
+        ("miui_volume_ringer_btn_bg_color_selected", acc),
         ("miui_volume_expand_btn_color", text_dim),
-        ("miui_volume_media_color", m["accent"]),
+        ("miui_volume_media_color", acc),
         ("miui_volume_ring_color", m["dialerCallBtn"]),
-        ("miui_volume_alarm_color", m["accentPressed"]),
+        ("miui_volume_alarm_color", acc_p),
         ("miui_volume_notification_color", m["accentSecondary"]),
         ("control_center_qs_tile_background_active", m["qsActiveBg"]),
         ("control_center_qs_tile_background_inactive", card_off),
@@ -278,6 +298,8 @@ def _plugin_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
 
 
 def _sysui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = _tf._with_alpha_hex(m["surfaceCardDark"] if dark else m["surfaceCardLight"], "EE")
@@ -294,21 +316,21 @@ def _sysui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("notification_primary_text_color_light", text_main),
         ("notification_secondary_text_color_light", text_dim),
         ("notification_time_color", text_dim),
-        ("notification_action_text_color", m["accent"]),
+        ("notification_action_text_color", acc),
         ("notification_heads_up_bg_color", heads_up_bg),
         ("optimized_transparent_heads_up_notification_bg_color", heads_up_bg),
         ("notification_heads_up_bg_stroke_color", _tf._with_alpha_hex(m["accentSecondary"], "30")),
         ("notification_progress_horizontal_bg_color", track_bg),
-        ("notification_progress_horizontal_progress_color", m["accent"]),
+        ("notification_progress_horizontal_progress_color", acc),
         ("hybrid_overflow_number_bg", btn_bg),
         ("qs_control_header_clock_color", text_main),
         ("qs_control_header_date_color", text_dim),
         ("qs_control_header_tiles_title_color", text_main),
         ("control_center_detail_background_color", card_bg),
         ("control_center_detail_title_text_color", text_main),
-        ("control_center_detail_button_text_color", m["qsIconActive"]),
-        ("control_center_detail_button_background_color_n", m["accent"]),
-        ("control_center_detail_item_selectable_background_color_s", m["accent"]),
+        ("control_center_detail_button_text_color", acc_fg),
+        ("control_center_detail_button_background_color_n", acc),
+        ("control_center_detail_item_selectable_background_color_s", acc),
         ("recent_tick_anim_color", m["dialerCallBtn"]),
         ("clickable_toast_text_color", text_main),
         # HyperOS 2/3 status bar, notification card & battery accents
@@ -318,16 +340,18 @@ def _sysui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("status_bar_clock_text_color", sb_tint),
         ("status_bar_icon_color", sb_tint),
         ("keyguard_indication_text_color", m["hintColor"]),
-        ("volume_slider_progress_color", m["accent"]),
+        ("volume_slider_progress_color", acc),
         ("volume_slider_track_color", track_bg),
         ("qs_tile_active_color", m["qsActiveBg"]),
         ("qs_tile_inactive_color", track_bg),
-        ("battery_meter_fill_color", m["accent"]),
+        ("battery_meter_fill_color", acc),
         ("battery_meter_charging_color", m["dialerCallBtn"]),
     ]
 
 
 def _home_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     menu_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
     hotseat_bg = _tf._with_alpha_hex(m["folderBgDark"] if dark else m["folderBgLight"], "CC")
@@ -335,11 +359,11 @@ def _home_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         # v15 official keys (18)
         ("icon_title_text_light", m["folderTextDark"]),
         ("icon_title_text_dark", m["folderTextLight"]),
-        ("icon_notification_message_bg_color", m["accent"]),
+        ("icon_notification_message_bg_color", acc),
         ("icon_message_text", m["qsIconActive"]),
         ("checkWidgetDisableDrawableBackgroundColor", menu_bg),
         ("miuix_appcompat_checkbox_btn_on_foreground_color_light", m["qsIconActive"]),
-        ("miuix_color_blue_light_primary_default", m["accent"]),
+        ("miuix_color_blue_light_primary_default", acc),
         ("search_bar_bg_color_light", _tf._with_alpha_hex(m["surfaceCardLight"], "D8")),
         ("search_bar_stroke_color_light", _tf._with_alpha_hex(m["accentSecondary"], "38")),
         ("search_bar_bg_color_dark", _tf._with_alpha_hex(m["surfaceCardDark"], "D8")),
@@ -358,7 +382,7 @@ def _home_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("folder_2x2_background_stroke_color_dark", _tf._with_alpha_hex(m["textPrimaryDark"], "33")),
         ("folder_picker_color_light", m["folderBgLight"]),
         ("folder_picker_color_dark", m["folderBgDark"]),
-        ("folder_badge_color", m["accent"]),
+        ("folder_badge_color", acc),
         ("indicator_color", m["indicatorActive"]),
         # HyperOS 2/3 dock / folder / recents polish
         ("hotseat_background_color", hotseat_bg),
@@ -367,12 +391,13 @@ def _home_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("page_indicator_selected_color", m["indicatorActive"]),
         ("page_indicator_normal_color", m["indicatorInactive"]),
         ("edit_mode_bottom_bar_bg_color", menu_bg),
-        ("recent_clear_button_bg_color", m["accent"]),
-        ("recent_clear_button_tint_color", m["qsIconActive"]),
+        ("recent_clear_button_bg_color", acc),
+        ("recent_clear_button_tint_color", acc_fg),
     ]
 
 
 def _settings_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["settingsCardDark"] if dark else m["settingsCardLight"]
@@ -385,23 +410,23 @@ def _settings_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("miuix_preference_secondary_text_color_light", text_dim),
         ("miuix_preference_category_text_color_light", text_dim),
         ("miuix_appcompat_action_bar_title_text_color_light", text_main),
-        ("miuix_color_blue_light_primary_default", m["accent"]),
-        ("miuix_color_blue_light_primary_hover", m["accentPressed"]),
-        ("miuix_color_blue_light_primary_pressed", m["accentPressed"]),
-        ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(m["accent"], "1A")),
+        ("miuix_color_blue_light_primary_default", acc),
+        ("miuix_color_blue_light_primary_hover", acc_p),
+        ("miuix_color_blue_light_primary_pressed", acc_p),
+        ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(acc, "1A")),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
         ("miuix_appcompat_edit_text_bg_color_light", edit_bg),
         ("card_view_background_color", card_bg),
-        ("card_view_checked_color", m["accent"]),
+        ("card_view_checked_color", acc),
         ("card_view_value_color", text_main),
         ("miuix_appcompat_sliding_button_bar_off_normal_color_light", off_bar),
-        ("miuix_appcompat_sliding_button_bar_on_light", m["accent"]),
+        ("miuix_appcompat_sliding_button_bar_on_light", acc),
         ("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m["qsIconActive"]),
         ("miuix_appcompat_sliding_btn_slider_off_normal_color_light", m["surfaceCardLight"]),
         ("miuix_appcompat_button_bg_color_normal_light", off_bar),
         ("miuix_preference_first_last_divider_line_light", div_col),
-        ("miuix_preference_highlight_bg_color", _tf._with_alpha_hex(m["accent"], "18")),
+        ("miuix_preference_highlight_bg_color", _tf._with_alpha_hex(acc, "18")),
         ("settings_window_bg_color", win_bg),
         ("device_info_banner_bg_color", card_bg),
         ("device_info_title_text_color", text_main),
@@ -412,6 +437,7 @@ def _settings_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
 
 
 def _contacts_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["dialerKeyBgDark"] if dark else m["dialerKeyBgLight"]
@@ -419,13 +445,13 @@ def _contacts_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     off_bar = _tf._with_alpha_hex(text_main, "1F")
     div_col = _tf._with_alpha_hex(text_main, "14")
     return [
-        ("contacts_accent_color", m["accent"]),
+        ("contacts_accent_color", acc),
         ("dialer_title_text_color", text_main),
         ("dialer_item_number_color", text_main),
         ("dialer_item_letter_color", text_dim),
         ("dialer_digits_location_text_color", text_dim),
         ("dialer_menu_item_bg_color_fixed", off_bar),
-        ("miuix_color_blue_light_primary_default", m["accent"]),
+        ("miuix_color_blue_light_primary_default", acc),
         ("miuix_appcompat_action_bar_title_text_color_light", text_main),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
@@ -437,9 +463,9 @@ def _contacts_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("contacts_window_bg_color", dial_bg),
         ("dialer_bg_color", dial_bg),
         ("dialer_key_bg_color", card_bg),
-        ("dialer_key_bg_pressed_color", _tf._with_alpha_hex(m["accent"], "24")),
+        ("dialer_key_bg_pressed_color", _tf._with_alpha_hex(acc, "24")),
         ("dialer_call_btn_bg_color", m["dialerCallBtn"]),
-        ("dialer_tab_text_selected_color", m["accent"]),
+        ("dialer_tab_text_selected_color", acc),
         ("dialer_tab_text_normal_color", text_dim),
         ("contacts_list_divider_color", div_col),
         ("dialer_divider_color", div_col),
@@ -447,6 +473,7 @@ def _contacts_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
 
 
 def _mms_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -459,7 +486,7 @@ def _mms_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("miuix_preference_primary_text_color_light", text_main),
         ("conversation_date_color", text_dim),
         ("miuix_preference_secondary_text_color_light", text_dim),
-        ("miuix_color_blue_light_primary_default", m["accent"]),
+        ("miuix_color_blue_light_primary_default", acc),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
         ("miuix_appcompat_edit_text_bg_color_light", edit_bg),
@@ -472,10 +499,10 @@ def _mms_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("message_bubble_in_text_color", text_main),
         ("conversation_title_color", text_main),
         ("conversation_snippet_color", text_dim),
-        ("verification_code_bg_color", _tf._with_alpha_hex(m["accent"], "1A")),
-        ("verification_code_text_color", m["accent"]),
+        ("verification_code_bg_color", _tf._with_alpha_hex(acc, "1A")),
+        ("verification_code_text_color", acc),
         ("mms_input_bg_color", edit_bg),
-        ("mms_send_btn_bg_color", m["accent"]),
+        ("mms_send_btn_bg_color", acc),
     ]
 
 
@@ -484,6 +511,7 @@ def _app_colors(m: dict, dark: bool, extra: list[tuple[str, str]]) -> list[tuple
 
 
 def _security_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -493,18 +521,19 @@ def _security_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("notification_memory_text", text_main),
         ("notification_title_text_color", text_main),
         ("notification_memory_summary", text_dim),
-        ("security_accent_color", m["accent"]),
+        ("security_accent_color", acc),
         ("security_window_bg_color", win_bg),
         ("security_card_bg_color", card_bg),
         ("security_primary_text_color", text_main),
         ("security_secondary_text_color", text_dim),
         ("power_optimize_accent_color", m["dialerCallBtn"]),
-        ("memory_progress_color", m["accent"]),
+        ("memory_progress_color", acc),
         ("memory_progress_bg_color", track_bg),
     ] + _miuix_shared_colors(m, dark)
 
 
 def _incallui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     dial_bg = m["dialerBgDark"] if dark else m["dialerBgLight"]
@@ -518,13 +547,14 @@ def _incallui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("incall_call_answer_btn_color", m["dialerCallBtn"]),
         ("incall_call_reject_btn_color", "#FFD94E4E"),
         ("incall_action_btn_bg_color", btn_bg),
-        ("incall_action_btn_active_bg_color", m["accent"]),
+        ("incall_action_btn_active_bg_color", acc),
         ("incall_action_btn_text_color", text_main),
         ("incall_dialpad_key_bg_color", key_bg),
     ])
 
 
 def _deskclock_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -535,18 +565,20 @@ def _deskclock_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("desk_clock_primary_text_color", text_main),
         ("desk_clock_secondary_text_color", text_dim),
         ("alarm_time_text_color", text_main),
-        ("alarm_activated_color", m["accent"]),
+        ("alarm_activated_color", acc),
         ("alarm_unchecked_color", text_dim),
         ("alarm_list_bg_color", card_bg),
         ("alarm_alert_bg_color", m["surfaceDark"]),
-        ("timer_digit_color", m["accent"]),
-        ("timer_progress_color", m["accent"]),
+        ("timer_digit_color", acc),
+        ("timer_progress_color", acc),
         ("timer_progress_bg_color", track_bg),
         ("stopwatch_lap_text_color", text_dim),
     ])
 
 
 def _calculator_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     win_bg = m["surfaceDark"] if dark else m["surfaceLight"]
@@ -562,9 +594,9 @@ def _calculator_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("calculator_btn_number_bg_color", key_bg),
         ("calculator_btn_number_text_color", text_main),
         ("calculator_btn_operator_bg_color", op_bg),
-        ("calculator_btn_operator_text_color", m["accent"]),
-        ("calculator_btn_equal_bg_color", m["accent"]),
-        ("calculator_btn_equal_text_color", m["qsIconActive"]),
+        ("calculator_btn_operator_text_color", acc),
+        ("calculator_btn_equal_bg_color", acc),
+        ("calculator_btn_equal_text_color", acc_fg),
         ("calculator_btn_function_bg_color", fn_bg),
         ("calculator_btn_function_text_color", text_main),
         ("calculator_divider_color", div_col),
@@ -572,6 +604,8 @@ def _calculator_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
 
 
 def _calendar_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -580,14 +614,14 @@ def _calendar_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     return _app_colors(m, dark, [
         ("calendar_window_bg_color", win_bg),
         ("calendar_card_bg_color", card_bg),
-        ("calendar_today_bg_color", m["accent"]),
-        ("calendar_today_text_color", m["qsIconActive"]),
-        ("calendar_selected_bg_color", _tf._with_alpha_hex(m["accent"], "24")),
-        ("calendar_selected_text_color", m["accent"]),
+        ("calendar_today_bg_color", acc),
+        ("calendar_today_text_color", acc_fg),
+        ("calendar_selected_bg_color", _tf._with_alpha_hex(acc, "24")),
+        ("calendar_selected_text_color", acc),
         ("calendar_holiday_text_color", "#FFD94E4E"),
         ("calendar_workday_text_color", m["accentSecondary"]),
         ("calendar_weekend_text_color", text_dim),
-        ("calendar_event_dot_color", m["accent"]),
+        ("calendar_event_dot_color", acc),
         ("calendar_lunar_text_color", text_dim),
         ("calendar_header_text_color", text_main),
         ("calendar_divider_color", div_col),
@@ -595,6 +629,8 @@ def _calendar_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
 
 
 def _notes_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -609,15 +645,16 @@ def _notes_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("notes_title_text_color", text_main),
         ("notes_body_text_color", text_main),
         ("notes_date_text_color", text_dim),
-        ("notes_accent_color", m["accent"]),
-        ("notes_fab_bg_color", m["accent"]),
-        ("notes_fab_icon_color", m["qsIconActive"]),
-        ("notes_checkbox_checked_color", m["accent"]),
+        ("notes_accent_color", acc),
+        ("notes_fab_bg_color", acc),
+        ("notes_fab_icon_color", acc_fg),
+        ("notes_checkbox_checked_color", acc),
         ("notes_divider_color", div_col),
     ])
 
 
 def _weather_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = _tf._with_alpha_hex(m["surfaceCardDark"] if dark else m["surfaceCardLight"], "E6")
@@ -631,15 +668,16 @@ def _weather_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("weather_primary_text_color", text_main),
         ("weather_secondary_text_color", text_dim),
         ("weather_temp_text_color", text_main),
-        ("weather_accent_color", m["accent"]),
+        ("weather_accent_color", acc),
         ("weather_aqi_good_color", m["dialerCallBtn"]),
-        ("weather_chart_line_color", m["accent"]),
-        ("weather_chart_fill_color", _tf._with_alpha_hex(m["accent"], "28")),
+        ("weather_chart_line_color", acc),
+        ("weather_chart_fill_color", _tf._with_alpha_hex(acc, "28")),
         ("weather_divider_color", div_col),
     ])
 
 
 def _fileexplorer_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -652,14 +690,16 @@ def _fileexplorer_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("fileexplorer_card_bg_color", card_bg),
         ("fileexplorer_primary_text_color", text_main),
         ("fileexplorer_secondary_text_color", text_dim),
-        ("fileexplorer_accent_color", m["accent"]),
-        ("fileexplorer_storage_progress_color", m["accent"]),
+        ("fileexplorer_accent_color", acc),
+        ("fileexplorer_storage_progress_color", acc),
         ("fileexplorer_storage_track_color", track_bg),
         ("fileexplorer_divider_color", div_col),
     ])
 
 
 def _thememanager_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -670,16 +710,17 @@ def _thememanager_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("thememanager_card_bg_color", card_bg),
         ("thememanager_primary_text_color", text_main),
         ("thememanager_secondary_text_color", text_dim),
-        ("thememanager_accent_color", m["accent"]),
-        ("thememanager_tab_selected_color", m["accent"]),
+        ("thememanager_accent_color", acc),
+        ("thememanager_tab_selected_color", acc),
         ("thememanager_tab_normal_color", text_dim),
-        ("thememanager_apply_btn_bg_color", m["accent"]),
-        ("thememanager_apply_btn_text_color", m["qsIconActive"]),
+        ("thememanager_apply_btn_bg_color", acc),
+        ("thememanager_apply_btn_text_color", acc_fg),
         ("thememanager_divider_color", div_col),
     ])
 
 
 def _gallery_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -691,8 +732,8 @@ def _gallery_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("gallery_action_bar_bg_color", card_bg),
         ("gallery_primary_text_color", text_main),
         ("gallery_secondary_text_color", text_dim),
-        ("gallery_accent_color", m["accent"]),
-        ("gallery_tab_selected_color", m["accent"]),
+        ("gallery_accent_color", acc),
+        ("gallery_tab_selected_color", acc),
         ("gallery_tab_normal_color", text_dim),
         ("gallery_divider_color", div_col),
         ("gallery_photo_bg_color", m["surfaceDark"]),
@@ -700,6 +741,7 @@ def _gallery_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
 
 
 def _powerkeeper_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
     text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
     text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
     card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
@@ -711,7 +753,7 @@ def _powerkeeper_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("powerkeeper_card_bg_color", card_bg),
         ("powerkeeper_primary_text_color", text_main),
         ("powerkeeper_secondary_text_color", text_dim),
-        ("powerkeeper_accent_color", m["accent"]),
+        ("powerkeeper_accent_color", acc),
         ("powerkeeper_battery_normal_color", m["dialerCallBtn"]),
         ("powerkeeper_battery_saving_color", "#FFE8A838"),
         ("powerkeeper_battery_low_color", "#FFD94E4E"),
