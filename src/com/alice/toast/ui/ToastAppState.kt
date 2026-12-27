@@ -235,6 +235,7 @@ internal class ToastAppState(
     var liveBackdropDraft by mutableStateOf<IconBackdrop?>(null)
     var liveToneDraft by mutableStateOf<IconTone?>(null)
     var comparingOriginalAppearance by mutableStateOf(false)
+    var splitPreviewStage by mutableStateOf(false)
     var activeSubPage by mutableStateOf<AppSubPage?>(null)
     var hasPendingChanges by mutableStateOf(packPrefs.getBoolean("pending_export_changes", false))
         private set
@@ -247,6 +248,14 @@ internal class ToastAppState(
     var showAppearanceRecipeSheet by mutableStateOf(false)
     var showOverridesSheet by mutableStateOf(false)
     var savedAppearancePresets by mutableStateOf<List<AppearanceRecipe.SavedPreset>>(loadSavedAppearancePresets())
+        private set
+    var favoritePresetIds by mutableStateOf<Set<String>>(loadFavoritePresetIds())
+        private set
+    private val appearanceUndoStack = ArrayDeque<Pair<IconBackdrop, IconTone>>()
+    private val appearanceRedoStack = ArrayDeque<Pair<IconBackdrop, IconTone>>()
+    var canUndoAppearance by mutableStateOf(false)
+        private set
+    var canRedoAppearance by mutableStateOf(false)
         private set
     var singleToneTarget by mutableStateOf<SingleToneTarget?>(null)
     var redrawTarget by mutableStateOf<RedrawTarget?>(null)
@@ -383,6 +392,65 @@ internal class ToastAppState(
 
     private fun loadSavedAppearancePresets(): List<AppearanceRecipe.SavedPreset> =
         AppearanceRecipe.loadSaved(appearancePrefs)
+
+    private fun loadFavoritePresetIds(): Set<String> {
+        val raw = appearancePrefs.getString("favorite_studio_preset_ids", "") ?: ""
+        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun toggleFavoritePreset(id: String) {
+        if (id.isEmpty()) return
+        val next = if (id in favoritePresetIds) favoritePresetIds - id else favoritePresetIds + id
+        favoritePresetIds = next
+        appearancePrefs.edit().putString("favorite_studio_preset_ids", next.joinToString(",")).apply()
+    }
+
+    fun pushAppearanceUndoSnapshot() {
+        ensureAppearanceDraftInitialized()
+        val snap = effectiveBackdrop() to effectiveGlobalTone()
+        val top = appearanceUndoStack.lastOrNull()
+        if (top != null && top.first.cacheKey() == snap.first.cacheKey() && top.second.cacheKey() == snap.second.cacheKey()) {
+            return
+        }
+        if (appearanceUndoStack.size >= 25) appearanceUndoStack.removeFirst()
+        appearanceUndoStack.addLast(snap)
+        appearanceRedoStack.clear()
+        canUndoAppearance = true
+        canRedoAppearance = false
+    }
+
+    fun undoAppearanceDraft() {
+        if (appearanceUndoStack.isEmpty()) return
+        val cur = effectiveBackdrop() to effectiveGlobalTone()
+        if (appearanceRedoStack.size >= 25) appearanceRedoStack.removeFirst()
+        appearanceRedoStack.addLast(cur)
+        val prev = appearanceUndoStack.removeLast()
+        comparingOriginalAppearance = false
+        liveBackdropDraft = prev.first
+        liveToneDraft = prev.second
+        canUndoAppearance = appearanceUndoStack.isNotEmpty()
+        canRedoAppearance = appearanceRedoStack.isNotEmpty()
+    }
+
+    fun redoAppearanceDraft() {
+        if (appearanceRedoStack.isEmpty()) return
+        val cur = effectiveBackdrop() to effectiveGlobalTone()
+        if (appearanceUndoStack.size >= 25) appearanceUndoStack.removeFirst()
+        appearanceUndoStack.addLast(cur)
+        val next = appearanceRedoStack.removeLast()
+        comparingOriginalAppearance = false
+        liveBackdropDraft = next.first
+        liveToneDraft = next.second
+        canUndoAppearance = appearanceUndoStack.isNotEmpty()
+        canRedoAppearance = appearanceRedoStack.isNotEmpty()
+    }
+
+    private fun clearAppearanceUndoHistory() {
+        appearanceUndoStack.clear()
+        appearanceRedoStack.clear()
+        canUndoAppearance = false
+        canRedoAppearance = false
+    }
 
     fun setPreviewBackdropModeValue(mode: PreviewBackdropMode) {
         previewBackdropMode = mode
@@ -895,6 +963,7 @@ internal class ToastAppState(
         }
         ensureAppearanceDraftInitialized()
         comparingOriginalAppearance = false
+        clearAppearanceUndoHistory()
         activeSubPage = AppSubPage.GlassStyles
     }
 
@@ -908,6 +977,7 @@ internal class ToastAppState(
         }
         ensureAppearanceDraftInitialized()
         comparingOriginalAppearance = false
+        clearAppearanceUndoHistory()
         activeSubPage = AppSubPage.ToneStudio
     }
 
@@ -953,7 +1023,12 @@ internal class ToastAppState(
     fun hasAppearanceDraftChanges(): Boolean {
         val bd = liveBackdropDraft
         val td = liveToneDraft
-        val bdChanged = Product.BACKDROP && bd != null && bd.cacheKey() != toneProfile.backdrop.cacheKey()
+        val bdChanged = if (Product.BACKDROP) {
+            bd != null && bd.cacheKey() != toneProfile.backdrop.cacheKey()
+        } else {
+            bd != null && (bd.plateOverlay != toneProfile.backdrop.plateOverlay ||
+                (bd.plateOverlay != IconBackdrop.OVERLAY_NONE && bd.plateOverlayStrength != toneProfile.backdrop.plateOverlayStrength))
+        }
         val tdChanged = td != null && td.cacheKey() != toneProfile.global.cacheKey()
         return bdChanged || tdChanged
     }
@@ -976,6 +1051,7 @@ internal class ToastAppState(
     fun resetToneStudioDraft() {
         val cur = effectiveGlobalTone()
         liveToneDraft = IconTone.DEFAULT.copy(scale = cur.scale)
+        liveBackdropDraft = IconBackdrop.NONE
     }
 
     fun resetBackdropStudioDraft() {
@@ -994,15 +1070,29 @@ internal class ToastAppState(
         liveToneDraft = next
     }
 
+    private fun sanitizeBackdropForPack(raw: IconBackdrop): IconBackdrop =
+        if (Product.BACKDROP) raw
+        else IconBackdrop.NONE.withOverlay(raw.plateOverlay, raw.plateOverlayStrength)
+            .copy(official = raw.official, local = raw.local)
+
     fun commitInlineAppearance() {
-        val nextBackdrop = liveBackdropDraft ?: toneProfile.backdrop
+        val rawBackdrop = liveBackdropDraft ?: toneProfile.backdrop
+        val nextBackdrop = sanitizeBackdropForPack(rawBackdrop)
         val nextTone = liveToneDraft ?: toneProfile.global
-        val changed = (Product.BACKDROP && nextBackdrop.cacheKey() != toneProfile.backdrop.cacheKey()) ||
-            nextTone.cacheKey() != toneProfile.global.cacheKey()
+        val bdChanged = if (Product.BACKDROP) {
+            nextBackdrop.cacheKey() != toneProfile.backdrop.cacheKey()
+        } else {
+            nextBackdrop.plateOverlay != toneProfile.backdrop.plateOverlay ||
+                (nextBackdrop.plateOverlay != IconBackdrop.OVERLAY_NONE && nextBackdrop.plateOverlayStrength != toneProfile.backdrop.plateOverlayStrength) ||
+                nextBackdrop.official != toneProfile.backdrop.official ||
+                nextBackdrop.local != toneProfile.backdrop.local
+        }
+        val changed = bdChanged || nextTone.cacheKey() != toneProfile.global.cacheKey()
         showSizeDock = false
         liveBackdropDraft = null
         liveToneDraft = null
         comparingOriginalAppearance = false
+        clearAppearanceUndoHistory()
         if (changed) {
             saveAppearance(nextBackdrop, nextTone)
         }
@@ -1013,12 +1103,13 @@ internal class ToastAppState(
         liveBackdropDraft = null
         liveToneDraft = null
         comparingOriginalAppearance = false
+        clearAppearanceUndoHistory()
     }
 
-    fun effectiveBackdrop(): IconBackdrop =
-        if (!Product.BACKDROP) IconBackdrop.NONE
-        else if (comparingOriginalAppearance) toneProfile.backdrop
-        else liveBackdropDraft ?: toneProfile.backdrop
+    fun effectiveBackdrop(): IconBackdrop {
+        val raw = if (comparingOriginalAppearance) toneProfile.backdrop else liveBackdropDraft ?: toneProfile.backdrop
+        return sanitizeBackdropForPack(raw)
+    }
 
     fun effectiveGlobalTone(): IconTone =
         if (comparingOriginalAppearance) toneProfile.global
@@ -1082,7 +1173,7 @@ internal class ToastAppState(
     }
 
     fun effectiveBackdropFor(key: String?): IconBackdrop? {
-        if (!Product.BACKDROP || key == null) return null
+        if (key == null) return null
         val g = effectiveGlobalTone()
         val b = effectiveBackdrop()
         ensureStyleCacheFresh(g, b)
@@ -1092,12 +1183,24 @@ internal class ToastAppState(
             if (Product.SMARTISAN || !key.startsWith("s/")) {
                 val full = toneProfile.styleOverrides[key]
                 if (full != null) {
-                    val bd = full.backdrop.takeIf { it.isEnabled } ?: return@run null
+                    val bd = if (Product.BACKDROP) {
+                        full.backdrop.takeIf { it.isEnabled } ?: return@run null
+                    } else {
+                        if (full.backdrop.hasOverlay()) {
+                            return@run IconBackdrop.NONE.withOverlay(full.backdrop.plateOverlay, full.backdrop.plateOverlayStrength)
+                                .copy(official = full.backdrop.official, local = full.backdrop.local)
+                        }
+                        return@run null
+                    }
                     resolved = if (!glassIconTuning.isEmpty) glassIconTuning.applyBackdrop(key, bd) else bd
                 }
             }
             if (resolved == null) {
-                if (!b.applies(key)) return@run null
+                if (Product.BACKDROP) {
+                    if (!b.applies(key)) return@run null
+                } else {
+                    if (!b.hasOverlay() || !b.applies(key)) return@run null
+                }
                 val tuningActive = !glassIconTuning.isEmpty && (b.isEnabled || !g.isDefault)
                 resolved = if (tuningActive) glassIconTuning.applyBackdrop(key, b) else b
             }
@@ -1246,8 +1349,8 @@ internal class ToastAppState(
     }
 
     fun saveBackdrop(next: IconBackdrop, message: String = "图标底板已保存") {
-        if (!Product.BACKDROP) return
-        next.save(appearancePrefs)
+        val sanitized = sanitizeBackdropForPack(next)
+        sanitized.save(appearancePrefs)
         toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
         liveBackdropDraft = null
         markPendingChanges()
@@ -1303,12 +1406,37 @@ internal class ToastAppState(
                     colorHarmony = IconTone.HARMONY_WALLPAPER,
                     colorHarmonyStrength = 100,
                 )
-            else ->
+            IconTone.FG_MINIMAL_IOS18 ->
+                curTone.copy(
+                    fgCustomColor = brightColor,
+                    fgSecondaryColor = secondary,
+                    colorHarmony = IconTone.HARMONY_WALLPAPER,
+                    colorHarmonyStrength = 100,
+                )
+            IconTone.FG_VOXEL_Y2K ->
+                curTone.copy(
+                    fgCustomColor = primary,
+                    fgSecondaryColor = secondary,
+                    colorHarmony = IconTone.HARMONY_WALLPAPER,
+                    colorHarmonyStrength = 100,
+                )
+            else -> if (curTone.colorHarmony == IconTone.HARMONY_SPLIT_TONE) {
+                val hsv = FloatArray(3)
+                android.graphics.Color.colorToHSV(primary, hsv)
+                hsv[2] = (hsv[2] * 0.56f).coerceIn(0.14f, 0.45f)
+                val darkShadow = android.graphics.Color.HSVToColor(hsv)
+                curTone.copy(
+                    fgCustomColor = darkShadow,
+                    fgSecondaryColor = brightColor,
+                    colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 76 else curTone.colorHarmonyStrength,
+                )
+            } else {
                 curTone.copy(
                     colorHarmony = IconTone.HARMONY_WALLPAPER,
                     fgCustomColor = primary,
                     colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 68 else curTone.colorHarmonyStrength,
                 )
+            }
         }
         updateToneDraft(nextTone)
         toast("已按当前壁纸协同配色")
@@ -1346,11 +1474,61 @@ internal class ToastAppState(
                     ),
                 )
             }
+            curTone.fgStyle == IconTone.FG_VOXEL_Y2K -> {
+                updateToneDraft(
+                    curTone.copy(
+                        fgCustomColor = primary,
+                        fgSecondaryColor = secondary,
+                        colorHarmony = IconTone.HARMONY_WALLPAPER,
+                        colorHarmonyStrength = 100,
+                    ),
+                )
+            }
+            curTone.fgStyle == IconTone.FG_DOT_MATRIX -> {
+                updateToneDraft(
+                    curTone.copy(
+                        fgCustomColor = brightColor,
+                        colorHarmony = IconTone.HARMONY_WALLPAPER,
+                        colorHarmonyStrength = 100,
+                    ),
+                )
+            }
+            curTone.fgStyle == IconTone.FG_MINIMAL_IOS18 -> {
+                updateToneDraft(
+                    curTone.copy(
+                        fgCustomColor = brightColor,
+                        fgSecondaryColor = secondary,
+                        colorHarmony = IconTone.HARMONY_WALLPAPER,
+                        colorHarmonyStrength = 100,
+                    ),
+                )
+            }
+            curTone.colorHarmony == IconTone.HARMONY_SPLIT_TONE -> {
+                val hsv = FloatArray(3)
+                android.graphics.Color.colorToHSV(primary, hsv)
+                hsv[2] = (hsv[2] * 0.56f).coerceIn(0.14f, 0.45f)
+                updateToneDraft(
+                    curTone.copy(
+                        fgCustomColor = android.graphics.Color.HSVToColor(hsv),
+                        fgSecondaryColor = brightColor,
+                        colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 76 else curTone.colorHarmonyStrength,
+                    ),
+                )
+            }
             curTone.colorHarmony == IconTone.HARMONY_WALLPAPER -> {
                 updateToneDraft(
                     curTone.copy(
                         fgCustomColor = primary,
                         colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 65 else curTone.colorHarmonyStrength,
+                    ),
+                )
+            }
+            curBackdrop.isImagePlate() -> {
+                updateBackdropDraft(
+                    curBackdrop.copy(
+                        glassTint = IconBackdrop.GLASS_TINT_CUSTOM,
+                        customColor = primary,
+                        fillOpacity = curBackdrop.fillOpacity.coerceIn(58, 82),
                     ),
                 )
             }
@@ -1455,7 +1633,7 @@ internal class ToastAppState(
     }
 
     fun saveCurrentAppearancePreset(name: String): Boolean {
-        val bd = if (Product.BACKDROP) (liveBackdropDraft ?: toneProfile.backdrop) else IconBackdrop.NONE
+        val bd = sanitizeBackdropForPack(liveBackdropDraft ?: toneProfile.backdrop)
         val tn = liveToneDraft ?: toneProfile.global
         val created = AppearanceRecipe.savePreset(appearancePrefs, name, bd, tn)
         if (created == null) {
@@ -1483,14 +1661,14 @@ internal class ToastAppState(
             return false
         }
         ensureAppearanceDraftInitialized()
-        if (Product.BACKDROP) updateBackdropDraft(decoded.backdrop)
+        updateBackdropDraft(sanitizeBackdropForPack(decoded.backdrop))
         updateToneDraft(decoded.tone)
         toast("已导入配方，可实时预览后保存")
         return true
     }
 
     fun saveAppearance(nextBackdrop: IconBackdrop, nextTone: IconTone) {
-        if (Product.BACKDROP) nextBackdrop.save(appearancePrefs)
+        sanitizeBackdropForPack(nextBackdrop).save(appearancePrefs)
         nextTone.save(appearancePrefs)
         toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
         liveBackdropDraft = null
@@ -1531,7 +1709,7 @@ internal class ToastAppState(
         append(if (Product.SMARTISAN && preferOriginals) "${Product.ORIGINALS_LABEL}优先" else "吐司原创")
         if (enabledSeries.isNotEmpty()) append(" · 系列 ${enabledSeries.size} 类")
         if (choices.isNotEmpty()) append(" · 自选 ${choices.size}")
-        if (Product.BACKDROP && toneProfile.backdrop.isEnabled) append(" · ${toneProfile.backdrop.shortTag()}")
+        if (toneProfile.backdrop.isEnabled && (Product.BACKDROP || toneProfile.backdrop.hasOverlay())) append(" · ${toneProfile.backdrop.shortTag()}")
         if (toneProfile.global.scale != IconTone.DEFAULT_SCALE) append(" · 大小 ${toneProfile.global.scale}%")
         if (toneProfile.global.hasColorOrFx()) append(" · ${shortToneLabel(toneProfile.global)}")
         if (toneProfile.overrideCount() > 0) append(" · 单调 ${toneProfile.overrideCount()}")
