@@ -10,10 +10,12 @@ from zipfile import ZipFile
 from PIL import Image, ImageDraw, ImageFont
 
 MIUI_SIZE = 182
+MIUI_INSET = 2
 HW_SIZE = 192
 HW_CLOCK_HAND_W = 18
 COLOR_SIZE = 192
 COLOR_CLOCK_SIZE = 190
+COLOR_INSET = 2
 
 CALENDAR_BG = "dynamic/calendar_bg.png"
 CALENDAR_BG_DARK = "dynamic/calendar_bg_dark.png"
@@ -565,32 +567,33 @@ def _put_all(archive, files: list[tuple[str, bytes]]) -> bool:
 
 
 def _render_fancy_calendar_files(apk: ZipFile, size: int,
-                                 include_miui_extra: bool, meta: dict) -> list[tuple[str, bytes]] | None:
+                                 include_miui_extra: bool, meta: dict,
+                                 inset: int = 0) -> list[tuple[str, bytes]] | None:
     files: list[tuple[str, bytes]] = []
     if use_styled_calendar(apk, meta):
         for day in range(1, 32):
-            files.append((f"calendar_d_{day}.png", render_styled_calendar_png(apk, day, size, 0, meta)))
+            files.append((f"calendar_d_{day}.png", render_styled_calendar_png(apk, day, size, inset, meta)))
         files.append(("manifest.xml", _calendar_sprite_manifest(size, include_miui_extra)))
         return files
     if has_full_calendar_sprites(apk):
         for day in range(1, 32):
-            files.append((f"calendar_d_{day}.png", _render_asset_png(apk, f"calendar_d{day}", size)))
+            files.append((f"calendar_d_{day}.png", _render_asset_png(apk, f"calendar_d{day}", size, inset)))
         files.append(("manifest.xml", _calendar_sprite_manifest(size, include_miui_extra)))
         return files
     if has_asset(apk, CALENDAR_BG):
-        files.append(("icon_bg.png", _render_asset_png(apk, CALENDAR_BG, size)))
+        files.append(("icon_bg.png", _render_asset_png(apk, CALENDAR_BG, size, inset)))
         has_digits = has_all_calendar_digits(apk)
         if has_digits:
             for d in range(10):
-                files.append((f"date_{d}.png", _render_asset_png(apk, f"dynamic/calendar_digit_{d}.png", size)))
+                files.append((f"date_{d}.png", _render_asset_png(apk, f"dynamic/calendar_digit_{d}.png", size, inset)))
         files.append(("manifest.xml", _calendar_bg_manifest(size, include_miui_extra, has_digits, meta)))
         return files
     return None
 
 
 def _write_fancy_calendar(apk: ZipFile, inner, directory: str, size: int,
-                          include_miui_extra: bool, meta: dict) -> bool:
-    payload = _render_fancy_calendar_files(apk, size, include_miui_extra, meta)
+                          include_miui_extra: bool, meta: dict, inset: int = 0) -> bool:
+    payload = _render_fancy_calendar_files(apk, size, include_miui_extra, meta, inset=inset)
     if not payload:
         return False
     return _put_all(inner, [(f"{directory}/{rel}", raw) for rel, raw in payload])
@@ -598,31 +601,31 @@ def _write_fancy_calendar(apk: ZipFile, inner, directory: str, size: int,
 
 def _write_fancy_clock(apk: ZipFile, inner, directory: str, size: int, include_miui_extra: bool,
                        bg_name: str = "icon_bg.png", hour_name: str = "clock_hour.png",
-                       minute_name: str = "clock_minute.png") -> bool:
+                       minute_name: str = "clock_minute.png", inset: int = 0) -> bool:
     if not has_clock_assets(apk):
         return False
     has_bg = has_asset(apk, CLOCK_BG)
     has_second = has_asset(apk, CLOCK_SECOND)
     files: list[tuple[str, bytes]] = [
-        (f"{directory}/{bg_name}", _render_asset_png(apk, CLOCK_BG if has_bg else CLOCK_DIAL, size)),
+        (f"{directory}/{bg_name}", _render_asset_png(apk, CLOCK_BG if has_bg else CLOCK_DIAL, size, inset)),
     ]
     if has_bg:
-        files.append((f"{directory}/clock_dial.png", _render_asset_png(apk, CLOCK_DIAL, size)))
-    files.append((f"{directory}/{hour_name}", _render_asset_png(apk, CLOCK_HOUR, size)))
-    files.append((f"{directory}/{minute_name}", _render_asset_png(apk, CLOCK_MINUTE, size)))
+        files.append((f"{directory}/clock_dial.png", _render_asset_png(apk, CLOCK_DIAL, size, inset)))
+    files.append((f"{directory}/{hour_name}", _render_asset_png(apk, CLOCK_HOUR, size, inset)))
+    files.append((f"{directory}/{minute_name}", _render_asset_png(apk, CLOCK_MINUTE, size, inset)))
     if has_second:
-        files.append((f"{directory}/clock_second.png", _render_asset_png(apk, CLOCK_SECOND, size)))
+        files.append((f"{directory}/clock_second.png", _render_asset_png(apk, CLOCK_SECOND, size, inset)))
     files.append((f"{directory}/manifest.xml", _clock_manifest(size, include_miui_extra, has_bg, has_second, bg_name, hour_name, minute_name)))
     return _put_all(inner, files)
 
 
-def _write_miui_weather(apk: ZipFile, inner, meta: dict) -> bool:
+def _write_miui_weather(apk: ZipFile, inner, meta: dict, inset: int = 0) -> bool:
     if not has_asset(apk, WEATHER_KEYS[0]):
         return False
     files: list[tuple[str, bytes]] = []
     for idx, key in enumerate(WEATHER_KEYS):
         chosen = key if has_asset(apk, key) else WEATHER_KEYS[0]
-        files.append((f"fancy_icons/com.miui.weather2/weather_{idx}.png", _render_asset_png(apk, chosen, MIUI_SIZE)))
+        files.append((f"fancy_icons/com.miui.weather2/weather_{idx}.png", _render_asset_png(apk, chosen, MIUI_SIZE, inset)))
     has_font = has_dynamic_font(apk)
     if has_font:
         font_bytes = _read_asset_bytes(apk, DIGITS_FONT)
@@ -641,7 +644,7 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
     groups = 0
 
     if fmt in ("mtz", "magisk"):
-        cal_payload = _render_fancy_calendar_files(apk, MIUI_SIZE, True, meta)
+        cal_payload = _render_fancy_calendar_files(apk, MIUI_SIZE, True, meta, inset=MIUI_INSET)
         if cal_payload:
             cal_files = [
                 (f"fancy_icons/{pkg}/{rel}", raw)
@@ -650,14 +653,14 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
             ]
             if _put_all(inner, cal_files):
                 groups += 1
-        if _write_fancy_clock(apk, inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, True):
+        if _write_fancy_clock(apk, inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, True, inset=MIUI_INSET):
             groups += 1
-        if _write_miui_weather(apk, inner, meta):
+        if _write_miui_weather(apk, inner, meta, inset=MIUI_INSET):
             groups += 1
         return groups
 
     if fmt == "theme":
-        cal_payload = _render_fancy_calendar_files(apk, COLOR_SIZE, False, meta)
+        cal_payload = _render_fancy_calendar_files(apk, COLOR_SIZE, False, meta, inset=COLOR_INSET)
         if cal_payload:
             cal_files = [
                 (f"fancy_icons/{cal_dir}/{rel}", raw)
@@ -669,13 +672,14 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
         if _write_fancy_clock(
             apk, inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, False,
             bg_name="clock_day_bg.png", hour_name="clock_day_hour.png", minute_name="clock_day_minute.png",
+            inset=COLOR_INSET,
         ):
             groups += 1
         return groups
 
     if fmt in ("hwt", "hnt"):
         is_honor = fmt == "hnt"
-        hw_inset = 10 if is_honor else 0
+        hw_inset = 10 if is_honor else 2
         cal_pkg = "com.hihonor.calendar" if is_honor else "com.huawei.calendar"
         clock_pkg = "com.hihonor.deskclock" if is_honor else "com.huawei.deskclock"
         weather_pkg = "com.hihonor.android.totemweather" if is_honor else "com.huawei.android.totemweather"
@@ -781,9 +785,8 @@ def write_launcher_module(apk: ZipFile, outer, fmt: str, work_dir: Path, zip_cls
 def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
     meta = load_meta(apk)
     groups = 0
-    # OriginOS DynamicCalendarIcon / DynamicWeatherIcon draw assets directly onto the cell without
-    # static icon_mask scaling; use zero extra inset so dynamic icons match static icon dimensions.
-    dyn_inset = 0
+    # Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 192->2px).
+    dyn_inset = 4 if size >= 300 else 2
     # DynamicClockIcon scales manifest offsets by 4/3 (320/240) and draws full 320x320 hand bitmaps
     # starting from the dial center, so shift left/top by -(size * 3 // 8) = -120 (-> -160 px).
     clock_offset = -(size * 3 // 8) if size >= 300 else -(size // 2)

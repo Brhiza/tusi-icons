@@ -149,7 +149,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             self.assertEqual(report["warnings"], [], f"{key} 存在提示：{report['warnings']}")
 
     def test_dimensions_and_vendor_specifics(self):
-        # ITZ 320 with >=34px transparent margin + vivo aliases + dialer package fallback
+        # ITZ 320 with >=30px transparent margin + vivo aliases + dialer package fallback
         with ZipFile(self.outputs["itz"]) as zf:
             names = set(zf.namelist())
             self.assertIn("icons/com.bbk.calculator.png", names)
@@ -161,7 +161,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             with Image.open(BytesIO(zf.read("icons/com.miui.gallery.png"))) as im:
                 self.assertEqual(im.size, (320, 320))
                 bbox = im.split()[3].getbbox()
-                self.assertTrue(bbox[0] >= 34 and bbox[1] >= 34 and bbox[2] <= 286 and bbox[3] <= 286)
+                self.assertTrue(bbox[0] >= 30 and bbox[1] >= 30 and bbox[2] <= 290 and bbox[3] <= 290)
 
         # ITZ compat 192
         with ZipFile(self.outputs["itz_compat"]) as zf:
@@ -505,7 +505,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             if fmt_name == "itz":
                 with ZipFile(out) as zf:
                     with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_hour.png"))) as im:
-                        # Source red bar was at top (y=4..24); after 180° rotation inside 320px/inset=34, bottom should be red and top transparent.
+                        # Source red bar was at top (y=4..24); after 180° rotation inside 320px/dyn_inset=4, bottom should be red and top transparent.
                         self.assertEqual(im.getpixel((160, 260))[3], 255)
                         self.assertEqual(im.getpixel((160, 60))[3], 0)
                     clk_manifest = zf.read("icons/dynamic_icon/com.android.BBKClock/manifest.xml")
@@ -1539,6 +1539,70 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             self.assertEqual(in_out_overlap, 0, f"{style} in/out overlap={in_out_overlap}")
             self.assertEqual(wifi_overlap, 0, f"{style} wifi/activity overlap={wifi_overlap}")
             self.assertEqual(double_overlap, 0, f"{style} double_wifi/activity overlap={double_overlap}")
+
+    def test_v12_4_uniform_icon_scale_across_styles(self):
+        import json
+
+        def _make_filled_icon(fill_px: int, color=(64, 140, 220, 255)) -> bytes:
+            im = Image.new("RGBA", (288, 288), (0, 0, 0, 0))
+            off = (288 - fill_px) // 2
+            im.paste(Image.new("RGBA", (fill_px, fill_px), color), (off, off))
+            buf = BytesIO()
+            im.save(buf, "PNG")
+            return buf.getvalue()
+
+        def _solid_bbox(im: Image.Image):
+            return im.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+
+        def _build_styled_apk(style: str, fill_px: int) -> Path:
+            apk = self.root / f"uniform_{style}.apk"
+            icon_bytes = _make_filled_icon(fill_px)
+            with ZipFile(apk, "w", compression=ZIP_DEFLATED) as dst:
+                dst.writestr("assets/appfilter.xml", '<resources><item component="ComponentInfo{com.example.uni/.Main}" drawable="uni_icon"/></resources>')
+                dst.writestr("assets/aliases.tsv", b"")
+                dst.writestr("res/drawable-nodpi-v4/uni_icon.png", icon_bytes)
+                dst.writestr("assets/theme/theme.json", json.dumps({"style": style, "displayName": style}).encode("utf-8"))
+            return apk
+
+        toast_apk = _build_styled_apk("toast", 272)
+        sugar_apk = _build_styled_apk("sugar", 236)
+        specs = [
+            ("itz", "icons/com.example.uni.png", False, (258, 262)),
+            ("mtz", "res/drawable-xxhdpi/com.example.uni.png", True, (236, 240)),
+            ("hnt", "com.example.uni.png", True, (160, 164)),
+            ("hwt", "com.example.uni.png", True, (176, 180)),
+            ("theme", None, True, (176, 180)),
+        ]
+        for fmt_name, entry_path, nested, (lo, hi) in specs:
+            widths = {}
+            for st, apk in (("toast", toast_apk), ("sugar", sugar_apk)):
+                out = self.root / f"uni_{st}.{fmt_name}"
+                subprocess.run(
+                    [sys.executable, str(EXPORT_SCRIPT), str(apk), str(out),
+                     "--title", f"Uni{st}", "--author", "Brhiza", "--version", "1.0.0"],
+                    check=True, capture_output=True, text=True,
+                )
+                with ZipFile(out) as zf:
+                    if nested:
+                        with ZipFile(BytesIO(zf.read("icons"))) as inner:
+                            if fmt_name == "theme":
+                                idx = ET.fromstring(inner.read("allApps.xml"))
+                                fname = next(e.attrib["name"] for e in idx if e.attrib["package"] == "com.example.uni")
+                                raw = inner.read(f"res/drawable-xxhdpi/{fname}")
+                            else:
+                                raw = inner.read(entry_path)
+                    else:
+                        raw = zf.read(entry_path)
+                with Image.open(BytesIO(raw)) as im:
+                    im = im.convert("RGBA")
+                    bb = _solid_bbox(im)
+                    self.assertIsNotNone(bb, f"{st} {fmt_name} empty")
+                    w = bb[2] - bb[0]
+                    h = bb[3] - bb[1]
+                    self.assertTrue(lo <= w <= hi and lo <= h <= hi, f"{st} {fmt_name} bbox={bb} w={w} h={h} not in {lo}..{hi}")
+                    self.assertTrue(bb[0] > 0 and bb[1] > 0 and bb[2] < im.width and bb[3] < im.height, f"{st} {fmt_name} edge clipped: {bb} / {im.size}")
+                    widths[st] = w
+            self.assertLessEqual(abs(widths["toast"] - widths["sugar"]), 2, f"{fmt_name} mismatch: {widths}")
 
 
 if __name__ == "__main__":
