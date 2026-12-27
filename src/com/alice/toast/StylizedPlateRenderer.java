@@ -1078,13 +1078,18 @@ final class StylizedPlateRenderer {
 
     static RectF imagePlateForegroundRect(RectF card, IconBackdrop b) {
         if (b != null && b.isImagePlate() && b.plateImageKey.isEmpty()) {
-            float shiftFrac = 0f;
-            if (b.plateVariant == 31) shiftFrac = 0.05f;       // cat-ear jelly: sit centered below ears
-            else if (b.plateVariant == 40) shiftFrac = 0.18f;  // 3.5" floppy: centered in lower cream label
-            else if (b.plateVariant == 43) shiftFrac = 0.07f;  // classic window: centered below pinstripe title bar
-            if (shiftFrac != 0f) {
-                float shift = card.height() * shiftFrac;
-                return new RectF(card.left, card.top + shift, card.right, card.bottom + shift);
+            float shiftXFrac = 0f;
+            float shiftYFrac = 0f;
+            if (b.plateVariant == 31) shiftYFrac = 0.05f;       // cat-ear jelly: sit centered below ears
+            else if (b.plateVariant == 40) shiftYFrac = 0.18f;  // 3.5" floppy: centered in lower cream label
+            else if (b.plateVariant == 43) shiftYFrac = 0.07f;  // classic window: centered below pinstripe title bar
+            else if (b.plateVariant == 45) shiftYFrac = 0.095f; // win95 window: centered below navy title bar
+            else if (b.plateVariant == 46) shiftXFrac = 0.054f; // cd jewel case: clear of left ridged spine
+            else if (b.plateVariant == 48) shiftYFrac = 0.043f; // embroidery hoop: clear of 12 o'clock brass clasp
+            if (shiftXFrac != 0f || shiftYFrac != 0f) {
+                float sx = card.width() * shiftXFrac;
+                float sy = card.height() * shiftYFrac;
+                return new RectF(card.left + sx, card.top + sy, card.right + sx, card.bottom + sy);
             }
         }
         return card;
@@ -1536,8 +1541,28 @@ final class StylizedPlateRenderer {
      */
     static void drawTopOverlayEffect(Canvas canvas, RectF bounds, RectF card, Path plate,
                                      Paint paint, IconBackdrop b) {
-        if (b == null || b.plateOverlay == IconBackdrop.OVERLAY_NONE || b.plateOverlayStrength <= 0) return;
+        drawTopOverlayEffect(canvas, bounds, card, plate, paint, b, null, null);
+    }
+
+    static void drawTopOverlayEffect(Canvas canvas, RectF bounds, RectF card, Path plate,
+                                     Paint paint, IconBackdrop b,
+                                     Bitmap fgMaskBmp, RectF fgMaskDest) {
+        if (b == null || !b.hasOverlay()) return;
         float s = IconForegroundPipeline.limit(b.plateOverlayStrength, 0, 100) / 100f;
+        if (!b.hasPlate()) {
+            if (fgMaskBmp == null || fgMaskBmp.isRecycled() || fgMaskDest == null || fgMaskDest.isEmpty()) return;
+            int cp = canvas.saveLayer(bounds, null);
+            try {
+                drawOverlayContent(canvas, fgMaskDest, fgMaskDest, paint, b.plateOverlay, s);
+                Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+                canvas.drawBitmap(fgMaskBmp, null, fgMaskDest, maskPaint);
+            } finally {
+                paint.setShader(null);
+                canvas.restoreToCount(cp);
+            }
+            return;
+        }
         boolean imagePlate = b.isImagePlate();
         BackdropImageStore.PlateEntry entry = imagePlate ? BackdropImageStore.resolve(b) : null;
         boolean useAlphaMask = imagePlate && !shouldClipImagePlate(b)
@@ -1672,8 +1697,129 @@ final class StylizedPlateRenderer {
                 paint.setShader(null);
                 break;
             }
+            case IconBackdrop.OVERLAY_CRT_SCANLINES: {
+                float step = Math.max(2.5f, card.height() / 40f);
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(IconForegroundPipeline.withAlpha(0x060A10, Math.round(78 * s)));
+                for (float y = card.top; y < card.bottom; y += step * 2f) {
+                    canvas.drawRect(card.left, y, card.right, Math.min(card.bottom, y + step), paint);
+                }
+                BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
+                        card.left, card.top, card.left, card.bottom,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0xDCEBFF, Math.round(28 * s)),
+                            0x00FFFFFF,
+                            IconForegroundPipeline.withAlpha(0x080D16, Math.round(38 * s)),
+                        },
+                        new float[]{0f, 0.45f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(card, paint);
+                paint.setShader(null);
+                break;
+            }
+            case IconBackdrop.OVERLAY_PAPER_GRAIN: {
+                Bitmap grain = getPaperGrainOverlayTile();
+                if (grain != null && !grain.isRecycled()) {
+                    Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    gp.setAlpha(IconForegroundPipeline.limit(Math.round(56 * s), 0, 255));
+                    android.graphics.BitmapShader shader = new android.graphics.BitmapShader(
+                            grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+                    gp.setShader(shader);
+                    canvas.drawRect(card, gp);
+                }
+                break;
+            }
+            case IconBackdrop.OVERLAY_GLOSS_ARC: {
+                // Classic 2010–2012 top curved glossy specular arc
+                Path arc = new Path();
+                float arcTop = card.top - card.height() * 0.28f;
+                float arcBot = card.top + card.height() * 0.44f;
+                arc.addOval(new RectF(card.left - card.width() * 0.26f, arcTop, card.right + card.width() * 0.26f, arcBot),
+                        Path.Direction.CW);
+                int cp = canvas.save();
+                canvas.clipPath(arc);
+                paint.setStyle(Paint.Style.FILL);
+                BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
+                        card.centerX(), card.top, card.centerX(), arcBot,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(126 * s)),
+                            IconForegroundPipeline.withAlpha(0xF8FAFC, Math.round(48 * s)),
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(14 * s)),
+                        },
+                        new float[]{0f, 0.62f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(card.left, card.top, card.right, arcBot, paint);
+                paint.setShader(null);
+                canvas.restoreToCount(cp);
+                break;
+            }
+            case IconBackdrop.OVERLAY_GLASS_RIM: {
+                float pad = Math.max(2f, half * 0.055f);
+                float rad = half * 0.44f;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1.6f, half * 0.036f));
+                BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
+                        card.left, card.top, card.right, card.bottom,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(215 * s)),
+                            IconForegroundPipeline.withAlpha(0xE2E8F0, Math.round(78 * s)),
+                            IconForegroundPipeline.withAlpha(0xCBD5E1, Math.round(165 * s)),
+                        },
+                        new float[]{0f, 0.48f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(
+                        new RectF(card.left + pad, card.top + pad, card.right - pad, card.bottom - pad),
+                        rad, rad, paint);
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                break;
+            }
+            case IconBackdrop.OVERLAY_VIGNETTE_GLOW: {
+                paint.setStyle(Paint.Style.FILL);
+                BackdropRenderer.setOpaqueShader(paint, new RadialGradient(
+                        cx, cy, half * 1.18f,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(28 * s)),
+                            0x00000000,
+                            IconForegroundPipeline.withAlpha(0x0B1018, Math.round(128 * s)),
+                        },
+                        new float[]{0f, 0.56f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(card, paint);
+                paint.setShader(null);
+                break;
+            }
             default:
                 break;
+        }
+    }
+
+    private static volatile Bitmap sPaperGrainTile;
+
+    private static Bitmap getPaperGrainOverlayTile() {
+        Bitmap cached = sPaperGrainTile;
+        if (cached != null && !cached.isRecycled()) return cached;
+        synchronized (StylizedPlateRenderer.class) {
+            if (sPaperGrainTile != null && !sPaperGrainTile.isRecycled()) return sPaperGrainTile;
+            int sz = 64;
+            int[] px = new int[sz * sz];
+            int seed = 0x51A7F3;
+            for (int i = 0; i < px.length; i++) {
+                seed = seed * 1664525 + 1013904223;
+                int v = (seed >>> 24) & 0xFF;
+                if (v > 140) {
+                    int a = (v - 140) / 2;
+                    px[i] = (a << 24) | 0xFFFBF0;
+                } else if (v < 110) {
+                    int a = (110 - v) / 3;
+                    px[i] = (a << 24) | 0x4A3F32;
+                } else {
+                    px[i] = 0;
+                }
+            }
+            sPaperGrainTile = Bitmap.createBitmap(px, sz, sz, Bitmap.Config.ARGB_8888);
+            return sPaperGrainTile;
         }
     }
 }

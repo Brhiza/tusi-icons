@@ -80,7 +80,12 @@ final class IconBackdrop {
     static final int OVERLAY_GOLD_FRAME = 6;
     static final int OVERLAY_POSTMARK = 7;
     static final int OVERLAY_HOLO_FOIL = 8;
-    static final int MAX_PLATE_OVERLAY = OVERLAY_HOLO_FOIL;
+    static final int OVERLAY_CRT_SCANLINES = 9;
+    static final int OVERLAY_PAPER_GRAIN = 10;
+    static final int OVERLAY_GLOSS_ARC = 11;
+    static final int OVERLAY_GLASS_RIM = 12;
+    static final int OVERLAY_VIGNETTE_GLOW = 13;
+    static final int MAX_PLATE_OVERLAY = OVERLAY_VIGNETTE_GLOW;
     static final int DEFAULT_OVERLAY_STRENGTH = 72;
 
     static final int MIN_CORNER = 0, MAX_CORNER = 50, DEFAULT_CORNER = 26;
@@ -524,6 +529,44 @@ final class IconBackdrop {
             92, 0, 0, 44, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
             TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 43, 50, "", OVERLAY_NONE, 0);
 
+    // Wave 5: 9 retro PC / LED / craft / Y2K backplates (variants 44..52)
+    static final IconBackdrop PLATE_WIN95_BUTTON = new IconBackdrop(STYLE_IMAGE_PLATE, 4, 64, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            80, 0, 0, 30, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 44, 50, "", OVERLAY_NONE, 0);
+    static final IconBackdrop PLATE_WIN95_WINDOW = new IconBackdrop(STYLE_IMAGE_PLATE, 4, 56, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            90, 0, 0, 32, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 45, 50, "", OVERLAY_NONE, 0);
+    static final IconBackdrop PLATE_CD_JEWEL_CASE = new IconBackdrop(STYLE_IMAGE_PLATE, 6, 58, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            18, 0, 0, 54, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 18,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 46, 50, "", OVERLAY_NONE, 0);
+    static final IconBackdrop PLATE_LED_DOT_PANEL = new IconBackdrop(STYLE_IMAGE_PLATE, 24, 62, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            10, 0, 0, 54, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 28, 0, 0,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 47, 50, "", OVERLAY_NONE, 0);
+    static final IconBackdrop PLATE_EMBROIDERY_HOOP = new IconBackdrop(STYLE_IMAGE_PLATE, 50, 56, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            88, 0, 0, 42, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 48, 50, "", OVERLAY_NONE, 0);
+    static final IconBackdrop PLATE_WATERCOLOR_PAPER = new IconBackdrop(STYLE_IMAGE_PLATE, 12, 64, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            92, 0, 0, 24, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 49, 50, "", OVERLAY_PAPER_GRAIN, 65);
+    static final IconBackdrop PLATE_WASHI_FRAME = new IconBackdrop(STYLE_IMAGE_PLATE, 24, 64, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            88, 0, 0, 44, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 50, 50, "", OVERLAY_NONE, 0);
+    static final IconBackdrop PLATE_Y2K_ICE_BOX = new IconBackdrop(STYLE_IMAGE_PLATE, 24, 66, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            32, 0, 0, 46, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 22,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 51, 50, "", OVERLAY_NONE, 0);
+    static final IconBackdrop PLATE_WIN95_TEAL = new IconBackdrop(STYLE_IMAGE_PLATE, 8, 64, DEFAULT_INSET,
+            false, false, 0, false, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            34, 0, 0, 40, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
+            TEXTURE_NONE, 0, DEFAULT_SECONDARY_COLOR, false, 0, 52, 50, "", OVERLAY_NONE, 0);
+
     final int style, corner, iconScale, outerInset, rim;
     final int glassTint, fillOpacity, chromatic, brandMode, customColor;
     final int plateLightness, plateGradient, innerGlow, shadow;
@@ -703,6 +746,37 @@ final class IconBackdrop {
                 ambientGlow, caustics, specularSweep, plateTexture, plateTextureStrength,
                 secondaryColor, dualColorPlate, tintOverride, plateVariant, plateDepth, norm,
                 plateOverlay, plateOverlayStrength);
+    }
+
+    IconBackdrop withOverlay(int overlay, int strength) {
+        int ov = IconForegroundPipeline.limit(overlay, OVERLAY_NONE, MAX_PLATE_OVERLAY);
+        int st = ov == OVERLAY_NONE ? 0 : IconForegroundPipeline.limit(strength, 0, 100);
+        if (this.plateOverlay == ov && this.plateOverlayStrength == st) return this;
+        return new IconBackdrop(style, corner, iconScale, outerInset, official, local,
+                rim, squircle, glassTint, fillOpacity, chromatic, brandMode, customColor,
+                plateLightness, plateGradient, innerGlow, shadow, lightAngle, rimWidth,
+                ambientGlow, caustics, specularSweep, plateTexture, plateTextureStrength,
+                secondaryColor, dualColorPlate, tintOverride, plateVariant, plateDepth, plateImageKey,
+                ov, st);
+    }
+
+    String overlayName() {
+        switch (plateOverlay) {
+            case OVERLAY_RAINDROPS: return "微距雨滴";
+            case OVERLAY_GOLD_FLAKES: return "滴胶金箔";
+            case OVERLAY_FROST_RIM: return "冬日冰霜";
+            case OVERLAY_VINTAGE_FILM: return "复古噪点";
+            case OVERLAY_RESIN_DOME: return "凸面滴胶";
+            case OVERLAY_GOLD_FRAME: return "非遗金框";
+            case OVERLAY_POSTMARK: return "邮戳暗印";
+            case OVERLAY_HOLO_FOIL: return "幻彩镭射";
+            case OVERLAY_CRT_SCANLINES: return "复古扫描线";
+            case OVERLAY_PAPER_GRAIN: return "水彩纸纹";
+            case OVERLAY_GLOSS_ARC: return "经典高光弧";
+            case OVERLAY_GLASS_RIM: return "细玻描边";
+            case OVERLAY_VIGNETTE_GLOW: return "柔焦暗角";
+            default: return "";
+        }
     }
 
     private static int normalizeStyle(int rawStyle) {
@@ -963,7 +1037,8 @@ final class IconBackdrop {
     }
 
     boolean hasPlate() { return style != STYLE_NONE; }
-    boolean isEnabled() { return hasPlate(); }
+    boolean hasOverlay() { return plateOverlay != OVERLAY_NONE && plateOverlayStrength > 0; }
+    boolean isEnabled() { return hasPlate() || hasOverlay(); }
 
     static boolean needsDarkPreview(IconBackdrop b, IconTone t) {
         if (b != null && (b.isGlass() || b.isOutline()
@@ -983,7 +1058,8 @@ final class IconBackdrop {
     float iconScaleFactor() { return iconScale / 100f; }
 
     boolean applies(String key) {
-        return Product.BACKDROP && isEnabled() && key != null && (key.startsWith("t/") || key.startsWith("r/")
+        boolean active = Product.BACKDROP ? isEnabled() : hasOverlay();
+        return active && key != null && (key.startsWith("t/") || key.startsWith("r/")
                 || (Product.SMARTISAN && official && key.startsWith("s/"))
                 || (local && key.startsWith("u/")));
     }
@@ -1047,7 +1123,10 @@ final class IconBackdrop {
         }
     }
 
-    String shortTag() { return hasPlate() ? styleName() + "底板" : "无底板"; }
+    String shortTag() {
+        if (hasPlate()) return hasOverlay() ? styleName() + "底板·" + overlayName() : styleName() + "底板";
+        return hasOverlay() ? "无底·" + overlayName() : "无底板";
+    }
 
     String cornerLabel() {
         if (corner >= 48) return "正圆";
@@ -1056,12 +1135,32 @@ final class IconBackdrop {
     }
 
     String summary() {
-        if (!hasPlate()) return "关闭";
-        return styleName() + "底板 · " + cornerLabel() + " · 图标 " + iconScale + "%";
+        if (!hasPlate()) return hasOverlay() ? overlayName() : "关闭";
+        String base = styleName() + "底板 · " + cornerLabel() + " · 图标 " + iconScale + "%";
+        return hasOverlay() ? base + " · " + overlayName() : base;
     }
 
     static IconBackdrop load(SharedPreferences p) {
-        if (!Product.BACKDROP) return NONE;
+        if (!Product.BACKDROP) {
+            int ov = p.getInt("backdrop_plate_overlay", OVERLAY_NONE);
+            int st = p.getInt("backdrop_plate_overlay_strength", 0);
+            boolean off = p.getBoolean("backdrop_official", false);
+            boolean loc = p.getBoolean("backdrop_local", false);
+            if (ov == OVERLAY_NONE || st <= 0) {
+                return new IconBackdrop(STYLE_NONE, NONE.corner, NONE.iconScale, NONE.outerInset, off, loc,
+                        NONE.rim, NONE.squircle, NONE.glassTint, NONE.fillOpacity, NONE.chromatic, NONE.brandMode, NONE.customColor,
+                        NONE.plateLightness, NONE.plateGradient, NONE.innerGlow, NONE.shadow, NONE.lightAngle, NONE.rimWidth,
+                        NONE.ambientGlow, NONE.caustics, NONE.specularSweep, NONE.plateTexture, NONE.plateTextureStrength,
+                        NONE.secondaryColor, NONE.dualColorPlate, NONE.tintOverride, NONE.plateVariant, NONE.plateDepth, "",
+                        OVERLAY_NONE, 0);
+            }
+            return new IconBackdrop(STYLE_NONE, NONE.corner, NONE.iconScale, NONE.outerInset, off, loc,
+                    NONE.rim, NONE.squircle, NONE.glassTint, NONE.fillOpacity, NONE.chromatic, NONE.brandMode, NONE.customColor,
+                    NONE.plateLightness, NONE.plateGradient, NONE.innerGlow, NONE.shadow, NONE.lightAngle, NONE.rimWidth,
+                    NONE.ambientGlow, NONE.caustics, NONE.specularSweep, NONE.plateTexture, NONE.plateTextureStrength,
+                    NONE.secondaryColor, NONE.dualColorPlate, NONE.tintOverride, NONE.plateVariant, NONE.plateDepth, "",
+                    ov, st);
+        }
         if (!p.contains("backdrop_style")) {
             if ("glass".equals(Product.STYLE)) return HYPER_GLASS;
             if ("line".equals(Product.STYLE)) return OBSIDIAN_SQUIRCLE;
@@ -1127,7 +1226,15 @@ final class IconBackdrop {
     }
 
     void save(SharedPreferences p) {
-        if (!Product.BACKDROP) return;
+        if (!Product.BACKDROP) {
+            p.edit()
+                .putInt("backdrop_plate_overlay", plateOverlay)
+                .putInt("backdrop_plate_overlay_strength", plateOverlayStrength)
+                .putBoolean("backdrop_official", official)
+                .putBoolean("backdrop_local", local)
+                .apply();
+            return;
+        }
         p.edit()
             .putInt("backdrop_style", style)
             .putInt("backdrop_corner", corner)

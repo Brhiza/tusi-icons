@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -431,6 +433,8 @@ internal fun ForegroundFxSliders(
         IconTone.FG_ACCENT_REMAP -> "点睛鲜艳"
         IconTone.FG_STICKER_BORDER -> "边框浓淡"
         IconTone.FG_DOT_MATRIX -> "灯珠亮度"
+        IconTone.FG_MINIMAL_IOS18 -> "暗卡明度"
+        IconTone.FG_VOXEL_Y2K -> "壳体透度"
         else -> tintLabel
     }
     val resolvedEmbossLabel = when (displayedFg) {
@@ -440,6 +444,8 @@ internal fun ForegroundFxSliders(
         IconTone.FG_ACCENT_REMAP -> "壳体层次"
         IconTone.FG_STICKER_BORDER -> "镭射光泽"
         IconTone.FG_DOT_MATRIX -> "点阵锐度"
+        IconTone.FG_MINIMAL_IOS18 -> "边沿高光"
+        IconTone.FG_VOXEL_Y2K -> "棱边提亮"
         else -> embossLabel
     }
     val resolvedGlowLabel = when (displayedFg) {
@@ -449,6 +455,8 @@ internal fun ForegroundFxSliders(
         IconTone.FG_ACCENT_REMAP -> "按键微光"
         IconTone.FG_STICKER_BORDER -> "贴纸辉光"
         IconTone.FG_DOT_MATRIX -> "灯珠光晕"
+        IconTone.FG_MINIMAL_IOS18 -> "图标微光"
+        IconTone.FG_VOXEL_Y2K -> "果冻辉光"
         else -> glowLabel
     }
     if (displayedFg != IconTone.FG_ORIGINAL || tone.isOutlineStyle()) {
@@ -599,25 +607,43 @@ internal fun ForegroundMaterialSection(
     hasPlate: Boolean,
     fadeColor: Color,
     title: String = "前景材质",
+    showMaterialChips: Boolean = true,
     onUpdateTone: (IconTone) -> Unit,
 ) {
     var editFgEnd by remember(tone.fgStyle) { mutableStateOf(false) }
+    val hasPickerBlock = tone.fgStyle == IconTone.FG_MONO_CUSTOM ||
+        tone.fgStyle == IconTone.FG_OUTLINE_CUSTOM ||
+        (tone.fgStyle == IconTone.FG_LINE_NEON && tone.colorHarmony == IconTone.HARMONY_WALLPAPER) ||
+        tone.fgStyle == IconTone.FG_DUOTONE ||
+        tone.fgStyle == IconTone.FG_METAL_RELIEF ||
+        tone.fgStyle == IconTone.FG_DUOTONE_REMAP ||
+        tone.fgStyle == IconTone.FG_METAL_REMAP ||
+        tone.fgStyle == IconTone.FG_ACCENT_REMAP ||
+        tone.fgStyle == IconTone.FG_STICKER_BORDER ||
+        tone.fgStyle == IconTone.FG_DOT_MATRIX ||
+        tone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
+        tone.fgStyle == IconTone.FG_VOXEL_Y2K
+    if (!showMaterialChips && !hasPickerBlock) return
     BackdropSectionTitle(title)
-    val displayedFg = if (!hasPlate && tone.fgStyle == IconTone.FG_AUTO) IconTone.FG_ORIGINAL else tone.fgStyle
-    BackdropChoiceRow(
-        foregroundMaterialsForPack(hasPlate),
-        displayedFg,
-    ) { fg ->
-        val next = when (fg) {
-            IconTone.FG_LINE_NEON -> tone.copy(fgStyle = fg, fgTint = 50, fgEmboss = if (tone.fgEmboss == 0) 55 else tone.fgEmboss, fgGlow = if (tone.fgGlow == 0) 68 else tone.fgGlow)
-            IconTone.FG_DUOTONE_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF1A1A1A.toInt(), fgSecondaryColor = 0xFFF4EFE6.toInt(), fgTint = 0)
-            IconTone.FG_METAL_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFE6C173.toInt(), fgSecondaryColor = 0xFF14161B.toInt(), fgTint = 56)
-            IconTone.FG_ACCENT_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFE85B20.toInt(), fgSecondaryColor = 0xFFEAE7E0.toInt(), fgTint = 66)
-            IconTone.FG_STICKER_BORDER -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF7DD3FC.toInt(), fgSecondaryColor = 0xFFFF7CE5.toInt(), fgTint = 100, fgEmboss = 72, colorHarmony = IconTone.HARMONY_CYBER_COOL, colorHarmonyStrength = 100)
-            IconTone.FG_DOT_MATRIX -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF38BDF8.toInt(), fgSecondaryColor = 0xFF0B0E14.toInt(), fgTint = 78, fgEmboss = 52, fgGlow = 46, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
-            else -> tone.copy(fgStyle = fg)
+    if (showMaterialChips) {
+        val displayedFg = if (!hasPlate && tone.fgStyle == IconTone.FG_AUTO) IconTone.FG_ORIGINAL else tone.fgStyle
+        BackdropChoiceRow(
+            foregroundMaterialsForPack(hasPlate),
+            displayedFg,
+        ) { fg ->
+            val next = when (fg) {
+                IconTone.FG_LINE_NEON -> tone.copy(fgStyle = fg, fgTint = 50, fgEmboss = if (tone.fgEmboss == 0) 55 else tone.fgEmboss, fgGlow = if (tone.fgGlow == 0) 68 else tone.fgGlow)
+                IconTone.FG_DUOTONE_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF1A1A1A.toInt(), fgSecondaryColor = 0xFFF4EFE6.toInt(), fgTint = 0)
+                IconTone.FG_METAL_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFE6C173.toInt(), fgSecondaryColor = 0xFF14161B.toInt(), fgTint = 56)
+                IconTone.FG_ACCENT_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFE85B20.toInt(), fgSecondaryColor = 0xFFEAE7E0.toInt(), fgTint = 66)
+                IconTone.FG_STICKER_BORDER -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF7DD3FC.toInt(), fgSecondaryColor = 0xFFFF7CE5.toInt(), fgTint = 100, fgEmboss = 72, colorHarmony = IconTone.HARMONY_CYBER_COOL, colorHarmonyStrength = 100)
+                IconTone.FG_DOT_MATRIX -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF38BDF8.toInt(), fgSecondaryColor = 0xFF0B0E14.toInt(), fgTint = 78, fgEmboss = 52, fgGlow = 46, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
+                IconTone.FG_MINIMAL_IOS18 -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgTint = 50, fgEmboss = 42, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
+                IconTone.FG_VOXEL_Y2K -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFA855F7.toInt(), fgSecondaryColor = 0xFF7E22CE.toInt(), fgTint = 68, fgEmboss = 42, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
+                else -> tone.copy(fgStyle = fg)
+            }
+            onUpdateTone(next)
         }
-        onUpdateTone(next)
     }
     when {
         tone.fgStyle == IconTone.FG_MONO_CUSTOM || tone.fgStyle == IconTone.FG_OUTLINE_CUSTOM -> {
@@ -665,7 +691,8 @@ internal fun ForegroundMaterialSection(
         tone.fgStyle == IconTone.FG_DUOTONE || tone.fgStyle == IconTone.FG_METAL_RELIEF ||
             tone.fgStyle == IconTone.FG_DUOTONE_REMAP || tone.fgStyle == IconTone.FG_METAL_REMAP ||
             tone.fgStyle == IconTone.FG_ACCENT_REMAP || tone.fgStyle == IconTone.FG_STICKER_BORDER ||
-            tone.fgStyle == IconTone.FG_DOT_MATRIX -> {
+            tone.fgStyle == IconTone.FG_DOT_MATRIX || tone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
+            tone.fgStyle == IconTone.FG_VOXEL_Y2K -> {
             val palettes = when (tone.fgStyle) {
                 IconTone.FG_METAL_RELIEF -> METAL_RELIEF_PALETTES
                 IconTone.FG_DUOTONE_REMAP -> MAC84_PALETTES
@@ -673,6 +700,8 @@ internal fun ForegroundMaterialSection(
                 IconTone.FG_ACCENT_REMAP -> BRAUN_PALETTES
                 IconTone.FG_STICKER_BORDER -> STICKER_PALETTES
                 IconTone.FG_DOT_MATRIX -> DOTMATRIX_PALETTES
+                IconTone.FG_MINIMAL_IOS18 -> MINIMAL_PALETTES
+                IconTone.FG_VOXEL_Y2K -> VOXEL_Y2K_PALETTES
                 else -> DUOTONE_PALETTES
             }
             val (firstLabel, secondLabel) = when (tone.fgStyle) {
@@ -681,6 +710,8 @@ internal fun ForegroundMaterialSection(
                 IconTone.FG_ACCENT_REMAP -> "点睛色" to "外壳色"
                 IconTone.FG_STICKER_BORDER -> "边框起色" to "边框终色"
                 IconTone.FG_DOT_MATRIX -> "灯珠色" to "面板色"
+                IconTone.FG_MINIMAL_IOS18 -> "图形起色" to "图形终色"
+                IconTone.FG_VOXEL_Y2K -> "透壳色" to "暗部色"
                 else -> "起色" to "终色"
             }
             Spacer(Modifier.height(4.dp))
@@ -692,7 +723,7 @@ internal fun ForegroundMaterialSection(
                 onSelect = { pal ->
                     val next = if (tone.fgStyle == IconTone.FG_STICKER_BORDER) {
                         tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
-                    } else if (tone.fgStyle == IconTone.FG_DOT_MATRIX) {
+                    } else if (tone.fgStyle == IconTone.FG_DOT_MATRIX || tone.fgStyle == IconTone.FG_MINIMAL_IOS18 || tone.fgStyle == IconTone.FG_VOXEL_Y2K) {
                         tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
                     } else {
                         tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor)
@@ -708,15 +739,59 @@ internal fun ForegroundMaterialSection(
             ) {
                 if (tone.fgStyle == IconTone.FG_DOT_MATRIX) {
                     val mono = tone.colorHarmony == IconTone.HARMONY_WALLPAPER
+                    val nothingRed = tone.colorHarmony == IconTone.HARMONY_NOTHING_RED
                     OrangeChip(
                         label = "原彩灯珠",
-                        selected = !mono,
+                        selected = !mono && !nothingRed,
                         minHeight = 28.dp,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)) },
                     )
                     OrangeChip(
                         label = "单色灯珠",
                         selected = mono,
+                        minHeight = 28.dp,
+                        onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)) },
+                    )
+                    OrangeChip(
+                        label = "Nothing红白",
+                        selected = nothingRed,
+                        minHeight = 28.dp,
+                        onClick = {
+                            onUpdateTone(
+                                tone.copy(
+                                    fgCustomColor = 0xFFFF3B30.toInt(),
+                                    fgSecondaryColor = 0xFF0D1016.toInt(),
+                                    colorHarmony = IconTone.HARMONY_NOTHING_RED,
+                                    colorHarmonyStrength = 100,
+                                ),
+                            )
+                        },
+                    )
+                } else if (tone.fgStyle == IconTone.FG_MINIMAL_IOS18) {
+                    val custom = tone.colorHarmony == IconTone.HARMONY_WALLPAPER
+                    OrangeChip(
+                        label = "原彩提取",
+                        selected = !custom,
+                        minHeight = 28.dp,
+                        onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)) },
+                    )
+                    OrangeChip(
+                        label = "自选着色",
+                        selected = custom,
+                        minHeight = 28.dp,
+                        onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)) },
+                    )
+                } else if (tone.fgStyle == IconTone.FG_VOXEL_Y2K) {
+                    val recolor = tone.colorHarmony == IconTone.HARMONY_WALLPAPER
+                    OrangeChip(
+                        label = "原彩透块",
+                        selected = !recolor,
+                        minHeight = 28.dp,
+                        onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)) },
+                    )
+                    OrangeChip(
+                        label = "彩壳重染",
+                        selected = recolor,
                         minHeight = 28.dp,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)) },
                     )
@@ -779,39 +854,32 @@ internal fun ColorHarmonySection(
 
     BackdropSectionTitle(title)
     BackdropChoiceRow(COLOR_HARMONIES, tone.colorHarmony) { mode ->
-        val anchor = if (mode == IconTone.HARMONY_WALLPAPER) {
-            state.wallpaperPaletteColors.firstOrNull() ?: tone.fgCustomColor
-        } else {
-            tone.fgCustomColor
+        val anchor = when {
+            mode == IconTone.HARMONY_WALLPAPER -> state.wallpaperPaletteColors.firstOrNull() ?: tone.fgCustomColor
+            mode == IconTone.HARMONY_SPLIT_TONE -> if (tone.colorHarmony == mode) tone.fgCustomColor else 0xFF1F4B5C.toInt()
+            mode == IconTone.HARMONY_HUE_SHIFT -> if (tone.colorHarmony == mode) tone.fgCustomColor else colorFromHueShiftDegrees(28)
+            else -> tone.fgCustomColor
         }
+        val secondary = if (mode == IconTone.HARMONY_SPLIT_TONE && tone.colorHarmony != mode) 0xFFFFC98B.toInt() else tone.fgSecondaryColor
         onUpdateTone(
             tone.copy(
                 colorHarmony = mode,
                 fgCustomColor = anchor,
+                fgSecondaryColor = secondary,
                 colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
-                else if (tone.colorHarmonyStrength < 20) 70 else tone.colorHarmonyStrength,
+                else if (tone.colorHarmonyStrength < 20) 76 else tone.colorHarmonyStrength,
             ),
         )
     }
-    if (tone.colorHarmony != IconTone.HARMONY_NONE) {
-        BackdropSlider("氛围浓度", tone.colorHarmonyStrength, 70) {
-            onUpdateTone(tone.copy(colorHarmonyStrength = it))
-        }
-        if (tone.colorHarmony == IconTone.HARMONY_WALLPAPER) {
-            Spacer(Modifier.height(4.dp))
-            MonetQuickColorStrip(
-                selected = tone.fgCustomColor,
-                wallpaperColors = state.wallpaperPaletteColors,
-                fadeColor = fadeColor,
-                onSelect = { color ->
-                    onUpdateTone(tone.copy(fgCustomColor = color))
-                },
-            )
-        }
-    }
+    ColorHarmonyFineControls(
+        state = state,
+        tone = tone,
+        fadeColor = fadeColor,
+        onUpdateTone = onUpdateTone,
+    )
 }
 
-/** Shared live preview stage for full-screen style/tone studios (5-icon row on phone, 3×3 grid on wide/foldable). */
+/** Shared live preview stage for full-screen style/tone studios (5-icon row on phone, 3×3 grid on wide/foldable, optional light/dark split). */
 @Composable
 internal fun StudioLivePreviewStage(
     state: ToastAppState,
@@ -821,6 +889,90 @@ internal fun StudioLivePreviewStage(
 ) {
     val colors = OrangeTheme.colors
     val stageShape = G2RoundedCornerShape(22.dp)
+    if (state.splitPreviewStage) {
+        val leftIcons = if (compact) icons.take(2) else icons.take(4)
+        val rightIcons = if (compact) icons.drop(2).take(2).ifEmpty { leftIcons } else icons.drop(4).take(4).ifEmpty { leftIcons }
+        Row(
+            modifier = modifier
+                .clip(stageShape)
+                .border(1.dp, colors.divider, stageShape),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(GlassLightShowcaseBrush),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (compact) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        leftIcons.forEach { (key, label) ->
+                            StudioPreviewIconCell(state = state, key = key, label = label, darkText = true, iconSize = 48)
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(14.dp),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        leftIcons.chunked(2).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                            ) {
+                                row.forEach { (key, label) ->
+                                    StudioPreviewIconCell(state = state, key = key, label = label, darkText = true, iconSize = 54)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(colors.divider))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(GlassShowcaseBrush),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (compact) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        rightIcons.forEach { (key, label) ->
+                            StudioPreviewIconCell(state = state, key = key, label = label, darkText = false, iconSize = 48)
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(14.dp),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        rightIcons.chunked(2).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                            ) {
+                                row.forEach { (key, label) ->
+                                    StudioPreviewIconCell(state = state, key = key, label = label, darkText = false, iconSize = 54)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     val darkText = state.previewBackdropMode == PreviewBackdropMode.LIGHT
 
     GlassShowcaseSurface(
@@ -967,9 +1119,20 @@ internal fun StudioWallpaperQuickRow(
             item(key = "bg_light") {
                 OrangeChip(
                     label = "浅雾",
-                    selected = state.previewBackdropMode == PreviewBackdropMode.LIGHT,
+                    selected = !state.splitPreviewStage && state.previewBackdropMode == PreviewBackdropMode.LIGHT,
                     minHeight = 28.dp,
-                    onClick = { state.setPreviewBackdropModeValue(PreviewBackdropMode.LIGHT) },
+                    onClick = {
+                        state.splitPreviewStage = false
+                        state.setPreviewBackdropModeValue(PreviewBackdropMode.LIGHT)
+                    },
+                )
+            }
+            item(key = "bg_split") {
+                OrangeChip(
+                    label = "分屏",
+                    selected = state.splitPreviewStage,
+                    minHeight = 28.dp,
+                    onClick = { state.splitPreviewStage = !state.splitPreviewStage },
                 )
             }
             if (state.wallpaperPaletteColors.isNotEmpty()) {
@@ -1004,12 +1167,14 @@ internal fun StudioPresetGridCard(
     brandColors: BrandColorTable = BrandColorTable.EMPTY,
     darkStage: Boolean,
     selected: Boolean,
+    favorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val cardShape = G2RoundedCornerShape(18.dp)
     val stageShape = G2RoundedCornerShape(14.dp)
-    val activeBackdrop = backdrop?.takeIf { Product.BACKDROP && it.isEnabled }
+    val activeBackdrop = backdrop?.takeIf { if (Product.BACKDROP) it.isEnabled else it.hasOverlay() }
     val tuningActive = !tuning.isEmpty && (activeBackdrop != null || !tone.isDefault)
     val brandHint = remember(sampleKey, brandColors) {
         if (!brandColors.isEmpty()) brandColors.colorForKey(sampleKey) else 0
@@ -1054,6 +1219,27 @@ internal fun StudioPresetGridCard(
                 size = 56.dp,
                 backdrop = tunedBackdrop,
             )
+            if (onToggleFavorite != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(3.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (favorite) colors.primary.copy(alpha = 0.22f)
+                            else if (darkStage) Color(0x44000000) else Color(0x66FFFFFF),
+                        )
+                        .clickable(onClick = onToggleFavorite),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ToastStarIcon(
+                        filled = favorite,
+                        size = 13.dp,
+                        tint = if (favorite) Color(0xFFFBBF24) else if (darkStage) Color(0xCCFFFFFF) else Color(0x99334155),
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(6.dp))
         OrangeText(
