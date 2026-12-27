@@ -33,12 +33,23 @@ final class IconTone {
     final int brightness, warmth, saturation, contrast, scale;
     final int fgStyle, fgCustomColor, fgSecondaryColor, fgOpacity, fgTint, fgEmboss, fgGlow, fgShadow, fgLightAngle;
     final int colorHarmony, colorHarmonyStrength;
+    final int preShadows, effectMix, brandHint;
     final boolean official, local;
 
     IconTone(int brightness, int warmth, int saturation, int contrast, int scale, boolean official, boolean local,
              int fgStyle, int fgCustomColor, int fgOpacity, int fgTint,
              int fgEmboss, int fgGlow, int fgShadow, int fgLightAngle,
              int fgSecondaryColor, int colorHarmony, int colorHarmonyStrength) {
+        this(brightness, warmth, saturation, contrast, scale, official, local,
+                fgStyle, fgCustomColor, fgOpacity, fgTint, fgEmboss, fgGlow, fgShadow, fgLightAngle,
+                fgSecondaryColor, colorHarmony, colorHarmonyStrength, 0, 100, 0);
+    }
+
+    IconTone(int brightness, int warmth, int saturation, int contrast, int scale, boolean official, boolean local,
+             int fgStyle, int fgCustomColor, int fgOpacity, int fgTint,
+             int fgEmboss, int fgGlow, int fgShadow, int fgLightAngle,
+             int fgSecondaryColor, int colorHarmony, int colorHarmonyStrength,
+             int preShadows, int effectMix, int brandHint) {
         this.brightness = brightness;
         this.warmth = warmth;
         this.saturation = saturation;
@@ -57,6 +68,9 @@ final class IconTone {
         this.fgSecondaryColor = fgSecondaryColor;
         this.colorHarmony = colorHarmony;
         this.colorHarmonyStrength = colorHarmonyStrength;
+        this.preShadows = preShadows;
+        this.effectMix = effectMix;
+        this.brandHint = brandHint;
     }
 
     int resolvedFgStyle(IconBackdrop b) {
@@ -251,6 +265,7 @@ class GlassIconTuningTests(unittest.TestCase):
                 str(ROOT / 'src/com/alice/toast/RegionBadge.java'),
                 str(ROOT / 'src/com/alice/toast/GlassIconTuning.java'),
                 str(ROOT / 'src/com/alice/toast/BrandColorTable.java'),
+                str(ROOT / 'src/com/alice/toast/DesignerStylizeEngine.java'),
                 str(ROOT / 'src/com/alice/toast/IconForegroundPipeline.java'),
                 str(ROOT / 'src/com/alice/toast/BackdropImageStore.java'),
                 str(ROOT / 'src/com/alice/toast/BackdropRenderer.java'),

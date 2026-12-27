@@ -372,7 +372,8 @@ final class BackdropRenderer {
                 }
             }
             Paint paint = new Paint(fgPaint);
-            paint.setColorFilter(toneCfg.filter);
+            // Stage-0 color grading already runs BEFORE stylization in IconForegroundPipeline.processForeground.
+            paint.setColorFilter(null);
             if (toneCfg.fgOpacity < IconTone.MAX_FG_OPACITY) {
                 paint.setAlpha(Math.round(paint.getAlpha() * (toneCfg.fgOpacity / 100f)));
             }
