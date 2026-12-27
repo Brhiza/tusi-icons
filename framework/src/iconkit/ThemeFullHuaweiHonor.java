@@ -636,9 +636,29 @@ final class ThemeFullHuaweiHonor {
         return modules;
     }
 
+    private static String hnAccent(ThemeArchive.FullThemeMeta m, boolean night) {
+        return night ? m.accentDark : m.accent;
+    }
+
+    private static String hnAccentPressed(ThemeArchive.FullThemeMeta m, boolean night) {
+        return night ? m.accentPressedDark : m.accentPressed;
+    }
+
+    private static String hnOnAccent(ThemeArchive.FullThemeMeta m, boolean night, String acc) {
+        if (night && !acc.equals(m.accent)) {
+            String h = acc.startsWith("#") ? acc.substring(1) : acc;
+            String rgb = h.length() == 8 ? h.substring(2) : h;
+            int r = Integer.parseInt(rgb.substring(0, 2), 16);
+            int g = Integer.parseInt(rgb.substring(2, 4), 16);
+            int b = Integer.parseInt(rgb.substring(4, 6), 16);
+            if (0.2126 * r + 0.7152 * g + 0.0722 * b > 155.0) return "#FF000000";
+        }
+        return "#FFFFFFFF";
+    }
+
     private static LinkedHashMap<String, String> hnFrameworkColors(ThemeArchive.FullThemeMeta m,
                                                                    boolean night, String[] extras) {
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String bg = night ? m.surfaceDark : m.surfaceLight;
         String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
@@ -749,7 +769,7 @@ final class ThemeFullHuaweiHonor {
     }
 
     private static LinkedHashMap<String, String> hnSysuiColors(ThemeArchive.FullThemeMeta m, boolean night) {
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String bg = night ? m.surfaceDark : m.surfaceLight;
         String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
@@ -803,7 +823,7 @@ final class ThemeFullHuaweiHonor {
     private static LinkedHashMap<String, String> hnLauncherColors(ThemeArchive.FullThemeMeta m,
                                                                   ThemeArchive.DynamicMeta dynMeta,
                                                                   boolean night) {
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String bg = night ? m.surfaceDark : m.surfaceLight;
         String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String dkCard = m.surfaceCardDark;
@@ -848,8 +868,9 @@ final class ThemeFullHuaweiHonor {
     }
 
     private static LinkedHashMap<String, String> hnContactsColors(ThemeArchive.FullThemeMeta m, boolean night) {
-        String acc = m.accent;
-        String accP = m.accentPressed;
+        String acc = hnAccent(m, night);
+        String accP = hnAccentPressed(m, night);
+        String fabFg = hnOnAccent(m, night, acc);
         String bg = night ? m.surfaceDark : m.surfaceLight;
         String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
@@ -875,10 +896,10 @@ final class ThemeFullHuaweiHonor {
         c.put("dial_fab_backgrounp_focue", call);
         c.put("dial_hwfab_shadow_start", ThemeFullPack.withAlphaHex(call, "4D"));
         c.put("dial_hwfab_shadow_end", ThemeFullPack.withAlphaHex(call, "4D"));
-        c.put("hwfab_icon_start", "#FFFFFFFF");
-        c.put("emui_fab_icon_start", "#FFFFFFFF");
-        c.put("hwfab_icon_end", "#FFFFFFFF");
-        c.put("emui_fab_icon_end", "#FFFFFFFF");
+        c.put("hwfab_icon_start", fabFg);
+        c.put("emui_fab_icon_start", fabFg);
+        c.put("hwfab_icon_end", fabFg);
+        c.put("emui_fab_icon_end", fabFg);
         c.put("contact_svg_icon_base_green_color_a", call);
         c.put("contact_svg_icon_base_grey_color_c", ThemeFullPack.blendHex(bg, pri, 0.16));
         c.put("bottom_tab_bg", card);
@@ -898,8 +919,8 @@ final class ThemeFullHuaweiHonor {
         c.put("hwsubtab_magic_subtab_text_off", pri);
         c.put("magic_accent", acc);
         c.put("hwsubtab_magic_subtab_text_on", acc);
-        c.put("magic_fab_icon_start", "#FFFFFFFF");
-        c.put("magic_fab_icon_end", "#FFFFFFFF");
+        c.put("magic_fab_icon_start", fabFg);
+        c.put("magic_fab_icon_end", fabFg);
         c.put("magic_fab_bg_normal", acc);
         c.put("magic_fab_shadow_start", sh);
         c.put("magic_fab_shadow_end", ThemeFullPack.withAlphaHex(acc, "4D"));
@@ -954,8 +975,9 @@ final class ThemeFullHuaweiHonor {
     }
 
     private static LinkedHashMap<String, String> hnMmsColors(ThemeArchive.FullThemeMeta m, boolean night) {
-        String acc = m.accent;
-        String accP = m.accentPressed;
+        String acc = hnAccent(m, night);
+        String accP = hnAccentPressed(m, night);
+        String fabFg = hnOnAccent(m, night, acc);
         String bg = night ? m.surfaceDark : m.surfaceLight;
         String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
@@ -975,8 +997,8 @@ final class ThemeFullHuaweiHonor {
         c.put("messaeg_pop_text_color_send_rcs_theme_adapter", outTxt);
         c.put("message_pop_send_bg_color", outBg);
         c.put("duoqu_rcs_url_bg_color", card);
-        c.put("magic_fab_icon_start", "#FFFFFFFF");
-        c.put("magic_fab_icon_end", "#FFFFFFFF");
+        c.put("magic_fab_icon_start", fabFg);
+        c.put("magic_fab_icon_end", fabFg);
         c.put("magic_fab_bg_normal", acc);
         c.put("magic_fab_bg_pressed", accP);
         c.put("magic_fab_shadow_start", sh);
@@ -1000,8 +1022,8 @@ final class ThemeFullHuaweiHonor {
         c.put("magic_bottombar_icon_off", pri);
         c.put("magic_color_bg_cardview", TRANSPARENT);
         c.put("magic_functional_red", HN_RED);
-        c.put("hwfab_icon_start", "#FFFFFFFF");
-        c.put("hwfab_icon_end", "#FFFFFFFF");
+        c.put("hwfab_icon_start", fabFg);
+        c.put("hwfab_icon_end", fabFg);
         c.put("hwfab_bg", acc);
         c.put("magic_color_primary_translucent", card);
         c.put("magic_listcard_bg_translucent", card);
@@ -1037,7 +1059,7 @@ final class ThemeFullHuaweiHonor {
     }
 
     private static LinkedHashMap<String, String> hnPhoneColors(ThemeArchive.FullThemeMeta m, boolean night) {
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String bg = night ? m.surfaceDark : m.surfaceLight;
         String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
@@ -1075,7 +1097,7 @@ final class ThemeFullHuaweiHonor {
     }
 
     private static LinkedHashMap<String, String> hnRecorderColors(ThemeArchive.FullThemeMeta m, boolean night) {
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String bg = night ? m.surfaceDark : m.surfaceLight;
         String card = night ? m.surfaceCardDark : m.surfaceCardLight;
         String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
@@ -1097,7 +1119,7 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnFilemanagerColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnFilemanagerColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dk = m.surfaceDark;
         String dkCard = m.surfaceCardDark;
         String txtD = m.textPrimaryDark;
@@ -1111,7 +1133,7 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnDeskclockColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnDeskclockColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String txtD = m.textPrimaryDark;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("card_city_color", txtD);
@@ -1119,12 +1141,12 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnCalendarColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnCalendarColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dk = m.surfaceDark;
         String dkCard = m.surfaceCardDark;
         String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.06);
         String txtD = m.textPrimaryDark;
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String sec = m.accentSecondary;
         String lightAcc = ThemeFullPack.blendHex(txtD, acc, 0.22);
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
@@ -1159,16 +1181,16 @@ final class ThemeFullHuaweiHonor {
         c.put("tomorrow_card_simple_icon_bg_start_color_custom_theme", dkCard);
         c.put("tomorrow_card_simple_icon_bg_end_color_custom_theme", dkHi);
         c.put("magic_color_fg_inverse_dark_custom_theme", dk);
-        c.put("magic_accent_dark_custom_theme", acc);
+        c.put("magic_accent_dark_custom_theme", m.accentDark);
         c.put("magic_clickeffic_default_color_custom_theme", acc);
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnNotepadColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnNotepadColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dk = m.surfaceDark;
         String dkCard = m.surfaceCardDark;
         String txtD = m.textPrimaryDark;
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String headEnd = ThemeFullPack.blendHex(acc, m.accentSecondary, 0.35);
         String rowDot = ThemeFullPack.blendHex(dkCard, txtD, 0.32);
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
@@ -1190,23 +1212,24 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnNotificationColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnNotificationColors(ThemeArchive.FullThemeMeta m, boolean night) {
+        String acc = hnAccent(m, night);
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
-        c.put("hnnotification_center_theme_color", m.accent);
+        c.put("hnnotification_center_theme_color", acc);
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnPhotosColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnPhotosColors(ThemeArchive.FullThemeMeta m, boolean night) {
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("widget_main_text", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "99"));
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnSystemmanagerColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnSystemmanagerColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dkCard = m.surfaceCardDark;
         String dkEnd = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.14);
         String txtD = m.textPrimaryDark;
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String btnTxt = ThemeFullPack.blendHex(m.surfaceDark, acc, 0.25);
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("card_space_bg_start", dkCard);
@@ -1225,12 +1248,12 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnPhoneserviceColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnPhoneserviceColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dk = m.surfaceDark;
         String dkCard = m.surfaceCardDark;
         String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
         String txtD = m.textPrimaryDark;
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String regionBg = ThemeFullPack.blendHex(dkCard, acc, 0.18);
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("magic_myhonor_widget_bg_start_color", dkHi);
@@ -1251,7 +1274,7 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnHealthColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnHealthColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dkCard = m.surfaceCardDark;
         String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
         String txtD = m.textPrimaryDark;
@@ -1275,11 +1298,11 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnMagichomeColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnMagichomeColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dkCard = m.surfaceCardDark;
         String dkEnd = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.14);
         String txtD = m.textPrimaryDark;
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String btnTxt = ThemeFullPack.blendHex(m.surfaceDark, acc, 0.25);
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("magic_launchercard_bg_aispace_start", dkCard);
@@ -1301,7 +1324,7 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnParentcontrolColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnParentcontrolColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dkCard = m.surfaceCardDark;
         String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
         String txtD = m.textPrimaryDark;
@@ -1315,13 +1338,13 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
-    private static LinkedHashMap<String, String> hnAssistantColors(ThemeArchive.FullThemeMeta m) {
+    private static LinkedHashMap<String, String> hnAssistantColors(ThemeArchive.FullThemeMeta m, boolean night) {
         String dk = m.surfaceDark;
         String dkCard = m.surfaceCardDark;
         String dkHi = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.08);
         String dkEnd = ThemeFullPack.blendHex(dkCard, m.textPrimaryDark, 0.14);
         String txtD = m.textPrimaryDark;
-        String acc = m.accent;
+        String acc = hnAccent(m, night);
         String sec = m.accentSecondary;
         String lightAcc = ThemeFullPack.blendHex(txtD, acc, 0.22);
         String btnTxt = ThemeFullPack.blendHex(dk, acc, 0.25);
@@ -1612,13 +1635,13 @@ final class ThemeFullHuaweiHonor {
 
         // 10. com.hihonor.filemanager
         LinkedHashMap<String, byte[]> fm = new LinkedHashMap<>();
-        hnPairXml(fm, hnFilemanagerColors(m), null);
+        hnPairXml(fm, hnFilemanagerColors(m, false), hnFilemanagerColors(m, true));
         ThemeFullPack.putNestedZip(outer, "com.hihonor.filemanager", tempDir, fm, cancelled);
         modules++;
 
         // 11. com.hihonor.deskclock
         LinkedHashMap<String, byte[]> dc = new LinkedHashMap<>();
-        hnPairXml(dc, hnDeskclockColors(m), null);
+        hnPairXml(dc, hnDeskclockColors(m, false), hnDeskclockColors(m, true));
         if (ThemeFullPack.hasAsset(r, "theme/clock_dial_day.png")) {
             byte[] dialL = ThemeFullPack.renderAsset(r, "theme/clock_dial_day.png", 360, 360, true);
             byte[] dialD = ThemeFullPack.hasAsset(r, "theme/clock_dial_night.png")
@@ -1659,40 +1682,51 @@ final class ThemeFullHuaweiHonor {
         };
         for (String mod : extraMods) {
             LinkedHashMap<String, byte[]> modFiles = new LinkedHashMap<>();
-            LinkedHashMap<String, String> colors;
+            LinkedHashMap<String, String> dayCols;
+            LinkedHashMap<String, String> nightCols;
             switch (mod) {
                 case "com.hihonor.calendar":
-                    colors = hnCalendarColors(m);
+                    dayCols = hnCalendarColors(m, false);
+                    nightCols = hnCalendarColors(m, true);
                     break;
                 case "com.hihonor.notepad":
-                    colors = hnNotepadColors(m);
+                    dayCols = hnNotepadColors(m, false);
+                    nightCols = hnNotepadColors(m, true);
                     break;
                 case "com.android.systemui.notification":
-                    colors = hnNotificationColors(m);
+                    dayCols = hnNotificationColors(m, false);
+                    nightCols = hnNotificationColors(m, true);
                     break;
                 case "com.hihonor.photos":
-                    colors = hnPhotosColors(m);
+                    dayCols = hnPhotosColors(m, false);
+                    nightCols = hnPhotosColors(m, true);
                     break;
                 case "com.hihonor.systemmanager":
-                    colors = hnSystemmanagerColors(m);
+                    dayCols = hnSystemmanagerColors(m, false);
+                    nightCols = hnSystemmanagerColors(m, true);
                     break;
                 case "com.hihonor.phoneservice":
-                    colors = hnPhoneserviceColors(m);
+                    dayCols = hnPhoneserviceColors(m, false);
+                    nightCols = hnPhoneserviceColors(m, true);
                     break;
                 case "com.hihonor.health":
-                    colors = hnHealthColors(m);
+                    dayCols = hnHealthColors(m, false);
+                    nightCols = hnHealthColors(m, true);
                     break;
                 case "com.hihonor.magichome":
-                    colors = hnMagichomeColors(m);
+                    dayCols = hnMagichomeColors(m, false);
+                    nightCols = hnMagichomeColors(m, true);
                     break;
                 case "com.hihonor.parentcontrol":
-                    colors = hnParentcontrolColors(m);
+                    dayCols = hnParentcontrolColors(m, false);
+                    nightCols = hnParentcontrolColors(m, true);
                     break;
                 default:
-                    colors = hnAssistantColors(m);
+                    dayCols = hnAssistantColors(m, false);
+                    nightCols = hnAssistantColors(m, true);
                     break;
             }
-            hnPairXml(modFiles, colors, null);
+            hnPairXml(modFiles, dayCols, nightCols);
             ThemeFullPack.putNestedZip(outer, mod, tempDir, modFiles, cancelled);
             modules++;
         }
