@@ -1,7 +1,7 @@
 package iconkit;
 
 /** Compiled mirror of design/theme-vendors.json (parity verified by tests/test_theme_parity.py). */
-final class ThemeVendorRules {
+public final class ThemeVendorRules {
     private static final long MIB = 1024L * 1024L;
     static final String ENGINE_VERSION = "12.0.0";
     static final String DEFAULT_COLOR_EDITOR_VERSION = "16000";
@@ -442,16 +442,61 @@ final class ThemeVendorRules {
 
     static int inset(ThemeArchive.Format format) {
         switch (format) {
-            case ITZ: return 34;
+            case ITZ: return 30;
             case ITZ_COMPAT: return 0;
             case MTZ: return 0;
             case HWT: return 0;
             case HNT: return 10;
             case COLOR: return 0;
             case MAGISK: return 0;
-            case MAGISK_VIVO: return 34;
+            case MAGISK_VIVO: return 30;
             default: return 0;
         }
+    }
+
+    public static int plateInset(ThemeArchive.Format format) {
+        switch (format) {
+            case ITZ:
+            case MAGISK_VIVO:
+            case HNT:
+                return 10;
+            default:
+                return 0;
+        }
+    }
+
+    /** Normalized draw side compensating for source canvas fill so all packs share uniform visual size. */
+    public static int packDrawSide(ThemeArchive.Format format, String packStyle) {
+        double sourceFill;
+        if (packStyle == null || packStyle.isEmpty()) {
+            sourceFill = 1.0;
+        } else if ("toast".equals(packStyle)) {
+            sourceFill = 272.0 / 288.0;
+        } else {
+            sourceFill = 236.0 / 288.0;
+        }
+        int targetContent;
+        switch (format) {
+            case ITZ:
+            case MAGISK_VIVO:
+                targetContent = 260;
+                break;
+            case ITZ_COMPAT:
+            case HWT:
+            case COLOR:
+                targetContent = 178;
+                break;
+            case MTZ:
+            case MAGISK:
+                targetContent = 238;
+                break;
+            case HNT:
+                targetContent = 162;
+                break;
+            default:
+                return canvas(format) - 2 * inset(format);
+        }
+        return (int) Math.round(targetContent / sourceFill);
     }
 
     static int maxIcons(ThemeArchive.Format format) {
