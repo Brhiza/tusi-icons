@@ -455,13 +455,9 @@ final class ThemeFullColorOs {
                 ThemeFullPack.renderCardNinePatchPair(120, 160, card, borderHex, cardR, variant, 2, 16, 16)[1]);
         sysui.put("res/drawable-xxhdpi/systemui_icon_volume_bg.9.png",
                 ThemeFullPack.renderSoftPillPair(96, 96, card, ThemeFullPack.withAlphaHex(m.indicatorInactive, "80"), 48)[1]);
-        for (int lvl = 0; lvl < 5; lvl++) {
-            putImgIfPresent(sysui, r, "theme/status_signal_" + lvl + ".png", "res/drawable-xxhdpi/stat_sys_signal_" + lvl + ".png", 64, 64);
-            putImgIfPresent(sysui, r, "theme/status_wifi_" + lvl + ".png", "res/drawable-xxhdpi/stat_sys_wifi_signal_" + lvl + ".png", 64, 64);
+        for (Map.Entry<String, byte[]> e : ThemeStatusBar.renderGenericStatusBarIcons(m).entrySet()) {
+            sysui.put("res/drawable-xxhdpi/" + e.getKey(), e.getValue());
         }
-        putImgIfPresent(sysui, r, "theme/status_alarm.png", "res/drawable-xxhdpi/stat_sys_alarm.png", 64, 64);
-        putImgIfPresent(sysui, r, "theme/status_silent.png", "res/drawable-xxhdpi/stat_sys_ringer_silent.png", 64, 64);
-        putImgIfPresent(sysui, r, "theme/status_vibrate.png", "res/drawable-xxhdpi/stat_sys_ringer_vibrate.png", 64, 64);
         putImgIfPresent(sysui, r, "theme/vol/vol_media_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_media.png", 84, 84);
         putImgIfPresent(sysui, r, "theme/vol/vol_media_mute_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_media_mute.png", 84, 84);
         putImgIfPresent(sysui, r, "theme/vol/vol_ring_" + volSfx + ".png", "res/drawable-xxhdpi/ic_volume_ringer.png", 84, 84);
