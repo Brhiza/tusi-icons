@@ -725,10 +725,8 @@ _PX_GLYPHS: dict[str, tuple[str, ...]] = {
 # ---------------------------------------------------------------------------
 
 def battery_size(kind: str) -> tuple[int, int]:
-    if kind == "percent_in_charge":
-        return (66, BAR_H)
-    if kind == "percent_in":
-        return (56, BAR_H)
+    if kind in ("percent_in", "percent_in_charge"):
+        return (64, BAR_H)
     if kind in ("engine", "flash"):
         return (46, BAR_H)
     return (42, BAR_H)
@@ -808,27 +806,25 @@ def _render_pixel_battery_levels(levels, white: bool, kind: str, style: str,
     is_double = kind in ("engine", "flash")
     is_charge_inside = kind in ("charge", "engine", "flash", "save_charge")
     is_percent_in = kind in ("percent_in", "percent_in_charge")
-    is_left_bolt = kind == "percent_in_charge"
+    is_right_bolt = kind == "percent_in_charge"
     base = _Canvas(w, h)
 
     sub = _sub_style(style)
     is_dotmatrix = sub == "dotmatrix"
-    if is_left_bolt:
-        body_x0, body_x1 = 12, 60
-        nub_x0, nub_x1 = 61, 63
-        mini_bolt = (
-            "...##",
-            "..##.",
-            ".##..",
-            "#####",
-            "..##.",
-            ".##..",
-            "#....",
-        )
-        base.paint_pixel_grid(mini_bolt, 1, 8, 2, bolt_col)
-    elif kind == "percent_in":
+    if is_percent_in:
         body_x0, body_x1 = 1, 49
         nub_x0, nub_x1 = 50, 52
+        if is_right_bolt:
+            mini_bolt = (
+                "...##",
+                "..##.",
+                ".##..",
+                "#####",
+                "..##.",
+                ".##..",
+                "#....",
+            )
+            base.paint_pixel_grid(mini_bolt, 54, 8, 2, bolt_col)
     elif is_double:
         body_x0, body_x1 = 1, 40
         nub_x0, nub_x1 = 41, 43
@@ -944,7 +940,7 @@ def _render_battery_levels(levels, white: bool, kind: str = "normal", style: str
     is_double = kind in ("engine", "flash")
     is_charge_inside = kind in ("charge", "engine", "flash", "save_charge")
     is_percent_in = kind in ("percent_in", "percent_in_charge")
-    is_left_bolt = kind == "percent_in_charge"
+    is_right_bolt = kind == "percent_in_charge"
 
     if fam == "soft":
         body_r, fill_r, stroke_w, gap = 8.0, 5.0, 1.65, 1.05
@@ -965,12 +961,9 @@ def _render_battery_levels(levels, white: bool, kind: str = "normal", style: str
 
     by0 = 2.5 if is_percent_in else 6.0
     by1 = 27.5 if is_percent_in else 24.0
-    if is_left_bolt:
-        bx0, bx1 = 12.0, 59.5
-        nub_x0, nub_x1 = 61.0, 61.0 + nub_w
-    elif kind == "percent_in":
-        bx0, bx1 = 1.0, 49.0
-        nub_x0, nub_x1 = 50.5, 50.5 + nub_w
+    if is_percent_in:
+        bx0, bx1 = 1.5, 48.5
+        nub_x0, nub_x1 = 49.5, 49.5 + nub_w
     elif is_double:
         bx0, bx1 = 1.5, 40.5
         nub_x0, nub_x1 = 42.0, 42.0 + nub_w
@@ -1022,9 +1015,9 @@ def _render_battery_levels(levels, white: bool, kind: str = "normal", style: str
     base.paint_fn(lambda px, py: _cov_aa(body_sdf(px, py, tx0, ty0, tx1, ty1, max(0.4, body_r - stroke_w)), 0.22),
                   trough, bbox=(tx0 - 1.0, ty0 - 1.0, tx1 + 1.0, ty1 + 1.0))
 
-    if is_left_bolt:
-        mini_poly = _bolt_poly(6.0, 15.0, 0.74, 0.72)
-        base.paint_fn(lambda px, py: _cov_aa(_sd_poly(px, py, mini_poly), 0.22), bolt_col, bbox=(1.0, 7.0, 12.0, 23.0))
+    if is_right_bolt:
+        mini_poly = _bolt_poly(58.0, 15.0, 0.74, 0.72)
+        base.paint_fn(lambda px, py: _cov_aa(_sd_poly(px, py, mini_poly), 0.22), bolt_col, bbox=(52.5, 6.0, 63.5, 24.0))
 
     halo_sp: list[tuple[int, float]] | None = None
     bolt_sp: list[tuple[int, float]] | None = None

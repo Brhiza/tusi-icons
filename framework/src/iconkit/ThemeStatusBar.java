@@ -509,8 +509,7 @@ public final class ThemeStatusBar {
     }
 
     public static int[] batterySize(String kind) {
-        if ("percent_in_charge".equals(kind)) return new int[]{66, BAR_H};
-        if ("percent_in".equals(kind)) return new int[]{56, BAR_H};
+        if ("percent_in".equals(kind) || "percent_in_charge".equals(kind)) return new int[]{64, BAR_H};
         if ("engine".equals(kind) || "flash".equals(kind)) return new int[]{46, BAR_H};
         return new int[]{42, BAR_H};
     }
@@ -573,18 +572,18 @@ public final class ThemeStatusBar {
         boolean isDouble = "engine".equals(kind) || "flash".equals(kind);
         boolean isChargeInside = "charge".equals(kind) || isDouble || "save_charge".equals(kind);
         boolean isPercentIn = "percent_in".equals(kind) || "percent_in_charge".equals(kind);
-        boolean isLeftBolt = "percent_in_charge".equals(kind);
+        boolean isRightBolt = "percent_in_charge".equals(kind);
         double ratio = clamp01((level + 1) / 20.0);
         Canvas cv = new Canvas(sz[0], sz[1]);
 
         boolean isDotmatrix = "dotmatrix".equals(subStyle(style));
         int bodyX0, bodyX1, nubX0, nubX1;
-        if (isLeftBolt) {
-            bodyX0 = 12; bodyX1 = 60; nubX0 = 61; nubX1 = 63;
-            String[] miniBolt = new String[]{"...##", "..##.", ".##..", "#####", "..##.", ".##..", "#...."};
-            cv.paintPixelGrid(miniBolt, 1, 8, 2, boltCol, null);
-        } else if ("percent_in".equals(kind)) {
+        if (isPercentIn) {
             bodyX0 = 1; bodyX1 = 49; nubX0 = 50; nubX1 = 52;
+            if (isRightBolt) {
+                String[] miniBolt = new String[]{"...##", "..##.", ".##..", "#####", "..##.", ".##..", "#...."};
+                cv.paintPixelGrid(miniBolt, 54, 8, 2, boltCol, null);
+            }
         } else if (isDouble) {
             bodyX0 = 1; bodyX1 = 40; nubX0 = 41; nubX1 = 43;
         } else {
@@ -683,7 +682,7 @@ public final class ThemeStatusBar {
         boolean isDouble = "engine".equals(kind) || "flash".equals(kind);
         boolean isChargeInside = "charge".equals(kind) || isDouble || "save_charge".equals(kind);
         boolean isPercentIn = "percent_in".equals(kind) || "percent_in_charge".equals(kind);
-        boolean isLeftBolt = "percent_in_charge".equals(kind);
+        boolean isRightBolt = "percent_in_charge".equals(kind);
         double ratio = clamp01((level + 1) / 20.0);
 
         double baseBodyR, fillR, baseStrokeW, gap, nubW, nubH, nubR;
@@ -699,10 +698,8 @@ public final class ThemeStatusBar {
         final double strokeW = isPercentIn ? 1.35 : baseStrokeW;
         final double bodyR = isPercentIn ? Math.min(baseBodyR, 4.5) : baseBodyR;
         double bx0, bx1, by0 = isPercentIn ? 2.5 : 6.0, by1 = isPercentIn ? 27.5 : 24.0, nubX0, nubX1;
-        if (isLeftBolt) {
-            bx0 = 12.0; bx1 = 59.5; nubX0 = 61.0; nubX1 = 61.0 + nubW;
-        } else if ("percent_in".equals(kind)) {
-            bx0 = 1.0; bx1 = 49.0; nubX0 = 50.5; nubX1 = 50.5 + nubW;
+        if (isPercentIn) {
+            bx0 = 1.5; bx1 = 48.5; nubX0 = 49.5; nubX1 = 49.5 + nubW;
         } else if (isDouble) {
             bx0 = 1.5; bx1 = 40.5; nubX0 = 42.0; nubX1 = 42.0 + nubW;
         } else {
@@ -770,8 +767,8 @@ public final class ThemeStatusBar {
             cv.paintFn((px, py) -> covAa(bodySdf(fam, sub, px, py, ix0, iy0, fillX1, iy1, effR), 0.22), fill, false);
         }
 
-        if (isLeftBolt) {
-            double[][] miniPoly = boltPoly(6.0, 15.0, 0.74, 0.72);
+        if (isRightBolt) {
+            double[][] miniPoly = boltPoly(58.0, 15.0, 0.74, 0.72);
             cv.paintFn((px, py) -> covAa(sdPoly(px, py, miniPoly), 0.22), boltCol, false);
         } else if (isChargeInside) {
             double bcx = (bx0 + bx1) * 0.5;
