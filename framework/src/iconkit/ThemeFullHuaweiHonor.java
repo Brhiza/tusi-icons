@@ -1730,6 +1730,19 @@ final class ThemeFullHuaweiHonor {
             ThemeFullPack.putNestedZip(outer, mod, tempDir, modFiles, cancelled);
             modules++;
         }
+
+        // 22. com.android.systemui.status (lightweight compact 10dp status-bar suite)
+        LinkedHashMap<String, byte[]> stFiles = new LinkedHashMap<>();
+        LinkedHashMap<String, String> stDay = new LinkedHashMap<>();
+        stDay.put("status_bar_icon_color", priL);
+        stDay.put("status_bar_battery_color", acc);
+        LinkedHashMap<String, String> stNight = new LinkedHashMap<>();
+        stNight.put("status_bar_icon_color", priD);
+        stNight.put("status_bar_battery_color", m.accentDark);
+        hnPairXml(stFiles, stDay, stNight);
+        stFiles.putAll(ThemeStatusBar.renderHonorStatusBarIcons(m));
+        ThemeFullPack.putNestedZip(outer, "com.android.systemui.status", tempDir, stFiles, cancelled);
+        modules++;
         return modules;
     }
 }

@@ -931,13 +931,25 @@ public class JavaV81Parity {
                             elif fn.endswith((".png", ".webp")):
                                 if mod == "com.vivo.systemuiplugin" or (
                                     not fn.endswith(".9.png")
-                                    and not fn.startswith(("vivo_battery_", "vivo_save_mode_battery_"))
+                                    and not fn.startswith((
+                                        "vivo_battery_", "vivo_save_mode_battery_",
+                                        "vivo_wifi_", "vivo_double_wifi_", "vivo_signal_",
+                                        "vivo_stat_sys_", "vivo_alarm_", "vivo_bluetooth_",
+                                        "vivo_vpn_", "vivo_headset_", "vivo_hd_", "vivo_volte",
+                                        "stat_sys_",
+                                    ))
                                 ):
                                     self.assertEqual(pm.read(fn), jm.read(fn), f"v9 byte mismatch in {mod}/{fn}")
                                 else:
-                                    # Procedurally rendered PNGs differ in zlib compression level between Pillow and Java Deflater.
+                                    # Procedurally rendered PNGs differ in zlib compression level between Pillow/zlib and Java Deflater.
                                     with Image.open(BytesIO(pm.read(fn))) as pi, Image.open(BytesIO(jm.read(fn))) as ji:
                                         self.assertEqual(pi.size, ji.size, f"v9 size mismatch in {mod}/{fn}")
+                                        if fn.endswith(".png") and not fn.endswith(".9.png"):
+                                            self.assertEqual(
+                                                pi.convert("RGBA").tobytes(),
+                                                ji.convert("RGBA").tobytes(),
+                                                f"v12.3 pixel mismatch in {mod}/{fn}",
+                                            )
 
     def test_v12_2_accent_dark_python_java_parity(self):
         mac_meta = (
@@ -1055,6 +1067,83 @@ public class JavaMac84Parity {
                             for xn in pm.namelist():
                                 if xn.endswith(".xml"):
                                     self.assertEqual(pm.read(xn), jm.read(xn), f"mac84 xml mismatch {py_fmt}:{mod}/{xn}")
+
+    def test_v12_3_statusbar_pixel_parity_all_families(self):
+        sys.path.insert(0, str(ROOT / "framework"))
+        import theme_statusbar as tsb
+
+        styles = ("toast", "sugar", "dotmatrix", "braun", "blackgold", "line", "origami", "sketch")
+        with tempfile.TemporaryDirectory() as td:
+            tmp_path = Path(td)
+            classes_dir = tmp_path / "classes"
+            classes_dir.mkdir()
+            driver = tmp_path / "JavaSbParity.java"
+            driver.write_text(
+                r'''
+import iconkit.ThemeStatusBar;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class JavaSbParity {
+    public static void main(String[] args) throws Exception {
+        Path out = Path.of(args[0]);
+        for (int i = 1; i < args.length; i++) {
+            String st = args[i];
+            Files.write(out.resolve(st + "_bat_charge.png"),
+                ThemeStatusBar.renderBattery(13, false, "charge", st, "#FF261E18"));
+            Files.write(out.resolve(st + "_bat_flash.png"),
+                ThemeStatusBar.renderBattery(16, true, "flash", st, "#FF261E18"));
+            Files.write(out.resolve(st + "_bat_pin_chg.png"),
+                ThemeStatusBar.renderBattery(10, false, "percent_in_charge", st, "#FF261E18"));
+            Files.write(out.resolve(st + "_wifi3.png"),
+                ThemeStatusBar.renderWifi(3, st, false, false, false, 42, 30));
+            Files.write(out.resolve(st + "_wifi_dbl.png"),
+                ThemeStatusBar.renderWifi(2, st, false, true, false, 42, 30));
+            Files.write(out.resolve(st + "_sig4.png"),
+                ThemeStatusBar.renderSignal(3, st, false, 4, false, 36, 30));
+            Files.write(out.resolve(st + "_sig5.png"),
+                ThemeStatusBar.renderSignal(4, st, false, 5, false, 36, 30));
+            Files.write(out.resolve(st + "_alarm.png"),
+                ThemeStatusBar.renderCompanion("alarm", st, false, 30, 30));
+            Files.write(out.resolve(st + "_bt_conn.png"),
+                ThemeStatusBar.renderCompanion("bt_connected", st, false, 18, 30));
+            Files.write(out.resolve(st + "_hd.png"),
+                ThemeStatusBar.renderCompanion("hd", st, false, 30, 30));
+        }
+    }
+}
+''',
+                encoding="utf-8",
+            )
+            # Compile with package access helper or move JavaSbParity into package iconkit
+            driver.write_text(
+                "package iconkit;\n" + driver.read_text(encoding="utf-8").replace("import iconkit.ThemeStatusBar;\n", ""),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["javac", "--release", "11", "-encoding", "UTF-8", "-d", classes_dir,
+                 *(ROOT / "framework/src/iconkit").glob("*.java"), driver],
+                check=True,
+            )
+            subprocess.run(["java", "-ea", "-cp", str(classes_dir), "iconkit.JavaSbParity", str(tmp_path), *styles], check=True)
+            for st in styles:
+                checks = (
+                    (f"{st}_bat_charge.png", tsb.render_battery(13, False, "charge", st, "#FF261E18")),
+                    (f"{st}_bat_flash.png", tsb.render_battery(16, True, "flash", st, "#FF261E18")),
+                    (f"{st}_bat_pin_chg.png", tsb.render_battery(10, False, "percent_in_charge", st, "#FF261E18")),
+                    (f"{st}_wifi3.png", tsb.render_wifi(3, st, dark=False, double_wifi=False, unavailable=False)),
+                    (f"{st}_wifi_dbl.png", tsb.render_wifi(2, st, dark=False, double_wifi=True, unavailable=False)),
+                    (f"{st}_sig4.png", tsb.render_signal(3, st, dark=False, total_bars=4)),
+                    (f"{st}_sig5.png", tsb.render_signal(4, st, dark=False, total_bars=5)),
+                    (f"{st}_alarm.png", tsb.render_companion("alarm", st, dark=False, w=30)),
+                    (f"{st}_bt_conn.png", tsb.render_companion("bt_connected", st, dark=False, w=18)),
+                    (f"{st}_hd.png", tsb.render_companion("hd", st, dark=False, w=30)),
+                )
+                for fn, py_png in checks:
+                    java_png = (tmp_path / fn).read_bytes()
+                    with Image.open(BytesIO(py_png)) as pi, Image.open(BytesIO(java_png)) as ji:
+                        self.assertEqual(pi.size, ji.size, f"size mismatch {fn}")
+                        self.assertEqual(pi.convert("RGBA").tobytes(), ji.convert("RGBA").tobytes(), f"pixel mismatch {fn}")
 
 
 if __name__ == "__main__":

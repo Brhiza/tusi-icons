@@ -962,105 +962,23 @@ def _point_in_poly(px: float, py: float, poly: list[tuple[float, float]]) -> boo
 def _render_vivo_battery(level: int, white: bool, charging: bool, m: dict, engine_charge: bool = False,
                          *, w_override: int | None = None, h_override: int | None = None,
                          kind: str = "normal") -> bytes:
-    """4x supersampled silky anti-aliased status-bar battery sprite matching flagship OriginOS geometry."""
-    scale = 4
-    is_charge = charging or kind in ("charge", "engine", "flash", "percent_in_charge", "save_charge")
-    is_double_bolt = engine_charge or kind in ("engine", "flash")
-    is_percent_in = kind in ("percent_in", "percent_in_charge")
-    is_save = kind in ("save", "save_charge")
-    if w_override is not None and h_override is not None:
-        w, h = w_override, h_override
-    elif kind == "flash":
-        w, h = 112, 30
-    elif is_double_bolt:
-        w, h = 108, 30
-    elif kind == "percent_in":
-        w, h = 72, 30
-    elif is_charge:
-        w, h = 96, 30
-    else:
-        w, h = 72, 30
-
-    variant = m["styleVariant"]
-    body_r = 2.0 if variant == "voxel" else 5.0
-    fill_r = 1.0 if variant == "voxel" else 2.2
-    stroke_w = 1.8
-    bx0, by0, bx1, by1 = 2.5, 4.0, 62.5, float(h) - 4.0
-    stroke = (255, 255, 255, 255) if white else (38, 30, 24, 255)
-    trough = (255, 255, 255, 52) if white else (38, 30, 24, 28)
-    if white:
-        base_fill = (255, 255, 255, 112 if is_percent_in else 255)
-    elif is_save:
-        base_fill = (212, 138, 43, 255)
-    elif kind == "flash":
-        base_fill = (217, 107, 39, 255)
-    elif kind == "engine" or engine_charge:
-        base_fill = (212, 138, 43, 255)
-    elif is_charge:
-        base_fill = (59, 154, 96, 124 if is_percent_in else 255)
-    elif level <= 3:
-        base_fill = (201, 74, 56, 124 if is_percent_in else 255)
-    else:
-        txt = _parse_argb(m["textPrimaryLight"])
-        base_fill = (txt[0], txt[1], txt[2], 108 if is_percent_in else 255)
-    bolt_col = stroke if white else ((217, 107, 39, 255) if kind == "flash" else ((212, 138, 43, 255) if (kind == "engine" or engine_charge) else (59, 154, 96, 255)))
-    bolt_polys: list[list[tuple[float, float]]] = []
-    if is_charge:
-        def _bolt_at(cx_b: float, cy_b: float, sc_b: float) -> list[tuple[float, float]]:
-            return [
-                (cx_b + 2.2 * sc_b, cy_b - 9.5 * sc_b),
-                (cx_b - 5.2 * sc_b, cy_b + 0.8 * sc_b),
-                (cx_b - 0.3 * sc_b, cy_b + 0.8 * sc_b),
-                (cx_b - 2.4 * sc_b, cy_b + 9.5 * sc_b),
-                (cx_b + 5.2 * sc_b, cy_b - 1.1 * sc_b),
-                (cx_b + 0.4 * sc_b, cy_b - 1.1 * sc_b),
-            ]
-        bolt_polys.append(_bolt_at(82.0, h / 2.0, 1.0))
-        if is_double_bolt:
-            bolt_polys.append(_bolt_at(96.5 if kind != "flash" else 98.0, h / 2.0, 0.92))
-
-    ratio = (level + 1) / 20.0
-    ix0, iy0, ix1, iy1 = bx0 + stroke_w + 1.5, by0 + stroke_w + 1.5, bx1 - stroke_w - 1.5, by1 - stroke_w - 1.5
-    fill_x1 = ix0 + max(2.2, (ix1 - ix0) * ratio)
-    nub_x0, nub_y0, nub_x1, nub_y1 = bx1 + 1.5, h / 2.0 - 4.2, bx1 + 4.8, h / 2.0 + 4.2
-
-    sw, sh = w * scale, h * scale
-    buf = bytearray(sw * sh * 4)
-    inv_s = 1.0 / scale
-    for sy in range(sh):
-        py = (sy + 0.5) * inv_s
-        row_off = sy * sw * 4
-        for sx in range(sw):
-            px_f = (sx + 0.5) * inv_s
-            col = None
-            in_outer = _round_rect_alpha(px_f, py, bx0, by0, bx1, by1, body_r) > 0
-            in_inner = _round_rect_alpha(px_f, py, bx0 + stroke_w, by0 + stroke_w, bx1 - stroke_w, by1 - stroke_w, max(0.0, body_r - stroke_w)) > 0
-            if in_outer and not in_inner:
-                col = stroke
-            elif _round_rect_alpha(px_f, py, nub_x0, nub_y0, nub_x1, nub_y1, 1.8) > 0:
-                col = stroke
-            elif in_inner:
-                col = trough
-                if (ix0 <= px_f <= fill_x1 and iy0 <= py <= iy1
-                        and not (variant == "voxel" and ((int(px_f - ix0)) % 7 == 6))
-                        and _round_rect_alpha(px_f, py, ix0, iy0, fill_x1, iy1, fill_r) > 0):
-                    col = base_fill
-            elif bolt_polys:
-                for poly in bolt_polys:
-                    if _point_in_poly(px_f, py, poly):
-                        col = bolt_col
-                        break
-            if col is not None:
-                i = row_off + sx * 4
-                buf[i] = col[0]
-                buf[i + 1] = col[1]
-                buf[i + 2] = col[2]
-                buf[i + 3] = col[3]
-    hi_im = Image.frombytes("RGBA", (sw, sh), bytes(buf))
-    lo_im = hi_im.resize((w, h), Image.Resampling.BOX)
-    out = BytesIO()
-    lo_im.save(out, "PNG", compress_level=6)
-    return out.getvalue()
+    """Delegate compact 30px-tall battery rendering to ``theme_statusbar``."""
+    try:
+        import theme_statusbar as _tsb
+    except ImportError:
+        from . import theme_statusbar as _tsb
+    eff_kind = kind
+    if eff_kind == "normal":
+        if engine_charge:
+            eff_kind = "engine"
+        elif charging:
+            eff_kind = "charge"
+    return _tsb.render_battery(
+        level, white, kind=eff_kind,
+        style=m.get("style", "toast"),
+        text_primary_light=m.get("textPrimaryLight", "#FF261E18"),
+        accent=m.get("accent"),
+    )
 
 
 def _maml_mode_dots(dot_y: int, accent: str, hint_color: str) -> str:
@@ -1382,24 +1300,11 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("vivo_upslide_divider_background", _with_alpha_hex(m["textSecondaryLight"], "33")),
             ]),
         }
-        for lvl in range(20):
-            tag = f"{lvl:02d}"
-            sysui_files[f"vivo_battery_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, False, m, kind="normal")
-            sysui_files[f"vivo_battery_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, False, m, kind="normal")
-            sysui_files[f"vivo_battery_charge_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, True, m, kind="charge")
-            sysui_files[f"vivo_battery_charge_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, True, m, kind="charge")
-            sysui_files[f"vivo_battery_engine_charge_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, True, m, engine_charge=True, kind="engine")
-            sysui_files[f"vivo_battery_engine_charge_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, True, m, engine_charge=True, kind="engine")
-            sysui_files[f"vivo_battery_flash_charge_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, True, m, kind="flash")
-            sysui_files[f"vivo_battery_flash_charge_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, True, m, kind="flash")
-            sysui_files[f"vivo_battery_percent_in_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, False, m, kind="percent_in")
-            sysui_files[f"vivo_battery_percent_in_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, False, m, kind="percent_in")
-            sysui_files[f"vivo_battery_percent_in_charge_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, True, m, kind="percent_in_charge")
-            sysui_files[f"vivo_battery_percent_in_charge_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, True, m, kind="percent_in_charge")
-            sysui_files[f"vivo_save_mode_battery_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, False, m, kind="save")
-            sysui_files[f"vivo_save_mode_battery_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, False, m, kind="save")
-            sysui_files[f"vivo_save_mode_battery_charge_20_{tag}_color.png"] = _render_vivo_battery(lvl, False, True, m, kind="save_charge")
-            sysui_files[f"vivo_save_mode_battery_charge_20_{tag}_white.png"] = _render_vivo_battery(lvl, True, True, m, kind="save_charge")
+        try:
+            import theme_statusbar as _tsb
+        except ImportError:
+            from . import theme_statusbar as _tsb
+        sysui_files.update(_tsb.render_vivo_statusbar_icons(m))
         if _has_asset(apk, "theme/qs_tile_on.png") and _has_asset(apk, "theme/qs_tile_off.png"):
             qs_on_120 = render_theme_image(apk, "theme/qs_tile_on.png", 120, 120, True)
             qs_off_120 = render_theme_image(apk, "theme/qs_tile_off.png", 120, 120, True)
@@ -1422,15 +1327,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             sysui_files["res/drawable-sw360dp-xxhdpi/vivo_statusbar_title_bg.9.png"] = sb_title_c
         sysui_files["vivo_upslide_seekbar_progress_background.9.png"] = _render_card_nine_patch(64, 16, m["qsInactiveBgLight"], m["qsInactiveBgLight"], 8, variant, 0, 4, 2)
         sysui_files["vivo_upslide_seekbar_progress_progress.9.png"] = _render_card_nine_patch(64, 16, m["accent"], m["accent"], 8, variant, 0, 4, 2)
-        # Status bar companion icons (alarm, silent, vibrate)
-        for src_rel, dst_name in (
-            ("theme/status_alarm.png", "stat_sys_alarm.png"),
-            ("theme/status_silent.png", "stat_sys_ringer_silent.png"),
-            ("theme/status_vibrate.png", "stat_sys_ringer_vibrate.png"),
-        ):
-            raw_st = _read_raw_if_present(apk, src_rel)
-            if raw_st is not None:
-                sysui_files[dst_name] = raw_st
+        # Status bar companion icons already emitted by render_vivo_statusbar_icons(m).
         # v9.0: keep native vector switches; only inject theme colors, music/footer bg, vol/*, power/*, lockscreen sprites.
         plugin_extra: dict[str, bytes] = {}
         # Volume panel glyphs (OS4 & OS6/7)
