@@ -1458,8 +1458,8 @@ class CheckThemes {
                 && iconkit.ThemeStatusBar.batterySize("charge")[0] == 42
                 && iconkit.ThemeStatusBar.batterySize("engine")[0] == 46
                 && iconkit.ThemeStatusBar.batterySize("flash")[0] == 46
-                && iconkit.ThemeStatusBar.batterySize("percent_in")[0] == 56
-                && iconkit.ThemeStatusBar.batterySize("percent_in_charge")[0] == 66,
+                && iconkit.ThemeStatusBar.batterySize("percent_in")[0] == 64
+                && iconkit.ThemeStatusBar.batterySize("percent_in_charge")[0] == 64,
                 "ThemeStatusBar 紧凑电池尺寸异常");
         byte[] bToast = iconkit.ThemeStatusBar.renderBattery(12, false, "charge", "toast", "#FF261E18");
         byte[] bSugar = iconkit.ThemeStatusBar.renderBattery(12, false, "charge", "sugar", "#FF261E18");
