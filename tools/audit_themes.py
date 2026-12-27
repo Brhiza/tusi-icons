@@ -712,7 +712,11 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     mroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
                     if mroot is not None:
                         m_cols = {el.get("name"): (el.text or "").strip().upper() for el in mroot.findall("color") if el.get("name")}
-                        if "mms_title_text_color" in m_cols and m_cols["mms_title_text_color"] == m_cols.get("compose_send_text_color"):
+                        if (
+                            "mms_title_text_color" in m_cols
+                            and m_cols["mms_title_text_color"] == m_cols.get("compose_send_text_color")
+                            and m_cols["mms_title_text_color"] != m_cols.get("from_context_font_color")
+                        ):
                             errors.append(f"[{label}:{mod}] mms_title_text_color 误用强调色（应为主文字色）：{m_cols['mms_title_text_color']}")
             elif fmt == "itz" and mod == "com.android.filemanager":
                 if "theme_values.xml" in mnames:
