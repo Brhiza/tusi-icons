@@ -376,6 +376,13 @@ internal fun ToneColorSliders(
         ) { onChange(tone.copy(scale = it.roundToInt())) }
     }
     ToneSliderRow(
+        "暗部提亮",
+        "${if (tone.preShadows > 0) "+" else ""}${tone.preShadows}",
+        tone.preShadows.toFloat(),
+        -50f..50f,
+        0f,
+    ) { onChange(tone.copy(preShadows = it.roundToInt())) }
+    ToneSliderRow(
         "亮度",
         "${if (tone.brightness > 0) "+" else ""}${tone.brightness}",
         tone.brightness.toFloat(),
@@ -426,6 +433,14 @@ internal fun ForegroundFxSliders(
         ) { onChange(tone.copy(fgOpacity = it)) }
     }
     val displayedFg = if (!hasPlate && tone.fgStyle == IconTone.FG_AUTO) IconTone.FG_ORIGINAL else tone.fgStyle
+    val canMixEffect = displayedFg > IconTone.FG_ORIGINAL ||
+        (tone.colorHarmony > IconTone.HARMONY_NONE && tone.colorHarmonyStrength > 0) ||
+        tone.fgEmboss > 0
+    if (canMixEffect) {
+        BackdropSlider("效果强度", tone.effectMix, IconTone.DEFAULT_EFFECT_MIX) {
+            onChange(tone.copy(effectMix = it))
+        }
+    }
     val resolvedTintLabel = when (displayedFg) {
         IconTone.FG_LINE_NEON -> "线条粗细"
         IconTone.FG_DUOTONE_REMAP -> "复古扫描线"
@@ -435,6 +450,12 @@ internal fun ForegroundFxSliders(
         IconTone.FG_DOT_MATRIX -> "灯珠亮度"
         IconTone.FG_MINIMAL_IOS18 -> "暗卡明度"
         IconTone.FG_VOXEL_Y2K -> "壳体透度"
+        IconTone.FG_SDF_RELIGHT -> "材质光泽"
+        IconTone.FG_EXTRUDE_3D -> "侧壁着色"
+        IconTone.FG_CEL_GOUACHE -> "色块概括"
+        IconTone.FG_RISOGRAPH -> "油墨颗粒"
+        IconTone.FG_HALFTONE_DITHER -> "网点↔抖动"
+        IconTone.FG_GRADIENT_MAP -> "色带重心"
         else -> tintLabel
     }
     val resolvedEmbossLabel = when (displayedFg) {
@@ -446,6 +467,12 @@ internal fun ForegroundFxSliders(
         IconTone.FG_DOT_MATRIX -> "点阵锐度"
         IconTone.FG_MINIMAL_IOS18 -> "边沿高光"
         IconTone.FG_VOXEL_Y2K -> "棱边提亮"
+        IconTone.FG_SDF_RELIGHT -> "立体隆起"
+        IconTone.FG_EXTRUDE_3D -> "挤出厚度"
+        IconTone.FG_CEL_GOUACHE -> "墨线勾边"
+        IconTone.FG_RISOGRAPH -> "错版偏移"
+        IconTone.FG_HALFTONE_DITHER -> "颗粒尺寸"
+        IconTone.FG_GRADIENT_MAP -> "立体微雕"
         else -> embossLabel
     }
     val resolvedGlowLabel = when (displayedFg) {
@@ -457,6 +484,12 @@ internal fun ForegroundFxSliders(
         IconTone.FG_DOT_MATRIX -> "灯珠光晕"
         IconTone.FG_MINIMAL_IOS18 -> "图标微光"
         IconTone.FG_VOXEL_Y2K -> "果冻辉光"
+        IconTone.FG_SDF_RELIGHT -> "边缘微光"
+        IconTone.FG_EXTRUDE_3D -> "轮廓辉光"
+        IconTone.FG_CEL_GOUACHE -> "画面柔光"
+        IconTone.FG_RISOGRAPH -> "荧光微光"
+        IconTone.FG_HALFTONE_DITHER -> "微光"
+        IconTone.FG_GRADIENT_MAP -> "高光辉光"
         else -> glowLabel
     }
     if (displayedFg != IconTone.FG_ORIGINAL || tone.isOutlineStyle()) {
@@ -622,7 +655,11 @@ internal fun ForegroundMaterialSection(
         tone.fgStyle == IconTone.FG_STICKER_BORDER ||
         tone.fgStyle == IconTone.FG_DOT_MATRIX ||
         tone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
-        tone.fgStyle == IconTone.FG_VOXEL_Y2K
+        tone.fgStyle == IconTone.FG_VOXEL_Y2K ||
+        tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+        tone.fgStyle == IconTone.FG_RISOGRAPH ||
+        tone.fgStyle == IconTone.FG_HALFTONE_DITHER ||
+        tone.fgStyle == IconTone.FG_GRADIENT_MAP
     if (!showMaterialChips && !hasPickerBlock) return
     BackdropSectionTitle(title)
     if (showMaterialChips) {
@@ -646,7 +683,7 @@ internal fun ForegroundMaterialSection(
         }
     }
     when {
-        tone.fgStyle == IconTone.FG_MONO_CUSTOM || tone.fgStyle == IconTone.FG_OUTLINE_CUSTOM -> {
+        tone.fgStyle == IconTone.FG_MONO_CUSTOM || tone.fgStyle == IconTone.FG_OUTLINE_CUSTOM || tone.fgStyle == IconTone.FG_EXTRUDE_3D -> {
             BackdropColorPicker(
                 selected = tone.fgCustomColor,
                 wallpaperColors = state.wallpaperPaletteColors,
@@ -692,7 +729,8 @@ internal fun ForegroundMaterialSection(
             tone.fgStyle == IconTone.FG_DUOTONE_REMAP || tone.fgStyle == IconTone.FG_METAL_REMAP ||
             tone.fgStyle == IconTone.FG_ACCENT_REMAP || tone.fgStyle == IconTone.FG_STICKER_BORDER ||
             tone.fgStyle == IconTone.FG_DOT_MATRIX || tone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
-            tone.fgStyle == IconTone.FG_VOXEL_Y2K -> {
+            tone.fgStyle == IconTone.FG_VOXEL_Y2K || tone.fgStyle == IconTone.FG_RISOGRAPH ||
+            tone.fgStyle == IconTone.FG_HALFTONE_DITHER || tone.fgStyle == IconTone.FG_GRADIENT_MAP -> {
             val palettes = when (tone.fgStyle) {
                 IconTone.FG_METAL_RELIEF -> METAL_RELIEF_PALETTES
                 IconTone.FG_DUOTONE_REMAP -> MAC84_PALETTES
@@ -702,6 +740,9 @@ internal fun ForegroundMaterialSection(
                 IconTone.FG_DOT_MATRIX -> DOTMATRIX_PALETTES
                 IconTone.FG_MINIMAL_IOS18 -> MINIMAL_PALETTES
                 IconTone.FG_VOXEL_Y2K -> VOXEL_Y2K_PALETTES
+                IconTone.FG_RISOGRAPH -> RISO_INK_PALETTES
+                IconTone.FG_GRADIENT_MAP -> GRADIENT_MAP_PALETTES
+                IconTone.FG_HALFTONE_DITHER -> MAC84_PALETTES
                 else -> DUOTONE_PALETTES
             }
             val (firstLabel, secondLabel) = when (tone.fgStyle) {
@@ -712,6 +753,9 @@ internal fun ForegroundMaterialSection(
                 IconTone.FG_DOT_MATRIX -> "灯珠色" to "面板色"
                 IconTone.FG_MINIMAL_IOS18 -> "图形起色" to "图形终色"
                 IconTone.FG_VOXEL_Y2K -> "透壳色" to "暗部色"
+                IconTone.FG_RISOGRAPH -> "专色一" to "专色二"
+                IconTone.FG_HALFTONE_DITHER -> "亮部墨色" to "暗部墨色"
+                IconTone.FG_GRADIENT_MAP -> "高光锚色" to "暗部锚色"
                 else -> "起色" to "终色"
             }
             Spacer(Modifier.height(4.dp))

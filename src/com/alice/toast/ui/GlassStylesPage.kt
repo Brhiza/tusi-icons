@@ -163,6 +163,14 @@ internal fun GlassStylesPage(
                     updateBackdrop(backdrop.withOverlay(IconBackdrop.OVERLAY_NONE, 0))
                 },
             )
+            if (state.hasDeviatedFromPresetBaseline()) {
+                Spacer(Modifier.height(4.dp))
+                OrangeChip(
+                    label = "复位预设参数",
+                    minHeight = 26.dp,
+                    onClick = { state.restorePresetBaseline() },
+                )
+            }
             Spacer(Modifier.height(8.dp))
 
             when (activeTabIndex) {
@@ -209,6 +217,7 @@ internal fun GlassStylesPage(
                         state.pushAppearanceUndoSnapshot()
                         val (mb, mt) = mergeWithLocks(nb, nt)
                         applyPair(mb, mt)
+                        state.markPresetBaseline(mb, mt)
                     },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
