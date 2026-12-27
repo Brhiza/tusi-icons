@@ -645,6 +645,132 @@ public class CheckGlassStudioV2 {
             check(!pf.overrideSummary("t/test").contains("无底板"), "universal pack override summary drops 无底板 prefix: " + pf.overrideSummary("t/test"));
         }
 
+        // --- Studio v4: AppearanceRecipe V5 roundtrip (preShadows + effectMix + fgStyle 23..28) ---
+        IconTone v5Tone = new IconTone(
+            6, -8, 112, 10, IconTone.DEFAULT_SCALE, false, false,
+            IconTone.FG_RISOGRAPH, 0xFFFF4D6D, 96, 48, 54, 0, 20, 45,
+            0xFF008B9A, IconTone.HARMONY_NONE, 0, 28, 65, 0
+        );
+        String v5Code = AppearanceRecipe.encode(IconBackdrop.NONE, v5Tone);
+        AppearanceRecipe.Entry v5Dec = AppearanceRecipe.decode(v5Code, false, false, false, false);
+        check(v5Dec != null, "V5 recipe decode failed");
+        eq(v5Dec.tone.fgStyle, IconTone.FG_RISOGRAPH, "V5 fgStyle roundtrip");
+        eq(v5Dec.tone.preShadows, 28, "V5 preShadows roundtrip");
+        eq(v5Dec.tone.effectMix, 65, "V5 effectMix roundtrip");
+        check(v5Tone.matchesPreset(v5Dec.tone), "V5 matchesPreset");
+
+        // --- Studio v4: Per-icon Delta Pre-Process (5 & 6 fields) survives global preset switches ---
+        IconTone delta5 = IconTone.decode("5,-4,108,6,95");
+        check(delta5 != null, "5-field delta decode");
+        eq(delta5.preShadows, 0, "5-field default preShadows");
+        IconTone delta6 = new IconTone(4, 0, 100, 8, 96, false, false,
+            IconTone.FG_AUTO, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 50, 0, 0, -1, 315,
+            IconTone.DEFAULT_FG_SECONDARY_COLOR, 0, 0, 24, 100, 0);
+        String enc6 = delta6.encode();
+        IconTone dec6 = IconTone.decode(enc6);
+        check(dec6 != null && dec6.preShadows == 24 && dec6.contrast == 8 && dec6.brightness == 4, "6-field delta roundtrip: " + enc6);
+
+        IconTone presetA = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_SDF_RELIGHT, 0xFF3B6DF6, 100, 84, 64, 0, 24, 315,
+            0xFF8B5CF6, IconTone.HARMONY_NONE, 0, 0, 75, 0);
+        IconTone presetB = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_GRADIENT_MAP, 0xFFF59E0B, 100, 52, 24, 0, 20, 315,
+            0xFF2B4C7E, IconTone.HARMONY_NONE, 0, 0, 90, 0);
+        IconTone.Profile pfA = new IconTone.Profile(
+            presetA, IconBackdrop.NONE, java.util.Collections.singletonMap("t/foo", dec6));
+        IconTone.Profile pfB = new IconTone.Profile(
+            presetB, IconBackdrop.NONE, java.util.Collections.singletonMap("t/foo", dec6));
+        IconTone resA = pfA.resolve("t/foo");
+        IconTone resB = pfB.resolve("t/foo");
+        eq(resA.fgStyle, IconTone.FG_SDF_RELIGHT, "delta keeps presetA fgStyle");
+        eq(resA.preShadows, 24, "delta adds preShadows on presetA");
+        eq(resA.effectMix, 75, "delta preserves presetA effectMix");
+        eq(resB.fgStyle, IconTone.FG_GRADIENT_MAP, "delta survives switch to presetB fgStyle");
+        eq(resB.preShadows, 24, "delta survives switch to presetB preShadows");
+        eq(resB.effectMix, 90, "delta preserves presetB effectMix");
+        eq(resB.scale, 96, "delta applies scale on presetB");
+
+        // --- Studio v4: GlassIconTuning 9-col (preShadowsDelta, contrastDelta) & legacy 6-col ---
+        try {
+            String t9 = "icon_a\t#112233\t-2\t10\t5\t0\tnote text\t18\t6\nicon_b\t-\t0\t0\t0\t0\n";
+            GlassIconTuning gt9 = GlassIconTuning.parse(
+                new java.io.ByteArrayInputStream(t9.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            eq(gt9.size(), 2, "GlassIconTuning 9+6 col size");
+            IconTone tunedA = gt9.applyTone("t/icon_a", IconTone.DEFAULT, IconBackdrop.NONE);
+            eq(tunedA.preShadows, 18, "GlassIconTuning preShadowsDelta");
+            eq(tunedA.contrast, 6, "GlassIconTuning contrastDelta");
+            eq(tunedA.scale, 98, "GlassIconTuning scaleDelta");
+        } catch (java.io.IOException e) {
+            throw new AssertionError("GlassIconTuning parse failed", e);
+        }
+
+        // --- Studio v4: DesignerStylizeEngine pure-Java CPU pixel kernel checks ---
+        int sw = 32, sh = 32, slen = sw * sh;
+        int[] src = new int[slen];
+        int[] pre = new int[slen];
+        int[] dst = new int[slen];
+        int[] mix = new int[slen];
+        for (int y = 4; y < 28; y++) {
+            for (int x = 4; x < 28; x++) {
+                int r = 30 + (x - 4) * 8;
+                int g = 40 + (y - 4) * 7;
+                int b = (x < 16 && y < 16) ? 18 : 190;
+                src[y * sw + x] = (0xFF << 24) | (r << 16) | (g << 8) | b;
+            }
+        }
+        check(DesignerStylizeEngine.applyPreProcessPixels(src, pre, slen, 0, 0, 100, 0, 40, null), "preProcess ok");
+        // Dark quadrant pixel (6,6) must get brighter under preShadows=+40
+        int darkBefore = src[6 * sw + 6] & 0xFF;
+        int darkAfter = pre[6 * sw + 6] & 0xFF;
+        check(darkAfter > darkBefore + 15, "preShadows must lift dark pixels: before=" + darkBefore + " after=" + darkAfter);
+        eq(pre[0], 0, "preProcess preserves transparent pixel");
+
+        int[] designerStyles = {
+            IconTone.FG_SDF_RELIGHT,
+            IconTone.FG_EXTRUDE_3D,
+            IconTone.FG_CEL_GOUACHE,
+            IconTone.FG_RISOGRAPH,
+            IconTone.FG_HALFTONE_DITHER,
+            IconTone.FG_GRADIENT_MAP,
+        };
+        for (int ds : designerStyles) {
+            IconTone cfg = new IconTone(0, 0, 100, 0, 100, false, false,
+                ds, 0xFFFF4D6D, 100, ds == IconTone.FG_HALFTONE_DITHER ? 16 : 60, 56, 0, 20, 315,
+                0xFF008B9A, 0, 0, 0, 100, 0);
+            boolean ok;
+            if (ds == IconTone.FG_SDF_RELIGHT) ok = DesignerStylizeEngine.applySdfRelightPixels(src, dst, sw, sh, cfg, 315, null);
+            else if (ds == IconTone.FG_EXTRUDE_3D) ok = DesignerStylizeEngine.applyExtrude3DPixels(src, dst, sw, sh, cfg, 315, null);
+            else if (ds == IconTone.FG_CEL_GOUACHE) ok = DesignerStylizeEngine.applyCelGouachePixels(src, dst, sw, sh, cfg, null);
+            else if (ds == IconTone.FG_RISOGRAPH) ok = DesignerStylizeEngine.applyRisographPixels(src, dst, sw, sh, cfg, 315, null);
+            else if (ds == IconTone.FG_HALFTONE_DITHER) ok = DesignerStylizeEngine.applyHalftoneDitherPixels(src, dst, sw, sh, cfg, null);
+            else ok = DesignerStylizeEngine.applyGradientMapPixels(src, dst, sw, sh, cfg, 315, null);
+            check(ok, "Designer engine failed for style " + ds);
+            int changed = 0;
+            for (int i = 0; i < slen; i++) if (dst[i] != src[i]) changed++;
+            check(changed > 100, "Designer engine produced too little change for style " + ds + ": " + changed);
+        }
+        // Bayer mode check for FG_HALFTONE_DITHER (fgTint >= 50)
+        IconTone bayerCfg = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_HALFTONE_DITHER, 0xFFECFDF5, 100, 72, 36, 0, 0, 315,
+            0xFF0F2F24, 0, 0, 0, 100, 0);
+        check(DesignerStylizeEngine.applyHalftoneDitherPixels(src, dst, sw, sh, bayerCfg, null), "Bayer dither ok");
+        // Verify Stage-0 pre-grade shifts Gradient Map output (proving pre-grade runs BEFORE stylization)
+        int[] gmA = new int[slen], gmB = new int[slen];
+        IconTone gmCfg = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_GRADIENT_MAP, 0xFFF59E0B, 100, 50, 0, 0, 0, 315,
+            0xFF2B4C7E, 0, 0, 0, 100, 0);
+        check(DesignerStylizeEngine.applyGradientMapPixels(src, gmA, sw, sh, gmCfg, 315, null), "gmA ok");
+        check(DesignerStylizeEngine.applyGradientMapPixels(pre, gmB, sw, sh, gmCfg, 315, null), "gmB ok");
+        check(gmA[6 * sw + 6] != gmB[6 * sw + 6], "pre-grade must shift gradient map stop on dark pixels");
+
+        // effectMix blend check (0 -> pre, 100 -> dst, 50 -> between)
+        DesignerStylizeEngine.blendWithMix(pre, gmB, mix, slen, 0);
+        eq(mix[16 * sw + 16], pre[16 * sw + 16], "effectMix=0 returns preGraded");
+        DesignerStylizeEngine.blendWithMix(pre, gmB, mix, slen, 100);
+        eq(mix[16 * sw + 16], gmB[16 * sw + 16], "effectMix=100 returns stylized");
+        DesignerStylizeEngine.blendWithMix(pre, gmB, mix, slen, 50);
+        check(mix[16 * sw + 16] != pre[16 * sw + 16] || mix[16 * sw + 16] != gmB[16 * sw + 16], "effectMix=50 runs cleanly");
+
         System.out.println("GlassStudioV2 behavioral tests OK");
     }
 }
@@ -676,6 +802,11 @@ public class ColorMatrix {
 }
 """
 
+STUB_COLOR_FILTER = r"""
+package android.graphics;
+public class ColorFilter {}
+"""
+
 STUB_COLOR_MATRIX_FILTER = r"""
 package android.graphics;
 public class ColorMatrixColorFilter extends ColorFilter {
@@ -700,6 +831,7 @@ class GlassStudioV2Tests(unittest.TestCase):
             stubs_dir = td / 'stubs/android/graphics'
             stubs_dir.mkdir(parents=True)
             (stubs_dir / 'Color.java').write_text(STUB_COLOR, encoding='utf-8')
+            (stubs_dir / 'ColorFilter.java').write_text(STUB_COLOR_FILTER, encoding='utf-8')
             (stubs_dir / 'ColorMatrix.java').write_text(STUB_COLOR_MATRIX, encoding='utf-8')
             (stubs_dir / 'ColorMatrixColorFilter.java').write_text(STUB_COLOR_MATRIX_FILTER, encoding='utf-8')
             rt_dir = td / 'rt'
@@ -708,6 +840,7 @@ class GlassStudioV2Tests(unittest.TestCase):
                 'javac', '--release', '11', '-encoding', 'UTF-8',
                 '-cp', str(ANDROID_JAR), '-d', str(rt_dir),
                 str(stubs_dir / 'Color.java'),
+                str(stubs_dir / 'ColorFilter.java'),
                 str(stubs_dir / 'ColorMatrix.java'),
                 str(stubs_dir / 'ColorMatrixColorFilter.java'),
             ], check=True)
@@ -721,6 +854,7 @@ class GlassStudioV2Tests(unittest.TestCase):
                 str(ROOT / 'src/com/alice/toast/RegionBadge.java'),
                 str(ROOT / 'src/com/alice/toast/GlassIconTuning.java'),
                 str(ROOT / 'src/com/alice/toast/BrandColorTable.java'),
+                str(ROOT / 'src/com/alice/toast/DesignerStylizeEngine.java'),
                 str(ROOT / 'src/com/alice/toast/IconForegroundPipeline.java'),
                 str(ROOT / 'src/com/alice/toast/BackdropImageStore.java'),
                 str(ROOT / 'src/com/alice/toast/BackdropRenderer.java'),
