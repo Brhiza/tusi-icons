@@ -1610,9 +1610,8 @@ final class StylizedPlateRenderer {
 
     private static void drawOverlayContent(Canvas canvas, RectF imgDest, RectF card, Paint paint,
                                            int overlayId, float s) {
-        if (overlayId >= IconBackdrop.OVERLAY_RAINDROPS && overlayId <= IconBackdrop.OVERLAY_VINTAGE_FILM) {
-            Bitmap ovBmp = BackdropImageStore.loadOverlay(overlayId);
-            if (ovBmp == null || ovBmp.isRecycled()) return;
+        Bitmap ovBmp = BackdropImageStore.loadOverlay(overlayId);
+        if (ovBmp != null && !ovBmp.isRecycled()) {
             Paint ovPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             ovPaint.setAlpha(IconForegroundPipeline.limit(Math.round(255 * s), 0, 255));
             canvas.drawBitmap(ovBmp, null, imgDest, ovPaint);
@@ -1794,6 +1793,7 @@ final class StylizedPlateRenderer {
                 break;
         }
     }
+
 
     private static volatile Bitmap sPaperGrainTile;
 

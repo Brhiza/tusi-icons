@@ -55,8 +55,7 @@ internal fun GlassStylesPage(
     contentPadding: PaddingValues,
     onPickWallpaper: () -> Unit,
     onPickBackdropImage: () -> Unit,
-    onCancel: () -> Unit,
-    onApply: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val layoutDir = LocalLayoutDirection.current
@@ -124,10 +123,7 @@ internal fun GlassStylesPage(
     }
 
     fun applyPair(nextBd: IconBackdrop, nextTone: IconTone) {
-        state.comparingOriginalAppearance = false
-        state.ensureAppearanceDraftInitialized()
-        state.updateBackdropDraft(nextBd)
-        state.updateToneDraft(nextTone)
+        state.updateAppearanceLive(nextBd, nextTone)
     }
 
     val controlsPane: @Composable () -> Unit = {
@@ -295,7 +291,7 @@ internal fun GlassStylesPage(
             compact = true,
             applyStatusBarsPadding = false,
             navigationIcon = {
-                OrangeIconButton(onClick = onCancel, size = 36.dp) {
+                OrangeIconButton(onClick = onBack, size = 36.dp) {
                     ToastBackIcon(size = 18.dp, tint = colors.textPrimary)
                 }
             },
@@ -371,8 +367,6 @@ internal fun GlassStylesPage(
                                 state.resetBackdropStudioDraft()
                             },
                             onToggleCompare = { state.comparingOriginalAppearance = !state.comparingOriginalAppearance },
-                            onCancel = onCancel,
-                            onApply = onApply,
                         )
                     }
                 },
@@ -429,8 +423,6 @@ internal fun GlassStylesPage(
                         state.resetBackdropStudioDraft()
                     },
                     onToggleCompare = { state.comparingOriginalAppearance = !state.comparingOriginalAppearance },
-                    onCancel = onCancel,
-                    onApply = onApply,
                 )
             }
         }
