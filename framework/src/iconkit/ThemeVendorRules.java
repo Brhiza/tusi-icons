@@ -441,40 +441,22 @@ public final class ThemeVendorRules {
         switch (format) {
             case ITZ: return 240;
             case ITZ_COMPAT: return 192;
-            case MTZ: return 256;
+            case MTZ: return 224;
             case HWT: return 192;
             case HNT: return 192;
             case COLOR: return 192;
-            case MAGISK: return 256;
+            case MAGISK: return 224;
             case MAGISK_VIVO: return 240;
             default: return 192;
         }
     }
 
     static int inset(ThemeArchive.Format format) {
-        switch (format) {
-            case ITZ: return 22;
-            case ITZ_COMPAT: return 0;
-            case MTZ: return 0;
-            case HWT: return 0;
-            case HNT: return 10;
-            case COLOR: return 0;
-            case MAGISK: return 0;
-            case MAGISK_VIVO: return 22;
-            default: return 0;
-        }
+        return 0;
     }
 
     public static int plateInset(ThemeArchive.Format format) {
-        switch (format) {
-            case ITZ:
-            case MAGISK_VIVO:
-                return 8;
-            case HNT:
-                return 10;
-            default:
-                return 0;
-        }
+        return 0;
     }
 
     /** Normalized draw side compensating for source canvas fill so all packs share uniform visual size. */
@@ -491,19 +473,17 @@ public final class ThemeVendorRules {
         switch (format) {
             case ITZ:
             case MAGISK_VIVO:
-                targetContent = 196;
+                targetContent = 234;
                 break;
             case ITZ_COMPAT:
             case HWT:
+            case HNT:
             case COLOR:
-                targetContent = 178;
+                targetContent = 186;
                 break;
             case MTZ:
             case MAGISK:
-                targetContent = 238;
-                break;
-            case HNT:
-                targetContent = 162;
+                targetContent = 218;
                 break;
             default:
                 return canvas(format) - 2 * inset(format);

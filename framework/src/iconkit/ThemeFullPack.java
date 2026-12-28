@@ -1174,6 +1174,15 @@ final class ThemeFullPack {
                               ThemeArchive.FullThemeMeta m, ThemeArchive.Renderer r,
                               boolean includeDynamicIcons, File tempDir,
                               BooleanSupplier cancelled, boolean legacySw360NpTc) throws IOException {
+        return writeFullShell(outer, format, m, r, includeDynamicIcons, tempDir, cancelled,
+                legacySw360NpTc, ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION);
+    }
+
+    static int writeFullShell(ThemeZip outer, ThemeArchive.Format format,
+                              ThemeArchive.FullThemeMeta m, ThemeArchive.Renderer r,
+                              boolean includeDynamicIcons, File tempDir,
+                              BooleanSupplier cancelled, boolean legacySw360NpTc,
+                              String colorEditorVersion) throws IOException {
         if (format == ThemeArchive.Format.HWT || format == ThemeArchive.Format.HNT) {
             byte[] dynRaw = includeDynamicIcons ? r.readDynamicMeta() : null;
             ThemeArchive.DynamicMeta dynMeta = (dynRaw != null && dynRaw.length > 0)
@@ -1186,7 +1195,7 @@ final class ThemeFullPack {
             return ThemeFullXiaomi.write(r, outer, m, tempDir, cancelled);
         }
         if (format == ThemeArchive.Format.COLOR) {
-            return ThemeFullColorOs.write(r, outer, m, tempDir, cancelled);
+            return ThemeFullColorOs.write(r, outer, m, tempDir, cancelled, colorEditorVersion);
         }
 
         int modules = 0;
