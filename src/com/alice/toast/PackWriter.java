@@ -198,6 +198,15 @@ final class PackWriter {
                 }
             }
         }
+        // Register build-time synthesized calendar_d1..31 drawables absent from catalog.tsv.
+        for(int day=1;day<=31;day++) {
+            String id="calendar_d"+day;
+            if(images.containsKey(id)) continue;
+            String webp=DRAWABLE+id+".webp";
+            String png=DRAWABLE+id+".png";
+            if(source.getEntry(webp)!=null) images.put(id,webp);
+            else if(source.getEntry(png)!=null) images.put(id,png);
+        }
         Map<String,String> resolvedChoices=resolve(choices,localDirectory,local);
         regionSpecs.clear();
         regionSlots.clear();
