@@ -483,11 +483,14 @@ public final class ThemeArchive {
             + "    ui_print \"- 检测到 MIUI / HyperOS 独立分区（$REAL_MEDIA）\"\n"
             + "  fi\n"
             + "  mkdir -p \"$THEME_BASE/default\" \"$THEME_BASE/miui_mod_icons\"\n"
+            + "  [ -n \"$MOUNT_MEDIA\" ] && REPLACE=\"/$MOUNT_MEDIA/theme/miui_mod_icons/dynamic\"\n"
+            + "  write_empty_zip \"$THEME_BASE/default/dynamicicons\"\n"
             + "  unzip -oj \"$ZIPFILE\" icons -d \"$THEME_BASE/default\" >/dev/null 2>&1 || abort \"! 写入 icons 失败\"\n"
             + "  unzip -oj \"$THEME_BASE/default/icons\" \"res/drawable-xxhdpi/*.png\" -d \"$THEME_BASE/miui_mod_icons\" >/dev/null 2>&1 || true\n"
-            + "  if ! unzip -l \"$THEME_BASE/default/icons\" 2>/dev/null | grep -q 'fancy_icons/'; then\n"
-            + "    [ -n \"$MOUNT_MEDIA\" ] && REPLACE=\"/$MOUNT_MEDIA/theme/miui_mod_icons/dynamic\"\n"
-            + "    write_empty_zip \"$THEME_BASE/default/dynamicicons\"\n"
+            + "  if unzip -l \"$THEME_BASE/default/icons\" 2>/dev/null | grep -q 'fancy_icons/'; then\n"
+            + "    for dp in $(unzip -l \"$THEME_BASE/default/icons\" 2>/dev/null | sed -n 's|.*fancy_icons/\\([^/]*\\)/.*|\\1|p' | sort -u); do\n"
+            + "      rm -f \"$THEME_BASE/miui_mod_icons/$dp.png\" 2>/dev/null || true\n"
+            + "    done\n"
             + "  fi\n"
             + "  clear_caches\n"
             + "elif [ -n \"$VIVO_VER\" ] || [ -d /system/etc/theme/style/1/icons ] || [ -d /system/etc/theme/icons ]; then\n"
@@ -513,6 +516,7 @@ public final class ThemeArchive {
             + "  unzip -oj \"$ZIPFILE\" icons -d \"$MODPATH\" >/dev/null 2>&1 || abort \"! 读取 icons 失败\"\n"
             + "  mv -f \"$MODPATH/icons\" \"$TMP_ICONS\"\n"
             + "  unzip -oj \"$TMP_ICONS\" \"res/drawable-xxhdpi/*.png\" -d \"$TARGET_DIR\" >/dev/null 2>&1 || { rm -f \"$TMP_ICONS\"; abort \"! 展开图标失败\"; }\n"
+            + "  unzip -o \"$TMP_ICONS\" \"dynamic_icon/*\" -d \"$TARGET_DIR\" >/dev/null 2>&1 || true\n"
             + "  rm -f \"$TMP_ICONS\"\n"
             + "else\n"
             + "  abort \"! 当前系统暂不支持面具图标挂载\"\n"
@@ -1120,6 +1124,17 @@ public final class ThemeArchive {
                                Renderer renderer, File tempDir, BooleanSupplier cancelled,
                                boolean includeDynamicIcons, boolean fullTheme,
                                boolean legacySw360NpTc, boolean legacyMiuiTransform) throws IOException {
+        return write(destination, format, name, asciiTitle, author, version,
+                colorEditorVersion, icons, renderer, tempDir, cancelled,
+                includeDynamicIcons, fullTheme, legacySw360NpTc, legacyMiuiTransform, true);
+    }
+
+    public static Result write(OutputStream destination, Format format, String name, String asciiTitle,
+                               String author, String version, String colorEditorVersion, Map<String, String> icons,
+                               Renderer renderer, File tempDir, BooleanSupplier cancelled,
+                               boolean includeDynamicIcons, boolean fullTheme,
+                               boolean legacySw360NpTc, boolean legacyMiuiTransform,
+                               boolean vivoLegacy1x1ClockHands) throws IOException {
         if (icons.isEmpty()) {
             throw new IOException("没有可导出的图标，请手选图标或切换到完整图库");
         }
@@ -1147,7 +1162,8 @@ public final class ThemeArchive {
                         ? Long.MAX_VALUE
                         : Math.max(0L, format.maxBytes() - iconReserve);
                 if (includeDynamicIcons) {
-                    dynamicWritten = ThemeDynamicIcons.writeVivoDynamic(outer, format, renderer, cancelled);
+                    dynamicWritten = ThemeDynamicIcons.writeVivoDynamic(
+                            outer, format, renderer, cancelled, vivoLegacy1x1ClockHands);
                 }
                 stats = writeIcons(outer, format, effectiveIcons, renderer, iconCap, cancelled, false, legacyMiuiTransform);
                 if (stats[0] == 0) {
@@ -1286,7 +1302,7 @@ public final class ThemeArchive {
                 }
                 long remaining = format.maxBytes() == Long.MAX_VALUE
                         ? Long.MAX_VALUE
-                        : Math.max(0L, format.maxBytes() - outer.size() - 4096L);
+                        : Math.max(0L, format.maxBytes() - outer.size() - 65536L);
                 iconsTmp = tempZip(tempDir, "icons");
                 CRC32 iconsCrc = new CRC32();
                 CheckedOutputStream iconsChecked = new CheckedOutputStream(
@@ -1298,7 +1314,8 @@ public final class ThemeArchive {
                     inner.setLimits(Integer.MAX_VALUE, remaining);
                     if (includeDynamicIcons) {
                         ThemeDynamicIcons.Outcome outcome =
-                                ThemeDynamicIcons.writeInnerDynamic(inner, format, renderer, cancelled);
+                                ThemeDynamicIcons.writeInnerDynamic(
+                                        inner, format, renderer, cancelled, vivoLegacy1x1ClockHands);
                         dynamicWritten = outcome.groupsWritten;
                         needDeferredLauncher = outcome.needsHuaweiHonorLauncher;
                     }
