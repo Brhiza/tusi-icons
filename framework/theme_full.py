@@ -26,6 +26,8 @@ COLOR_PACKAGES = (
     "com.coloros.calculator", "com.coloros.calendar", "com.coloros.filemanager",
     "com.coloros.note", "com.coloros.weather2", "com.coloros.phonemanager",
     "com.coloros.gallery3d", "com.oplus.battery", "com.oplus.notificationmanager",
+    "com.coloros.soundrecorder", "com.heytap.music", "com.heytap.browser",
+    "com.coloros.compass2",
 )
 
 VIVO_BACKDROP_SLOTS = (
@@ -298,6 +300,26 @@ def _center_crop(im: Image.Image, w: int, h: int, mode: str) -> Image.Image:
     return conv.resize((w, h), Image.Resampling.LANCZOS)
 
 
+def _raw_or_render_png(apk: ZipFile, rel_path: str, w: int, h: int) -> bytes:
+    """Reuse raw PNG bytes directly when dimensions already match to preserve PNG-8 optimization."""
+    raw = _read_raw_if_present(apk, rel_path)
+    if raw is not None and raw[:8] == b"\x89PNG\r\n\x1a\n" and len(raw) >= 24:
+        rw, rh = struct.unpack(">II", raw[16:24])
+        if rw == w and rh == h:
+            return raw
+    return render_theme_image(apk, rel_path, w, h, True)
+
+
+def _render_compact_png(apk: ZipFile, rel_path: str, w: int, h: int) -> bytes:
+    raw = apk.read("assets/" + rel_path)
+    with Image.open(BytesIO(raw)) as im:
+        out = im.convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
+        q = out.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+        buf = BytesIO()
+        q.save(buf, "PNG", optimize=True, compress_level=6)
+        return buf.getvalue()
+
+
 def render_theme_image(apk: ZipFile, rel_path: str, w: int, h: int, png: bool = False) -> bytes:
     raw = apk.read("assets/" + rel_path)
     with Image.open(BytesIO(raw)) as im:
@@ -443,6 +465,7 @@ def render_full_preview(apk: ZipFile, samples: list[bytes], meta: dict, kind: st
 
 def _vivo_iconsize_xml(m: dict, xxxhdpi: bool) -> bytes:
     rad = 14 if m["folderCornerRadius"] <= 8 else (66 if m["folderCornerRadius"] >= 28 else 48)
+    fixed_square = m.get("style") in ("fangwu", "ios6")
     folder_hex = "#" + m["folderBgLight"][1:].lower() if len(m["folderBgLight"]) == 9 else "#80f7f7f7"
     title_hex = "#e6" + m["folderTextLight"][3:].lower() if len(m["folderTextLight"]) == 9 else "#e6261e18"
     if xxxhdpi:
@@ -454,10 +477,11 @@ def _vivo_iconsize_xml(m: dict, xxxhdpi: bool) -> bytes:
             "  <folderpreviewcolumn>3</folderpreviewcolumn>\n  <folderpreviewrow>3</folderpreviewrow>\n"
             "  <folderpreviewpadding>0</folderpreviewpadding>\n  <version>1</version>\n"
             "  <supporticonraduischange>1</supporticonraduischange>\n"
+            "  <iconsneedredraw>0</iconsneedredraw>\n"
             "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
             f"  <defaultvariableiconradius>{r3}</defaultvariableiconradius>\n"
             "  <variableiconminradius>12</variableiconminradius>\n  <variableiconmaxradius>132</variableiconmaxradius>\n"
-            f"  <roundiconradius>132</roundiconradius>\n  <shape>1</shape>\n  <folder_color>{folder_hex}</folder_color>\n"
+            f"  <roundiconradius>132</roundiconradius>\n  <shape>{1 if fixed_square else 0}</shape>\n  <folder_color>{folder_hex}</folder_color>\n"
             f"  <folder_title_color>{title_hex}</folder_title_color>\n"
             "  <originostheme>1</originostheme>\n</ICONSIZE>\n"
         ).encode("utf-8")
@@ -468,6 +492,7 @@ def _vivo_iconsize_xml(m: dict, xxxhdpi: bool) -> bytes:
         "  <folderpreviewcolumn>3</folderpreviewcolumn>\n  <folderpreviewrow>3</folderpreviewrow>\n"
         "  <folderpreviewpadding>0</folderpreviewpadding>\n  <version>1</version>\n"
         "  <supporticonraduischange>1</supporticonraduischange>\n"
+        "  <iconsneedredraw>0</iconsneedredraw>\n"
         "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
         f"  <defaultvariableiconradius>{rad}</defaultvariableiconradius>\n"
         "  <variableiconminradius>12</variableiconminradius>\n  <variableiconmaxradius>99</variableiconmaxradius>\n"
@@ -994,7 +1019,7 @@ def _maml_mode_dots(dot_y: int, accent: str, hint_color: str) -> str:
     return "".join(parts)
 
 
-def _vivo_lockscreen_xml(m: dict) -> bytes:
+def _vivo_lockscreen_xml(m: dict, has_fp_icon: bool = False, has_fp_ring: bool = False) -> bytes:
     clock_y = int(round(2340 * m["clockYRatio"]))
     mid_y = clock_y - 24
     date_y = clock_y + 84
@@ -1006,6 +1031,19 @@ def _vivo_lockscreen_xml(m: dict) -> bytes:
     mode_dots = _maml_mode_dots(dot_y, m["accent"], m["hintColor"])
     pill_rad = max(0, min(44, int(m["pillRadius"])))
     track_col = _with_alpha_hex(m["hintColor"], "40")
+    fp_block = ""
+    if has_fp_ring:
+        fp_block += (
+            '  <Image x="540" y="2002" w="112" h="112" align="center" alignV="center" src="fp_ring.png">\n'
+            '    <AlphaAnimation>\n'
+            '      <Alpha a="84" time="0"/>\n'
+            '      <Alpha a="184" time="1600"/>\n'
+            '      <Alpha a="84" time="3200"/>\n'
+            '    </AlphaAnimation>\n'
+            '  </Image>\n'
+        )
+    if has_fp_icon:
+        fp_block += '  <Image x="540" y="2002" w="76" h="76" align="center" alignV="center" alpha="210" src="fp_icon.png"/>\n'
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<Lockscreen version="1" frameRate="60" screenWidth="1080" vibrate="false">\n'
@@ -1048,11 +1086,25 @@ def _vivo_lockscreen_xml(m: dict) -> bytes:
         f'  <Var name="displayName" expression="\'{_xml_esc(m["displayName"])}\'" type="string"/>\n'
         '  <Group visibility="eq(#battery_state,1)+eq(#battery_state,3)">\n'
         f'    <Rectangle x="540" y="1848" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
-        '    <Image x="312" y="1834" w="44" h="44" align="center" alignV="center" src="lock_charge_icon.png"/>\n'
+        f'    <Rectangle x="540" y="1848" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="#00000000" strokeColor="{m["accent"]}" weight="3">\n'
+        '      <AlphaAnimation>\n'
+        '        <Alpha a="56" time="0"/>\n'
+        '        <Alpha a="190" time="1400"/>\n'
+        '        <Alpha a="56" time="2800"/>\n'
+        '      </AlphaAnimation>\n'
+        '    </Rectangle>\n'
+        '    <Image x="312" y="1834" w="44" h="44" align="center" alignV="center" src="lock_charge_icon.png">\n'
+        '      <AlphaAnimation>\n'
+        '        <Alpha a="168" time="0"/>\n'
+        '        <Alpha a="255" time="1400"/>\n'
+        '        <Alpha a="168" time="2800"/>\n'
+        '      </AlphaAnimation>\n'
+        '    </Image>\n'
         f'    <Text x="352" y="1834" align="left" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
         f'    <Rectangle x="300" y="1876" w="480" h="10" cornerRadius="5,5" fillColor="{track_col}"/>\n'
         f'    <Rectangle x="300" y="1876" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}"/>\n'
         '  </Group>\n'
+        f"{fp_block}"
         f'  <Text x="540" y="2120" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_xml_esc(m["unlockHint"])}"/>\n'
         '  <Unlocker name="unlocker" bounceInitSpeed="2000">\n'
         '    <StartPoint x="140" y="1960" w="800" h="340"/>\n'
@@ -1221,18 +1273,20 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         if _has_asset(apk, "theme/indicator_inactive.png"):
             outer.put_bytes("launcher/page_indicator_normal.png", render_theme_image(apk, "theme/indicator_inactive.png", 48, 48, True))
 
-        # Previews & thumbnails
-        home_png = render_full_preview(apk, samples, m, "home", 1080, 2376, True)
+        # Previews & thumbnails (compact sizes cut ~7 MiB without blurring iTheme list)
+        home_png = render_full_preview(apk, samples, m, "home", 360, 792, True)
         outer.put_bytes("preview/preview_launcher_0.jpg", home_prev)
         outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_prev)
         outer.put_bytes("preview/preview_launcher_1.png", home_png)
         outer.put_bytes("thumb/thumb_0.png", home_png)
-        outer.put_bytes("thumbnail.png", render_full_preview(apk, samples, m, "home", 540, 720, True))
+        outer.put_bytes("thumbnail.png", render_full_preview(apk, samples, m, "home", 300, 400, True))
 
         # Real nested lockscreen -> lockscreen.itz -> lockscreen/1720772889149.zip
+        has_fp_icon = _has_asset(apk, "theme/fp_icon.png")
+        has_fp_ring = _has_asset(apk, "theme/fp_ring.png")
         ls_inner: dict[str, bytes] = {
             "lockInfo.xml": b'<?xml version="1.0" encoding="utf-8" standalone="yes"?><Ibimuyu><LockName>ToastLock</LockName></Ibimuyu>',
-            "manifest.xml": _vivo_lockscreen_xml(m),
+            "manifest.xml": _vivo_lockscreen_xml(m, has_fp_icon=has_fp_icon, has_fp_ring=has_fp_ring),
             "lock_bg.jpg": lock_bg,
         }
         if _has_asset(apk, "theme/lock_clock_frame.png"):
@@ -1248,6 +1302,10 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         ):
             if _has_asset(apk, src_rel):
                 ls_inner[dst_name] = render_theme_image(apk, src_rel, sz[0], sz[1], True)
+        if has_fp_icon:
+            ls_inner["fp_icon.png"] = _raw_or_render_png(apk, "theme/fp_icon.png", 144, 144)
+        if has_fp_ring:
+            ls_inner["fp_ring.png"] = _raw_or_render_png(apk, "theme/fp_ring.png", 216, 216)
         ls_inner_zip = _build_nested_zip_bytes(work_dir, zip_cls, ls_inner)
         ls_itz_bytes = _build_nested_zip_bytes(work_dir, zip_cls, {
             "description.xml": _vivo_lockscreen_desc_xml(m),
@@ -1360,6 +1418,23 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         raw_footer_vol = _read_raw_if_present(apk, "theme/footer_volume_bg.png")
         if raw_footer_vol is not None:
             plugin_extra["vivo_footer_volume_bg.png"] = raw_footer_vol
+        # Media player & volume panel backgrounds (plain RGBA PNGs; never touch QS vector switches)
+        if _has_asset(apk, "theme/media_player_bg.png"):
+            raw_media_player_bg = _raw_or_render_png(apk, "theme/media_player_bg.png", 540, 240)
+            sysui_files["media_player_bg.png"] = raw_media_player_bg
+            plugin_extra["media_player_bg.png"] = raw_media_player_bg
+        if _has_asset(apk, "theme/volume_panel_bg.png"):
+            raw_volume_panel_bg = _raw_or_render_png(apk, "theme/volume_panel_bg.png", 200, 420)
+            sysui_files["volume_panel_bg.png"] = raw_volume_panel_bg
+            plugin_extra["volume_panel_bg.png"] = raw_volume_panel_bg
+        # Optional fingerprint & AOD emblems (plain RGBA PNGs; SystemUI only, never touch QS vector switches)
+        for src_rel, dst_name, sz in (
+            ("theme/fp_icon.png", "fp_icon.png", (144, 144)),
+            ("theme/fp_ring.png", "fp_ring.png", (216, 216)),
+            ("theme/aod_emblem.png", "aod_emblem.png", (240, 240)),
+        ):
+            if _has_asset(apk, src_rel):
+                sysui_files[dst_name] = _raw_or_render_png(apk, src_rel, sz[0], sz[1])
         # Power Menu 4 icons (OS 4-7)
         for p_key, p_dst in POWER_MENU_MAP:
             raw_pw = _read_raw_if_present(apk, f"theme/power/{p_key}.png")
@@ -1626,14 +1701,14 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ],
             ),
         }
-        win_l_1600 = _render_image_nine_patch(apk, UI_BG_LIGHT, 720, 1600, m["surfaceLight"])
-        win_l_1600_c = _render_image_compiled_nine_patch(apk, UI_BG_LIGHT, 720, 1600, m["surfaceLight"])
-        win_d_1600 = _render_image_nine_patch(apk, UI_BG_DARK, 720, 1600, m["surfaceDark"])
-        win_d_1600_c = _render_image_compiled_nine_patch(apk, UI_BG_DARK, 720, 1600, m["surfaceDark"])
-        win_l_19x5 = _render_image_nine_patch(apk, UI_BG_LIGHT, 720, 1560, m["surfaceLight"])
-        win_l_20x5 = _render_image_nine_patch(apk, UI_BG_LIGHT, 720, 1640, m["surfaceLight"])
-        ui_bg_l_png = render_theme_image(apk, UI_BG_LIGHT, 1080, 2400, True) if _has_asset(apk, UI_BG_LIGHT) else None
-        ui_bg_d_png = render_theme_image(apk, UI_BG_DARK, 1080, 2400, True) if _has_asset(apk, UI_BG_DARK) else None
+        win_l_1600 = _render_image_nine_patch(apk, UI_BG_LIGHT, 128, 128, m["surfaceLight"])
+        win_l_1600_c = _render_image_compiled_nine_patch(apk, UI_BG_LIGHT, 128, 128, m["surfaceLight"])
+        win_d_1600 = _render_image_nine_patch(apk, UI_BG_DARK, 128, 128, m["surfaceDark"])
+        win_d_1600_c = _render_image_compiled_nine_patch(apk, UI_BG_DARK, 128, 128, m["surfaceDark"])
+        win_l_19x5 = _render_image_nine_patch(apk, UI_BG_LIGHT, 128, 128, m["surfaceLight"])
+        win_l_20x5 = _render_image_nine_patch(apk, UI_BG_LIGHT, 128, 128, m["surfaceLight"])
+        ui_bg_l_png = _render_compact_png(apk, UI_BG_LIGHT, 540, 1200) if _has_asset(apk, UI_BG_LIGHT) else None
+        ui_bg_d_png = _render_compact_png(apk, UI_BG_DARK, 540, 1200) if _has_asset(apk, UI_BG_DARK) else None
         if ui_bg_l_png is not None:
             vivo_files["vigour_window_bg_light.png"] = ui_bg_l_png
             vivo_files["vigour_window_settting_background_light.png"] = ui_bg_l_png
@@ -1878,12 +1953,15 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                        "about_phone_origin_os_rom16_land", "about_phone_origin_os_rom17_land", "To8", "mkk"):
                 settings_files[f"{nm}.webp"] = ab_glow_webp
         if _has_asset(apk, "theme/about_banner_os.png"):
-            ab_png = render_theme_image(apk, "theme/about_banner_os.png", 1248, 824, True)
-            for nm in ("about_phone_origin_os_rom14", "about_phone_origin_os_rom15", "about_phone_origin_os_rom16",
-                       "about_phone_origin_os_rom16_bg", "about_phone_origin_os_rom17", "CJo", "UU2"):
-                settings_files[f"{nm}.png"] = ab_png
-        if _has_asset(apk, "theme/about_banner_glow.png"):
-            ag_png = render_theme_image(apk, "theme/about_banner_glow.png", 1440, 995, True)
+            ab_png = _raw_or_render_png(apk, "theme/about_banner_os.png", 1248, 824)
+            if legacy_sw360_nptc:
+                for nm in ("about_phone_origin_os_rom14", "about_phone_origin_os_rom15", "about_phone_origin_os_rom16",
+                           "about_phone_origin_os_rom16_bg", "about_phone_origin_os_rom17", "CJo", "UU2"):
+                    settings_files[f"{nm}.png"] = ab_png
+            else:
+                settings_files["about_phone_origin_os_rom16.png"] = ab_png
+        if _has_asset(apk, "theme/about_banner_glow.png") and legacy_sw360_nptc:
+            ag_png = _raw_or_render_png(apk, "theme/about_banner_glow.png", 1440, 995)
             for nm in ("about_phone_origin_os_rom14_land", "about_phone_origin_os_rom15_land",
                        "about_phone_origin_os_rom16_land", "about_phone_origin_os_rom17_land", "To8", "mkk"):
                 settings_files[f"{nm}.png"] = ag_png
@@ -1893,7 +1971,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         # Shared full-size Dialpad & Tab art for both Dialer & Contacts
         shared_dial_imgs: dict[str, bytes] = {}
         if _has_asset(apk, "theme/dialpad_bg.png"):
-            dp_full = render_theme_image(apk, "theme/dialpad_bg.png", 1080, 612, True)
+            dp_full = _raw_or_render_png(apk, "theme/dialpad_bg.png", 1080, 612)
             for dn in (
                 "bbk_dialpad_background.png",
                 "bbk_dialpad_background_small.png",
@@ -1941,6 +2019,12 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 shared_dial_imgs[f"theme_bottom_{tab_name}_default.png"] = render_theme_image(apk, nor_rel, 72, 72, True)
             if _has_asset(apk, sel_rel):
                 shared_dial_imgs[f"theme_bottom_{tab_name}_sel.png"] = render_theme_image(apk, sel_rel, 72, 72, True)
+        # Optional stylized dial digits (all-or-none per polarity; keep dialer FAB background transparent/omitted)
+        dial_keys = ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound")
+        for prefix in ("dial_num_", "dial_num_dark_"):
+            if all(_has_asset(apk, f"theme/{prefix}{k}.png") for k in dial_keys):
+                for k in dial_keys:
+                    shared_dial_imgs[f"{prefix}{k}.png"] = _raw_or_render_png(apk, f"theme/{prefix}{k}.png", 120, 120)
         # Clean uniform Dialer bottom & edit bars (matched to dialer key surface for seamless transition)
         bottom_bar_bg = _encode_solid_rgba_png(1080, 168, m["dialerKeyBgLight"])
         edit_bar_bg = _encode_solid_rgba_png(1080, 154, m["dialerKeyBgLight"])
@@ -2016,7 +2100,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         if ui_bg_l_png is not None:
             contacts_files["contact_bg.png"] = ui_bg_l_png
         if _has_asset(apk, "theme/dialpad_bg.png"):
-            contacts_files["dialpad_bg.png"] = render_theme_image(apk, "theme/dialpad_bg.png", 1080, 612, True)
+            contacts_files["dialpad_bg.png"] = _raw_or_render_png(apk, "theme/dialpad_bg.png", 1080, 612)
         _put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, contacts_files)
         modules += 1
 
@@ -2033,6 +2117,13 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         }
         if ui_bg_d_png is not None:
             incall_files["incall_bg.png"] = ui_bg_d_png
+        for src_rel, dst_name, sz in (
+            ("theme/incall_avatar_bg.png", "incall_avatar_bg.png", (240, 240)),
+            ("theme/incall_answer.png", "incall_answer.png", (144, 144)),
+            ("theme/incall_decline.png", "incall_decline.png", (144, 144)),
+        ):
+            if _has_asset(apk, src_rel):
+                incall_files[dst_name] = _raw_or_render_png(apk, src_rel, sz[0], sz[1])
         _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, incall_files)
         modules += 1
 
@@ -2253,9 +2344,9 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             ("theme/clock_btn_reset.png", "reset_button.png", (252, 252)),
         ):
             if _has_asset(apk, src_rel):
-                clock_files[dst_name] = render_theme_image(apk, src_rel, sz[0], sz[1], True)
+                clock_files[dst_name] = _raw_or_render_png(apk, src_rel, sz[0], sz[1])
         if _has_asset(apk, UI_BG_LIGHT):
-            clock_files["world_clock_bg.png"] = render_theme_image(apk, UI_BG_LIGHT, 1080, 1920, True)
+            clock_files["world_clock_bg.png"] = ui_bg_l_png if ui_bg_l_png is not None else _render_compact_png(apk, UI_BG_LIGHT, 540, 1200)
         _put_nested_zip(outer, "com.android.BBKClock", work_dir, zip_cls, clock_files)
         modules += 1
 
@@ -2347,9 +2438,14 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             ("com.vivo.countdownwidget", [("countdown_bg_color_night", m["surfaceDark"]), ("color_white", m["surfaceCardLight"])]),
             ("com.vivo.devicepower", [("black_blank_progress_background", _with_alpha_hex(m["qsInactiveBgDark"], "80")), ("black_progress_background", m["accentDark"]), ("black_widget_background", m["surfaceDark"])]),
         ):
-            _put_nested_zip(outer, w_mod, work_dir, zip_cls, {
+            wm_files: dict[str, bytes] = {
                 "theme_values.xml": _vivo_theme_values_xml(colors=w_colors),
-            })
+            }
+            if w_mod == "com.vivo.widget.calendar" and _has_asset(apk, "theme/widget_calendar_card.png"):
+                wm_files["widget_calendar_card.png"] = _raw_or_render_png(apk, "theme/widget_calendar_card.png", 480, 240)
+            elif w_mod == "com.vivo.dream.music" and _has_asset(apk, "theme/music_disc.png"):
+                wm_files["music_disc.png"] = _raw_or_render_png(apk, "theme/music_disc.png", 256, 256)
+            _put_nested_zip(outer, w_mod, work_dir, zip_cls, wm_files)
             modules += 1
 
         # Gallery atomic widget (com.vivo.widget.gallery — whitelisted in mSupportGlobalThemePackagesFos)
@@ -2367,15 +2463,15 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             gallery_files["sample_1_os_2_5.webp"] = raw_cover
             gallery_files["res/raw/sample_1_os_2_5.webp"] = raw_cover
             gallery_files["res/mipmap-hdpi/icon_preview_os_2_5_bg.webp"] = raw_cover
-            gallery_files["icon_preview.png"] = render_theme_image(apk, gal_cover_key, 512, 512, True)
+            gallery_files["icon_preview.png"] = render_theme_image(apk, gal_cover_key, 256, 256, True)
         if _has_asset(apk, WALL_HOME_LIGHT):
             raw_home = apk.read("assets/" + WALL_HOME_LIGHT)
             gallery_files["sample_2.webp"] = raw_home
             gallery_files["res/raw/sample_2.webp"] = raw_home
-            gallery_files["icon_preview_2x3.png"] = render_theme_image(apk, WALL_HOME_LIGHT, 512, 512, True)
+            gallery_files["icon_preview_2x3.png"] = render_theme_image(apk, WALL_HOME_LIGHT, 256, 384, True)
         if _has_asset(apk, WALL_LAND):
             gallery_files["sample_3.webp"] = apk.read("assets/" + WALL_LAND)
-            gallery_files["icon_preview_3x2.png"] = render_theme_image(apk, WALL_LAND, 512, 512, True)
+            gallery_files["icon_preview_3x2.png"] = render_theme_image(apk, WALL_LAND, 384, 256, True)
         _put_nested_zip(outer, "com.vivo.widget.gallery", work_dir, zip_cls, gallery_files)
         modules += 1
 
@@ -2417,25 +2513,37 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         stg_864_p = _read_raw_if_present(apk, "theme/supercard_staging_864.png") or pay_png
         card_files: dict[str, bytes] = {}
         if cam_png is not None:
-            for i in range(1, 10):
-                card_files[f"bg_camera_card0{i}.png"] = cam_png
-            card_files["bg_camera_card04_iqoo.png"] = cam_png
-            card_files["bg_camera_card06_iqoo.png"] = cam_png
+            if legacy_sw360_nptc:
+                for i in range(1, 10):
+                    card_files[f"bg_camera_card0{i}.png"] = cam_png
+                card_files["bg_camera_card04_iqoo.png"] = cam_png
+                card_files["bg_camera_card06_iqoo.png"] = cam_png
+            else:
+                card_files["bg_camera_card01.png"] = cam_png
         if cam_sm_png is not None:
-            for i in range(1, 8):
-                card_files[f"bg_camera_small_0{i}.png"] = cam_sm_png
-            card_files["bg_camera_small_04_iqoo.png"] = cam_sm_png
-            card_files["bg_camera_small_06_iqoo.png"] = cam_sm_png
+            if legacy_sw360_nptc:
+                for i in range(1, 8):
+                    card_files[f"bg_camera_small_0{i}.png"] = cam_sm_png
+                card_files["bg_camera_small_04_iqoo.png"] = cam_sm_png
+                card_files["bg_camera_small_06_iqoo.png"] = cam_sm_png
+            else:
+                card_files["bg_camera_small_01.png"] = cam_sm_png
         if pay_png is not None:
-            for i in range(0, 16):
-                card_files[f"bg_paycard{i:02d}.png"] = pay_png
-            card_files["bg_paycard01_iqoo.png"] = pay_png
-            card_files["bg_paycard06_iqoo.png"] = pay_png
+            if legacy_sw360_nptc:
+                for i in range(0, 16):
+                    card_files[f"bg_paycard{i:02d}.png"] = pay_png
+                card_files["bg_paycard01_iqoo.png"] = pay_png
+                card_files["bg_paycard06_iqoo.png"] = pay_png
+            else:
+                card_files["bg_paycard00.png"] = pay_png
         if pay_sm_108_p is not None:
-            for i in range(0, 16):
-                card_files[f"bg_paycard_small_{i:02d}.png"] = pay_sm_108_p
-            card_files["bg_paycard_small_01_iqoo.png"] = pay_sm_108_p
-            card_files["bg_paycard_small_06_iqoo.png"] = pay_sm_108_p
+            if legacy_sw360_nptc:
+                for i in range(0, 16):
+                    card_files[f"bg_paycard_small_{i:02d}.png"] = pay_sm_108_p
+                card_files["bg_paycard_small_01_iqoo.png"] = pay_sm_108_p
+                card_files["bg_paycard_small_06_iqoo.png"] = pay_sm_108_p
+            else:
+                card_files["bg_paycard_small_00.png"] = pay_sm_108_p
             for fn in SUPERCARD_OBF_PAY_SM_108_PNG:
                 card_files[fn] = pay_sm_108_p
             for fn in SUPERCARD_OBF_PAY_SM_162_PNG:
@@ -2444,7 +2552,8 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 card_files[fn] = pay_sm_216_p
         if mem_576_p is not None:
             card_files["bg_memory_card_holder_cn.png"] = mem_576_p
-            card_files["bg_memory_card_holder_en.png"] = mem_576_p
+            if legacy_sw360_nptc:
+                card_files["bg_memory_card_holder_en.png"] = mem_576_p
         if stg_864_p is not None:
             card_files["bg_staging_card_holder.png"] = stg_864_p
         for arr, data in (
@@ -2542,6 +2651,13 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         }
         if ui_bg_l_png is not None:
             calc_files["calculator_bg.png"] = ui_bg_l_png
+        for src_rel, dst_name in (
+            ("theme/calc_key_num.png", "calc_key_num.png"),
+            ("theme/calc_key_op.png", "calc_key_op.png"),
+            ("theme/calc_key_eq.png", "calc_key_eq.png"),
+        ):
+            if _has_asset(apk, src_rel):
+                calc_files[dst_name] = _raw_or_render_png(apk, src_rel, 144, 144)
         _put_nested_zip(outer, "com.android.bbkcalculator", work_dir, zip_cls, calc_files)
         modules += 1
 
@@ -2628,8 +2744,9 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             ("com.iqoo.secure", True, False),
             ("com.vivo.imanager", True, False),
         ):
+            is_recorder = app_mod in ("com.vivo.soundrecorder", "com.android.bbksoundrecorder")
             app_files: dict[str, bytes] = {
-                "theme_values.xml": recorder_xml if app_mod == "com.android.bbksoundrecorder" else app_base_xml,
+                "theme_values.xml": recorder_xml if is_recorder else app_base_xml,
                 "vigour_activity_title_bar_bg_light.9.png": title_l_pair[0],
                 "vigour_activity_title_bar_bg_dark.9.png": title_d_pair[0],
                 "vigour_bottom_bar_bg_light.9.png": bottom_l_pair[0],
@@ -2645,26 +2762,57 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             if use_search_bg:
                 app_files["vigour_list_search_bg_normal_light.9.png"] = search_l_pair[0]
                 app_files["vigour_list_search_bg_normal_dark.9.png"] = search_d_pair[0]
+            if app_mod in ("com.vivo.notes", "com.android.notes"):
+                if _has_asset(apk, "theme/notes_paper_bg.png"):
+                    app_files["notes_paper_bg.png"] = _raw_or_render_png(apk, "theme/notes_paper_bg.png", 360, 360)
+                if _has_asset(apk, "theme/notes_fab_add.png"):
+                    app_files["notes_fab_add.png"] = _raw_or_render_png(apk, "theme/notes_fab_add.png", 128, 128)
+            elif app_mod == "com.bbk.calendar":
+                if _has_asset(apk, "theme/widget_calendar_card.png"):
+                    app_files["widget_calendar_card.png"] = _raw_or_render_png(apk, "theme/widget_calendar_card.png", 480, 240)
+            elif is_recorder:
+                if _has_asset(apk, "theme/recorder_disc.png"):
+                    app_files["recorder_disc.png"] = _raw_or_render_png(apk, "theme/recorder_disc.png", 256, 256)
+                if _has_asset(apk, "theme/recorder_btn_rec.png"):
+                    app_files["recorder_btn_rec.png"] = _raw_or_render_png(apk, "theme/recorder_btn_rec.png", 144, 144)
+            elif app_mod == "com.android.bbkmusic":
+                if _has_asset(apk, "theme/music_disc.png"):
+                    app_files["music_disc.png"] = _raw_or_render_png(apk, "theme/music_disc.png", 256, 256)
+            elif app_mod == "com.vivo.browser":
+                if _has_asset(apk, "theme/browser_bar_bg.png"):
+                    app_files["browser_bar_bg.png"] = _raw_or_render_png(apk, "theme/browser_bar_bg.png", 480, 96)
             _put_nested_zip(outer, app_mod, work_dir, zip_cls, app_files)
             modules += 1
 
-        # Remaining BBKTheme NO_RESTORE_BY_THEME_PACKAGE_LIST atomic widget modules (v12.0, palette tokens only)
+        # Remaining BBKTheme NO_RESTORE_BY_THEME_PACKAGE_LIST atomic widget modules (v12.0, palette tokens + guarded cards)
         widget_accent_xml = _vivo_theme_values_xml(colors=[
             ("theme_color", m["accent"]),
             ("color_accent", m["accent"]),
             ("text_primary", m["textPrimaryLight"]),
             ("text_secondary", m["textSecondaryLight"]),
         ])
-        for extra_w_mod in (
-            "com.vivo.musicwidgetmix",
-            "com.vivo.widgetweather",
-            "com.vivo.doubletimezoneclock",
-            "com.vivo.widget.timemanager",
+        for extra_w_mod, card_rel, card_dst in (
+            ("com.vivo.musicwidgetmix", "theme/widget_music_card.png", "widget_music_card.png"),
+            ("com.vivo.widgetweather", "theme/widget_weather_card.png", "widget_weather_card.png"),
+            ("com.vivo.doubletimezoneclock", None, None),
+            ("com.vivo.widget.timemanager", "theme/widget_calendar_card.png", "widget_calendar_card.png"),
         ):
-            _put_nested_zip(outer, extra_w_mod, work_dir, zip_cls, {
-                "theme_values.xml": widget_accent_xml,
-            })
+            extra_wm: dict[str, bytes] = {"theme_values.xml": widget_accent_xml}
+            if card_rel is not None and _has_asset(apk, card_rel):
+                extra_wm[card_dst] = _raw_or_render_png(apk, card_rel, 480, 240)
+            _put_nested_zip(outer, extra_w_mod, work_dir, zip_cls, extra_wm)
             modules += 1
+
+        # Compass (com.vivo.compass, 0-npTc plain PNGs + base tokens)
+        compass_files: dict[str, bytes] = {
+            "theme_values.xml": app_base_xml,
+        }
+        if _has_asset(apk, "theme/compass_dial.png"):
+            compass_files["compass_dial.png"] = _raw_or_render_png(apk, "theme/compass_dial.png", 360, 360)
+        if _has_asset(apk, "theme/compass_needle.png"):
+            compass_files["compass_needle.png"] = _raw_or_render_png(apk, "theme/compass_needle.png", 360, 360)
+        _put_nested_zip(outer, "com.vivo.compass", work_dir, zip_cls, compass_files)
+        modules += 1
 
         _put_nested_zip(outer, "framework-res", work_dir, zip_cls, {
             "theme_values.xml": _vivo_theme_values_xml(colors=[
