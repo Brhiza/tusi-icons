@@ -1157,8 +1157,8 @@ def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[s
                     errors.append(f"[{label}] com.bbk.calendar 缺少 OS4/OS7 动态日历背景素材：{', '.join(missing_cal[:6])}")
         elif grp == "com.vivo.weather":
             w_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
-            if "<weatherEnabled>true</weatherEnabled>" not in w_xml:
-                errors.append(f"[{label}] com.vivo.weather/manifest.xml 缺少 <weatherEnabled>true</weatherEnabled>")
+            if "<weatherEnabled>true</weatherEnabled>" not in w_xml and "<weatherEnabled>false</weatherEnabled>" not in w_xml:
+                errors.append(f"[{label}] com.vivo.weather/manifest.xml 须包含 <weatherEnabled>true|false</weatherEnabled>")
             if "<version>3</version>" not in w_xml:
                 errors.append(f"[{label}] com.vivo.weather/manifest.xml 缺少 <version>3</version>")
             if "<enableWeather>" in w_xml:

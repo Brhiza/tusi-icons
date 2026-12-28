@@ -147,6 +147,40 @@ class CheckThemes {
         check("one".equals(rescued.get("c.d.One")) && "two".equals(rescued.get("c.d.Two")), "多图包应产出完整 Activity 名");
         check("contacts".equals(rescued.get("e.f")), "多图包单槽兜底应避开拨号入口");
         check("dial".equals(rescued.get("e.f.DialerActivity")), "拨号入口应保留独立 Activity 映射");
+        check("local".equals(rescued.get("m.n.New")), "手动自选入口支持 Activity 名时应同时输出启动类");
+
+        // Verify device-only single-icon apps, hidden installed system packages, and shared SDK class protection.
+        String devXml = "<resources>"
+                + "<item component='ComponentInfo{com.demo.single/com.demo.single.MainActivity}' drawable='ico_single'/>"
+                + "<item component='ComponentInfo{com.vivo.hidden/com.vivo.hidden.MainEmptyActivity}' drawable='ico_hidden'/>"
+                + "<item component='ComponentInfo{com.game.a/com.unity3d.player.UnityPlayerActivity}' drawable='ico_game_a'/>"
+                + "<item component='ComponentInfo{com.game.b/com.unity3d.player.UnityPlayerActivity}' drawable='ico_game_b'/>"
+                + "</resources>";
+        Set<String> devVisible = Set.of(
+                "com.demo.single/com.demo.single.MainActivity",
+                "com.game.a/com.unity3d.player.UnityPlayerActivity",
+                "com.game.b/com.unity3d.player.UnityPlayerActivity");
+        Set<String> devInstalled = Set.of(
+                "com.demo.single",
+                "com.vivo.hidden",
+                "com.game.a",
+                "com.game.b");
+        PackMapping devRules = new PackMapping(
+                new ByteArrayInputStream(devXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), devVisible);
+        Map<String, String> devResolved = devRules.themeEntries(devVisible, devInstalled, true, new TreeSet<>());
+        LinkedHashMap<String, String> devDeduped = ThemeVendorRules.deduplicateDeviceEntries(
+                ThemeArchive.Format.ITZ, devResolved, devVisible, devInstalled);
+        check("ico_single".equals(devDeduped.get("com.demo.single"))
+                && "ico_single".equals(devDeduped.get("com.demo.single.MainActivity")),
+                "仅本机单图应用应同时输出包名与启动类: " + devDeduped);
+        check("ico_hidden".equals(devDeduped.get("com.vivo.hidden"))
+                && "ico_hidden".equals(devDeduped.get("com.vivo.hidden.MainEmptyActivity")),
+                "已安装的隐藏系统包应同时输出包名与启动类: " + devDeduped);
+        check("ico_game_a".equals(devDeduped.get("com.game.a"))
+                && "ico_game_b".equals(devDeduped.get("com.game.b"))
+                && !devDeduped.containsKey("com.unity3d.player.UnityPlayerActivity"),
+                "跨应用撞名的通用 SDK 启动类不应输出: " + devDeduped);
 
         Set<String> noRescueConflicts = new TreeSet<>();
         Map<String, String> pkgOnly = rules.themeEntries(null, false, noRescueConflicts);
@@ -214,35 +248,35 @@ class CheckThemes {
                 out.write(new byte[]{13, 14, 15, 16});
             }
         };
-        check(ThemeArchive.Format.ITZ.canvas() == 240 && ThemeArchive.Format.ITZ.inset() == 0, "ITZ 画布异常");
+        check(ThemeArchive.Format.ITZ.canvas() == 240 && ThemeArchive.Format.ITZ.inset() == 22, "ITZ 画布异常");
         check(ThemeArchive.Format.ITZ_COMPAT.canvas() == 192 && ThemeArchive.Format.ITZ_COMPAT.inset() == 0, "ITZ_COMPAT 画布异常");
         check(ThemeArchive.Format.MTZ.canvas() == 224 && ThemeArchive.Format.MTZ.supportsActivityNames(), "MTZ 参数异常");
         check(ThemeArchive.Format.MAGISK.canvas() == 224 && ThemeArchive.Format.MAGISK.inset() == 0
                 && ThemeArchive.Format.MAGISK.magisk() && ThemeArchive.Format.MAGISK.supportsActivityNames(), "MAGISK 参数异常");
-        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 240 && ThemeArchive.Format.MAGISK_VIVO.inset() == 0
+        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 240 && ThemeArchive.Format.MAGISK_VIVO.inset() == 22
                 && ThemeArchive.Format.MAGISK_VIVO.magisk() && ThemeArchive.Format.MAGISK_VIVO.supportsActivityNames(), "MAGISK_VIVO 参数异常");
-        check(iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 0
-                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MAGISK_VIVO) == 0
-                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HNT) == 0
+        check(iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 8
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MAGISK_VIVO) == 8
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HNT) == 10
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HWT) == 0
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MTZ) == 0
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.COLOR) == 0,
                 "plateInset 异常");
-        check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 234
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 248
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 286
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 286
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 186
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 197
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 227
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 218
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 231
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 266
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 186
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 197
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 227
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 186
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 227,
+        check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 196
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 208
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 239
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 239
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 178
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 188
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 217
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 208
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 220
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 254
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 162
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 172
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 198
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 178
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 217,
                 "packDrawSide 归一化尺寸异常");
         check(!ThemeArchive.Format.COLOR.supportsActivityNames() && !ThemeArchive.Format.ZIP.supportsActivityNames(),
                 "COLOR/ZIP 不应启用 Activity 名导出");
@@ -868,8 +902,8 @@ class CheckThemes {
                 && hntFullInner.containsKey("dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png")
                 && hntFullInner.containsKey("dynamic_icons/com.hihonor.calendar/ic_calendar_background.png")
                 && Arrays.equals(hntFullInner.get("dynamic_icons/com.hihonor.calendar/ic_calendar_background.png"),
-                        new byte[]{7, 8, (byte) 192, (byte) 2}),
-                "HNT 动态图标须使用 inset=2");
+                        new byte[]{7, 8, (byte) 192, (byte) 10}),
+                "HNT 动态图标须使用 inset=10");
 
         ByteArrayOutputStream itzFullOut = new ByteArrayOutputStream();
         Map<String, Integer> rotatedAngles = new HashMap<>();
@@ -959,12 +993,14 @@ class CheckThemes {
                 true, false, false, false, false);
         Map<String, byte[]> itzOs7Map = entries(itzOs7Out.toByteArray(), "ITZ-OS7");
         String itzOs7ClkManifest = new String(itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/manifest.xml"), StandardCharsets.UTF_8);
+        String itzOs7WeatherManifest = new String(itzOs7Map.get("icons/dynamic_icon/com.vivo.weather/manifest.xml"), StandardCharsets.UTF_8);
         check((itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_hour.png")[4] & 0xFF) == 180
                 && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_minute.png")[4] & 0xFF) == 0
                 && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_dial_center.png")[4] & 0xFF) == 0
                 && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png")[4] & 0xFF) == 0
-                && itzOs7ClkManifest.contains("<enableClock>false</enableClock>"),
-                "vivoLegacy1x1ClockHands=false 时 1x1 min/center 须为 0°、hour 为 180° 且 enableClock=false");
+                && itzOs7ClkManifest.contains("<enableClock>false</enableClock>")
+                && itzOs7WeatherManifest.contains("<weatherEnabled>false</weatherEnabled>"),
+                "vivoLegacy1x1ClockHands=false 时 1x1 min/center 须为 0°、hour 为 180°、enableClock=false 且 weatherEnabled=false");
         // Verify OS7 calendar_bg_1x1 adaptation end-to-end via ThemeArchive.write on a 64x64 red-header/white-card PNG.
         java.awt.image.BufferedImage calImg = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         for (int y = 2; y < 62; y++) {
@@ -994,14 +1030,14 @@ class CheckThemes {
                 new ByteArrayInputStream(calItzMap.get("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png")));
         check(adaptedLight != null && adaptedDark != null, "adaptOs7CalendarBgPng 输出解码失败");
         int lwRgb = adaptedLight.getRGB(32, 14);
-        double lightWeekLum = 0.2126 * ((lwRgb >> 16) & 0xFF) + 0.7152 * ((lwRgb >> 8) & 0xFF) + 0.0722 * (lwRgb & 0xFF);
-        int tsRgb = adaptedLight.getRGB(32, 5);
+        int lwR = (lwRgb >> 16) & 0xFF, lwG = (lwRgb >> 8) & 0xFF, lwB = lwRgb & 0xFF;
+        double lightWeekLum = 0.2126 * lwR + 0.7152 * lwG + 0.0722 * lwB;
         int cornerRgb = adaptedLight.getRGB(0, 0);
         check(lightWeekLum >= 175.0
-                && ((tsRgb >> 16) & 0xFF) > 150
-                && ((tsRgb >> 8) & 0xFF) < 100
+                && lwR > lwG + 50
+                && lwR > lwB + 50
                 && ((cornerRgb >>> 24) & 0xFF) == 0,
-                "OS7 浅色日历适配异常：weekLum=" + lightWeekLum);
+                "OS7 浅色日历适配异常：weekLum=" + lightWeekLum + ", rgb=" + lwR + "," + lwG + "," + lwB);
         int dwRgb = adaptedDark.getRGB(32, 14);
         int ddRgb = adaptedDark.getRGB(32, 36);
         double darkWeekLum = 0.2126 * ((dwRgb >> 16) & 0xFF) + 0.7152 * ((dwRgb >> 8) & 0xFF) + 0.0722 * (dwRgb & 0xFF);
