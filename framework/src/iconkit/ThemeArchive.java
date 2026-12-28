@@ -128,6 +128,7 @@ public final class ThemeArchive {
             preview(lock ? 1 : 0, 3, 6, w, h, png, out);
         }
         default void prepareBatch(List<String> keys) throws IOException {}
+        default boolean allowDynamicSlot(String slot) { return true; }
         default boolean hasDynamicAsset(String relPath) { return false; }
         default byte[] readDynamicMeta() throws IOException { return null; }
         default boolean hasDynamicFont() { return hasDynamicAsset("dynamic/digits.ttf"); }
@@ -284,6 +285,7 @@ public final class ThemeArchive {
         public final String weatherPillBorder;
         public final float weatherPillBorderWidth;
         public final float weatherPillRadius;
+        public final boolean weatherBgTransparent;
 
         DynamicMeta(String calDate, String calWeek, String calShadow, String weatherText,
                     boolean calendarUseBg, float calendarDateX, float calendarDateY, float calendarDateSize,
@@ -291,6 +293,21 @@ public final class ThemeArchive {
                     String calendarDateShadowColor, float calendarDateShadowDy, boolean calendarAntiAlias,
                     float weatherTextSize, float weatherPillY, String weatherPillFill,
                     String weatherPillBorder, float weatherPillBorderWidth, float weatherPillRadius) {
+            this(calDate, calWeek, calShadow, weatherText,
+                    calendarUseBg, calendarDateX, calendarDateY, calendarDateSize,
+                    calendarDateRotate, calendarDateStrokeColor, calendarDateStrokeWidth,
+                    calendarDateShadowColor, calendarDateShadowDy, calendarAntiAlias,
+                    weatherTextSize, weatherPillY, weatherPillFill,
+                    weatherPillBorder, weatherPillBorderWidth, weatherPillRadius, false);
+        }
+
+        DynamicMeta(String calDate, String calWeek, String calShadow, String weatherText,
+                    boolean calendarUseBg, float calendarDateX, float calendarDateY, float calendarDateSize,
+                    float calendarDateRotate, String calendarDateStrokeColor, float calendarDateStrokeWidth,
+                    String calendarDateShadowColor, float calendarDateShadowDy, boolean calendarAntiAlias,
+                    float weatherTextSize, float weatherPillY, String weatherPillFill,
+                    String weatherPillBorder, float weatherPillBorderWidth, float weatherPillRadius,
+                    boolean weatherBgTransparent) {
             this.calendarDateColor = calDate;
             this.calendarWeekdayColor = calWeek;
             this.calendarShadowColor = calShadow;
@@ -311,6 +328,7 @@ public final class ThemeArchive {
             this.weatherPillBorder = weatherPillBorder;
             this.weatherPillBorderWidth = weatherPillBorderWidth;
             this.weatherPillRadius = weatherPillRadius;
+            this.weatherBgTransparent = weatherBgTransparent;
         }
 
         public static DynamicMeta parse(byte[] raw) {
@@ -1144,10 +1162,19 @@ public final class ThemeArchive {
                     requirePutBytes(outer, "wallpaper/default_wallpaper.jpg",
                             renderWallpaper(renderer, 1080, 2376, false, false), false);
                     requirePutBytes(outer, "wallpaper/default_lock_wallpaper.jpg", lockWall, false);
-                    requirePutBytes(outer, "launcher/iconsize.xml",
-                            VIVO_ICONSIZE.getBytes(StandardCharsets.UTF_8), true);
-                    requirePutBytes(outer, "launcher/xxxhdpi/iconsize.xml",
-                            VIVO_ICONSIZE_XXXHDPI.getBytes(StandardCharsets.UTF_8), true);
+                    byte[] rawThemeMeta = renderer.readFullThemeMeta();
+                    byte[] iconSizeXml;
+                    byte[] iconSizeXxxhdpiXml;
+                    if (rawThemeMeta != null && rawThemeMeta.length > 0) {
+                        FullThemeMeta meta = FullThemeMeta.parse(rawThemeMeta);
+                        iconSizeXml = ThemeFullPack.vivoIconSizeXml(meta, false).getBytes(StandardCharsets.UTF_8);
+                        iconSizeXxxhdpiXml = ThemeFullPack.vivoIconSizeXml(meta, true).getBytes(StandardCharsets.UTF_8);
+                    } else {
+                        iconSizeXml = VIVO_ICONSIZE.getBytes(StandardCharsets.UTF_8);
+                        iconSizeXxxhdpiXml = VIVO_ICONSIZE_XXXHDPI.getBytes(StandardCharsets.UTF_8);
+                    }
+                    requirePutBytes(outer, "launcher/iconsize.xml", iconSizeXml, true);
+                    requirePutBytes(outer, "launcher/xxxhdpi/iconsize.xml", iconSizeXxxhdpiXml, true);
                     requirePutBytes(outer, "preview/preview_launcher_0.jpg",
                             renderPreview(renderer, 0, 4, 8, 1080, 2376, false), false);
                     requirePutBytes(outer, "preview/preview_lockscreen_0.jpg", lockWall, false);
