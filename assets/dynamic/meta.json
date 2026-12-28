@@ -18,5 +18,6 @@
   "weatherPillFill": "#EB2B4C7E",
   "weatherPillBorder": "#99FFFFFF",
   "weatherPillBorderWidth": 1.5,
-  "weatherPillRadius": 19.0
+  "weatherPillRadius": 19.0,
+  "weatherBgTransparent": true
 }
