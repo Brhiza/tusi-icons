@@ -917,6 +917,35 @@ class CheckThemes {
         check(Arrays.equals(capWeatherMap.get("icons/dynamic_icon/com.vivo.weather/dynamic_weather_bg.png"), new byte[]{7, 8, (byte) 240}),
                 "dynamic_weather_bg.png 不得调用胶囊叠加");
 
+        // Verify icon-only ITZ honors theme.json folderCornerRadius & weatherBgTransparent emits transparent PNG.
+        ThemeArchive.Renderer transAndRadiusRenderer = new ThemeArchive.Renderer() {
+            public void icon(String key, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4}); }
+            public void preview(int i, int c, int r, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{5, 6}); }
+            public boolean hasDynamicAsset(String relPath) { return fullDynSet.contains(relPath); }
+            public byte[] readDynamicMeta() {
+                return "{\"weatherBgTransparent\":true,\"weatherTextColor\":\"#FFFFFFFF\"}".getBytes(StandardCharsets.UTF_8);
+            }
+            public byte[] readFullThemeMeta() {
+                return "{\"launcher\":{\"folderCornerRadius\":4}}".getBytes(StandardCharsets.UTF_8);
+            }
+            public void dynamicAsset(String relPath, int size, int inset, OutputStream out) throws IOException {
+                out.write(new byte[]{7, 8, (byte) size});
+            }
+        };
+        ByteArrayOutputStream iconOnlyRadOut = new ByteArrayOutputStream();
+        ThemeArchive.write(iconOnlyRadOut, ThemeArchive.Format.ITZ, "RadTrans", "RadTrans",
+                "Brhiza", "1.0", "16000", sampleIcons, transAndRadiusRenderer, null, null, true, false);
+        Map<String, byte[]> radTransMap = entries(iconOnlyRadOut.toByteArray(), "ITZ-RADTRANS");
+        String radXml = new String(radTransMap.get("launcher/iconsize.xml"), StandardCharsets.UTF_8);
+        String radXml3 = new String(radTransMap.get("launcher/xxxhdpi/iconsize.xml"), StandardCharsets.UTF_8);
+        check(radXml.contains("<defaultvariableiconradius>14</defaultvariableiconradius>")
+                && radXml3.contains("<defaultvariableiconradius>20</defaultvariableiconradius>"),
+                "非完整主题 ITZ 应读取 theme.json folderCornerRadius=4 -> 14/20: " + radXml);
+        byte[] transBgBytes = radTransMap.get("icons/dynamic_icon/com.vivo.weather/dynamic_weather_bg.png");
+        check(transBgBytes != null && transBgBytes.length > 8 && !Arrays.equals(transBgBytes, new byte[]{7, 8, (byte) 240})
+                && (transBgBytes[0] & 0xFF) == 0x89 && transBgBytes[1] == 0x50,
+                "weatherBgTransparent=true 时 Vivo dynamic_weather_bg.png 应输出透明 PNG 而非素材图");
+
         ByteArrayOutputStream colorFullOut = new ByteArrayOutputStream();
         ThemeArchive.Result colorFullRes = ThemeArchive.write(colorFullOut, ThemeArchive.Format.COLOR, "Full", "Full",
                 "Brhiza", "1.0", "16000", sampleIcons, fullDynRenderer, null, null, true);
@@ -1166,7 +1195,7 @@ class CheckThemes {
                 byte[] fangwuMeta = ("{\"schemaVersion\":1,\"style\":\"fangwu\",\"displayName\":\"吐司方物主题\"}")
                         .getBytes(StandardCharsets.UTF_8);
                 ThemeArchive.FullThemeMeta parsedFangwu = ThemeArchive.FullThemeMeta.parse(fangwuMeta);
-                // Confirm ThemeArchive writes <shape>1</shape> for fangwu xxxhdpi iconsize.xml via renderer override.
+                // Confirm ThemeArchive keeps <shape>0</shape> for fangwu/ios6 xxxhdpi iconsize.xml so icons aren't re-clipped.
                 ByteArrayOutputStream fwOut = new ByteArrayOutputStream();
                 ThemeArchive.write(fwOut, ThemeArchive.Format.ITZ, "方物测试", "Fangwu Test",
                         "Brhiza", "1.0", "16000", sampleIcons, new ThemeArchive.Renderer() {
@@ -1181,8 +1210,39 @@ class CheckThemes {
                 String fw3x = new String(fwMap.get("launcher/xxxhdpi/iconsize.xml"), StandardCharsets.UTF_8);
                 check(parsedFangwu.style.equals("fangwu")
                         && fw3x.contains("<iconsneedredraw>0</iconsneedredraw>")
-                        && fw3x.contains("<shape>1</shape>"),
-                        "ITZ fangwu xxxhdpi iconsize.xml 应保持 <shape>1</shape> 且禁用二次重绘");
+                        && fw3x.contains("<shape>0</shape>"),
+                        "ITZ fangwu xxxhdpi iconsize.xml 应设 <shape>0</shape> 且禁用二次重绘");
+                byte[] ios6Meta = ("{\"schemaVersion\":1,\"style\":\"ios6\",\"displayName\":\"吐司水晶主题\"}")
+                        .getBytes(StandardCharsets.UTF_8);
+                ByteArrayOutputStream ios6Out = new ByteArrayOutputStream();
+                ThemeArchive.write(ios6Out, ThemeArchive.Format.ITZ, "水晶测试", "Ios6 Test",
+                        "Brhiza", "1.0", "16000", sampleIcons, new ThemeArchive.Renderer() {
+                            public void icon(String key, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4}); }
+                            public void preview(int i, int c, int r, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{5, 6}); }
+                            public boolean hasFullThemeAsset(String relPath) { return fullThemeFiles.contains(relPath); }
+                            public byte[] readFullThemeMeta() { return ios6Meta; }
+                            public boolean allowDynamicSlot(String slot) { return !"calendar".equals(slot); }
+                            public boolean hasDynamicAsset(String relPath) {
+                                return "dynamic/calendar_bg.png".equals(relPath)
+                                        || "dynamic/digits.ttf".equals(relPath)
+                                        || "dynamic/clock_dial.png".equals(relPath)
+                                        || "dynamic/clock_hour.png".equals(relPath)
+                                        || "dynamic/clock_minute.png".equals(relPath);
+                            }
+                            public void dynamicAsset(String relPath, int size, int inset, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4}); }
+                            public byte[] readDynamicFont() { return new byte[]{0, 1}; }
+                            public void themeImage(String relPath, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{11, 22, 33, 44}); }
+                            public void renderFullPreview(String kind, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{55, 66, 77, 88}); }
+                        }, null, null, true, true);
+                Map<String, byte[]> ios6Map = entries(ios6Out.toByteArray(), "ITZ:ios6");
+                String ios63x = new String(ios6Map.get("launcher/xxxhdpi/iconsize.xml"), StandardCharsets.UTF_8);
+                check(ios63x.contains("<iconsneedredraw>0</iconsneedredraw>")
+                        && ios63x.contains("<shape>0</shape>"),
+                        "ITZ ios6 xxxhdpi iconsize.xml 应设 <shape>0</shape> 且禁用二次重绘");
+                check(!ios6Map.keySet().stream().anyMatch(k -> k.startsWith("icons/dynamic_icon/com.bbk.calendar/")),
+                        "allowDynamicSlot(calendar)=false 时不应写入动态日历");
+                check(ios6Map.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial.png"),
+                        "allowDynamicSlot(clock)=true 时应保留动态时钟");
                 Map<String, byte[]> lsMap = entries(outerMap.get("lockscreen"), "ITZ:lockscreen");
                 check(lsMap.size() == 1 && lsMap.containsKey("lockscreen.itz"),
                         "ITZ lockscreen 外层须仅含 lockscreen.itz，实际：" + lsMap.keySet());
