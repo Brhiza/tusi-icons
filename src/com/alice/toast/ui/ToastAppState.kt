@@ -43,6 +43,7 @@ val TOAST_COPYRIGHT: String
 internal enum class WorkbenchView(val label: String) {
     MY_APPS("本机应用"),
     LIBRARY("全部图库"),
+    COMMUNITY("用户上传"),
 }
 
 internal enum class AppsFilter(val label: String) {
@@ -107,7 +108,11 @@ internal data class FeedbackSession(
 internal sealed class AppSubPage {
     data class Feedback(val session: FeedbackSession) : AppSubPage()
     data class InstalledPackPicker(val target: CustomUiApps.Entry) : AppSubPage()
-    data object SystemPackages : AppSubPage()
+    data class SystemPackages(val initialQuery: String = "") : AppSubPage()
+    data class CommunitySubmit(
+        val initialApp: CustomUiApps.Entry? = null,
+        val initialLocalKey: String? = null,
+    ) : AppSubPage()
     data object About : AppSubPage()
     data object GlassStyles : AppSubPage()
     data object ToneStudio : AppSubPage()
@@ -243,6 +248,22 @@ internal class ToastAppState(
         private set
     var quickPickerTarget by mutableStateOf<CustomUiApps.Entry?>(null)
     var assignIconTarget by mutableStateOf<AssignIconTarget?>(null)
+    var assignCommunityTarget by mutableStateOf<CommunityStore.IconEntry?>(null)
+    var communityCatalog by mutableStateOf(CommunityStore.Catalog.EMPTY)
+        private set
+    private var communityLoadedLocal = false
+    var communityLoading by mutableStateOf(false)
+        private set
+    var communityRefreshing by mutableStateOf(false)
+        private set
+    var communityQuery by mutableStateOf("")
+    var communityStyleFilter by mutableStateOf<String?>(Product.STYLE)
+    var communityRankMode by mutableStateOf(CommunityPolicy.RankMode.CONTRIBUTION)
+    var communityAuthorFilterId by mutableStateOf<String?>(null)
+    var selectedCommunityIcon by mutableStateOf<CommunityStore.IconEntry?>(null)
+    var showCommunityDetailSheet by mutableStateOf(false)
+    var showCommunityLeaderboardSheet by mutableStateOf(false)
+    var pendingCommunityZipFile: File? = null
     var showClearAllChoicesConfirm by mutableStateOf(false)
     var showExportSheet by mutableStateOf(false)
     var showSeriesSheet by mutableStateOf(false)
@@ -923,8 +944,8 @@ internal class ToastAppState(
         activeSubPage = AppSubPage.Feedback(FeedbackSession(redrawOnly, focusedAppId, preselectedAppIds, extraApps))
     }
 
-    fun openSystemPackages() {
-        activeSubPage = AppSubPage.SystemPackages
+    fun openSystemPackages(initialQuery: String = "") {
+        activeSubPage = AppSubPage.SystemPackages(initialQuery.trim())
         ensureSystemPackagesLoaded()
     }
 
@@ -2182,6 +2203,175 @@ internal class ToastAppState(
         }
     }
 
+    fun ensureCommunityLoaded() {
+        if (communityLoadedLocal || communityLoading) return
+        communityLoading = true
+        appScope.launch {
+            val local = withContext(Dispatchers.IO) { CommunityStore.loadLocal(appContext) }
+            communityCatalog = local
+            communityLoadedLocal = true
+            communityLoading = false
+        }
+    }
+
+    fun refreshCommunityRemote() {
+        if (communityRefreshing) return
+        communityRefreshing = true
+        appScope.launch {
+            val result = withContext(Dispatchers.IO) { CommunityStore.refreshFromRemote(appContext) }
+            communityCatalog = result.catalog
+            communityLoadedLocal = true
+            communityRefreshing = false
+            toast(result.message)
+        }
+    }
+
+    fun openCommunitySubmit(initialApp: CustomUiApps.Entry? = null, initialLocalKey: String? = null) {
+        showAppDetailSheet = false
+        showIconDetailSheet = false
+        showCommunityDetailSheet = false
+        showCommunityLeaderboardSheet = false
+        activeSubPage = AppSubPage.CommunitySubmit(initialApp, initialLocalKey)
+    }
+
+    fun matchedAppForCommunityIcon(icon: CommunityStore.IconEntry): CustomUiApps.Entry? {
+        val entries = apps?.entries ?: return null
+        val stale = apps?.stale.orEmpty()
+        if (icon.component.isNotEmpty()) {
+            entries.firstOrNull { it.id !in stale && it.id == icon.component }?.let { return it }
+        }
+        if (icon.packageName.isNotEmpty()) {
+            val prefix = icon.packageName + "/"
+            entries.firstOrNull { it.id !in stale && it.id.startsWith(prefix) }?.let { return it }
+        }
+        return null
+    }
+
+    fun applyCommunityIconToApp(icon: CommunityStore.IconEntry, targetApp: CustomUiApps.Entry) {
+        if (exportBusy) return
+        val localCount = choices.values.count { it.startsWith("u/") }
+        val cur = choices[targetApp.id]
+        if (localCount >= PackWriter.LOCAL_ICON_LIMIT && (cur == null || !cur.startsWith("u/"))) {
+            toast("个性版最多使用 ${PackWriter.LOCAL_ICON_LIMIT} 枚自选导入图，请先移除一枚")
+            return
+        }
+        appScope.launch {
+            val storedKey = withContext(Dispatchers.IO) {
+                val bmp = CommunityStore.loadFullBitmap(appContext, icon.iconPath) ?: return@withContext null
+                try {
+                    LocalIcons.store(appContext, bmp)
+                } catch (_: IOException) {
+                    null
+                } finally {
+                    bmp.recycle()
+                }
+            }
+            if (storedKey == null) {
+                toast("社区图标读取失败，请检查网络或重试")
+                return@launch
+            }
+            saveChoice(
+                key = storedKey,
+                targetOverride = targetApp.id,
+                successMessage = "已将「${icon.appName}」应用到「${targetApp.label}」",
+            )
+        }
+    }
+
+    fun applyAuthorIconsToInstalled(authorId: String) {
+        if (exportBusy) return
+        ensureAppsLoaded()
+        val styleFilter = communityStyleFilter
+        val candidates = communityCatalog.icons.filter {
+            it.authorId == authorId && (styleFilter == null || it.style == styleFilter)
+        }
+        if (candidates.isEmpty()) {
+            toast("当前范围没有可套用的图标")
+            return
+        }
+        val matchedPairs = candidates.mapNotNull { icon ->
+            val app = matchedAppForCommunityIcon(icon) ?: return@mapNotNull null
+            app to icon
+        }
+        if (matchedPairs.isEmpty()) {
+            toast("本机未安装该作者作品对应的应用")
+            return
+        }
+        appScope.launch {
+            var applied = 0
+            val updates = LinkedHashMap<String, String>()
+            val existingLocalCount = choices.values.count { it.startsWith("u/") }
+            var addedNewLocal = 0
+            withContext(Dispatchers.IO) {
+                for ((app, icon) in matchedPairs) {
+                    if (updates.containsKey(app.id)) continue
+                    val cur = choices[app.id]
+                    val alreadyLocal = cur != null && cur.startsWith("u/")
+                    if (!alreadyLocal && existingLocalCount + addedNewLocal >= PackWriter.LOCAL_ICON_LIMIT) {
+                        break
+                    }
+                    val bmp = CommunityStore.loadFullBitmap(appContext, icon.iconPath) ?: continue
+                    try {
+                        val uKey = LocalIcons.store(appContext, bmp)
+                        updates[app.id] = uKey
+                        if (!alreadyLocal) addedNewLocal++
+                        applied++
+                    } catch (_: IOException) {
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+            }
+            if (updates.isEmpty()) {
+                toast("未能套用任何图标，请检查网络或存储空间")
+                return@launch
+            }
+            val ok = prefsMutex.withLock {
+                val previous = updates.keys.mapNotNull { choices[it] }
+                val saved = withContext(Dispatchers.IO) {
+                    val ed = packPrefs.edit()
+                    updates.forEach { (k, v) -> ed.putString(k, v) }
+                    val committed = ed.commit()
+                    if (committed) {
+                        previous.forEach { LocalIcons.remove(appContext, it) }
+                    } else {
+                        updates.values.forEach { LocalIcons.remove(appContext, it) }
+                    }
+                    committed
+                }
+                if (saved) {
+                    choices = TreeMap(choices).apply { putAll(updates) }
+                }
+                saved
+            }
+            if (ok) {
+                markPendingChanges()
+                toast("已套用 $applied 枚图标，点底部导出即可生效")
+            } else {
+                toast("保存失败，请检查存储空间")
+            }
+        }
+    }
+
+    fun saveCommunityZipToUri(uri: Uri) {
+        val file = pendingCommunityZipFile ?: return
+        pendingCommunityZipFile = null
+        appScope.launch {
+            try {
+                withContext(Dispatchers.IO) { CommunitySubmission.copyZipToUri(appContext, file, uri) }
+                exportResult = ExportResultState(
+                    failed = false,
+                    message = "投稿压缩包已保存。\n\n请用任意邮箱将此文件作为附件发送至：\n${Feedback.EMAIL}\n\n审核通过后将展示在「用户上传」与榜单中。",
+                    isFeedbackZip = true,
+                    savedUri = uri,
+                    savedMime = "application/zip",
+                )
+            } catch (_: IOException) {
+                toast("压缩包保存失败，请检查空间或改存到本机")
+            }
+        }
+    }
+
     fun launchUpdateDownload(data: JSONObject, ctx: Context) {
         val activity = ctx as? android.app.Activity ?: return
         UpdateActivity.start(activity, data)
@@ -2196,6 +2386,8 @@ internal class ToastAppState(
         pendingFeedbackFile?.delete()
         pendingFeedbackFile = null
         pendingFeedbackRedrawKeys = emptyList()
+        pendingCommunityZipFile?.delete()
+        pendingCommunityZipFile = null
         iconLoader.shutdown()
     }
 
