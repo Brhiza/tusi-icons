@@ -40,13 +40,21 @@ final class BackdropImageStore {
     private static final int MAX_DECODE_DIM = 1024;
     private static final int NATIVE_ALPHA_CONTENT_SIZE = 252; // ~6% margin matching built-in plates
 
-    private static final String[] OVERLAY_ASSETS = {
-        null,           // 0 = OVERLAY_NONE
-        "raindrops",    // 1 = OVERLAY_RAINDROPS
-        "gold_flakes",  // 2 = OVERLAY_GOLD_FLAKES
-        "frost_rim",    // 3 = OVERLAY_FROST_RIM
-        "vintage_film", // 4 = OVERLAY_VINTAGE_FILM
-    };
+    private static String overlayAssetName(int overlayId) {
+        switch (overlayId) {
+            case IconBackdrop.OVERLAY_RAINDROPS: return "raindrops";
+            case IconBackdrop.OVERLAY_GOLD_FLAKES: return "gold_flakes";
+            case IconBackdrop.OVERLAY_FROST_RIM: return "frost_rim";
+            case IconBackdrop.OVERLAY_VINTAGE_FILM: return "vintage_film";
+            case IconBackdrop.OVERLAY_WATER_DROPLET: return "dew_dome";
+            case IconBackdrop.OVERLAY_PRISM_CRYSTAL: return "prism_crystal";
+            case IconBackdrop.OVERLAY_SUN_WINDOW: return "sun_window";
+            case IconBackdrop.OVERLAY_LIQUID_CHROME: return "liquid_chrome";
+            case IconBackdrop.OVERLAY_OPAL_PEARL: return "opal_pearl";
+            case IconBackdrop.OVERLAY_AMBER_CAUSTIC: return "amber_caustic";
+            default: return null;
+        }
+    }
 
     static final BuiltinSpec[] BUILTINS = {
         new BuiltinSpec(0, "wool_felt", "羊毛毡", false),
@@ -155,7 +163,8 @@ final class BackdropImageStore {
     private static final ConcurrentHashMap<String, Boolean> CUSTOM_DARK = new ConcurrentHashMap<>();
 
     static Bitmap loadOverlay(int overlayId) {
-        if (overlayId <= 0 || overlayId >= OVERLAY_ASSETS.length) return null;
+        String name = overlayAssetName(overlayId);
+        if (name == null) return null;
         Context ctx = sAppContext;
         if (ctx == null) return null;
         Bitmap hit = OVERLAY_CACHE.get(overlayId);
@@ -163,8 +172,6 @@ final class BackdropImageStore {
         synchronized (OVERLAY_CACHE) {
             hit = OVERLAY_CACHE.get(overlayId);
             if (hit != null && !hit.isRecycled()) return hit;
-            String name = OVERLAY_ASSETS[overlayId];
-            if (name == null) return null;
             try (InputStream in = ctx.getAssets().open(OVERLAYS_DIR + "/" + name + ".webp")) {
                 BitmapFactory.Options opts = new BitmapFactory.Options();
                 opts.inPreferredConfig = Bitmap.Config.ARGB_8888;

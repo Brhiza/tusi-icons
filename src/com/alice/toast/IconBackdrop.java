@@ -85,7 +85,13 @@ final class IconBackdrop {
     static final int OVERLAY_GLOSS_ARC = 11;
     static final int OVERLAY_GLASS_RIM = 12;
     static final int OVERLAY_VIGNETTE_GLOW = 13;
-    static final int MAX_PLATE_OVERLAY = OVERLAY_VIGNETTE_GLOW;
+    static final int OVERLAY_WATER_DROPLET = 14;
+    static final int OVERLAY_PRISM_CRYSTAL = 15;
+    static final int OVERLAY_SUN_WINDOW = 16;
+    static final int OVERLAY_LIQUID_CHROME = 17;
+    static final int OVERLAY_OPAL_PEARL = 18;
+    static final int OVERLAY_AMBER_CAUSTIC = 19;
+    static final int MAX_PLATE_OVERLAY = OVERLAY_AMBER_CAUSTIC;
     static final int DEFAULT_OVERLAY_STRENGTH = 72;
 
     static final int MIN_CORNER = 0, MAX_CORNER = 50, DEFAULT_CORNER = 26;
@@ -114,6 +120,30 @@ final class IconBackdrop {
     static final IconBackdrop CLEAR_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
             false, false, 84, true, GLASS_TINT_CLEAR, 8, 32, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
             50, 50, 52, 44, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0);
+    static final IconBackdrop DEW_DROP_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, 60, DEFAULT_INSET,
+            false, false, 14, true, GLASS_TINT_CLEAR, 14, 22, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            50, 48, 22, 42, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_WATER_DROPLET, 95);
+    static final IconBackdrop PRISM_CRYSTAL_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, 58, DEFAULT_INSET,
+            false, false, 12, true, GLASS_TINT_ICE, 16, 24, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            50, 50, 20, 42, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_PRISM_CRYSTAL, 94);
+    static final IconBackdrop SUN_WINDOW_PLATE = new IconBackdrop(STYLE_LIQUID_GLASS, 25, 62, DEFAULT_INSET,
+            false, false, 18, true, GLASS_TINT_CUSTOM, 58, 0, BRAND_MODE_MIX, 0xFFF5E6D0,
+            50, 38, 18, 36, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_SUN_WINDOW, 90);
+    static final IconBackdrop OPAL_PEARL_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, 56, DEFAULT_INSET,
+            false, false, 12, true, GLASS_TINT_FROST, 58, 12, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            50, 36, 18, 36, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_OPAL_PEARL, 94);
+    static final IconBackdrop AMBER_CAUSTIC_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, 58, DEFAULT_INSET,
+            false, false, 12, true, GLASS_TINT_CUSTOM, 28, 16, BRAND_MODE_MIX, 0xFFD68A2E,
+            50, 48, 22, 44, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_AMBER_CAUSTIC, 95);
+    static final IconBackdrop LIQUID_CHROME_PLATE = new IconBackdrop(STYLE_DARK, 25, 56, DEFAULT_INSET,
+            false, false, 12, true, GLASS_TINT_CLEAR, 0, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            12, 30, 12, 48, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 16, 0, 0)
+            .withOverlay(OVERLAY_LIQUID_CHROME, 95);
     static final IconBackdrop SMOKE_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
             false, false, 82, true, GLASS_TINT_SMOKE, 48, 24, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
             50, 50, 48, 48, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0);
@@ -775,6 +805,12 @@ final class IconBackdrop {
             case OVERLAY_GLOSS_ARC: return "经典高光弧";
             case OVERLAY_GLASS_RIM: return "细玻描边";
             case OVERLAY_VIGNETTE_GLOW: return "柔焦暗角";
+            case OVERLAY_WATER_DROPLET: return "露珠穹顶";
+            case OVERLAY_PRISM_CRYSTAL: return "棱镜色散";
+            case OVERLAY_SUN_WINDOW: return "暖阳窗棂";
+            case OVERLAY_LIQUID_CHROME: return "液银流框";
+            case OVERLAY_OPAL_PEARL: return "贝母流光";
+            case OVERLAY_AMBER_CAUSTIC: return "琥珀流金";
             default: return "";
         }
     }
