@@ -6,6 +6,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 import java.util.zip.CheckedOutputStream;
@@ -724,7 +725,35 @@ public final class ThemeArchive {
                 out.put(alias, value);
             }
         }
+        if (format == Format.COLOR) {
+            // HeyTapThemeEditor 6.3.5 cleanIcons blackList excludes com.google.android.apps.messaging.
+            out.entrySet().removeIf(e -> "com.google.android.apps.messaging".equalsIgnoreCase(e.getKey()));
+        }
         return out;
+    }
+
+    public static String miuiAdapterVersion(int uiVersion) {
+        if (uiVersion < 15) return "2.0";
+        if (uiVersion <= 16) return "3.1";
+        return "3.2";
+    }
+
+    private static String colorOsModuleVersion(String mod, String colorEditorVersion) {
+        int ver = parseLeadingInt(normalizeEditorVersion(colorEditorVersion));
+        if (ver < 0) ver = 16000;
+        if ("com.android.mms".equals(mod)) {
+            if (ver >= 16000) return "007";
+            if (ver >= 12000) return "006";
+            return "005";
+        }
+        if ("com.android.settings".equals(mod)
+                || "com.android.contacts".equals(mod)
+                || "com.android.incallui".equals(mod)
+                || "com.coloros.alarmclock".equals(mod)
+                || "com.heytap.browser".equals(mod)) {
+            return ver >= 12000 ? "002" : "001";
+        }
+        return "001";
     }
 
     public static String suggestedFileName(String prefix, Format format) {
@@ -759,35 +788,144 @@ public final class ThemeArchive {
         }
     }
 
-    /** Return true only for legacy MIUI (<= 14) without any HyperOS indicators. */
-    public static boolean isLegacyMiuiSystem(String miOsName, String miOsCode,
-                                             String miuiName, String miuiCode) {
+    private static final Pattern ORIGIN_OS_MAJOR = Pattern.compile("OriginOS\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LEADING_FLOAT = Pattern.compile("(\\d+(?:\\.\\d+)?)");
+    private static final Pattern MI_OS_MAJOR = Pattern.compile("(?:OS|HYPEROS\\s*)(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COLOR_OS_MAJOR = Pattern.compile("(?:^|[^0-9])(1[2-7])(?:\\.\\d+|\\s|$)");
+
+    /**
+     * Detect whether Vivo 1x1 dynamic clock hands should use legacy +180/+180/+180 orientation.
+     * OriginOS 4-6 (ROM < 17 / SDK <= 36) -> true; OriginOS 7+ (ROM >= 17 / SDK >= 37) -> false.
+     */
+    public static boolean detectVivoLegacy1x1ClockHands(String displayId, String romVersion,
+                                                        boolean isVivoDevice, int sdkInt) {
+        String rom = romVersion == null ? "" : romVersion.trim();
+        if (!rom.isEmpty()) {
+            Matcher m = LEADING_FLOAT.matcher(rom);
+            if (m.lookingAt()) {
+                try {
+                    float v = Float.parseFloat(m.group(1));
+                    if (v >= 17f) return false;
+                    if (v <= 16.99f) return true;
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        String disp = displayId == null ? "" : displayId.trim();
+        if (!disp.isEmpty()) {
+            Matcher m = ORIGIN_OS_MAJOR.matcher(disp);
+            if (m.find()) {
+                try {
+                    int major = Integer.parseInt(m.group(1));
+                    if (major >= 7) return false;
+                    if (major <= 6) return true;
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        if (isVivoDevice) {
+            return sdkInt <= 36;
+        }
+        return true;
+    }
+
+    /**
+     * Detect Xiaomi MTZ target uiVersion: 17 (HyperOS 3+), 15 (HyperOS 1-2 / default), or 14 (MIUI 12-14).
+     */
+    public static int detectMiuiUiVersion(String miOsName, String miOsCode,
+                                          String miuiName, String miuiCode, int sdkInt) {
         String osName = miOsName == null ? "" : miOsName.trim();
         String osCode = miOsCode == null ? "" : miOsCode.trim();
         String uiName = miuiName == null ? "" : miuiName.trim();
         String uiCode = miuiCode == null ? "" : miuiCode.trim();
-        if (!osName.isEmpty() || parseLeadingInt(osCode) >= 1
-                || uiName.toUpperCase(Locale.ROOT).contains("816")
-                || parseLeadingInt(uiCode) >= 15) {
-            return false;
+        String uiUpper = uiName.toUpperCase(Locale.ROOT);
+        int parsedOsCode = parseLeadingInt(osCode);
+        if (parsedOsCode >= 3) {
+            return 17;
+        }
+        if (!osName.isEmpty()) {
+            if (parseLeadingInt(osName) >= 3) {
+                return 17;
+            }
+            Matcher m = MI_OS_MAJOR.matcher(osName);
+            if (m.lookingAt()) {
+                try {
+                    if (Integer.parseInt(m.group(1)) >= 3) {
+                        return 17;
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
         }
         int parsedUiCode = parseLeadingInt(uiCode);
-        return (parsedUiCode >= 1 && parsedUiCode <= 14) || !uiName.isEmpty();
+        if (!osName.isEmpty() || parsedOsCode >= 1
+                || uiUpper.contains("816")
+                || uiUpper.startsWith("V15") || uiUpper.startsWith("V16")
+                || parsedUiCode >= 15) {
+            return 15;
+        }
+        if (uiUpper.startsWith("V12") || uiUpper.startsWith("V13") || uiUpper.startsWith("V14")
+                || (parsedUiCode >= 1 && parsedUiCode <= 14)
+                || !uiName.isEmpty()) {
+            return 14;
+        }
+        return 15;
+    }
+
+    /**
+     * Detect ColorOS EditorVersion (e.g. "14000".."17000") from system props or Oplus SDK fallback.
+     */
+    public static String detectColorOsEditorVersion(String themeVer, String oplusRom,
+                                                    String oppoRom, boolean isOplusDevice, int sdkInt) {
+        String tv = themeVer == null ? "" : themeVer.trim();
+        if (EDITOR_VERSION.matcher(tv).matches()) {
+            return tv;
+        }
+        for (String romRaw : new String[]{oplusRom, oppoRom}) {
+            String rom = romRaw == null ? "" : romRaw.trim();
+            if (!rom.isEmpty()) {
+                Matcher m = COLOR_OS_MAJOR.matcher(rom);
+                if (m.find()) {
+                    return m.group(1) + "000";
+                }
+            }
+        }
+        if (isOplusDevice) {
+            if (sdkInt <= 33) return "13000";
+            if (sdkInt == 34) return "14000";
+            if (sdkInt == 35) return "15000";
+            if (sdkInt == 36) return "16000";
+            return "17000";
+        }
+        return DEFAULT_COLOR_EDITOR_VERSION;
+    }
+
+    /** Return true only for legacy MIUI (<= 14) without any HyperOS indicators. */
+    public static boolean isLegacyMiuiSystem(String miOsName, String miOsCode,
+                                             String miuiName, String miuiCode) {
+        return detectMiuiUiVersion(miOsName, miOsCode, miuiName, miuiCode, 0) < 15;
     }
 
     private static String metadata(Format f, String name, String asciiTitle, String author,
                                    String version, String colorEditorVersion) {
-        return metadata(f, name, asciiTitle, author, version, colorEditorVersion, false, false);
+        return metadata(f, name, asciiTitle, author, version, colorEditorVersion, false, false, 0);
     }
 
     private static String metadata(Format f, String name, String asciiTitle, String author,
                                    String version, String colorEditorVersion, boolean fullTheme) {
-        return metadata(f, name, asciiTitle, author, version, colorEditorVersion, fullTheme, false);
+        return metadata(f, name, asciiTitle, author, version, colorEditorVersion, fullTheme, false, 0);
     }
 
     private static String metadata(Format f, String name, String asciiTitle, String author,
                                    String version, String colorEditorVersion, boolean fullTheme,
                                    boolean legacyMiuiTransform) {
+        return metadata(f, name, asciiTitle, author, version, colorEditorVersion, fullTheme, legacyMiuiTransform, 0);
+    }
+
+    private static String metadata(Format f, String name, String asciiTitle, String author,
+                                   String version, String colorEditorVersion, boolean fullTheme,
+                                   boolean legacyMiuiTransform, int miuiUiVersion) {
+        int resolvedUi = miuiUiVersion > 0 ? miuiUiVersion : (legacyMiuiTransform ? 14 : 15);
         String title = xml(name);
         String enTitle = xml(asciiTitle);
         String by = xml(author);
@@ -830,8 +968,8 @@ public final class ThemeArchive {
             case MTZ:
                 return header + "<theme>\n"
                         + "  <version>" + v + "</version>\n"
-                        + "  <uiVersion>" + (legacyMiuiTransform ? "14" : "15") + "</uiVersion>\n"
-                        + "  <miuiAdapterVersion>" + (legacyMiuiTransform ? "2.0" : "3.0") + "</miuiAdapterVersion>\n"
+                        + "  <uiVersion>" + resolvedUi + "</uiVersion>\n"
+                        + "  <miuiAdapterVersion>" + miuiAdapterVersion(resolvedUi) + "</miuiAdapterVersion>\n"
                         + "  <author>" + by + "</author>\n"
                         + "  <designer>" + by + "</designer>\n"
                         + "  <title>" + title + "</title>\n"
@@ -859,11 +997,12 @@ public final class ThemeArchive {
                         + "  <title-cn>" + title + "</title-cn>\n"
                         + "  <author>" + by + "</author>\n"
                         + "  <designer>" + by + "</designer>\n"
+                        + "  <screen>FHD</screen>\n"
                         + "  <version>" + ENGINE_VERSION + "</version>\n"
                         + "  <font>Default</font>\n"
                         + "  <font-cn>默认</font-cn>\n"
+                        + (fullTheme ? "" : "  <formatType>2</formatType>\n")
                         + "  <briefinfo>" + title + "</briefinfo>\n"
-                        + "  <briefInfo>" + title + "</briefInfo>\n"
                         + "</HwTheme>\n";
             case HNT: {
                 String extraJson = "{\"extraContentFlag\":\"0\","
@@ -884,7 +1023,8 @@ public final class ThemeArchive {
                 StringBuilder pkgs = new StringBuilder();
                 if (fullTheme) {
                     for (String mod : ThemeFullPack.COLOR_PACKAGES) {
-                        pkgs.append("    <package name=\"").append(mod).append("\" version=\"001\"/>\n");
+                        pkgs.append("    <package name=\"").append(mod).append("\" version=\"")
+                                .append(colorOsModuleVersion(mod, colorEditorVersion)).append("\"/>\n");
                     }
                 } else {
                     pkgs.append("    <package name=\"icons\" version=\"001\"/>\n");
@@ -1135,6 +1275,20 @@ public final class ThemeArchive {
                                boolean includeDynamicIcons, boolean fullTheme,
                                boolean legacySw360NpTc, boolean legacyMiuiTransform,
                                boolean vivoLegacy1x1ClockHands) throws IOException {
+        return write(destination, format, name, asciiTitle, author, version,
+                colorEditorVersion, icons, renderer, tempDir, cancelled,
+                includeDynamicIcons, fullTheme, legacySw360NpTc, legacyMiuiTransform,
+                vivoLegacy1x1ClockHands, 0);
+    }
+
+    public static Result write(OutputStream destination, Format format, String name, String asciiTitle,
+                               String author, String version, String colorEditorVersion, Map<String, String> icons,
+                               Renderer renderer, File tempDir, BooleanSupplier cancelled,
+                               boolean includeDynamicIcons, boolean fullTheme,
+                               boolean legacySw360NpTc, boolean legacyMiuiTransform,
+                               boolean vivoLegacy1x1ClockHands, int miuiUiVersion) throws IOException {
+        int resolvedUi = miuiUiVersion > 0 ? miuiUiVersion : (legacyMiuiTransform ? 14 : 15);
+        boolean resolvedLegacyMiui = resolvedUi < 15;
         if (icons.isEmpty()) {
             throw new IOException("没有可导出的图标，请手选图标或切换到完整图库");
         }
@@ -1156,7 +1310,7 @@ public final class ThemeArchive {
                 // BBKTheme y3.java sniffs ZIP entries in order and stops at the first matching prefix;
                 // emit description.xml and icons/ BEFORE lockscreen/system modules so type is always 1.
                 requirePutBytes(outer, "description.xml",
-                        metadata(format, name, safeAscii, author, version, colorEditorVersion, useFullTheme, legacyMiuiTransform).getBytes(StandardCharsets.UTF_8), true);
+                        metadata(format, name, safeAscii, author, version, colorEditorVersion, useFullTheme, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
                 long iconReserve = useFullTheme ? 24L * MIB : 4L * MIB;
                 long iconCap = format.maxBytes() == Long.MAX_VALUE
                         ? Long.MAX_VALUE
@@ -1172,7 +1326,8 @@ public final class ThemeArchive {
                 if (useFullTheme) {
                     FullThemeMeta meta = FullThemeMeta.parse(renderer.readFullThemeMeta());
                     fullModules = ThemeFullPack.writeFullShell(
-                            outer, format, meta, renderer, includeDynamicIcons, tempDir, cancelled, legacySw360NpTc);
+                            outer, format, meta, renderer, includeDynamicIcons, tempDir, cancelled,
+                            legacySw360NpTc, colorEditorVersion);
                 } else {
                     byte[] lockWall = renderWallpaper(renderer, 1080, 2376, true, false);
                     requirePutBytes(outer, "wallpaper/default_wallpaper.jpg",
@@ -1203,13 +1358,14 @@ public final class ThemeArchive {
                 FullThemeMeta meta = FullThemeMeta.parse(renderer.readFullThemeMeta());
                 if (format == Format.COLOR) {
                     requirePutBytes(outer, "themeInfo.xml",
-                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, legacyMiuiTransform).getBytes(StandardCharsets.UTF_8), true);
+                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
                 } else {
                     requirePutBytes(outer, "description.xml",
-                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, legacyMiuiTransform).getBytes(StandardCharsets.UTF_8), true);
+                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
                 }
                 fullModules = ThemeFullPack.writeFullShell(
-                        outer, format, meta, renderer, includeDynamicIcons, tempDir, cancelled, legacySw360NpTc);
+                        outer, format, meta, renderer, includeDynamicIcons, tempDir, cancelled,
+                        legacySw360NpTc, colorEditorVersion);
             } else if (format == Format.HWT || format == Format.HNT) {
                 byte[] lockWall = renderWallpaper(renderer, 1080, 2160, true, false);
                 requirePutBytes(outer, "wallpaper/home_wallpaper_0.jpg", renderWallpaper(renderer, 2160, 2160, false, false), false);
@@ -1225,9 +1381,16 @@ public final class ThemeArchive {
                 requirePutBytes(outer, "preview/preview_unlock_0.jpg", lockWall, false);
                 requirePutBytes(outer, "preview/preview_widget_0.jpg", renderPreview(renderer, 0, 4, 6, 1080, 2160, false), false);
                 requirePutBytes(outer, "preview/preview_widget_1.jpg", renderPreview(renderer, 24, 4, 6, 1080, 2160, false), false);
-                requirePutBytes(outer, "preview/preview_land_icons_0.jpg", renderPreview(renderer, 0, 6, 4, 2560, 1600, false), false);
-                requirePutBytes(outer, "preview/preview_land_unlock_0.jpg", renderWallpaper(renderer, 2560, 1600, true, false), false);
-                requirePutBytes(outer, "preview/preview_land_widget_0.jpg", renderPreview(renderer, 24, 6, 4, 2560, 1600, false), false);
+                if (format == Format.HWT) {
+                    requirePutBytes(outer, "preview-tablet/cover_land.jpg", renderPreview(renderer, 0, 6, 3, 1920, 1080, false), false);
+                    requirePutBytes(outer, "preview-tablet/preview_land_icons_0.jpg", renderPreview(renderer, 0, 6, 3, 2160, 1080, false), false);
+                    requirePutBytes(outer, "preview-tablet/preview_land_unlock_0.jpg", renderWallpaper(renderer, 2160, 1080, true, false), false);
+                    requirePutBytes(outer, "preview-tablet/preview_land_widget_0.jpg", renderPreview(renderer, 24, 6, 3, 2160, 1080, false), false);
+                } else {
+                    requirePutBytes(outer, "preview/preview_land_icons_0.jpg", renderPreview(renderer, 0, 6, 4, 2560, 1600, false), false);
+                    requirePutBytes(outer, "preview/preview_land_unlock_0.jpg", renderWallpaper(renderer, 2560, 1600, true, false), false);
+                    requirePutBytes(outer, "preview/preview_land_widget_0.jpg", renderPreview(renderer, 24, 6, 4, 2560, 1600, false), false);
+                }
                 requirePutBytes(outer, "description.xml",
                         metadata(format, name, safeAscii, author, version, colorEditorVersion).getBytes(StandardCharsets.UTF_8), true);
             } else if (format == Format.COLOR) {
@@ -1266,7 +1429,7 @@ public final class ThemeArchive {
                 byte[] lockWall = renderWallpaper(renderer, 1080, 2400, true, false);
                 byte[] preview0 = renderPreview(renderer, 0, 4, 8, 1080, 2400, false);
                 requirePutBytes(outer, "description.xml",
-                        metadata(format, name, safeAscii, author, version, colorEditorVersion, false, legacyMiuiTransform).getBytes(StandardCharsets.UTF_8), true);
+                        metadata(format, name, safeAscii, author, version, colorEditorVersion, false, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
                 requirePutBytes(outer, "wallpaper/default_wallpaper.jpg",
                         renderWallpaper(renderer, 1080, 2400, false, false), false);
                 requirePutBytes(outer, "wallpaper/default_lock_wallpaper.jpg", lockWall, false);
@@ -1319,9 +1482,15 @@ public final class ThemeArchive {
                         dynamicWritten = outcome.groupsWritten;
                         needDeferredLauncher = outcome.needsHuaweiHonorLauncher;
                     }
-                    stats = writeIcons(inner, format, effectiveIcons, renderer, remaining, cancelled, dynamicWritten > 0, legacyMiuiTransform);
+                    stats = writeIcons(inner, format, effectiveIcons, renderer, remaining, cancelled, dynamicWritten > 0, resolvedLegacyMiui);
                     if (stats[0] == 0) {
                         throw new IOException("没有可导出的图标，请手选图标或切换到仅本机应用");
+                    }
+                    if (format == Format.HWT) {
+                        FullThemeMeta folderMeta = useFullTheme
+                                ? FullThemeMeta.parse(renderer.readFullThemeMeta()) : null;
+                        requirePutBytes(inner, "icon_stack_largefolder_background.png",
+                                ThemeFullHuaweiHonor.renderLargeFolderPlate(folderMeta), false);
                     }
                     inner.finish();
                 } catch (Throwable t) {
@@ -1338,7 +1507,7 @@ public final class ThemeArchive {
                     throw new IOException("导出主题包超过厂商单包容量上限，请选择「仅本机应用」重试");
                 }
             } else {
-                stats = writeIcons(outer, format, effectiveIcons, renderer, format.maxBytes(), cancelled, false, legacyMiuiTransform);
+                stats = writeIcons(outer, format, effectiveIcons, renderer, format.maxBytes(), cancelled, false, resolvedLegacyMiui);
                 if (stats[0] == 0) {
                     throw new IOException("没有可导出的图标，请手选图标或切换到仅本机应用");
                 }
