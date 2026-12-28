@@ -561,7 +561,7 @@ final class ThemeFullPack {
         return encodeRgbaPng(w, h, raw);
     }
 
-    private static byte[] encodeTransparentPng(int w, int h) {
+    static byte[] encodeTransparentPng(int w, int h) {
         return encodeRgbaPng(w, h, new byte[h * (1 + w * 4)]);
     }
 
@@ -975,7 +975,6 @@ final class ThemeFullPack {
 
     static String vivoIconSizeXml(ThemeArchive.FullThemeMeta m, boolean xxxhdpi) {
         int rad = m.folderCornerRadius <= 8 ? 14 : (m.folderCornerRadius >= 28 ? 66 : 48);
-        boolean fixedSquare = "fangwu".equals(m.style) || "ios6".equals(m.style);
         String folderHex = m.folderBgLight.length() == 9 ? "#" + m.folderBgLight.substring(1).toLowerCase(Locale.ROOT) : "#80f7f7f7";
         String titleHex = m.folderTextLight.length() == 9 ? "#e6" + m.folderTextLight.substring(3).toLowerCase(Locale.ROOT) : "#e6261e18";
         if (xxxhdpi) {
@@ -999,7 +998,7 @@ final class ThemeFullPack {
                     + "  <variableiconminradius>12</variableiconminradius>\n"
                     + "  <variableiconmaxradius>132</variableiconmaxradius>\n"
                     + "  <roundiconradius>132</roundiconradius>\n"
-                    + "  <shape>" + (fixedSquare ? "1" : "0") + "</shape>\n"
+                    + "  <shape>0</shape>\n"
                     + "  <folder_color>" + folderHex + "</folder_color>\n"
                     + "  <folder_title_color>" + titleHex + "</folder_title_color>\n"
                     + "  <originostheme>1</originostheme>\n"

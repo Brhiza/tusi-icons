@@ -127,6 +127,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
     private volatile float cachedVivoWrapperScale = Float.NaN;
     private volatile float cachedClockSurfaceLum = Float.NaN;
     private String calendarSelKey, clockSelKey, weatherSelKey;
+    private boolean allowDynamicCalendar = true, allowDynamicClock = true, allowDynamicWeather = true;
     private Bitmap cachedClockDialRaw;
     private Bitmap cachedCalendarBgRaw;
     private final ExecutorService renderPool;
@@ -430,7 +431,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
             LinkedHashMap<String,String> icons=prioritize(expanded,choices,visible,format);
             conflicts.removeIf(icons::containsKey);
             if(icons.isEmpty()) throw new IOException("没有可导出的图标，请手选图标或切换到完整图库");
-            export.resolveDynamicSelectionKeys(icons);
+            export.resolveDynamicSelectionKeys(icons, choices, useOriginals, seriesOverrides);
             export.total=Math.min(icons.size(),format.maxIcons());
             Map<String,Integer> freq=new HashMap<>();
             for(String key:icons.values()) freq.merge(key,1,Integer::sum);
@@ -449,7 +450,9 @@ final class ThemeExport implements ThemeArchive.Renderer {
             }
             export.sample.addAll(sampleSet);
             String version=app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName;
-            boolean customized=!choices.isEmpty() || (tone!=null && tone.hasAny());
+            boolean customized=!choices.isEmpty() || useOriginals
+                    || (seriesOverrides!=null && !seriesOverrides.isEmpty())
+                    || (tone!=null && tone.hasAny());
             String title=customized?(Product.CUSTOM+" "+version):(Product.NAME+" "+version);
             String asciiTitle=asciiProduct(Product.PREFIX)+" "+version+(customized?" Custom":"");
             ThemeArchive.Result stats;
@@ -607,12 +610,12 @@ final class ThemeExport implements ThemeArchive.Renderer {
         return new RectF(pi, pi, size - pi, size - pi);
     }
 
-    private RectF scaledDynamicDst(Bitmap raw, String relPath, int targetSize, int targetInset) {
+    private RectF scaledDynamicDst(Bitmap raw, String relPath, int targetSize, int targetInset, IconTone active) {
         float baseSide = targetSize - 2f * targetInset;
-        if (tone == null || tone.global == null || tone.global.scale == IconTone.DEFAULT_SCALE) {
+        if (active == null || active.scale == IconTone.DEFAULT_SCALE) {
             return new RectF(targetInset, targetInset, targetSize - targetInset, targetSize - targetInset);
         }
-        float f = tone.global.scaleFactor();
+        float f = active.scaleFactor();
         float desiredSide = f <= 1f ? Math.max(1f, baseSide * f)
                 : clampScaledSide(targetSize, baseSide, measureDynamicFill(raw, relPath), f);
         float c = targetSize / 2f;
@@ -635,7 +638,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
             IconBackdrop bg=tone==null?null:tone.resolveBackdrop(selKey);
             if(regionSpec!=null) {
                 // Composite backdrop/tone on the clean base icon first, then overlay the region badge last.
-                if(bg!=null) {
+                if(bg!=null && bg.hasPlate()) {
                     RectF plateArea=plateRect(area,applyFormatScale);
                     composed=IconTone.applyBitmap(raw,active,bg,Math.max(Math.round(plateArea.width()),Math.round(plateArea.height())));
                     badged=RegionBadge.apply(composed,regionSpec.badge);
@@ -648,7 +651,8 @@ final class ThemeExport implements ThemeArchive.Renderer {
                     int baseSize=applyFormatScale?size:Math.max(area.width(),area.height());
                     float userScale=active==null?1f:active.scaleFactor();
                     IconTone activeNoScale=active==null?null:active.withoutScale();
-                    Bitmap unbadged=IconTone.applyBitmap(raw,activeNoScale,null,baseSize);
+                    IconBackdrop overlayOnly=(bg!=null && bg.hasOverlay())?bg:null;
+                    Bitmap unbadged=IconTone.applyBitmap(raw,activeNoScale,overlayOnly,baseSize);
                     Bitmap canvasBmp=null;
                     try {
                         float scaledSide=applyFormatScale
@@ -673,26 +677,27 @@ final class ThemeExport implements ThemeArchive.Renderer {
                         if(unbadged!=null && unbadged!=raw && unbadged!=composed && !unbadged.isRecycled()) unbadged.recycle();
                     }
                 }
-            } else if(bg!=null) {
+            } else if(bg!=null && bg.hasPlate()) {
                 RectF plateArea=plateRect(area,applyFormatScale);
                 canvas.save();
                 canvas.clipRect(area);
                 IconBackdrop.drawForegroundOnBackdrop(canvas,plateArea,raw,active,bg,localPaint);
                 canvas.restore();
-            } else if(active!=null && (active.hasPixelEffect() || active.hasPreGrade())) {
+            } else if((bg!=null && bg.hasOverlay()) || (active!=null && (active.hasPixelEffect() || active.hasPreGrade()))) {
                 RectF fgArea;
                 IconTone fgTone=active;
                 if(applyFormatScale) {
-                    float half=computeScaledDrawSide(file,raw,size,active.scaleFactor())/2f;
+                    float userScale=active==null?1f:active.scaleFactor();
+                    float half=computeScaledDrawSide(file,raw,size,userScale)/2f;
                     fgArea=new RectF(area.centerX()-half,area.centerY()-half,
                             area.centerX()+half,area.centerY()+half);
-                    fgTone=active.withoutScale();
+                    fgTone=active==null?null:active.withoutScale();
                 } else {
                     fgArea=new RectF(area);
                 }
                 canvas.save();
                 canvas.clipRect(area);
-                IconBackdrop.drawForegroundOnBackdrop(canvas,fgArea,raw,fgTone,null,localPaint);
+                IconBackdrop.drawForegroundOnBackdrop(canvas,fgArea,raw,fgTone,(bg!=null && bg.hasOverlay())?bg:null,localPaint);
                 canvas.restore();
             } else {
                 localPaint.setColorFilter(active==null?null:active.filter);
@@ -848,17 +853,54 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
-    private void resolveDynamicSelectionKeys(Map<String,String> icons) {
-        calendarSelKey = pickDynamicSelKey(icons,
+    @Override public boolean allowDynamicSlot(String slot) {
+        if ("calendar".equals(slot)) return allowDynamicCalendar;
+        if ("clock".equals(slot)) return allowDynamicClock;
+        if ("weather".equals(slot)) return allowDynamicWeather;
+        return true;
+    }
+
+    private boolean isSlotCustomized(Map<String,String> icons, Map<String,String> choices, String... pkgs) {
+        Set<String> targetSet = new HashSet<>(Arrays.asList(pkgs));
+        if (choices != null && !choices.isEmpty()) {
+            for (String flat : choices.keySet()) {
+                if (flat == null) continue;
+                String pkg = entryPackage(flat);
+                if (targetSet.contains(pkg)) return true;
+            }
+        }
+        for (String pkg : pkgs) {
+            String drawableId = icons.get(pkg);
+            if (drawableId == null) continue;
+            String sel = catalog.selectionKey(drawableId);
+            if (sel != null && (sel.startsWith("s/") || sel.startsWith("r/") || sel.startsWith("u/"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void resolveDynamicSelectionKeys(Map<String,String> icons, Map<String,String> choices,
+                                             boolean useOriginals, Map<String,String> seriesOverrides) {
+        String[] calPkgs = new String[]{
                 "com.bbk.calendar", "com.android.calendar", "com.xiaomi.calendar",
-                "com.huawei.calendar", "com.hihonor.calendar", "com.coloros.calendar");
-        clockSelKey = pickDynamicSelKey(icons,
+                "com.huawei.calendar", "com.hihonor.calendar", "com.coloros.calendar"
+        };
+        String[] clkPkgs = new String[]{
                 "com.android.BBKClock", "com.android.bbkclock", "com.android.deskclock",
                 "com.miui.deskclock", "com.huawei.deskclock", "com.hihonor.deskclock",
-                "com.coloros.alarmclock");
-        weatherSelKey = pickDynamicSelKey(icons,
+                "com.coloros.alarmclock"
+        };
+        String[] wthPkgs = new String[]{
                 "com.vivo.weather", "com.miui.weather2", "com.huawei.android.totemweather",
-                "com.hihonor.android.totemweather", "com.coloros.weather2");
+                "com.hihonor.android.totemweather", "com.coloros.weather2"
+        };
+        calendarSelKey = pickDynamicSelKey(icons, calPkgs);
+        clockSelKey = pickDynamicSelKey(icons, clkPkgs);
+        weatherSelKey = pickDynamicSelKey(icons, wthPkgs);
+        allowDynamicCalendar = !isSlotCustomized(icons, choices, calPkgs);
+        allowDynamicClock = !isSlotCustomized(icons, choices, clkPkgs);
+        allowDynamicWeather = !isSlotCustomized(icons, choices, wthPkgs);
     }
 
     private String pickDynamicSelKey(Map<String,String> icons, String... pkgs) {
@@ -999,9 +1041,9 @@ final class ThemeExport implements ThemeArchive.Renderer {
         Bitmap canvasBmp=Bitmap.createBitmap(targetSize,targetSize,Bitmap.Config.ARGB_8888);
         try {
             Canvas c=new Canvas(canvasBmp);
-            RectF dst=scaledDynamicDst(bg,"dynamic/calendar_bg.png",targetSize,targetInset);
             IconTone active=resolveDynamicTone(DynamicIconStyle.Role.BASE_CALENDAR);
             IconBackdrop bd=resolveDynamicBackdrop(DynamicIconStyle.Role.BASE_CALENDAR);
+            RectF dst=scaledDynamicDst(bg,"dynamic/calendar_bg.png",targetSize,targetInset,active);
             DynamicIconStyle.drawCalendarDayStyled(c,targetSize,targetInset,format,bg,day,tf,m,dst,active,bd,
                     ()->cancelled!=null && cancelled.get());
             return canvasBmp.compress(Bitmap.CompressFormat.PNG,100,out);
@@ -1023,9 +1065,9 @@ final class ThemeExport implements ThemeArchive.Renderer {
         try {
             Canvas c=new Canvas(canvasBmp);
             Paint imgPaint=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-            RectF dst=scaledDynamicDst(raw,relPath,targetSize,targetInset);
             IconTone active=resolveDynamicTone(DynamicIconStyle.Role.BASE_WEATHER);
             IconBackdrop bd=resolveDynamicBackdrop(DynamicIconStyle.Role.BASE_WEATHER);
+            RectF dst=scaledDynamicDst(raw,relPath,targetSize,targetInset,active);
             DynamicIconStyle.drawBaseLayer(c,targetSize,targetInset,format,raw,dst,active,bd,imgPaint,false,
                     ()->cancelled!=null && cancelled.get());
             RectF pillArea=DynamicIconStyle.weatherPillContentBounds(format,targetSize,targetInset,dst,bd);
@@ -1033,8 +1075,8 @@ final class ThemeExport implements ThemeArchive.Renderer {
             float side=Math.min(pillArea.width(),pillArea.height());
             float cx=pillArea.centerX();
             float cy=pillArea.top+pillArea.height()*0.475f;
-            float pillW=side*0.56f;
-            float pillH=side*0.23f;
+            float pillW=Math.max(side*0.56f,targetSize*0.44f);
+            float pillH=Math.max(side*0.23f,targetSize*0.19f);
             float x0=cx-pillW/2f, y0=cy-pillH/2f, x1=cx+pillW/2f, y1=cy+pillH/2f;
             float radius=Math.min(pillH/2f,Math.max(0f,m.weatherPillRadius*(side/182f)));
 
@@ -1106,10 +1148,10 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 if(raw==null) throw new IOException("动态图标素材损坏："+relPath);
                 try {
                     DynamicIconStyle.Role role=DynamicIconStyle.classifyThemeAsset(
-                            relPath,hasDynamicAsset("dynamic/clock_bg.png"));
+                            relPath,!format.vivo() && hasDynamicAsset("dynamic/clock_bg.png"));
                     IconTone active=resolveDynamicTone(role);
                     IconBackdrop bd=resolveDynamicBackdrop(role);
-                    RectF dstF=scaledDynamicDst(raw,relPath,targetSize,targetInset);
+                    RectF dstF=scaledDynamicDst(raw,relPath,targetSize,targetInset,active);
                     if(role==DynamicIconStyle.Role.OVERLAY_CLOCK
                             || role==DynamicIconStyle.Role.OVERLAY_CALENDAR_DIGIT) {
                         boolean isClock=(role==DynamicIconStyle.Role.OVERLAY_CLOCK);
@@ -1119,7 +1161,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                             surfLum=cachedClockSurfaceLum;
                             if(Float.isNaN(surfLum)) {
                                 String dialKey=hasDynamicAsset("dynamic/clock_bg.png")?"dynamic/clock_bg.png":"dynamic/clock_dial.png";
-                                RectF dialDst=scaledDynamicDst(refBase,dialKey,targetSize,targetInset);
+                                RectF dialDst=scaledDynamicDst(refBase,dialKey,targetSize,targetInset,active);
                                 surfLum=DynamicIconStyle.measureRenderedClockLum(targetSize,targetInset,format,refBase,dialDst,active,bd,
                                         ()->cancelled!=null && cancelled.get());
                                 cachedClockSurfaceLum=surfLum;
@@ -1156,23 +1198,18 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 Bitmap raw=BitmapFactory.decodeByteArray(rawBytes,0,rawBytes.length);
                 if(raw==null) throw new IOException("动态日历图标损坏："+relPath);
                 try {
-                    IconTone active=tone==null?null:tone.resolve("t/"+relPath);
-                    IconBackdrop bg=tone==null?null:tone.resolveBackdrop("t/"+relPath);
-                    if(bg!=null) {
-                        RectF plateArea=bg.hasPlate()
-                                ? DynamicIconStyle.dynamicPlateRect(format,targetSize,targetInset)
-                                : new RectF(dst);
+                    String calKey=calendarSelKey!=null?calendarSelKey:("t/"+relPath);
+                    IconTone active=tone==null?null:tone.resolve(calKey);
+                    IconBackdrop bg=tone==null?null:tone.resolveBackdrop(calKey);
+                    if(bg!=null && bg.hasPlate()) {
+                        RectF plateArea=DynamicIconStyle.dynamicPlateRect(format,targetSize,targetInset);
                         IconBackdrop.drawForegroundOnBackdrop(c,plateArea,raw,active,bg,p);
-                    } else if(active!=null && (active.hasPixelEffect() || active.hasPreGrade())) {
-                        float userScale=active.scaleFactor();
-                        float baseSide=dst.width();
-                        float scaledSide=userScale<=1f?Math.max(1f,baseSide*userScale)
-                                :clampScaledSide(targetSize,baseSide,measureDynamicFill(raw,relPath),userScale);
-                        float half=scaledSide/2f;
-                        RectF fgArea=new RectF(targetSize/2f-half,targetSize/2f-half,targetSize/2f+half,targetSize/2f+half);
+                    } else if((bg!=null && bg.hasOverlay()) || (active!=null && (active.hasPixelEffect() || active.hasPreGrade()))) {
+                        RectF fgArea=scaledDynamicDst(raw,relPath,targetSize,targetInset,active);
                         c.save();
                         c.clipRect(0,0,targetSize,targetSize);
-                        IconBackdrop.drawForegroundOnBackdrop(c,fgArea,raw,active.withoutScale(),null,p);
+                        IconBackdrop.drawForegroundOnBackdrop(c,fgArea,raw,active==null?null:active.withoutScale(),
+                                (bg!=null && bg.hasOverlay())?bg:null,p);
                         c.restore();
                     } else {
                         p.setColorFilter(active==null?null:active.filter);
@@ -1350,9 +1387,15 @@ final class ThemeExport implements ThemeArchive.Renderer {
         return new Rect(0,top,sw,top+nh);
     }
 
+    private static boolean isFolderPlateAsset(String relPath) {
+        return "theme/folder_bg.png".equals(relPath)
+                || "theme/folder_bg_dark.png".equals(relPath)
+                || "theme/folder_icon_cover.png".equals(relPath);
+    }
+
     @Override public void themeImage(String relPath,int targetW,int targetH,boolean png,OutputStream out) throws IOException {
         checkCancel(cancelled);
-        if(png && ("theme/folder_bg.png".equals(relPath) || "theme/folder_bg_dark.png".equals(relPath))) {
+        if(png && isFolderPlateAsset(relPath)) {
             IconBackdrop globalBg=resolveGlobalStyleBackdrop();
             if(globalBg!=null) {
                 byte[] styledFolder=DynamicIconStyle.renderFolderPlate(
@@ -1369,7 +1412,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
         try {
             Canvas c=new Canvas(dst);
             Paint p=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-            if(png && ("theme/folder_bg.png".equals(relPath) || "theme/folder_bg_dark.png".equals(relPath))) {
+            if(png && isFolderPlateAsset(relPath)) {
                 IconTone globalTone=resolveGlobalStyleTone();
                 if(globalTone!=null && globalTone.filter!=null) p.setColorFilter(globalTone.filter);
             }
