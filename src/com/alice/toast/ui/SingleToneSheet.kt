@@ -107,17 +107,30 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
     val refKey = refCandidates[refIndex % refCandidates.size]
     val canCycleRef = refCandidates.size > 1
 
-    val baseGlobalBdForTarget = remember(target.key, state.toneProfile) {
+    val baseGlobalBdForTarget = remember(target.key, state.toneProfile.global, state.toneProfile.backdrop, state.glassIconTuning) {
         val raw = state.toneProfile.backdrop
         if (raw.applies(target.key)) {
             if (!state.glassIconTuning.isEmpty && raw.isEnabled) state.glassIconTuning.applyBackdrop(target.key, raw) else raw
         } else null
     }
-    val baseGlobalToneForTarget = remember(target.key, state.toneProfile) {
+    val baseGlobalToneForTarget = remember(target.key, state.toneProfile.global, state.toneProfile.backdrop, state.glassIconTuning) {
         val b = state.toneProfile.global.resolveFor(target.key) ?: IconTone.DEFAULT
         if (!state.glassIconTuning.isEmpty && (b != IconTone.DEFAULT || baseGlobalBdForTarget != null)) {
             state.glassIconTuning.applyTone(target.key, b, baseGlobalBdForTarget) ?: b
         } else b
+    }
+
+    fun applyDelta(next: IconTone) {
+        draftDelta = next
+        customized = !next.isDefault
+        state.saveSingleToneLive(target.key, next)
+    }
+
+    fun applyStyle(nextBackdrop: IconBackdrop, nextTone: IconTone) {
+        draftBackdrop = nextBackdrop
+        draftTone = nextTone
+        customized = true
+        state.saveSingleStyleLive(target.key, nextBackdrop, nextTone)
     }
     val previewBackdrop = if (deltaMode) baseGlobalBdForTarget else if (customized) draftBackdrop.takeIf { it.isEnabled } else state.effectiveBackdropFor(target.key)
     val previewTone = if (deltaMode) baseGlobalToneForTarget.applyPreProcessDelta(draftDelta) else if (customized) draftTone else state.effectiveToneFor(target.key)
@@ -190,8 +203,7 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
             ) {
                 BackdropSectionTitle("源图前调偏移（切换全局预设仍保留）")
                 ToneColorSliders(tone = draftDelta, includeScale = true) { next ->
-                    draftDelta = next
-                    customized = !next.isDefault
+                    applyDelta(next)
                 }
             }
         } else {
@@ -202,14 +214,15 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
             activeTabIndex = tabIndex,
             onJumpTab = { tabIndex = it },
             onClearBackdrop = {
-                draftBackdrop = IconBackdrop.NONE
-                    .withOverlay(draftBackdrop.plateOverlay, draftBackdrop.plateOverlayStrength)
-                    .copy(official = draftBackdrop.official, local = draftBackdrop.local)
-                customized = true
+                applyStyle(
+                    IconBackdrop.NONE
+                        .withOverlay(draftBackdrop.plateOverlay, draftBackdrop.plateOverlayStrength)
+                        .copy(official = draftBackdrop.official, local = draftBackdrop.local),
+                    draftTone,
+                )
             },
             onClearOverlay = {
-                draftBackdrop = draftBackdrop.withOverlay(IconBackdrop.OVERLAY_NONE, 0)
-                customized = true
+                applyStyle(draftBackdrop.withOverlay(IconBackdrop.OVERLAY_NONE, 0), draftTone)
             },
         )
         Spacer(Modifier.height(8.dp))
@@ -275,9 +288,7 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                                             selected = selected,
                                             onClick = {
                                                 val (nb, nt) = tunedPreset.applyTo(draftBackdrop, draftTone)
-                                                draftBackdrop = nb
-                                                draftTone = nt
-                                                customized = true
+                                                applyStyle(nb, nt)
                                             },
                                         )
                                     }
@@ -298,11 +309,10 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                         brandColors = state.brandColors,
                         onSelectFamily = { targetFamily ->
                             val (nb, nt) = switchBaseFamily(targetFamily, draftBackdrop, draftTone)
-                            draftBackdrop = if (nb.isEnabled && !state.glassIconTuning.isEmpty) {
+                            val tunedNb = if (nb.isEnabled && !state.glassIconTuning.isEmpty) {
                                 state.glassIconTuning.applyBackdrop(target.key, nb)
                             } else nb
-                            draftTone = nt
-                            customized = true
+                            applyStyle(tunedNb, nt)
                         },
                     )
                     val variantOptions = remember(draftBackdrop.style) { stylizedVariantOptions(draftBackdrop.style) }
@@ -314,19 +324,18 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                             fadeColor = fadeColor,
                             onSelectBuiltin = { variant ->
                                 val (nb, nt) = applyImagePlateVariantDefaults(draftBackdrop, variant, draftTone)
-                                draftBackdrop = nb
-                                draftTone = nt
-                                customized = true
+                                applyStyle(nb, nt)
                             },
                             onSelectCustom = { item ->
-                                draftBackdrop = draftBackdrop.copy(
-                                    plateImageKey = item.key,
-                                    squircle = !item.hasNativeAlpha,
-                                    glassTint = IconBackdrop.GLASS_TINT_CLEAR,
-                                    fillOpacity = 0,
+                                applyStyle(
+                                    draftBackdrop.copy(
+                                        plateImageKey = item.key,
+                                        squircle = !item.hasNativeAlpha,
+                                        glassTint = IconBackdrop.GLASS_TINT_CLEAR,
+                                        fillOpacity = 0,
+                                    ),
+                                    draftTone.copy(fgStyle = IconTone.FG_ORIGINAL, fgGlow = 0, fgShadow = if (item.isDark) 54 else 28),
                                 )
-                                draftTone = draftTone.copy(fgStyle = IconTone.FG_ORIGINAL, fgGlow = 0, fgShadow = if (item.isDark) 54 else 28)
-                                customized = true
                             },
                             onPickBackdropImage = { state.toast("请在样式工坊中上传自定义底板") },
                         )
@@ -337,12 +346,14 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                                 if (it == IconBackdrop.GLASS_TINT_BRAND || it == IconBackdrop.GLASS_TINT_CUSTOM) it else IconBackdrop.GLASS_TINT_CLEAR
                             },
                         ) { tint ->
-                            draftBackdrop = draftBackdrop.copy(
-                                glassTint = tint,
-                                fillOpacity = if (tint == IconBackdrop.GLASS_TINT_CLEAR) 0
-                                else if (draftBackdrop.fillOpacity < 20) 78 else draftBackdrop.fillOpacity,
+                            applyStyle(
+                                draftBackdrop.copy(
+                                    glassTint = tint,
+                                    fillOpacity = if (tint == IconBackdrop.GLASS_TINT_CLEAR) 0
+                                    else if (draftBackdrop.fillOpacity < 20) 78 else draftBackdrop.fillOpacity,
+                                ),
+                                draftTone,
                             )
-                            customized = true
                         }
                         if (draftBackdrop.glassTint == IconBackdrop.GLASS_TINT_CUSTOM) {
                             BackdropColorPicker(
@@ -350,17 +361,14 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                                 wallpaperColors = state.wallpaperPaletteColors,
                                 compact = true,
                             ) { color ->
-                                draftBackdrop = draftBackdrop.copy(customColor = color)
-                                customized = true
+                                applyStyle(draftBackdrop.copy(customColor = color), draftTone)
                             }
                         }
                     } else if (draftBackdrop.isStylized() && variantOptions.isNotEmpty()) {
                         BackdropSectionTitle("材质变体")
                         BackdropChoiceRow(variantOptions, draftBackdrop.plateVariant) { variant ->
                             val (nb, nt) = applyStylizedVariantDefaults(draftBackdrop, variant, draftTone)
-                            draftBackdrop = nb
-                            draftTone = nt
-                            customized = true
+                            applyStyle(nb, nt)
                         }
                     } else if (draftBackdrop.hasPlate() && !draftBackdrop.dualColorPlate && draftBackdrop.style != IconBackdrop.STYLE_DARK) {
                         BackdropSectionTitle("底板主色")
@@ -369,18 +377,18 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                             wallpaperColors = state.wallpaperPaletteColors,
                             fadeColor = fadeColor,
                             onSelect = { color ->
-                                draftBackdrop = when {
+                                val nb = when {
                                     draftBackdrop.isGlass() || draftBackdrop.isOutline() ->
                                         draftBackdrop.copy(glassTint = IconBackdrop.GLASS_TINT_CUSTOM, customColor = color)
                                     else ->
                                         draftBackdrop.copy(brandMode = IconBackdrop.BRAND_MODE_CUSTOM, customColor = color)
                                 }
-                                if (draftBackdrop.style == IconBackdrop.STYLE_BRAND &&
+                                val nt = if (nb.style == IconBackdrop.STYLE_BRAND &&
                                     (draftTone.fgStyle == IconTone.FG_AUTO || draftTone.fgStyle == IconTone.FG_MONO_WHITE || draftTone.fgStyle == IconTone.FG_MONO_CHARCOAL)
                                 ) {
-                                    draftTone = draftTone.copy(fgStyle = if (ColorContrastPolicy.isBright(color)) IconTone.FG_MONO_CHARCOAL else IconTone.FG_MONO_WHITE)
-                                }
-                                customized = true
+                                    draftTone.copy(fgStyle = if (ColorContrastPolicy.isBright(color)) IconTone.FG_MONO_CHARCOAL else IconTone.FG_MONO_WHITE)
+                                } else draftTone
+                                applyStyle(nb, nt)
                             },
                         )
                     }
@@ -396,13 +404,13 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                         brandColors = state.brandColors,
                         hasPlate = draftBackdrop.hasPlate(),
                         onSelectFgStyle = { fg ->
-                            draftTone = when (fg) {
+                            val next = when (fg) {
                                 IconTone.FG_LINE_NEON -> draftTone.copy(fgStyle = fg, fgTint = 50, fgEmboss = if (draftTone.fgEmboss == 0) 55 else draftTone.fgEmboss, fgGlow = if (draftTone.fgGlow == 0) 68 else draftTone.fgGlow)
                                 IconTone.FG_MINIMAL_IOS18 -> draftTone.copy(fgStyle = fg, fgTint = 50, fgEmboss = 42, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
                                 IconTone.FG_VOXEL_Y2K -> draftTone.copy(fgStyle = fg, fgCustomColor = 0xFFA855F7.toInt(), fgSecondaryColor = 0xFF7E22CE.toInt(), fgTint = 68, fgEmboss = 42, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
                                 else -> draftTone.copy(fgStyle = fg)
                             }
-                            customized = true
+                            applyStyle(draftBackdrop, next)
                         },
                     )
                     ForegroundMaterialSection(
@@ -412,10 +420,7 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                         fadeColor = fadeColor,
                         title = "配色微调",
                         showMaterialChips = false,
-                        onUpdateTone = { next ->
-                            draftTone = next
-                            customized = true
-                        },
+                        onUpdateTone = { next -> applyStyle(draftBackdrop, next) },
                     )
                     val supportsHarmony = draftTone.fgStyle == IconTone.FG_ORIGINAL ||
                         draftTone.fgStyle == IconTone.FG_AUTO ||
@@ -440,24 +445,23 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                                     mode == IconTone.HARMONY_HUE_SHIFT -> if (draftTone.colorHarmony == mode) draftTone.fgCustomColor else colorFromHueShiftDegrees(28)
                                     else -> draftTone.fgCustomColor
                                 }
-                                draftTone = draftTone.copy(
-                                    colorHarmony = mode,
-                                    fgCustomColor = anchor,
-                                    fgSecondaryColor = if (mode == IconTone.HARMONY_SPLIT_TONE && draftTone.colorHarmony != mode) 0xFFFFC98B.toInt() else draftTone.fgSecondaryColor,
-                                    colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
-                                    else if (draftTone.colorHarmonyStrength < 20) 76 else draftTone.colorHarmonyStrength,
+                                applyStyle(
+                                    draftBackdrop,
+                                    draftTone.copy(
+                                        colorHarmony = mode,
+                                        fgCustomColor = anchor,
+                                        fgSecondaryColor = if (mode == IconTone.HARMONY_SPLIT_TONE && draftTone.colorHarmony != mode) 0xFFFFC98B.toInt() else draftTone.fgSecondaryColor,
+                                        colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
+                                        else if (draftTone.colorHarmonyStrength < 20) 76 else draftTone.colorHarmonyStrength,
+                                    ),
                                 )
-                                customized = true
                             },
                         )
                         ColorHarmonyFineControls(
                             state = state,
                             tone = draftTone,
                             fadeColor = fadeColor,
-                            onUpdateTone = { next ->
-                                draftTone = next
-                                customized = true
-                            },
+                            onUpdateTone = { next -> applyStyle(draftBackdrop, next) },
                         )
                     }
                     Spacer(Modifier.height(6.dp))
@@ -469,15 +473,9 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                         tintLabel = if (draftTone.isOutlineStyle()) "线条粗细" else "材质浓度",
                         embossLabel = "前景立体",
                         glowLabel = "霓虹辉光",
-                    ) { next ->
-                        draftTone = next
-                        customized = true
-                    }
+                    ) { next -> applyStyle(draftBackdrop, next) }
                     BackdropSectionTitle("源图前调（应用前）")
-                    ToneColorSliders(tone = draftTone, includeScale = true) { next ->
-                        draftTone = next
-                        customized = true
-                    }
+                    ToneColorSliders(tone = draftTone, includeScale = true) { next -> applyStyle(draftBackdrop, next) }
                 }
                 else -> {
                     BackdropSectionTitle(if (draftBackdrop.hasPlate()) "上层封层" else "上层叠加（直用于无底图标）")
@@ -492,15 +490,13 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
                             val strength = if (ov == IconBackdrop.OVERLAY_NONE) 0
                             else if (draftBackdrop.plateOverlayStrength < 15) IconBackdrop.DEFAULT_OVERLAY_STRENGTH
                             else draftBackdrop.plateOverlayStrength
-                            draftBackdrop = draftBackdrop.withOverlay(ov, strength)
-                            customized = true
+                            applyStyle(draftBackdrop.withOverlay(ov, strength), draftTone)
                         },
                     )
                     if (draftBackdrop.plateOverlay != IconBackdrop.OVERLAY_NONE) {
                         Spacer(Modifier.height(6.dp))
                         BackdropSlider("叠加浓度", draftBackdrop.plateOverlayStrength, IconBackdrop.DEFAULT_OVERLAY_STRENGTH) {
-                            draftBackdrop = draftBackdrop.withOverlay(draftBackdrop.plateOverlay, it)
-                            customized = true
+                            applyStyle(draftBackdrop.withOverlay(draftBackdrop.plateOverlay, it), draftTone)
                         }
                     }
                 }
@@ -510,31 +506,27 @@ private fun GlassSingleStyleSheet(state: ToastAppState, target: SingleToneTarget
 
         OrangeDivider()
         Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OrangeText(
+                "已实时生效",
+                fontSize = 12.sp,
+                color = colors.textTertiary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
             OrangeButton(
                 onClick = {
                     state.singleToneTarget = null
-                    state.clearSingleTone(target.key)
+                    state.clearSingleToneLive(target.key, showToast = true)
                 },
                 style = OrangeButtonStyle.Secondary,
-                modifier = Modifier.weight(1f),
+                minHeight = 36.dp,
             ) {
-                OrangeText("跟随全局", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
-            }
-            OrangeButton(
-                onClick = {
-                    state.singleToneTarget = null
-                    if (deltaMode) {
-                        if (draftDelta.isDefault) state.clearSingleTone(target.key)
-                        else state.saveSingleTone(target.key, draftDelta)
-                    } else {
-                        state.saveSingleStyle(target.key, draftBackdrop, draftTone)
-                    }
-                },
-                style = OrangeButtonStyle.Primary,
-                modifier = Modifier.weight(1.3f),
-            ) {
-                OrangeText("保存此图标", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
+                OrangeText("恢复跟随全局", fontSize = 13.sp, color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -569,10 +561,23 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
     val refKey = refCandidates[refIndex % refCandidates.size]
     val canCycleRef = refCandidates.size > 1
 
-    val baseGlobalOverlay = remember(target.key, state.toneProfile) {
+    val baseGlobalOverlay = remember(target.key, state.toneProfile.global, state.toneProfile.backdrop) {
         val raw = state.toneProfile.backdrop
         if (raw.hasOverlay() && raw.applies(target.key)) IconBackdrop.NONE.withOverlay(raw.plateOverlay, raw.plateOverlayStrength)
         else null
+    }
+
+    fun applyDelta(next: IconTone) {
+        draftDelta = next
+        customized = !next.isDefault
+        state.saveSingleToneLive(target.key, next)
+    }
+
+    fun applyStyle(nextBackdrop: IconBackdrop, nextTone: IconTone) {
+        draftBackdrop = nextBackdrop
+        draftTone = nextTone
+        customized = true
+        state.saveSingleStyleLive(target.key, nextBackdrop, nextTone)
     }
     val previewBackdrop = if (deltaMode) baseGlobalOverlay else if (customized) draftBackdrop.takeIf { it.hasOverlay() } else state.effectiveBackdropFor(target.key)
     val previewTone = if (deltaMode) fallback.applyPreProcessDelta(draftDelta) else if (customized) draftTone else state.effectiveToneFor(target.key)
@@ -635,8 +640,7 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
             ) {
                 BackdropSectionTitle("源图前调偏移（切换全局预设仍保留）")
                 ToneColorSliders(tone = draftDelta, includeScale = true) { next ->
-                    draftDelta = next
-                    customized = !next.isDefault
+                    applyDelta(next)
                 }
             }
         } else {
@@ -695,9 +699,7 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                                     .width(64.dp)
                                     .clip(G2RoundedCornerShape(15.dp))
                                     .clickable {
-                                        draftTone = preset.applyTo(draftTone)
-                                        draftBackdrop = preset.applyOverlayTo(draftBackdrop)
-                                        customized = true
+                                        applyStyle(preset.applyOverlayTo(draftBackdrop), preset.applyTo(draftTone))
                                     }
                                     .padding(vertical = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -759,32 +761,28 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                                 draftTone.fgStyle == IconTone.FG_EXTRUDE_3D ||
                                 draftTone.fgStyle == IconTone.FG_CEL_GOUACHE
                             val nextFg = if (mode == IconTone.HARMONY_NONE || supportsHarmony) draftTone.fgStyle else IconTone.FG_ORIGINAL
-                            draftTone = draftTone.copy(
-                                fgStyle = nextFg,
-                                colorHarmony = mode,
-                                fgCustomColor = anchor,
-                                fgSecondaryColor = if (mode == IconTone.HARMONY_SPLIT_TONE && draftTone.colorHarmony != mode) 0xFFFFC98B.toInt() else draftTone.fgSecondaryColor,
-                                colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
-                                else if (draftTone.colorHarmonyStrength < 20) 76 else draftTone.colorHarmonyStrength,
+                            applyStyle(
+                                draftBackdrop,
+                                draftTone.copy(
+                                    fgStyle = nextFg,
+                                    colorHarmony = mode,
+                                    fgCustomColor = anchor,
+                                    fgSecondaryColor = if (mode == IconTone.HARMONY_SPLIT_TONE && draftTone.colorHarmony != mode) 0xFFFFC98B.toInt() else draftTone.fgSecondaryColor,
+                                    colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
+                                    else if (draftTone.colorHarmonyStrength < 20) 76 else draftTone.colorHarmonyStrength,
+                                ),
                             )
-                            customized = true
                         },
                     )
                     ColorHarmonyFineControls(
                         state = state,
                         tone = draftTone,
                         fadeColor = fadeColor,
-                        onUpdateTone = { next ->
-                            draftTone = next
-                            customized = true
-                        },
+                        onUpdateTone = { next -> applyStyle(draftBackdrop, next) },
                     )
 
                     BackdropSectionTitle("源图前调（应用前）")
-                    ToneColorSliders(tone = draftTone, includeScale = true) { next ->
-                        draftTone = next
-                        customized = true
-                    }
+                    ToneColorSliders(tone = draftTone, includeScale = true) { next -> applyStyle(draftBackdrop, next) }
                 }
                 1 -> {
                     BackdropSectionTitle("本体工艺")
@@ -797,12 +795,12 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                         brandColors = state.brandColors,
                         hasPlate = false,
                         onSelectFgStyle = { fg ->
-                            draftTone = when (fg) {
+                            val next = when (fg) {
                                 IconTone.FG_MINIMAL_IOS18 -> draftTone.copy(fgStyle = fg, fgTint = 50, fgEmboss = 42, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
                                 IconTone.FG_VOXEL_Y2K -> draftTone.copy(fgStyle = fg, fgCustomColor = 0xFFA855F7.toInt(), fgSecondaryColor = 0xFF7E22CE.toInt(), fgTint = 68, fgEmboss = 42, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
                                 else -> draftTone.copy(fgStyle = fg)
                             }
-                            customized = true
+                            applyStyle(draftBackdrop, next)
                         },
                     )
                     ForegroundMaterialSection(
@@ -812,10 +810,7 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                         fadeColor = fadeColor,
                         title = "配色微调",
                         showMaterialChips = false,
-                        onUpdateTone = { next ->
-                            draftTone = next
-                            customized = true
-                        },
+                        onUpdateTone = { next -> applyStyle(draftBackdrop, next) },
                     )
 
                     BackdropSectionTitle("质感参数")
@@ -825,10 +820,7 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                         hasPlate = false,
                         showOpacity = true,
                         tintLabel = if (draftTone.isOutlineStyle()) "线条粗细" else "材质浓度",
-                    ) { next ->
-                        draftTone = next
-                        customized = true
-                    }
+                    ) { next -> applyStyle(draftBackdrop, next) }
 
                     val resolvedShadow = draftTone.resolvedFgShadow(draftBackdrop)
                     if (resolvedShadow > 0 || draftTone.fgEmboss > 0) {
@@ -839,8 +831,7 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                             0f..360f,
                             IconTone.DEFAULT_FG_LIGHT_ANGLE.toFloat(),
                         ) { angle ->
-                            draftTone = draftTone.copy(fgLightAngle = (angle.roundToInt() % 360 + 360) % 360)
-                            customized = true
+                            applyStyle(draftBackdrop, draftTone.copy(fgLightAngle = (angle.roundToInt() % 360 + 360) % 360))
                         }
                     }
                 }
@@ -857,15 +848,13 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
                             val strength = if (ov == IconBackdrop.OVERLAY_NONE) 0
                             else if (draftBackdrop.plateOverlayStrength < 15) IconBackdrop.DEFAULT_OVERLAY_STRENGTH
                             else draftBackdrop.plateOverlayStrength
-                            draftBackdrop = IconBackdrop.NONE.withOverlay(ov, strength)
-                            customized = true
+                            applyStyle(IconBackdrop.NONE.withOverlay(ov, strength), draftTone)
                         },
                     )
                     if (draftBackdrop.plateOverlay != IconBackdrop.OVERLAY_NONE) {
                         Spacer(Modifier.height(6.dp))
                         BackdropSlider("叠加浓度", draftBackdrop.plateOverlayStrength, IconBackdrop.DEFAULT_OVERLAY_STRENGTH) {
-                            draftBackdrop = IconBackdrop.NONE.withOverlay(draftBackdrop.plateOverlay, it)
-                            customized = true
+                            applyStyle(IconBackdrop.NONE.withOverlay(draftBackdrop.plateOverlay, it), draftTone)
                         }
                     }
                 }
@@ -875,31 +864,27 @@ private fun UniversalSingleToneSheet(state: ToastAppState, target: SingleToneTar
 
         OrangeDivider()
         Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OrangeText(
+                "已实时生效",
+                fontSize = 12.sp,
+                color = colors.textTertiary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
             OrangeButton(
                 onClick = {
                     state.singleToneTarget = null
-                    state.clearSingleTone(target.key)
+                    state.clearSingleToneLive(target.key, showToast = true)
                 },
                 style = OrangeButtonStyle.Secondary,
-                modifier = Modifier.weight(1f),
+                minHeight = 36.dp,
             ) {
-                OrangeText("跟随全局", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
-            }
-            OrangeButton(
-                onClick = {
-                    state.singleToneTarget = null
-                    if (deltaMode) {
-                        if (draftDelta.isDefault) state.clearSingleTone(target.key)
-                        else state.saveSingleTone(target.key, draftDelta)
-                    } else {
-                        state.saveSingleStyle(target.key, draftBackdrop, draftTone)
-                    }
-                },
-                style = OrangeButtonStyle.Primary,
-                modifier = Modifier.weight(1.3f),
-            ) {
-                OrangeText("保存此图标", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
+                OrangeText("恢复跟随全局", fontSize = 13.sp, color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
             }
         }
     }

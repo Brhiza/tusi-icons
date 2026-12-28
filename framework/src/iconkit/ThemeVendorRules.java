@@ -1,5 +1,13 @@
 package iconkit;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
 /** Compiled mirror of design/theme-vendors.json (parity verified by tests/test_theme_parity.py). */
 public final class ThemeVendorRules {
     private static final long MIB = 1024L * 1024L;
@@ -428,28 +436,28 @@ public final class ThemeVendorRules {
 
     static int canvas(ThemeArchive.Format format) {
         switch (format) {
-            case ITZ: return 320;
+            case ITZ: return 240;
             case ITZ_COMPAT: return 192;
             case MTZ: return 256;
             case HWT: return 192;
             case HNT: return 192;
             case COLOR: return 192;
             case MAGISK: return 256;
-            case MAGISK_VIVO: return 320;
+            case MAGISK_VIVO: return 240;
             default: return 192;
         }
     }
 
     static int inset(ThemeArchive.Format format) {
         switch (format) {
-            case ITZ: return 30;
+            case ITZ: return 22;
             case ITZ_COMPAT: return 0;
             case MTZ: return 0;
             case HWT: return 0;
             case HNT: return 10;
             case COLOR: return 0;
             case MAGISK: return 0;
-            case MAGISK_VIVO: return 30;
+            case MAGISK_VIVO: return 22;
             default: return 0;
         }
     }
@@ -458,6 +466,7 @@ public final class ThemeVendorRules {
         switch (format) {
             case ITZ:
             case MAGISK_VIVO:
+                return 8;
             case HNT:
                 return 10;
             default:
@@ -479,7 +488,7 @@ public final class ThemeVendorRules {
         switch (format) {
             case ITZ:
             case MAGISK_VIVO:
-                targetContent = 260;
+                targetContent = 196;
                 break;
             case ITZ_COMPAT:
             case HWT:
@@ -525,6 +534,247 @@ public final class ThemeVendorRules {
             case MAGISK_VIVO: return Long.MAX_VALUE;
             default: return Long.MAX_VALUE;
         }
+    }
+
+    private static final Map<String, String[]> SYSTEM_PACKAGE_ALIASES = buildSystemPackageAliases();
+    private static Map<String, String[]> buildSystemPackageAliases() {
+        Map<String, String[]> m = new LinkedHashMap<>();
+        m.put("com.android.contacts", new String[]{"com.android.dialer", "com.huawei.contacts", "com.hihonor.contacts"});
+        m.put("com.android.dialer", new String[]{"com.android.contacts"});
+        m.put("com.android.phone", new String[]{"com.android.dialer"});
+        m.put("com.android.camera", new String[]{"com.vivo.alphacamera"});
+        m.put("com.vivo.alphacamera", new String[]{"com.android.camera"});
+        m.put("com.vivo.browser", new String[]{"com.android.browser"});
+        m.put("com.android.browser", new String[]{"com.vivo.browser"});
+        m.put("com.vivo.gallery", new String[]{"com.android.gallery3d"});
+        m.put("com.android.gallery3d", new String[]{"com.vivo.gallery"});
+        m.put("com.android.bbkclock", new String[]{"com.android.deskclock"});
+        m.put("com.android.deskclock", new String[]{"com.android.bbkclock", "com.huawei.deskclock", "com.hihonor.deskclock"});
+        m.put("com.bbk.calendar", new String[]{"com.android.calendar"});
+        m.put("com.android.calendar", new String[]{"com.bbk.calendar", "com.xiaomi.calendar", "com.huawei.calendar", "com.hihonor.calendar"});
+        m.put("com.android.bbkcalculator", new String[]{"com.bbk.calculator", "com.vivo.calculator"});
+        m.put("com.bbk.calculator", new String[]{"com.android.bbkcalculator", "com.vivo.calculator"});
+        m.put("com.vivo.calculator", new String[]{"com.bbk.calculator", "com.android.bbkcalculator"});
+        m.put("com.android.notes", new String[]{"com.vivo.notes"});
+        m.put("com.vivo.notes", new String[]{"com.android.notes"});
+        m.put("com.android.videoplayer", new String[]{"com.vivo.video"});
+        m.put("com.vivo.video", new String[]{"com.android.VideoPlayer"});
+        m.put("com.bbk.cloud", new String[]{"com.vivo.cloud"});
+        m.put("com.vivo.cloud", new String[]{"com.bbk.cloud"});
+        m.put("com.vivo.space", new String[]{"com.vivo.tips"});
+        m.put("com.vivo.tips", new String[]{"com.vivo.space"});
+        m.put("com.xiaomi.calendar", new String[]{"com.android.calendar"});
+        m.put("com.miui.weather2", new String[]{"com.miui.weather"});
+        m.put("com.miui.weather", new String[]{"com.miui.weather2"});
+        m.put("com.xiaomi.market", new String[]{"com.miui.supermarket"});
+        m.put("com.miui.supermarket", new String[]{"com.xiaomi.market"});
+        m.put("com.miui.securitymanager", new String[]{"com.miui.securitycenter"});
+        m.put("com.miui.securitycenter", new String[]{"com.miui.securitymanager"});
+        m.put("com.miui.fm", new String[]{"com.miui.fmradio"});
+        m.put("com.miui.fmradio", new String[]{"com.miui.fm"});
+        m.put("com.miui.findmy", new String[]{"com.xiaomi.finddevice"});
+        m.put("com.xiaomi.finddevice", new String[]{"com.miui.findmy"});
+        m.put("com.miui.password", new String[]{"com.miui.passwords"});
+        m.put("com.miui.passwords", new String[]{"com.miui.password"});
+        m.put("com.miui.themestore", new String[]{"com.android.thememanager"});
+        m.put("com.android.thememanager", new String[]{"com.miui.themestore"});
+        m.put("com.miui.miservice", new String[]{"com.mi.misupport"});
+        m.put("com.mi.misupport", new String[]{"com.miui.miservice"});
+        m.put("com.huawei.contacts", new String[]{"com.android.contacts", "com.hihonor.contacts"});
+        m.put("com.hihonor.contacts", new String[]{"com.android.contacts", "com.huawei.contacts"});
+        m.put("com.huawei.himovie", new String[]{"com.huawei.himovie.overseas", "com.hihonor.hnvideoplayer", "com.hihonor.video"});
+        m.put("com.huawei.himovie.overseas", new String[]{"com.huawei.himovie"});
+        m.put("com.hihonor.hnvideoplayer", new String[]{"com.huawei.himovie", "com.hihonor.video"});
+        m.put("com.hihonor.video", new String[]{"com.huawei.himovie", "com.hihonor.hnvideoplayer"});
+        m.put("com.huawei.gamebox", new String[]{"com.huawei.gamecenter", "com.huawei.gamebox.global"});
+        m.put("com.huawei.gamecenter", new String[]{"com.huawei.gamebox", "com.huawei.gamebox.global"});
+        m.put("com.huawei.gamebox.global", new String[]{"com.huawei.gamebox", "com.huawei.gamecenter"});
+        m.put("com.huawei.hwireader", new String[]{"com.huawei.hwread.dz"});
+        m.put("com.huawei.hwread.dz", new String[]{"com.huawei.hwireader"});
+        m.put("com.huawei.hwsearch", new String[]{"com.huawei.search"});
+        m.put("com.huawei.search", new String[]{"com.huawei.hwsearch"});
+        m.put("com.huawei.mirror", new String[]{"com.android.hwmirror"});
+        m.put("com.android.hwmirror", new String[]{"com.huawei.mirror"});
+        m.put("com.huawei.browser", new String[]{"com.honor.browser", "com.hihonor.android.browser"});
+        m.put("com.honor.browser", new String[]{"com.huawei.browser", "com.hihonor.android.browser"});
+        m.put("com.hihonor.android.browser", new String[]{"com.huawei.browser", "com.honor.browser"});
+        m.put("com.huawei.music", new String[]{"com.hihonor.hnmusicplayer", "com.hihonor.music"});
+        m.put("com.hihonor.hnmusicplayer", new String[]{"com.huawei.music", "com.hihonor.music"});
+        m.put("com.hihonor.music", new String[]{"com.huawei.music", "com.hihonor.hnmusicplayer"});
+        m.put("com.android.mms", new String[]{"com.hihonor.mms"});
+        m.put("com.hihonor.mms", new String[]{"com.android.mms"});
+        m.put("com.huawei.camera", new String[]{"com.hihonor.camera", "com.honor.camera"});
+        m.put("com.hihonor.camera", new String[]{"com.huawei.camera", "com.honor.camera"});
+        m.put("com.honor.camera", new String[]{"com.huawei.camera", "com.hihonor.camera"});
+        m.put("com.huawei.calendar", new String[]{"com.android.calendar", "com.hihonor.calendar"});
+        m.put("com.hihonor.calendar", new String[]{"com.android.calendar", "com.huawei.calendar"});
+        m.put("com.huawei.deskclock", new String[]{"com.android.deskclock", "com.hihonor.deskclock"});
+        m.put("com.hihonor.deskclock", new String[]{"com.android.deskclock", "com.huawei.deskclock"});
+        m.put("com.huawei.calculator", new String[]{"com.hihonor.calculator"});
+        m.put("com.hihonor.calculator", new String[]{"com.huawei.calculator"});
+        m.put("com.huawei.photos", new String[]{"com.hihonor.photos"});
+        m.put("com.hihonor.photos", new String[]{"com.huawei.photos"});
+        m.put("com.huawei.hicloud", new String[]{"com.hihonor.hncloud"});
+        m.put("com.hihonor.hncloud", new String[]{"com.huawei.hicloud"});
+        m.put("com.huawei.kobackup", new String[]{"com.hihonor.KoBackup"});
+        m.put("com.hihonor.kobackup", new String[]{"com.huawei.KoBackup"});
+        m.put("com.huawei.tips", new String[]{"com.hihonor.tips"});
+        m.put("com.hihonor.tips", new String[]{"com.huawei.tips"});
+        m.put("com.heytap.themestore", new String[]{"com.nearme.themespace"});
+        m.put("com.nearme.themespace", new String[]{"com.heytap.themestore"});
+        m.put("com.heytap.market", new String[]{"com.oppo.market"});
+        m.put("com.oppo.market", new String[]{"com.heytap.market"});
+        m.put("com.coloros.weather2", new String[]{"com.coloros.weather", "com.oneplus.weather", "net.oneplus.weather"});
+        m.put("com.coloros.weather", new String[]{"com.coloros.weather2", "com.oneplus.weather", "net.oneplus.weather"});
+        m.put("com.oneplus.weather", new String[]{"com.coloros.weather2", "com.coloros.weather", "net.oneplus.weather"});
+        m.put("net.oneplus.weather", new String[]{"com.coloros.weather2", "com.coloros.weather", "com.oneplus.weather"});
+        m.put("com.heytap.yoli", new String[]{"com.coloros.video"});
+        m.put("com.coloros.video", new String[]{"com.heytap.yoli"});
+        m.put("com.coloros.soundrecorder", new String[]{"com.oneplus.soundrecorder"});
+        m.put("com.oneplus.soundrecorder", new String[]{"com.coloros.soundrecorder"});
+        m.put("com.oplus.games", new String[]{"com.coloros.gamespace", "com.oplus.gamespace", "com.oneplus.gamespace", "com.coloros.gamespaceui"});
+        m.put("com.coloros.gamespace", new String[]{"com.oplus.games", "com.oplus.gamespace", "com.oneplus.gamespace", "com.coloros.gamespaceui"});
+        m.put("com.oplus.gamespace", new String[]{"com.oplus.games", "com.coloros.gamespace", "com.oneplus.gamespace", "com.coloros.gamespaceui"});
+        m.put("com.oneplus.gamespace", new String[]{"com.oplus.games", "com.coloros.gamespace", "com.oplus.gamespace", "com.coloros.gamespaceui"});
+        m.put("com.coloros.gamespaceui", new String[]{"com.oplus.games", "com.coloros.gamespace", "com.oplus.gamespace", "com.oneplus.gamespace"});
+        m.put("com.coloros.calendar", new String[]{"com.oplus.calendar", "com.oneplus.calendar"});
+        m.put("com.oplus.calendar", new String[]{"com.coloros.calendar", "com.oneplus.calendar"});
+        m.put("com.oneplus.calendar", new String[]{"com.coloros.calendar", "com.oplus.calendar"});
+        m.put("com.coloros.alarmclock", new String[]{"com.oneplus.deskclock"});
+        m.put("com.oneplus.deskclock", new String[]{"com.coloros.alarmclock"});
+        return Collections.unmodifiableMap(m);
+    }
+
+    public static Set<String> expandInstalledPackages(Set<String> installed) {
+        if (installed == null || installed.isEmpty()) return Collections.emptySet();
+        Set<String> out = new LinkedHashSet<>(installed);
+        for (String pkg : installed) {
+            if (pkg == null) continue;
+            String[] aliases = SYSTEM_PACKAGE_ALIASES.get(pkg.trim().toLowerCase(Locale.ROOT));
+            if (aliases != null) {
+                Collections.addAll(out, aliases);
+            }
+        }
+        return out;
+    }
+
+    public static Set<String> expandInstalledPackagesLower(Set<String> installedLower) {
+        if (installedLower == null || installedLower.isEmpty()) return Collections.emptySet();
+        Set<String> out = new HashSet<>();
+        for (String pkg : installedLower) {
+            if (pkg == null) continue;
+            String low = pkg.trim().toLowerCase(Locale.ROOT);
+            if (low.isEmpty()) continue;
+            out.add(low);
+            String[] aliases = SYSTEM_PACKAGE_ALIASES.get(low);
+            if (aliases != null) {
+                for (String alias : aliases) {
+                    out.add(alias.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return out;
+    }
+
+    public static Map<String, String[]> systemPackageAliases() {
+        return SYSTEM_PACKAGE_ALIASES;
+    }
+
+    /**
+     * Deduplicate multi-activity entries in device-only mode:
+     * keeps exact package slots, exact visible launcher activity classes,
+     * explicit vendor alias/fallback targets, and at most one shortest class
+     * per distinct (installed_pkg, drawable_id).
+     */
+    public static java.util.LinkedHashMap<String, String> deduplicateDeviceEntries(
+            ThemeArchive.Format format,
+            Map<String, String> entries,
+            Set<String> visibleComponents,
+            Set<String> installedExpanded
+    ) {
+        Set<String> installedLower = new HashSet<>();
+        if (installedExpanded != null) {
+            for (String p : installedExpanded) {
+                if (p != null && !p.isEmpty()) installedLower.add(p.toLowerCase(Locale.ROOT));
+            }
+        }
+        Set<String> visibleKeys = new HashSet<>();
+        if (visibleComponents != null) {
+            for (String flat : visibleComponents) {
+                if (flat == null || flat.isEmpty()) continue;
+                String raw = (flat.startsWith("ComponentInfo{") && flat.endsWith("}"))
+                        ? flat.substring(14, flat.length() - 1) : flat;
+                int slash = raw.indexOf('/');
+                if (slash > 0) {
+                    String pkg = raw.substring(0, slash);
+                    visibleKeys.add(pkg.toLowerCase(Locale.ROOT));
+                    installedLower.add(pkg.toLowerCase(Locale.ROOT));
+                    if (slash < raw.length() - 1) {
+                        String cls = raw.substring(slash + 1);
+                        String fullCls = cls.startsWith(".") ? pkg + cls : cls;
+                        visibleKeys.add(fullCls.toLowerCase(Locale.ROOT));
+                    }
+                } else {
+                    visibleKeys.add(raw.toLowerCase(Locale.ROOT));
+                    installedLower.add(raw.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        Set<String> explicitTargets = new HashSet<>();
+        String[][] vendorAliases = aliases(format);
+        if (vendorAliases != null) {
+            for (String[] pair : vendorAliases) {
+                if (pair.length >= 2 && pair[1] != null) explicitTargets.add(pair[1].toLowerCase(Locale.ROOT));
+            }
+        }
+        SystemFallback[] vendorFallbacks = fallbacks(format);
+        if (vendorFallbacks != null) {
+            for (SystemFallback fb : vendorFallbacks) {
+                if (fb.target != null) explicitTargets.add(fb.target.toLowerCase(Locale.ROOT));
+            }
+        }
+        java.util.LinkedHashMap<String, String> out = new java.util.LinkedHashMap<>();
+        Set<String> coveredPairs = new HashSet<>();
+        for (Map.Entry<String, String> e : entries.entrySet()) {
+            String k = e.getKey();
+            String v = e.getValue();
+            String low = k.toLowerCase(Locale.ROOT);
+            if (visibleKeys.contains(low) || installedLower.contains(low) || explicitTargets.contains(low)) {
+                out.put(k, v);
+                coveredPairs.add(ownerPkg(low, installedLower) + "\t" + v);
+            }
+        }
+        java.util.List<Map.Entry<String, String>> rest = new java.util.ArrayList<>();
+        for (Map.Entry<String, String> e : entries.entrySet()) {
+            if (!out.containsKey(e.getKey())) rest.add(e);
+        }
+        rest.sort((a, b) -> {
+            int cmp = Integer.compare(a.getKey().length(), b.getKey().length());
+            return cmp != 0 ? cmp : a.getKey().compareTo(b.getKey());
+        });
+        for (Map.Entry<String, String> e : rest) {
+            String k = e.getKey();
+            String v = e.getValue();
+            String pairKey = ownerPkg(k.toLowerCase(Locale.ROOT), installedLower) + "\t" + v;
+            if (coveredPairs.add(pairKey)) {
+                out.put(k, v);
+            }
+        }
+        return out;
+    }
+
+    private static String ownerPkg(String keyLower, Set<String> installedLower) {
+        int us = keyLower.indexOf('_');
+        String base = us > 0 ? keyLower.substring(0, us) : keyLower;
+        if (installedLower.contains(base)) return base;
+        String cand = base;
+        while (true) {
+            int dot = cand.lastIndexOf('.');
+            if (dot <= 0) break;
+            cand = cand.substring(0, dot);
+            if (installedLower.contains(cand)) return cand;
+        }
+        return keyLower;
     }
 
     private ThemeVendorRules() {}

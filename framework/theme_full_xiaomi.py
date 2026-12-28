@@ -1,8 +1,11 @@
 """Official Xiaomi MIUI / HyperOS (.mtz) full-theme module writer matching ThemeFullXiaomi.java."""
 from __future__ import annotations
 
+import math
 from pathlib import Path
+import struct
 from zipfile import ZipFile
+import zlib
 
 try:
     import theme_dynamic as _td
@@ -89,6 +92,12 @@ MIUI_SYSUI_VOL_ICONS = (
     ("clock", "ic_volume_alarm.png"),
 )
 
+DIAL_NUM_KEYS = ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound")
+BOOT_DESC_TXT = b"240 240 24\np 1 0 part0\np 0 0 part1\n"
+BOOT_CANVAS = 240
+BOOT_EMBLEM_SIZE = 184
+BOOT_PART_FRAMES = 8
+
 
 def _miui_values_xml(
     dark: bool,
@@ -133,6 +142,344 @@ def _put_both_img(dst: dict[str, bytes], apk: ZipFile, src_rel: str, dst_name: s
         img = _tf.render_theme_image(apk, src_rel, w, h, True)
         dst[_DAY_DIR + dst_name] = img
         dst[_NIGHT_DIR + dst_name] = img
+
+
+def _parse_argb_hex(hex_str: str) -> tuple[int, int, int, int]:
+    h = hex_str.lstrip("#")
+    if len(h) == 6:
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+    if len(h) == 8:
+        return (int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16), int(h[0:2], 16))
+    return (36, 36, 36, 255)
+
+
+def _is_dark_hex(hex_str: str) -> bool:
+    r, g, b, _ = _parse_argb_hex(hex_str)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 110.0
+
+
+def _card_contrast_text(m: dict) -> str:
+    return m["textPrimaryDark"] if _is_dark_hex(m["surfaceCardLight"]) else m["textPrimaryLight"]
+
+
+def _card_contrast_sub(m: dict) -> str:
+    return m["textSecondaryDark"] if _is_dark_hex(m["surfaceCardLight"]) else m["textSecondaryLight"]
+
+
+def _png_chunk(tag: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+
+def _encode_rgba_png(w: int, h: int, raw: bytes) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    idat = zlib.compress(raw, level=1)
+    return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat) + _png_chunk(b"IEND", b"")
+
+
+def _encode_rgb_png_sub(w: int, h: int, rgb: bytes) -> bytes:
+    row_bytes = w * 3
+    raw = bytearray(h * (1 + row_bytes))
+    for y in range(h):
+        src = y * row_bytes
+        dst = y * (1 + row_bytes)
+        raw[dst] = 1
+        for x in range(row_bytes):
+            left = rgb[src + x - 3] if x >= 3 else 0
+            raw[dst + 1 + x] = (rgb[src + x] - left) & 0xFF
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    idat = zlib.compress(bytes(raw), level=9)
+    return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat) + _png_chunk(b"IEND", b"")
+
+
+def _paeth(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    return b if pb <= pc else c
+
+
+def _decode_png_rgba(data: bytes) -> tuple[int, int, bytearray] | None:
+    if len(data) < 8 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos = 8
+    w = h = color_type = 0
+    idat = bytearray()
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        tag = data[pos + 4:pos + 8]
+        pos += 8
+        if pos + length + 4 > len(data):
+            return None
+        chunk = data[pos:pos + length]
+        pos += length + 4
+        if tag == b"IHDR":
+            if len(chunk) != 13:
+                return None
+            w, h, bit_depth, color_type, comp, flt, interlace = struct.unpack(">IIBBBBB", chunk)
+            if bit_depth != 8 or comp != 0 or flt != 0 or interlace != 0 or color_type not in (0, 2, 4, 6):
+                return None
+        elif tag == b"IDAT":
+            idat.extend(chunk)
+        elif tag == b"IEND":
+            break
+    if w <= 0 or h <= 0 or not idat:
+        return None
+    bpp = {0: 1, 2: 3, 4: 2, 6: 4}[color_type]
+    row_bytes = w * bpp
+    try:
+        raw = zlib.decompress(bytes(idat))
+    except zlib.error:
+        return None
+    if len(raw) < h * (1 + row_bytes):
+        return None
+    cur = bytearray(row_bytes)
+    prev = bytearray(row_bytes)
+    rgba = bytearray(w * h * 4)
+    for y in range(h):
+        base = y * (1 + row_bytes)
+        ft = raw[base]
+        for i in range(row_bytes):
+            val = raw[base + 1 + i]
+            a = cur[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if ft == 0:
+                cur[i] = val
+            elif ft == 1:
+                cur[i] = (val + a) & 0xFF
+            elif ft == 2:
+                cur[i] = (val + b) & 0xFF
+            elif ft == 3:
+                cur[i] = (val + ((a + b) >> 1)) & 0xFF
+            elif ft == 4:
+                cur[i] = (val + _paeth(a, b, c)) & 0xFF
+            else:
+                return None
+        out_row = y * w * 4
+        if color_type == 6:
+            rgba[out_row:out_row + w * 4] = cur
+        elif color_type == 2:
+            for x in range(w):
+                si, di = x * 3, out_row + x * 4
+                rgba[di] = cur[si]
+                rgba[di + 1] = cur[si + 1]
+                rgba[di + 2] = cur[si + 2]
+                rgba[di + 3] = 255
+        elif color_type == 4:
+            for x in range(w):
+                si, di = x * 2, out_row + x * 4
+                g = cur[si]
+                rgba[di] = g
+                rgba[di + 1] = g
+                rgba[di + 2] = g
+                rgba[di + 3] = cur[si + 1]
+        else:
+            for x in range(w):
+                di = out_row + x * 4
+                g = cur[x]
+                rgba[di] = g
+                rgba[di + 1] = g
+                rgba[di + 2] = g
+                rgba[di + 3] = 255
+        prev[:] = cur
+    return w, h, rgba
+
+
+def _render_boot_frame_png(src_w: int, src_h: int, src_rgba: bytearray, alpha_mul: float, scale: float) -> bytes:
+    dst_side = BOOT_EMBLEM_SIZE * scale
+    inv_scale_x = src_w / dst_side
+    inv_scale_y = src_h / dst_side
+    half = BOOT_CANVAS * 0.5
+    half_sw = src_w * 0.5
+    half_sh = src_h * 0.5
+    rgb = bytearray(BOOT_CANVAS * BOOT_CANVAS * 3)
+    for cy in range(BOOT_CANVAS):
+        sy = ((cy + 0.5) - half) * inv_scale_y + half_sh - 0.5
+        if sy < -0.5 or sy > src_h - 0.5:
+            continue
+        y0 = max(0, min(src_h - 1, int(math.floor(sy))))
+        y1 = min(src_h - 1, y0 + 1)
+        fy = max(0.0, min(1.0, sy - y0))
+        row_out = cy * BOOT_CANVAS * 3
+        for cx in range(BOOT_CANVAS):
+            sx = ((cx + 0.5) - half) * inv_scale_x + half_sw - 0.5
+            if sx < -0.5 or sx > src_w - 0.5:
+                continue
+            x0 = max(0, min(src_w - 1, int(math.floor(sx))))
+            x1 = min(src_w - 1, x0 + 1)
+            fx = max(0.0, min(1.0, sx - x0))
+            i00 = (y0 * src_w + x0) * 4
+            i10 = (y0 * src_w + x1) * 4
+            i01 = (y1 * src_w + x0) * 4
+            i11 = (y1 * src_w + x1) * 4
+            w00 = (1.0 - fx) * (1.0 - fy)
+            w10 = fx * (1.0 - fy)
+            w01 = (1.0 - fx) * fy
+            w11 = fx * fy
+            a00 = src_rgba[i00 + 3] / 255.0
+            a10 = src_rgba[i10 + 3] / 255.0
+            a01 = src_rgba[i01 + 3] / 255.0
+            a11 = src_rgba[i11 + 3] / 255.0
+            pr = (src_rgba[i00] * a00 * w00 + src_rgba[i10] * a10 * w10
+                  + src_rgba[i01] * a01 * w01 + src_rgba[i11] * a11 * w11) * alpha_mul
+            pg = (src_rgba[i00 + 1] * a00 * w00 + src_rgba[i10 + 1] * a10 * w10
+                  + src_rgba[i01 + 1] * a01 * w01 + src_rgba[i11 + 1] * a11 * w11) * alpha_mul
+            pb = (src_rgba[i00 + 2] * a00 * w00 + src_rgba[i10 + 2] * a10 * w10
+                  + src_rgba[i01 + 2] * a01 * w01 + src_rgba[i11 + 2] * a11 * w11) * alpha_mul
+            off = row_out + cx * 3
+            rgb[off] = max(0, min(255, int(round(pr))))
+            rgb[off + 1] = max(0, min(255, int(round(pg))))
+            rgb[off + 2] = max(0, min(255, int(round(pb))))
+    return _encode_rgb_png_sub(BOOT_CANVAS, BOOT_CANVAS, bytes(rgb))
+
+
+def _write_bootanimation_zip(apk: ZipFile, outer, work_dir: Path, zip_cls) -> bool:
+    if not _tf._has_asset(apk, "theme/boot_emblem.png"):
+        return False
+    decoded = _decode_png_rgba(_tf.render_theme_image(apk, "theme/boot_emblem.png", BOOT_EMBLEM_SIZE, BOOT_EMBLEM_SIZE, True))
+    if decoded is None:
+        return False
+    src_w, src_h, src_rgba = decoded
+    mod_path = work_dir / ".mod_bootanimation.zip"
+    with zip_cls(mod_path, case_sensitive=False) as mz:
+        if not mz.put_bytes("desc.txt", BOOT_DESC_TXT, deflate=False):
+            raise ValueError("无法写入 bootanimation.zip/desc.txt")
+        for i in range(BOOT_PART_FRAMES):
+            t = i / float(BOOT_PART_FRAMES - 1)
+            e = 1.0 - (1.0 - t) * (1.0 - t)
+            frame = _render_boot_frame_png(src_w, src_h, src_rgba, 0.12 + 0.88 * e, 0.90 + 0.10 * e)
+            if not mz.put_bytes(f"part0/{i:04d}.png", frame, deflate=False):
+                raise ValueError(f"无法写入 bootanimation.zip/part0/{i:04d}.png")
+        for i in range(BOOT_PART_FRAMES):
+            p = 0.5 + 0.5 * math.cos(2.0 * math.pi * i / float(BOOT_PART_FRAMES))
+            frame = _render_boot_frame_png(src_w, src_h, src_rgba, 0.72 + 0.28 * p, 0.97 + 0.03 * p)
+            if not mz.put_bytes(f"part1/{i:04d}.png", frame, deflate=False):
+                raise ValueError(f"无法写入 bootanimation.zip/part1/{i:04d}.png")
+    if not outer.put_file("boots/bootanimation.zip", mod_path):
+        raise ValueError("导出主题包超出厂商容量上限，无法写入 boots/bootanimation.zip")
+    mod_path.unlink(missing_ok=True)
+    return True
+
+
+def _rr_alpha(px: float, py: float, x0: float, y0: float, x1: float, y1: float, r: float) -> int:
+    if px < x0 or px > x1 or py < y0 or py > y1:
+        return 0
+    if r <= 0.0:
+        return 255
+    ix0, iy0, ix1, iy1 = x0 + r, y0 + r, x1 - r, y1 - r
+    cx = ix0 if px < ix0 else (ix1 if px > ix1 else -1.0)
+    cy = iy0 if py < iy0 else (iy1 if py > iy1 else -1.0)
+    if cx < 0.0 or cy < 0.0:
+        return 255
+    dx, dy = px - cx, py - cy
+    return 255 if (dx * dx + dy * dy <= r * r) else 0
+
+
+def _render_rounded_card_png(
+    w: int, h: int, fill_hex: str, border_hex: str, radius: int, variant: str, border_w: int = 2,
+) -> bytes:
+    fill = _parse_argb_hex(fill_hex)
+    border = _parse_argb_hex(border_hex)
+    hi = (min(255, int(fill[0] + (255 - fill[0]) * 0.22)),
+          min(255, int(fill[1] + (255 - fill[1]) * 0.22)),
+          min(255, int(fill[2] + (255 - fill[2]) * 0.22)), fill[3])
+    sh = (max(0, int(fill[0] * 0.88)), max(0, int(fill[1] * 0.88)), max(0, int(fill[2] * 0.88)), fill[3])
+    r = 0.0 if variant == "voxel" else float(min(radius, min(w, h) // 2))
+    raw = bytearray(h * (1 + w * 4))
+    for y in range(h):
+        row = y * (1 + w * 4) + 1
+        py = y + 0.5
+        for x in range(w):
+            if variant == "voxel" and radius >= 4:
+                step = min(4, max(2, radius))
+                in_corner = (x < step or x >= w - step) and (y < step or y >= h - step)
+                a = 0 if in_corner else 255
+                on_border = a > 0 and (
+                    x < border_w or x >= w - border_w or y < border_w or y >= h - border_w
+                    or ((x < step + border_w or x >= w - step - border_w)
+                        and (y < step + border_w or y >= h - step - border_w))
+                )
+                on_sh = a > 0 and not on_border and y >= h - border_w - 4
+                on_hi = a > 0 and not on_border and y < border_w + 2
+            else:
+                px = x + 0.5
+                a = _rr_alpha(px, py, 0.0, 0.0, float(w), float(h), r)
+                inner_a = _rr_alpha(px, py, float(border_w), float(border_w),
+                                    float(w - border_w), float(h - border_w), max(0.0, r - border_w)) if border_w > 0 else a
+                on_border = a > 0 and inner_a == 0
+                on_sh = a > 0 and not on_border and y >= h - border_w - 2
+                on_hi = a > 0 and not on_border and y < border_w + 2
+            if a == 0:
+                continue
+            col = border if on_border else (sh if on_sh else (hi if on_hi else fill))
+            off = row + x * 4
+            raw[off] = col[0]
+            raw[off + 1] = col[1]
+            raw[off + 2] = col[2]
+            raw[off + 3] = col[3]
+    return _encode_rgba_png(w, h, bytes(raw))
+
+
+def _render_notes_paper_dark_png(w: int, h: int, bg_hex: str, line_hex: str) -> bytes:
+    bg = _parse_argb_hex(bg_hex)
+    ln = _parse_argb_hex(line_hex)
+    raw = bytearray(h * (1 + w * 4))
+    for y in range(h):
+        row = y * (1 + w * 4) + 1
+        col = ln if (y > 0 and y % 36 == 0) else bg
+        for x in range(w):
+            off = row + x * 4
+            raw[off] = col[0]
+            raw[off + 1] = col[1]
+            raw[off + 2] = col[2]
+            raw[off + 3] = 255
+    return _encode_rgba_png(w, h, bytes(raw))
+
+
+def _put_surface_day_night_img(
+    dst: dict[str, bytes],
+    apk: ZipFile,
+    day_src: str,
+    night_src: str,
+    dst_name: str,
+    w: int,
+    h: int,
+    m: dict,
+    fill_d: str,
+    border_d: str,
+    rad: int,
+    variant: str,
+) -> None:
+    if not _tf._has_asset(apk, day_src):
+        return
+    day_img = _tf.render_theme_image(apk, day_src, w, h, True)
+    dst[_DAY_DIR + dst_name] = day_img
+    if _tf._has_asset(apk, night_src):
+        dst[_NIGHT_DIR + dst_name] = _tf.render_theme_image(apk, night_src, w, h, True)
+    elif _is_dark_hex(m["surfaceCardLight"]):
+        dst[_NIGHT_DIR + dst_name] = day_img
+    else:
+        dst[_NIGHT_DIR + dst_name] = _render_rounded_card_png(w, h, fill_d, border_d, rad, variant, 2)
+
+
+def _put_notes_paper_day_night_img(
+    dst: dict[str, bytes], apk: ZipFile, dst_name: str, w: int, h: int, m: dict,
+) -> None:
+    day_src = "theme/notes_paper_bg.png"
+    night_src = "theme/notes_paper_bg_dark.png"
+    if not _tf._has_asset(apk, day_src):
+        return
+    day_img = _tf.render_theme_image(apk, day_src, w, h, True)
+    dst[_DAY_DIR + dst_name] = day_img
+    if _tf._has_asset(apk, night_src):
+        dst[_NIGHT_DIR + dst_name] = _tf.render_theme_image(apk, night_src, w, h, True)
+    elif _is_dark_hex(m["surfaceCardLight"]):
+        dst[_NIGHT_DIR + dst_name] = day_img
+    else:
+        line_hex = _tf._blend_hex(m["surfaceCardDark"], m["textPrimaryDark"], 0.12)
+        dst[_NIGHT_DIR + dst_name] = _render_notes_paper_dark_png(w, h, m["surfaceCardDark"], line_hex)
 
 
 def _put_card_pair_9p(
@@ -294,6 +641,14 @@ def _plugin_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("control_center_qs_tile_background_inactive", card_off),
         ("qs_card_enabled_stroke_color", _tf._with_alpha_hex(m["accentSecondary"], "44")),
         ("toggle_slider_progress_bg_color", card_off),
+        ("miui_volume_slider_progress_color", acc),
+        ("toggle_slider_thumb_color", icon_on),
+        ("qs_media_card_bg_color", panel_bg),
+        ("qs_media_card_title_color", text_main),
+        ("qs_media_card_subtitle_color", text_dim),
+        ("qs_media_seek_progress_color", acc),
+        ("qs_media_seek_track_color", card_off),
+        ("miui_keyguard_pin_key_bg_color", card_off),
     ]
 
 
@@ -346,6 +701,16 @@ def _sysui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("qs_tile_inactive_color", track_bg),
         ("battery_meter_fill_color", acc),
         ("battery_meter_charging_color", m["dialerCallBtn"]),
+        ("notification_media_bg_color", card_bg),
+        ("notification_media_title_color", text_main),
+        ("notification_media_subtitle_color", text_dim),
+        ("notification_media_progress_color", acc),
+        ("notification_media_progress_bg_color", track_bg),
+        ("brightness_slider_progress_color", acc),
+        ("brightness_slider_track_color", track_bg),
+        ("volume_panel_bg_color", card_bg),
+        ("keyguard_pin_key_text_color", text_main),
+        ("keyguard_pin_dot_color", acc),
     ]
 
 
@@ -550,6 +915,7 @@ def _incallui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("incall_action_btn_active_bg_color", acc),
         ("incall_action_btn_text_color", text_main),
         ("incall_dialpad_key_bg_color", key_bg),
+        ("incall_avatar_bg_color", key_bg),
     ])
 
 
@@ -762,6 +1128,161 @@ def _powerkeeper_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     ])
 
 
+def _soundrecorder_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
+    text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
+    card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
+    win_bg = m["surfaceDark"] if dark else m["surfaceLight"]
+    track_bg = m["qsInactiveBgDark"] if dark else m["qsInactiveBgLight"]
+    div_col = _tf._with_alpha_hex(text_main, "14")
+    return _app_colors(m, dark, [
+        ("soundrecorder_window_bg_color", win_bg),
+        ("soundrecorder_card_bg_color", card_bg),
+        ("soundrecorder_primary_text_color", text_main),
+        ("soundrecorder_secondary_text_color", text_dim),
+        ("soundrecorder_timer_text_color", text_main),
+        ("soundrecorder_wave_color", acc),
+        ("soundrecorder_wave_inactive_color", track_bg),
+        ("soundrecorder_record_btn_color", "#FFD94E4E"),
+        ("soundrecorder_accent_color", acc),
+        ("soundrecorder_divider_color", div_col),
+    ])
+
+
+def _player_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
+    text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
+    card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
+    win_bg = m["surfaceDark"] if dark else m["surfaceLight"]
+    track_bg = m["qsInactiveBgDark"] if dark else m["qsInactiveBgLight"]
+    div_col = _tf._with_alpha_hex(text_main, "14")
+    return _app_colors(m, dark, [
+        ("player_window_bg_color", win_bg),
+        ("player_card_bg_color", card_bg),
+        ("player_mini_bar_bg_color", card_bg),
+        ("player_title_text_color", text_main),
+        ("player_subtitle_text_color", text_dim),
+        ("player_lyric_active_color", acc),
+        ("player_lyric_normal_color", text_dim),
+        ("player_seek_progress_color", acc),
+        ("player_seek_track_color", track_bg),
+        ("player_divider_color", div_col),
+    ])
+
+
+def _browser_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
+    text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
+    card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
+    win_bg = m["surfaceDark"] if dark else m["surfaceLight"]
+    track_bg = m["qsInactiveBgDark"] if dark else m["qsInactiveBgLight"]
+    div_col = _tf._with_alpha_hex(text_main, "14")
+    return _app_colors(m, dark, [
+        ("browser_window_bg_color", win_bg),
+        ("browser_toolbar_bg_color", card_bg),
+        ("browser_url_bar_bg_color", track_bg),
+        ("browser_url_text_color", text_main),
+        ("browser_hint_text_color", text_dim),
+        ("browser_tab_selected_color", acc),
+        ("browser_tab_normal_color", text_dim),
+        ("browser_progress_color", acc),
+        ("browser_progress_track_color", track_bg),
+        ("browser_divider_color", div_col),
+    ])
+
+
+def _compass_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
+    text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
+    card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
+    win_bg = m["surfaceDark"] if dark else m["surfaceLight"]
+    div_col = _tf._with_alpha_hex(text_main, "14")
+    return _app_colors(m, dark, [
+        ("compass_window_bg_color", win_bg),
+        ("compass_card_bg_color", card_bg),
+        ("compass_degree_text_color", text_main),
+        ("compass_direction_text_color", text_dim),
+        ("compass_north_accent_color", acc),
+        ("compass_scale_color", text_dim),
+        ("compass_divider_color", div_col),
+    ])
+
+
+def _installer_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, acc_p = _dark_accent_pair(m, dark)
+    acc_fg = _accent_fg(m, dark, acc)
+    text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
+    text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
+    card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
+    win_bg = m["surfaceDark"] if dark else m["surfaceLight"]
+    track_bg = m["qsInactiveBgDark"] if dark else m["qsInactiveBgLight"]
+    div_col = _tf._with_alpha_hex(text_main, "14")
+    return _app_colors(m, dark, [
+        ("installer_window_bg_color", win_bg),
+        ("installer_card_bg_color", card_bg),
+        ("installer_title_text_color", text_main),
+        ("installer_summary_text_color", text_dim),
+        ("installer_accent_color", acc),
+        ("installer_btn_bg_color", acc),
+        ("installer_btn_text_color", acc_fg),
+        ("installer_warning_color", "#FFE8A838"),
+        ("installer_progress_color", acc),
+        ("installer_progress_track_color", track_bg),
+        ("installer_divider_color", div_col),
+    ])
+
+
+def _xiaomi_aod_xml(m: dict, has_font: bool) -> bytes:
+    font_attr = ' fontPath="digits.ttf"' if has_font else ""
+    aod_time = _tf._blend_hex("#FF8E95A0", m["accent"], 0.18)
+    aod_dim = _tf._blend_hex("#FF626872", m["accent"], 0.12)
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<AOD version="2" frameRate="1" screenWidth="1080" useVariableUpdater="DateTime.Minute">\n'
+        '  <Rectangle x="0" y="0" w="1080" h="#screen_height" fillColor="#FF000000"/>\n'
+        '  <Group y="(#minute%3-1)*8">\n'
+        '    <Image x="540" y="520" w="216" h="216" align="center" alignV="center" src="aod_emblem.png"/>\n'
+        f'    <DateTime x="540" y="760" align="center" alignV="center" size="136" color="{aod_time}"{font_attr} format="HH:mm"/>\n'
+        f'    <DateTime x="540" y="852" align="center" alignV="center" size="34" color="{aod_dim}" format="M月d日 EEEE"/>\n'
+        f'    <Text x="540" y="924" align="center" alignV="center" size="26" color="{aod_dim}" format="电量 %d%%" paras="#battery_level"/>\n'
+        '  </Group>\n'
+        '</AOD>\n'
+    ).encode("utf-8")
+
+
+def _xiaomi_clock_1x2_xml(m: dict, has_font: bool) -> bytes:
+    card_rad = 6 if m["styleVariant"] == "voxel" else 36
+    card_stroke = _tf._with_alpha_hex(m["pillBorder"], "66")
+    font_attr = ' fontPath="digits.ttf"' if has_font else ""
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<Clock version="2" frameRate="30" type="awesome" useVariableUpdater="DateTime.Minute" screenWidth="1080" resDensity="480" scaleByDensity="false">\n'
+        '  <Var name="widget_mode" expression="0"/>\n'
+        '  <Group visibility="eq(#widget_mode,0)">\n'
+        f'    <Rectangle x="540" y="130" w="520" h="160" cornerRadius="{card_rad},{card_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{card_stroke}" weight="2"/>\n'
+        f'    <DateTime x="454" y="130" align="center" alignV="center" size="86" color="{m["clockColor"]}"{font_attr} format="HH:mm"/>\n'
+        f'    <Rectangle x="596" y="130" w="4" h="74" cornerRadius="2,2" align="center" alignV="center" visibility="ge(#hour24,6)*lt(#hour24,18)" fillColor="{m["accent"]}"/>\n'
+        f'    <Rectangle x="596" y="130" w="4" h="74" cornerRadius="2,2" align="center" alignV="center" visibility="lt(#hour24,6)+ge(#hour24,18)" fillColor="{m["accentSecondary"]}"/>\n'
+        f'    <DateTime x="626" y="112" align="left" alignV="center" size="30" color="{m["dateColor"]}" format="M/d"/>\n'
+        f'    <DateTime x="626" y="150" align="left" alignV="center" size="26" color="{m["accent"]}" format="EEE"/>\n'
+        '  </Group>\n'
+        '  <Group visibility="eq(#widget_mode,1)">\n'
+        f'    <Rectangle x="540" y="130" w="420" h="160" cornerRadius="{card_rad},{card_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{card_stroke}" weight="2"/>\n'
+        f'    <DateTime x="540" y="106" align="center" alignV="center" size="80" color="{m["clockColor"]}"{font_attr} format="HH:mm"/>\n'
+        f'    <Rectangle x="540" y="152" w="100" h="4" cornerRadius="2,2" align="center" alignV="center" fillColor="{m["accent"]}"/>\n'
+        f'    <DateTime x="540" y="178" align="center" alignV="center" size="24" color="{m["dateColor"]}" format="M月d日 EEEE"/>\n'
+        '  </Group>\n'
+        '  <Button x="280" y="40" w="520" h="180">\n'
+        '    <Triggers><Trigger action="up"><VariableCommand name="widget_mode" expression="(#widget_mode+1)%2"/></Trigger></Triggers>\n'
+        '  </Button>\n'
+        '</Clock>\n'
+    ).encode("utf-8")
+
+
 def _xiaomi_lockscreen_xml(
     m: dict,
     has_font: bool,
@@ -770,6 +1291,10 @@ def _xiaomi_lockscreen_xml(
     has_dial: bool = False,
     has_charge_icon: bool = False,
     has_unlock_indicator: bool = False,
+    has_dial_night: bool = False,
+    has_music_card: bool = False,
+    has_fp_icon: bool = False,
+    has_fp_ring: bool = False,
 ) -> bytes:
     clock_y = int(round(2340 * m["clockYRatio"]))
     mid_y = clock_y - 24
@@ -798,8 +1323,14 @@ def _xiaomi_lockscreen_xml(
     dial_y = 310
     mode_dots = _tf._maml_mode_dots(clock_y + 392, m["accent"], m["hintColor"])
     if has_dial:
-        mode2_body = (
+        dial_bg_nodes = (
+            f'    <Image x="330" y="{dial_y}" w="420" h="420" visibility="ge(#hour24,6)*lt(#hour24,18)" src="clock_dial_day.png"/>\n'
+            f'    <Image x="330" y="{dial_y}" w="420" h="420" visibility="lt(#hour24,6)+ge(#hour24,18)" src="clock_dial_night.png"/>\n'
+            if has_dial_night else
             f'    <Image x="330" y="{dial_y}" w="420" h="420" src="clock_dial_day.png"/>\n'
+        )
+        mode2_body = (
+            dial_bg_nodes +
             f'    <Image x="330" y="{dial_y}" w="420" h="420" pivotX="210" pivotY="210" rotation="(#hour12*30)+(#minute*0.5)" src="clock_hand_hour.png"/>\n'
             f'    <Image x="330" y="{dial_y}" w="420" h="420" pivotX="210" pivotY="210" rotation="#minute*6" src="clock_hand_minute.png"/>\n'
             f'    <Image x="330" y="{dial_y}" w="420" h="420" pivotX="210" pivotY="210" rotation="#second*6" src="clock_hand_second.png"/>\n'
@@ -811,9 +1342,33 @@ def _xiaomi_lockscreen_xml(
             f'    <DateTime x="540" y="{clock_y - 6}" align="center" alignV="center" size="{max(96, c_size - 16)}" color="{m["clockColor"]}"{font_attr} format="HH:mm"/>\n'
             f'    <DateTime x="540" y="{clock_y + 92}" align="center" alignV="center" size="{m["dateSize"]}" color="{m["dateColor"]}" format="yyyy年M月d日 EEEE"/>\n'
         )
+    if has_music_card:
+        card_txt = _card_contrast_text(m)
+        card_sub = _card_contrast_sub(m)
+        drawer_body = (
+            '    <Image x="540" y="#screen_height-550" w="480" h="240" align="center" alignV="center" src="widget_music_card.png"/>\n'
+            f'    <Text x="734" y="#screen_height-574" align="right" alignV="center" size="40" color="{card_txt}" format="电量 %d%%" paras="#battery_level"/>\n'
+            f'    <Rectangle x="674" y="#screen_height-534" w="120" h="4" cornerRadius="2,2" align="center" alignV="center" fillColor="{m["accent"]}"/>\n'
+            f'    <Text x="734" y="#screen_height-502" align="right" alignV="center" size="26" color="{card_sub}" format="%s" paras="@display_name"/>\n'
+        )
+    else:
+        drawer_body = (
+            f'    <Rectangle x="540" y="#screen_height-460" w="620" h="88" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
+            f'    <Text x="540" y="#screen_height-460" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="电量 %d%%  ·  %s" paras="#battery_level,@display_name"/>\n'
+        )
     charge_icon_node = (
-        '    <Image x="312" y="#screen_height-354" w="44" h="44" align="center" alignV="center" src="lock_charge_icon.png"/>\n'
+        '    <Image x="312" y="#screen_height-354" w="44" h="44" align="center" alignV="center" src="lock_charge_icon.png">\n'
+        '      <AlphaAnimation><Alpha a="255" time="0"/><Alpha a="150" time="1200"/><Alpha a="255" time="2400"/></AlphaAnimation>\n'
+        '    </Image>\n'
         if has_charge_icon else ""
+    )
+    fp_ring_node = (
+        '  <Image x="540" y="#screen_height-124" w="108" h="108" align="center" alignV="center" src="fp_ring.png"/>\n'
+        if has_fp_ring else ""
+    )
+    fp_icon_node = (
+        '  <Image x="540" y="#screen_height-124" w="72" h="72" align="center" alignV="center" src="fp_icon.png"/>\n'
+        if has_fp_icon else ""
     )
     charge_text_node = (
         f'    <Text x="352" y="#screen_height-354" align="left" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
@@ -852,12 +1407,13 @@ def _xiaomi_lockscreen_xml(
         '    <Triggers><Trigger action="up"><VariableCommand name="drawer_open" expression="1-#drawer_open"/></Trigger></Triggers>\n'
         '  </Button>\n'
         '  <Group visibility="eq(#drawer_open,1)">\n'
-        f'    <Rectangle x="540" y="#screen_height-460" w="620" h="88" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
-        f'    <Text x="540" y="#screen_height-460" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="电量 %d%%  ·  %s" paras="#battery_level,@display_name"/>\n'
+        f"{drawer_body}"
         '  </Group>\n'
         '  <Group visibility="eq(#battery_state,1)+eq(#battery_state,3)">\n'
         f'    <Rectangle x="540" y="#screen_height-340" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
-        f'    <Rectangle x="540" y="#screen_height-392" w="220" h="4" cornerRadius="2,2" align="center" alignV="center" fillColor="{m["accent"]}"/>\n'
+        f'    <Rectangle x="540" y="#screen_height-392" w="220" h="4" cornerRadius="2,2" align="center" alignV="center" fillColor="{m["accent"]}">\n'
+        '      <AlphaAnimation><Alpha a="255" time="0"/><Alpha a="110" time="1200"/><Alpha a="255" time="2400"/></AlphaAnimation>\n'
+        '    </Rectangle>\n'
         f"{charge_icon_node}"
         f"{charge_text_node}"
         f'    <Rectangle x="300" y="#screen_height-312" w="480" h="10" cornerRadius="5,5" fillColor="{track_col}"/>\n'
@@ -865,6 +1421,8 @@ def _xiaomi_lockscreen_xml(
         '  </Group>\n'
         f"{unlock_ind_node}"
         f'  <Text x="540" y="#screen_height-220" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_tf._xml_esc(m["unlockHint"])}"/>\n'
+        f"{fp_ring_node}"
+        f"{fp_icon_node}"
         '  <Unlocker name="unlocker" bounceInitSpeed="2000">\n'
         '    <StartPoint x="140" y="#screen_height-380" w="800" h="340"/>\n'
         '    <EndPoint x="140" y="#screen_height-820" w="800" h="240"/>\n'
@@ -873,7 +1431,14 @@ def _xiaomi_lockscreen_xml(
     ).encode("utf-8")
 
 
-def _xiaomi_clock_2x4_xml(m: dict, has_font: bool, has_clock_frame: bool, has_widget_dial: bool = False) -> bytes:
+def _xiaomi_clock_2x4_xml(
+    m: dict,
+    has_font: bool,
+    has_clock_frame: bool,
+    has_widget_dial: bool = False,
+    has_dial_night: bool = False,
+    has_calendar_card: bool = False,
+) -> bytes:
     c_size = max(88, m["clockSize"] - 20)
     mid_y = 160
     num_gap = max(24, c_size // 4)
@@ -883,14 +1448,36 @@ def _xiaomi_clock_2x4_xml(m: dict, has_font: bool, has_clock_frame: bool, has_wi
         '    <Image x="540" y="180" w="640" h="260" align="center" alignV="center" src="lock_clock_frame.png"/>\n'
         if has_clock_frame else ""
     )
+    card_txt = _card_contrast_text(m)
     if has_widget_dial:
-        mode1_body = (
-            '    <Image x="260" y="60" w="240" h="240" src="clock_dial_day.png"/>\n'
-            '    <Image x="260" y="60" w="240" h="240" pivotX="120" pivotY="120" rotation="(#hour12*30)+(#minute*0.5)" src="clock_hand_hour.png"/>\n'
-            '    <Image x="260" y="60" w="240" h="240" pivotX="120" pivotY="120" rotation="#minute*6" src="clock_hand_minute.png"/>\n'
+        dial_bg_nodes = (
+            '    <Image x="250" y="60" w="240" h="240" visibility="ge(#hour24,6)*lt(#hour24,18)" src="clock_dial_day.png"/>\n'
+            '    <Image x="250" y="60" w="240" h="240" visibility="lt(#hour24,6)+ge(#hour24,18)" src="clock_dial_night.png"/>\n'
+            if has_dial_night else
+            '    <Image x="250" y="60" w="240" h="240" src="clock_dial_day.png"/>\n'
+        )
+        right_panel = (
+            '    <Image x="526" y="100" w="320" h="160" src="widget_calendar_card.png"/>\n'
+            f'    <DateTime x="686" y="158" align="center" alignV="center" size="60" color="{card_txt}"{font_attr} format="M月d日"/>\n'
+            f'    <Rectangle x="686" y="198" w="120" h="4" cornerRadius="2,2" align="center" alignV="center" fillColor="{m["accent"]}"/>\n'
+            f'    <DateTime x="686" y="226" align="center" alignV="center" size="{max(26, m["dateSize"] - 2)}" color="{m["accent"]}" format="EEEE"/>\n'
+            if has_calendar_card else
             f'    <DateTime x="540" y="138" align="left" alignV="center" size="76" color="{m["clockColor"]}"{font_attr} format="M月d日"/>\n'
             f'    <Rectangle x="640" y="184" w="160" h="4" cornerRadius="2,2" align="center" alignV="center" fillColor="{m["accent"]}"/>\n'
             f'    <DateTime x="540" y="216" align="left" alignV="center" size="{max(28, m["dateSize"])}" color="{m["accent"]}" format="EEEE"/>\n'
+        )
+        mode1_body = (
+            dial_bg_nodes +
+            '    <Image x="250" y="60" w="240" h="240" pivotX="120" pivotY="120" rotation="(#hour12*30)+(#minute*0.5)" src="clock_hand_hour.png"/>\n'
+            '    <Image x="250" y="60" w="240" h="240" pivotX="120" pivotY="120" rotation="#minute*6" src="clock_hand_minute.png"/>\n'
+            + right_panel
+        )
+    elif has_calendar_card:
+        mode1_body = (
+            '    <Image x="540" y="176" w="480" h="240" align="center" alignV="center" src="widget_calendar_card.png"/>\n'
+            f'    <DateTime x="540" y="150" align="center" alignV="center" size="{max(80, c_size - 20)}" color="{card_txt}"{font_attr} format="HH:mm"/>\n'
+            f'    <Rectangle x="540" y="206" w="140" h="4" cornerRadius="2,2" align="center" alignV="center" fillColor="{m["accent"]}"/>\n'
+            f'    <DateTime x="540" y="238" align="center" alignV="center" size="{max(26, m["dateSize"] - 2)}" color="{m["accent"]}" format="M月d日 EEEE"/>\n'
         )
     else:
         mode1_body = (
@@ -920,7 +1507,7 @@ def _xiaomi_clock_2x4_xml(m: dict, has_font: bool, has_clock_frame: bool, has_wi
     ).encode("utf-8")
 
 
-def _xiaomi_clock_2x2_xml(m: dict, has_font: bool, has_dial: bool = False) -> bytes:
+def _xiaomi_clock_2x2_xml(m: dict, has_font: bool, has_dial: bool = False, has_dial_night: bool = False) -> bytes:
     variant = m["styleVariant"]
     card_rad = 6 if variant == "voxel" else 36
     card_stroke = _tf._with_alpha_hex(m["pillBorder"], "66")
@@ -930,8 +1517,14 @@ def _xiaomi_clock_2x2_xml(m: dict, has_font: bool, has_dial: bool = False) -> by
         f'    <Rectangle x="540" y="260" w="440" h="440" cornerRadius="{card_rad},{card_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{card_stroke}" weight="2"/>\n'
     )
     if has_dial:
-        mode1_body = (
+        dial_bg_nodes = (
+            '    <Image x="340" y="50" w="400" h="400" visibility="ge(#hour24,6)*lt(#hour24,18)" src="clock_dial_day.png"/>\n'
+            '    <Image x="340" y="50" w="400" h="400" visibility="lt(#hour24,6)+ge(#hour24,18)" src="clock_dial_night.png"/>\n'
+            if has_dial_night else
             '    <Image x="340" y="50" w="400" h="400" src="clock_dial_day.png"/>\n'
+        )
+        mode1_body = (
+            dial_bg_nodes +
             '    <Image x="340" y="50" w="400" h="400" pivotX="200" pivotY="200" rotation="(#hour12*30)+(#minute*0.5)" src="clock_hand_hour.png"/>\n'
             '    <Image x="340" y="50" w="400" h="400" pivotX="200" pivotY="200" rotation="#minute*6" src="clock_hand_minute.png"/>\n'
             '    <Image x="340" y="50" w="400" h="400" pivotX="200" pivotY="200" rotation="#second*6" src="clock_hand_second.png"/>\n'
@@ -951,7 +1544,8 @@ def _xiaomi_clock_2x2_xml(m: dict, has_font: bool, has_dial: bool = False) -> by
         '  <Group visibility="eq(#widget_mode,0)">\n'
         f"{card_node}"
         f'    <DateTime x="540" y="168" align="center" alignV="center" size="132" color="{m["clockColor"]}"{font_attr} format="HH"/>\n'
-        f'    <Rectangle x="540" y="246" w="120" h="5" cornerRadius="3,3" align="center" alignV="center" fillColor="{m["accent"]}"/>\n'
+        f'    <Rectangle x="540" y="246" w="120" h="5" cornerRadius="3,3" align="center" alignV="center" visibility="ge(#hour24,6)*lt(#hour24,18)" fillColor="{m["accent"]}"/>\n'
+        f'    <Rectangle x="540" y="246" w="120" h="5" cornerRadius="3,3" align="center" alignV="center" visibility="lt(#hour24,6)+ge(#hour24,18)" fillColor="{m["accentSecondary"]}"/>\n'
         f'    <DateTime x="540" y="328" align="center" alignV="center" size="132" color="{m["accent"]}"{font_attr} format="mm"/>\n'
         f'    <DateTime x="540" y="426" align="center" alignV="center" size="{max(22, m["dateSize"] - 6)}" color="{m["dateColor"]}" format="M月d日 EEE"/>\n'
         '  </Group>\n'
@@ -1016,6 +1610,14 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         "clock_dial_day.png", "clock_hand_hour.png", "clock_hand_minute.png",
     ))
     has_dial = has_widget_dial and _tf._has_asset(apk, "theme/clock_hand_second.png")
+    has_dial_night = _tf._has_asset(apk, "theme/clock_dial_night.png")
+    has_music_card = _tf._has_asset(apk, "theme/widget_music_card.png")
+    has_calendar_card = _tf._has_asset(apk, "theme/widget_calendar_card.png")
+    has_aod_emblem = _tf._has_asset(apk, "theme/aod_emblem.png")
+    has_fp_icon = _tf._has_asset(apk, "theme/fp_icon.png")
+    has_fp_ring = _tf._has_asset(apk, "theme/fp_ring.png")
+    has_dial_nums_light = all(_tf._has_asset(apk, f"theme/dial_num_{k}.png") for k in DIAL_NUM_KEYS)
+    has_dial_nums_dark = all(_tf._has_asset(apk, f"theme/dial_num_dark_{k}.png") for k in DIAL_NUM_KEYS)
 
     # 1. miui.systemui.plugin (control center + brightness/volume sliders)
     plugin_dimens = [
@@ -1031,14 +1633,50 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         "nightmode/theme_values.xml": _miui_values_xml(True, _plugin_colors(m, True), plugin_dimens, plugin_bools),
     }
     slider_rad = 4 if variant == "voxel" else 44
+    hu_rad = 6 if variant == "voxel" else 36
     _put_card_pair_9p(
         plugin_files, "toggle_slider_background.9.png", 656, 172,
         m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, slider_rad, variant, 2, 24, 16,
     )
     _put_card_pair_9p(
+        plugin_files, "toggle_slider_progress.9.png", 656, 172,
+        m["accent"], m["accentDark"],
+        _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+        slider_rad, variant, 2, 24, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "toggle_slider_media_bg.9.png", 540, 112,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, slider_rad, variant, 2, 20, 14,
+    )
+    _put_card_pair_9p(
+        plugin_files, "toggle_slider_media_progress.9.png", 540, 112,
+        m["accent"], m["accentDark"],
+        _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+        slider_rad, variant, 2, 20, 14,
+    )
+    _put_card_pair_9p(
         plugin_files, "miui_volume_dialog_background.9.png", 320, 148,
         _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"),
-        stroke_l, stroke_d, 6 if variant == "voxel" else 36, variant, 2, 24, 18,
+        stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
+    )
+    _put_card_pair_9p(
+        plugin_files, "miui_volume_expand_background.9.png", 320, 260,
+        _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"),
+        stroke_l, stroke_d, card_rad, variant, 2, 24, 20,
+    )
+    _put_card_pair_9p(
+        plugin_files, "miui_volume_slider_bg.9.png", 120, 280,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, slider_rad, variant, 2, 16, 20,
+    )
+    _put_card_pair_9p(
+        plugin_files, "detail_panel_background.9.png", 300, 200,
+        _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"),
+        stroke_l, stroke_d, hu_rad, variant, 2, 24, 20,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_media_card_bg.9.png", 360, 160,
+        _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"),
+        stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
     )
     _put_both_img(plugin_files, apk, "theme/qs_tile_on.png", "qs_background_enabled.png", 178, 178)
     _put_day_night_img(plugin_files, apk, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png", "qs_background_disabled.png", 178, 178)
@@ -1050,11 +1688,25 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     _put_both_img(plugin_files, apk, "theme/indicator_inactive.png", "qs_page_indicator_dot_normal.png", 16, 16)
     _put_both_img(plugin_files, apk, "theme/seek_thumb.png", "toggle_slider_thumb.png", 48, 48)
     _put_both_img(plugin_files, apk, "theme/qs_music_tile_bg.png", "qs_music_tile_bg.png", 270, 270)
+    _put_surface_day_night_img(
+        plugin_files, apk, "theme/media_player_bg.png", "theme/media_player_bg_dark.png",
+        "qs_media_player_bg.png", 540, 240, m, _tf._with_alpha_hex(card_d, "EE"), stroke_d, hu_rad, variant,
+    )
+    _put_surface_day_night_img(
+        plugin_files, apk, "theme/volume_panel_bg.png", "theme/volume_panel_bg_dark.png",
+        "miui_volume_panel_bg.png", 200, 420, m, _tf._with_alpha_hex(card_d, "EE"), stroke_d, card_rad, variant,
+    )
+    _put_day_night_img(
+        plugin_files, apk, "theme/dialog_close_light.png", "theme/dialog_close_dark.png", "qs_dialog_close.png", 64, 64,
+    )
     _tf._put_nested_zip(outer, "miui.systemui.plugin", work_dir, zip_cls, plugin_files)
     modules += 1
 
-    # 2. com.android.systemui (notifications, status bar icons, heads-up, volume icons)
-    hu_rad = 6 if variant == "voxel" else 36
+    # 2. com.android.systemui (notifications, status bar icons, heads-up, volume icons, PIN keypad)
+    act_rad = 4 if variant == "voxel" else 36
+    prog_rad = 2 if variant == "voxel" else 12
+    mprog_rad = 2 if variant == "voxel" else 10
+    bslider_rad = 4 if variant == "voxel" else 40
     sysui_files: dict[str, bytes] = {
         "theme_values.xml": _miui_values_xml(False, _sysui_colors(m, False), (), plugin_bools),
         "nightmode/theme_values.xml": _miui_values_xml(True, _sysui_colors(m, True), (), plugin_bools),
@@ -1072,6 +1724,52 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _tf._blend_hex(card_l, m["accent"], 0.12), _tf._blend_hex(card_d, m["accent"], 0.18),
         _tf._with_alpha_hex(m["accent"], "44"), _tf._with_alpha_hex(m["accent"], "55"), hu_rad, variant, 2, 24, 18,
     )
+    _put_card_pair_9p(
+        sysui_files, "notification_bg_low.9.png", 302, 142,
+        _tf._with_alpha_hex(card_l, "DC"), _tf._with_alpha_hex(card_d, "DC"), stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
+    )
+    _put_card_pair_9p(
+        sysui_files, "notification_bg_guts.9.png", 302, 142,
+        _tf._with_alpha_hex(card_l, "F5"), _tf._with_alpha_hex(card_d, "F5"), stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
+    )
+    _put_card_pair_9p(
+        sysui_files, "notification_action_bg.9.png", 160, 80,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, act_rad, variant, 2, 20, 12,
+    )
+    _put_card_pair_9p(
+        sysui_files, "notification_progress_bg.9.png", 240, 24,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, prog_rad, variant, 1, 8, 4,
+    )
+    _put_card_pair_9p(
+        sysui_files, "notification_progress_fill.9.png", 240, 24,
+        m["accent"], m["accentDark"],
+        _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+        prog_rad, variant, 1, 8, 4,
+    )
+    _put_card_pair_9p(
+        sysui_files, "qs_brightness_slider_bg.9.png", 480, 88,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, bslider_rad, variant, 2, 20, 12,
+    )
+    _put_card_pair_9p(
+        sysui_files, "qs_brightness_slider_progress.9.png", 480, 88,
+        m["accent"], m["accentDark"],
+        _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+        bslider_rad, variant, 2, 20, 12,
+    )
+    _put_card_pair_9p(
+        sysui_files, "media_player_progress_bg.9.png", 420, 20,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, mprog_rad, variant, 1, 8, 4,
+    )
+    _put_card_pair_9p(
+        sysui_files, "media_player_progress_fill.9.png", 420, 20,
+        m["accent"], m["accentDark"],
+        _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+        mprog_rad, variant, 1, 8, 4,
+    )
+    _put_card_pair_9p(
+        sysui_files, "volume_panel_card_bg.9.png", 200, 360,
+        _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"), stroke_l, stroke_d, hu_rad, variant, 2, 20, 20,
+    )
     try:
         import theme_statusbar as _tsb
     except ImportError:
@@ -1083,6 +1781,31 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _put_day_night_img(
             sysui_files, apk, f"theme/vol/vol_{v_kind}_light.png", f"theme/vol/vol_{v_kind}_dark.png", dst_name, 68, 68,
         )
+    _put_surface_day_night_img(
+        sysui_files, apk, "theme/media_player_bg.png", "theme/media_player_bg_dark.png",
+        "media_player_bg.png", 540, 240, m, _tf._with_alpha_hex(card_d, "EE"), stroke_d, hu_rad, variant,
+    )
+    _put_surface_day_night_img(
+        sysui_files, apk, "theme/volume_panel_bg.png", "theme/volume_panel_bg_dark.png",
+        "volume_panel_bg.png", 200, 420, m, _tf._with_alpha_hex(card_d, "EE"), stroke_d, card_rad, variant,
+    )
+    _put_both_img(sysui_files, apk, "theme/seek_thumb.png", "media_seek_thumb.png", 48, 48)
+    _put_both_img(sysui_files, apk, "theme/lock_pin_key_bg.png", "keyguard_pin_key_bg.png", 160, 160)
+    _put_both_img(sysui_files, apk, "theme/lock_pin_dot_empty.png", "keyguard_pin_dot_empty.png", 44, 44)
+    _put_both_img(sysui_files, apk, "theme/lock_pin_dot_filled.png", "keyguard_pin_dot_filled.png", 44, 44)
+    _put_both_img(sysui_files, apk, "theme/lock_quick_bg.png", "keyguard_shortcut_bg.png", 128, 128)
+    _put_both_img(sysui_files, apk, "theme/lock_charge_icon.png", "keyguard_charge_icon.png", 64, 64)
+    _put_day_night_img(
+        sysui_files, apk, "theme/lock_unlock_indicator_dark.png", "theme/lock_unlock_indicator_white.png",
+        "keyguard_unlock_indicator.png", 160, 48,
+    )
+    _put_both_img(sysui_files, apk, "theme/qs_tile_on.png", "qs_tile_bg_active.png", 160, 160)
+    _put_day_night_img(
+        sysui_files, apk, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png", "qs_tile_bg_inactive.png", 160, 160,
+    )
+    _put_day_night_img(
+        sysui_files, apk, "theme/dialog_close_light.png", "theme/dialog_close_dark.png", "notification_guts_close.png", 64, 64,
+    )
     _tf._put_nested_zip(outer, "com.android.systemui", work_dir, zip_cls, sysui_files)
     modules += 1
 
@@ -1153,14 +1876,14 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     _tf._put_nested_zip(outer, "com.android.settings", work_dir, zip_cls, settings_files)
     modules += 1
 
-    # 5. com.android.contacts (keep default_theme=true because no dial_num_*.png image digits are bundled)
+    # 5. com.android.contacts (flip default_theme=false only when all 12 dial_num_*.png exist for that mode)
     contacts_bools_l = [
-        ("default_theme", True),
+        ("default_theme", not has_dial_nums_light),
         ("status_bar_color_enable", False),
         ("status_bar_color_white", False),
     ]
     contacts_bools_d = [
-        ("default_theme", True),
+        ("default_theme", not has_dial_nums_dark),
         ("status_bar_color_enable", False),
         ("status_bar_color_white", True),
     ]
@@ -1202,6 +1925,12 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     _put_both_img(contacts_files, apk, "theme/dial_tab_collect_nor.png", "ic_tab_favorite_normal.png", 64, 64)
     _put_both_img(contacts_files, apk, "theme/dial_tab_collect_sel.png", "ic_tab_favorite_selected.png", 64, 64)
     _put_both_img(contacts_files, apk, "theme/dialpad_bg.png", "dialpad_background.png", 720, 408)
+    if has_dial_nums_light:
+        for dk in DIAL_NUM_KEYS:
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_{dk}.png", f"{_DAY_DIR}dial_num_{dk}_wht.png", 120, 120)
+    if has_dial_nums_dark:
+        for dk in DIAL_NUM_KEYS:
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_dark_{dk}.png", f"{_NIGHT_DIR}dial_num_{dk}_wht.png", 120, 120)
     _tf._put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, contacts_files)
     modules += 1
 
@@ -1285,6 +2014,7 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     lock_files: dict[str, bytes] = {
         "advance/manifest.xml": _xiaomi_lockscreen_xml(
             m, has_font, has_frame, has_badge, has_dial, has_charge_icon, has_unlock_ind,
+            has_dial and has_dial_night, has_music_card, has_fp_icon, has_fp_ring,
         ),
         "advance/lock_bg.jpg": lock_bg,
     }
@@ -1297,8 +2027,13 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         ("theme/clock_hand_minute.png", "advance/clock_hand_minute.png", (420, 420)),
         ("theme/clock_hand_second.png", "advance/clock_hand_second.png", (420, 420)),
         ("theme/lock_charge_icon.png", "advance/lock_charge_icon.png", (64, 64)),
+        ("theme/widget_music_card.png", "advance/widget_music_card.png", (480, 240)),
+        ("theme/fp_icon.png", "advance/fp_icon.png", (144, 144)),
+        ("theme/fp_ring.png", "advance/fp_ring.png", (216, 216)),
     ):
         _put_img_if_present(lock_files, apk, src_rel, dst_name, sz[0], sz[1])
+    if has_dial and has_dial_night:
+        _put_img_if_present(lock_files, apk, "theme/clock_dial_night.png", "advance/clock_dial_night.png", 420, 420)
     if has_font and font_bytes:
         lock_files["advance/digits.ttf"] = font_bytes
     _tf._put_nested_zip(outer, "lockscreen", work_dir, zip_cls, lock_files)
@@ -1306,7 +2041,9 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
 
     # 11. clock_2x4 (dual-mode interactive widget)
     clock_files: dict[str, bytes] = {
-        "advance/manifest.xml": _xiaomi_clock_2x4_xml(m, has_font, has_frame, has_widget_dial),
+        "advance/manifest.xml": _xiaomi_clock_2x4_xml(
+            m, has_font, has_frame, has_widget_dial, has_widget_dial and has_dial_night, has_calendar_card,
+        ),
     }
     _put_img_if_present(clock_files, apk, "theme/lock_clock_frame.png", "advance/lock_clock_frame.png", 640, 260)
     for src_rel, dst_name in (
@@ -1315,6 +2052,9 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         ("theme/clock_hand_minute.png", "advance/clock_hand_minute.png"),
     ):
         _put_img_if_present(clock_files, apk, src_rel, dst_name, 240, 240)
+    if has_widget_dial and has_dial_night:
+        _put_img_if_present(clock_files, apk, "theme/clock_dial_night.png", "advance/clock_dial_night.png", 240, 240)
+    _put_img_if_present(clock_files, apk, "theme/widget_calendar_card.png", "advance/widget_calendar_card.png", 480, 240)
     if has_font and font_bytes:
         clock_files["advance/digits.ttf"] = font_bytes
     _tf._put_nested_zip(outer, "clock_2x4", work_dir, zip_cls, clock_files)
@@ -1322,7 +2062,7 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
 
     # 12. clock_2x2 (compact dual-mode desktop widget)
     clock2_files: dict[str, bytes] = {
-        "advance/manifest.xml": _xiaomi_clock_2x2_xml(m, has_font, has_dial),
+        "advance/manifest.xml": _xiaomi_clock_2x2_xml(m, has_font, has_dial, has_dial and has_dial_night),
     }
     for src_rel, dst_name in (
         ("theme/clock_dial_day.png", "advance/clock_dial_day.png"),
@@ -1331,6 +2071,8 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         ("theme/clock_hand_second.png", "advance/clock_hand_second.png"),
     ):
         _put_img_if_present(clock2_files, apk, src_rel, dst_name, 400, 400)
+    if has_dial and has_dial_night:
+        _put_img_if_present(clock2_files, apk, "theme/clock_dial_night.png", "advance/clock_dial_night.png", 400, 400)
     if has_font and font_bytes:
         clock2_files["advance/digits.ttf"] = font_bytes
     _tf._put_nested_zip(outer, "clock_2x2", work_dir, zip_cls, clock2_files)
@@ -1362,6 +2104,9 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _put_both_img(files, apk, "theme/dial_del.png", "btn_dialpad_clear.png", 80, 80)
         _put_both_img(files, apk, "theme/dial_call_pill.png", "incall_dial_pill_bg.png", 280, 102)
         _put_both_img(files, apk, "theme/dial_call_pill_sel.png", "incall_dial_pill_pressed.png", 280, 102)
+        _put_both_img(files, apk, "theme/incall_avatar_bg.png", "incall_avatar_bg.png", 240, 240)
+        _put_both_img(files, apk, "theme/incall_answer.png", "incall_btn_answer.png", 144, 144)
+        _put_both_img(files, apk, "theme/incall_decline.png", "incall_btn_decline.png", 144, 144)
     _new_app_module(outer, work_dir, zip_cls, "com.android.incallui", m, _incallui_colors, incall_dimens, _incall_extras)
     modules += 1
 
@@ -1394,6 +2139,15 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         files[_NIGHT_DIR + "calculator_btn_equal_bg.9.png"] = eq_bg
         _put_day_night_img(files, apk, "theme/dial_btn.png", "theme/dial_btn_dark.png", "calculator_key_sprite.png", 120, 120)
         _put_both_img(files, apk, "theme/dial_del.png", "calculator_clear_icon.png", 80, 80)
+        _put_surface_day_night_img(
+            files, apk, "theme/calc_key_num.png", "theme/calc_key_num_dark.png",
+            "calc_key_num.png", 144, 144, m, m["dialerKeyBgDark"], stroke_d, key_rad, variant,
+        )
+        _put_surface_day_night_img(
+            files, apk, "theme/calc_key_op.png", "theme/calc_key_op_dark.png",
+            "calc_key_op.png", 144, 144, m, m["qsInactiveBgDark"], stroke_d, key_rad, variant,
+        )
+        _put_both_img(files, apk, "theme/calc_key_eq.png", "calc_key_eq.png", 144, 144)
     _new_app_module(outer, work_dir, zip_cls, "com.miui.calculator", m, _calculator_colors, (), _calc_extras)
     modules += 1
 
@@ -1402,6 +2156,10 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _put_card_pair_9p(files, "calendar_card_bg.9.png", 220, 140, card_l, card_d, stroke_l, stroke_d, card_rad, variant)
         _put_both_img(files, apk, "theme/indicator_active.png", "calendar_today_badge.png", 48, 48)
         _put_both_img(files, apk, "theme/indicator_inactive.png", "calendar_event_dot.png", 32, 32)
+        _put_surface_day_night_img(
+            files, apk, "theme/widget_calendar_card.png", "theme/widget_calendar_card_dark.png",
+            "widget_calendar_card.png", 480, 240, m, card_d, stroke_d, card_rad, variant,
+        )
     _new_app_module(outer, work_dir, zip_cls, "com.android.calendar", m, _calendar_colors, (), _cal_extras)
     modules += 1
 
@@ -1413,6 +2171,8 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _put_both_img(files, apk, "theme/check_off.png", "notes_check_off.png", 64, 64)
         _put_both_img(files, apk, "theme/fm/folder.png", "notes_folder_icon.png", 84, 84)
         _put_both_img(files, apk, "theme/fm/doc.png", "notes_doc_icon.png", 84, 84)
+        _put_notes_paper_day_night_img(files, apk, "notes_paper_bg.png", 360, 360, m)
+        _put_both_img(files, apk, "theme/notes_fab_add.png", "notes_fab_add.png", 128, 128)
     _new_app_module(outer, work_dir, zip_cls, "com.miui.notes", m, _notes_colors, (), _notes_extras)
     modules += 1
 
@@ -1425,6 +2185,10 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _put_clean_bar_9p(files, "weather_toolbar_bg.9.png", 120, 88, card_l, card_d, div_l, div_d, False)
         _put_both_img(files, apk, "theme/indicator_active.png", "weather_page_indicator_on.png", 24, 24)
         _put_both_img(files, apk, "theme/indicator_inactive.png", "weather_page_indicator_off.png", 24, 24)
+        _put_surface_day_night_img(
+            files, apk, "theme/widget_weather_card.png", "theme/widget_weather_card_dark.png",
+            "widget_weather_card.png", 480, 240, m, _tf._with_alpha_hex(card_d, "E6"), stroke_d, card_rad, variant,
+        )
     _new_app_module(outer, work_dir, zip_cls, "com.miui.weather2", m, _weather_colors, (), _weather_extras)
     modules += 1
 
@@ -1470,5 +2234,130 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
             _put_both_img(files, apk, f"theme/power/{src_kind}.png", dst_name, 84, 84)
     _new_app_module(outer, work_dir, zip_cls, "com.miui.powerkeeper", m, _powerkeeper_colors, (), _pk_extras)
     modules += 1
+
+    # 23. clock_1x2 (compact dual-mode pill desktop widget)
+    clock1_files: dict[str, bytes] = {
+        "advance/manifest.xml": _xiaomi_clock_1x2_xml(m, has_font),
+    }
+    if has_font and font_bytes:
+        clock1_files["advance/digits.ttf"] = font_bytes
+    _tf._put_nested_zip(outer, "clock_1x2", work_dir, zip_cls, clock1_files)
+    modules += 1
+
+    # 24. com.android.soundrecorder
+    def _rec_extras(files: dict[str, bytes]) -> None:
+        _put_card_pair_9p(files, "recorder_card_bg.9.png", 240, 160, card_l, card_d, stroke_l, stroke_d, card_rad, variant)
+        _put_clean_bar_9p(files, "recorder_toolbar_bg.9.png", 120, 88, card_l, card_d, div_l, div_d, True)
+        _put_both_img(files, apk, "theme/recorder_disc.png", "recorder_disc.png", 256, 256)
+        _put_both_img(files, apk, "theme/recorder_btn_rec.png", "recorder_btn_rec.png", 144, 144)
+        _put_both_img(files, apk, "theme/clock_btn_start.png", "recorder_btn_play.png", 128, 128)
+        _put_both_img(files, apk, "theme/clock_btn_end.png", "recorder_btn_stop.png", 128, 128)
+    _new_app_module(outer, work_dir, zip_cls, "com.android.soundrecorder", m, _soundrecorder_colors, (), _rec_extras)
+    modules += 1
+
+    # 25. com.miui.player (Mi Music)
+    def _player_extras(files: dict[str, bytes]) -> None:
+        prog_rad = 2 if variant == "voxel" else 10
+        _put_card_pair_9p(files, "player_card_bg.9.png", 240, 160, card_l, card_d, stroke_l, stroke_d, card_rad, variant)
+        _put_clean_bar_9p(files, "player_mini_bar_bg.9.png", 160, 104, card_l, card_d, div_l, div_d, True)
+        _put_card_pair_9p(
+            files, "player_seek_bg.9.png", 240, 20, m["qsInactiveBgLight"], m["qsInactiveBgDark"],
+            stroke_l, stroke_d, prog_rad, variant, 1, 8, 4,
+        )
+        _put_card_pair_9p(
+            files, "player_seek_progress.9.png", 240, 20, m["accent"], m["accentDark"],
+            _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+            prog_rad, variant, 1, 8, 4,
+        )
+        _put_both_img(files, apk, "theme/music_disc.png", "player_vinyl_disc.png", 256, 256)
+        _put_surface_day_night_img(
+            files, apk, "theme/media_player_bg.png", "theme/media_player_bg_dark.png",
+            "player_card_surface.png", 540, 240, m, card_d, stroke_d, card_rad, variant,
+        )
+        _put_surface_day_night_img(
+            files, apk, "theme/widget_music_card.png", "theme/widget_music_card_dark.png",
+            "widget_music_card.png", 480, 240, m, card_d, stroke_d, card_rad, variant,
+        )
+        _put_both_img(files, apk, "theme/seek_thumb.png", "player_seek_thumb.png", 48, 48)
+        _put_both_img(files, apk, "theme/clock_btn_start.png", "player_btn_play.png", 128, 128)
+        _put_both_img(files, apk, "theme/clock_btn_end.png", "player_btn_pause.png", 128, 128)
+    _new_app_module(outer, work_dir, zip_cls, "com.miui.player", m, _player_colors, (), _player_extras)
+    modules += 1
+
+    # 26. com.android.browser
+    def _browser_extras(files: dict[str, bytes]) -> None:
+        prog_rad = 2 if variant == "voxel" else 8
+        _put_card_pair_9p(files, "browser_card_bg.9.png", 240, 160, card_l, card_d, stroke_l, stroke_d, card_rad, variant)
+        _put_clean_bar_9p(files, "browser_toolbar_bg.9.png", 160, 104, card_l, card_d, div_l, div_d, True)
+        _put_card_pair_9p(
+            files, "browser_progress_bg.9.png", 240, 16, m["qsInactiveBgLight"], m["qsInactiveBgDark"],
+            stroke_l, stroke_d, prog_rad, variant, 1, 6, 3,
+        )
+        _put_card_pair_9p(
+            files, "browser_progress_fill.9.png", 240, 16, m["accent"], m["accentDark"],
+            _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+            prog_rad, variant, 1, 6, 3,
+        )
+        _put_surface_day_night_img(
+            files, apk, "theme/browser_bar_bg.png", "theme/browser_bar_bg_dark.png",
+            "browser_url_bar_bg.png", 480, 96, m, m["qsInactiveBgDark"], stroke_d, 6 if variant == "voxel" else 36, variant,
+        )
+        _put_both_img(files, apk, "theme/indicator_active.png", "browser_tab_indicator_on.png", 24, 24)
+        _put_both_img(files, apk, "theme/indicator_inactive.png", "browser_tab_indicator_off.png", 24, 24)
+        _put_day_night_img(
+            files, apk, "theme/dialog_close_light.png", "theme/dialog_close_dark.png", "browser_tab_close.png", 64, 64,
+        )
+    _new_app_module(outer, work_dir, zip_cls, "com.android.browser", m, _browser_colors, (), _browser_extras)
+    modules += 1
+
+    # 27. com.miui.compass
+    def _compass_extras(files: dict[str, bytes]) -> None:
+        _put_card_pair_9p(files, "compass_card_bg.9.png", 240, 160, card_l, card_d, stroke_l, stroke_d, card_rad, variant)
+        _put_both_img(files, apk, "theme/compass_dial.png", "compass_dial.png", 360, 360)
+        _put_both_img(files, apk, "theme/compass_needle.png", "compass_needle.png", 360, 360)
+    _new_app_module(outer, work_dir, zip_cls, "com.miui.compass", m, _compass_colors, (), _compass_extras)
+    modules += 1
+
+    # 28. com.miui.packageinstaller
+    def _installer_extras(files: dict[str, bytes]) -> None:
+        prog_rad = 2 if variant == "voxel" else 10
+        _put_card_pair_9p(files, "installer_card_bg.9.png", 240, 160, card_l, card_d, stroke_l, stroke_d, card_rad, variant)
+        btn_bg = _tf._render_card_nine_patch_pair(
+            240, 96, m["accent"], _tf._with_alpha_hex(m["accentPressed"], "AA"),
+            6 if variant == "voxel" else 42, variant, 2, 24, 16,
+        )[1]
+        files[_DAY_DIR + "installer_btn_primary_bg.9.png"] = btn_bg
+        files[_NIGHT_DIR + "installer_btn_primary_bg.9.png"] = btn_bg
+        _put_card_pair_9p(
+            files, "installer_progress_bg.9.png", 240, 20, m["qsInactiveBgLight"], m["qsInactiveBgDark"],
+            stroke_l, stroke_d, prog_rad, variant, 1, 8, 4,
+        )
+        _put_card_pair_9p(
+            files, "installer_progress_fill.9.png", 240, 20, m["accent"], m["accentDark"],
+            _tf._with_alpha_hex(m["accentPressed"], "88"), _tf._with_alpha_hex(m["accentPressedDark"], "88"),
+            prog_rad, variant, 1, 8, 4,
+        )
+        _put_both_img(files, apk, "theme/check_on.png", "installer_check_on.png", 64, 64)
+        _put_both_img(files, apk, "theme/check_off.png", "installer_check_off.png", 64, 64)
+        _put_both_img(files, apk, "theme/settings/security.png", "ic_installer_shield.png", 84, 84)
+        _put_day_night_img(
+            files, apk, "theme/dialog_close_light.png", "theme/dialog_close_dark.png", "installer_dialog_close.png", 64, 64,
+        )
+    _new_app_module(outer, work_dir, zip_cls, "com.miui.packageinstaller", m, _installer_colors, (), _installer_extras)
+    modules += 1
+
+    # 29. aod (optional standalone AMOLED AOD module when theme/aod_emblem.png exists)
+    if has_aod_emblem:
+        aod_files: dict[str, bytes] = {
+            "advance/manifest.xml": _xiaomi_aod_xml(m, has_font),
+        }
+        _put_img_if_present(aod_files, apk, "theme/aod_emblem.png", "advance/aod_emblem.png", 240, 240)
+        if has_font and font_bytes:
+            aod_files["advance/digits.ttf"] = font_bytes
+        _tf._put_nested_zip(outer, "aod", work_dir, zip_cls, aod_files)
+        modules += 1
+
+    # 30. boots/bootanimation.zip (optional 16-frame pure-black ZIP_STORED animation when theme/boot_emblem.png exists)
+    _write_bootanimation_zip(apk, outer, work_dir, zip_cls)
 
     return modules
