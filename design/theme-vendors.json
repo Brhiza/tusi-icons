@@ -5,7 +5,7 @@
     "itz": {
       "prefix": "icons/",
       "size": 240,
-      "inset": 0,
+      "inset": 22,
       "maxBytes": 251658240,
       "maxIcons": 2000,
       "nested": false,
@@ -41,7 +41,7 @@
     "hnt": {
       "prefix": "",
       "size": 192,
-      "inset": 0,
+      "inset": 10,
       "maxBytes": 100663296,
       "maxIcons": 18000,
       "nested": true,
@@ -68,7 +68,7 @@
     "magisk_vivo": {
       "prefix": "res/drawable-xxhdpi/",
       "size": 240,
-      "inset": 0,
+      "inset": 22,
       "maxBytes": null,
       "maxIcons": 18000,
       "nested": true,
