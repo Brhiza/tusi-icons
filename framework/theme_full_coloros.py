@@ -422,9 +422,20 @@ def _require_outer_bytes(outer, path: str, data: bytes, deflate: bool = False) -
         raise ValueError(f"导出主题包超出厂商容量上限，无法写入文件：{path}")
 
 
-def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_dir: Path, zip_cls) -> int:
+def _parse_editor_version(raw: str | None) -> int:
+    if not raw:
+        return 16000
+    try:
+        return int(str(raw).strip())
+    except ValueError:
+        return 16000
+
+
+def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_dir: Path, zip_cls,
+                       color_editor_version: str = "16000") -> int:
     """Write ColorOS 14-17 wallpaper, previews, and 22 official/system child modules (returns 23)."""
     modules = 0
+    editor_ver = _parse_editor_version(color_editor_version)
     bg = m["surfaceLight"]
     card = m["surfaceCardLight"]
     txt = m["textPrimaryLight"]
@@ -442,7 +453,8 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     vol_sfx = "dark" if dark_surface else "light"
     close_src = "theme/dialog_close_dark.png" if dark_surface else "theme/dialog_close_light.png"
     dial_key_src = "theme/dial_btn_dark.png" if dark_surface else "theme/dial_btn.png"
-    batt_ints = _horizontal_battery_integers()
+    # HeyTap HORIZONTAL_BATTERY_MIN_OS_VERSION = 15000.
+    batt_ints = _horizontal_battery_integers() if editor_ver >= 15000 else ()
     solid_window_9 = _render_solid_nine_patch_pair(64, 96, bg, _with_alpha_hex(txt, "14"), None)[1]
     dialog_card_9 = _render_card_nine_patch_pair(
         120, 96, card, border_hex, card_r, variant, 2, 20, 16
@@ -495,9 +507,9 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _require_outer_bytes(outer, "picture/res/drawable-xxhdpi/preview_third.png", render_full_preview(apk, samples, m, "icons2", 1080, 2400, True), False)
     _require_outer_bytes(outer, "picture/res/drawable-xxhdpi/thumbnail.png", render_full_preview(apk, samples, m, "home", 540, 720, True), False)
 
-    # 2. assets (global immersive flags + 79 semantic coui_*/oplus_* colors + day/night compiled npTc .9.png + COUI controls)
+    # 2. assets (official HeyTap rule: assets module puts colors.xml at ZIP root, not assets/colors.xml)
     assets_files: dict[str, bytes] = {
-        "assets/colors.xml": _resources_xml(
+        "colors.xml": _resources_xml(
             bools=_immersive_bools(dark_surface),
             integers=batt_ints,
             colors=_all_semantic_colors(m),
@@ -855,7 +867,7 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_nested_zip(outer, "com.coloros.alarmclock", work_dir, zip_cls, alarm_files)
     modules += 1
 
-    # 10. lockscreen (official ColorOS <Lockscreen version="1"> across 4 screen ratios)
+    # 10. lockscreen (official ColorOS <Lockscreen version="1"> across 10 official aspect ratios)
     has_frame = _has_asset(apk, "theme/lock_clock_frame.png")
     has_badge = _has_asset(apk, "theme/lock_badge.png")
     has_dial = (
@@ -868,11 +880,16 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     has_unlock_ind = _has_asset(apk, "theme/lock_unlock_indicator_white.png")
     lock_files: dict[str, bytes] = {
         "advance/manifest.xml": _coloros_lockscreen_xml(m, 2340, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
-        "advance/19x9/manifest.xml": _coloros_lockscreen_xml(m, 2280, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
-        "advance/20x9/manifest.xml": _coloros_lockscreen_xml(m, 2400, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
-        "advance/11x5/manifest.xml": _coloros_lockscreen_xml(m, 2480, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
         "advance/default_lock_wallpaper.png": render_theme_image(apk, WALL_LOCK, 1080, 2400, True),
     }
+    # Official HeyTap lockstyle.zip ratios (including foldable unfolded/flex screens); weather provider URI deferred until lockstyle renders weather text.
+    for ratio_name, ratio_h in (
+        ("19x9", 2280), ("20x9", 2400), ("11x5", 2480), ("2x1", 2160), ("7x3", 2520),
+        ("13x6", 2340), ("67x30", 2412), ("301x135", 2408), ("403x180", 2418), ("693x310", 2414),
+    ):
+        lock_files[f"advance/{ratio_name}/manifest.xml"] = _coloros_lockscreen_xml(
+            m, ratio_h, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring
+        )
     if has_frame:
         lock_files["advance/lock_clock_frame.png"] = render_theme_image(apk, "theme/lock_clock_frame.png", 640, 260, True)
     if has_badge:

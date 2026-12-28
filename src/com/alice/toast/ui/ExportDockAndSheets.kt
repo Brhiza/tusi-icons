@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +68,33 @@ import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeText
 import java.util.Locale
+
+@Composable
+private fun OsVersionChipRow(
+    options: List<Pair<String, String>>,
+    selected: String,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = 52.dp, end = 14.dp, top = 0.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEach { (key, label) ->
+            OrangeChip(
+                label = label,
+                selected = key == selected,
+                minHeight = 28.dp,
+                enabled = enabled,
+                onClick = { onSelect(key) },
+            )
+        }
+    }
+}
 
 /** Persistent floating glass export bar at the bottom of the single-canvas workbench. */
 @Composable
@@ -406,7 +434,7 @@ internal fun ExportSheet(
                     summary = when {
                         isFull -> "45 模块 · 含 3 模锁屏 / 充电动效 / 核心应用 · 热替换"
                         compat192 -> "兼容 192 px（无额外留边）· ≤2000 图"
-                        else -> "默认 320 px · 自动控容 ≤2000 图"
+                        else -> "默认 240 px · 自动控容 ≤2000 图"
                     },
                     value = if (state.preferredExportFormat == ExportDialog.VIVO) "当前" else null,
                     leading = { ToastExportIcon(size = 20.dp, tint = colors.primary) },
@@ -417,13 +445,29 @@ internal fun ExportSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { state.setVivoCompat192Value(!compat192) }
-                        .padding(start = 52.dp, end = 14.dp, top = 2.dp, bottom = 10.dp),
+                        .padding(start = 52.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OrangeCheckbox(checked = compat192, onCheckedChange = { state.setVivoCompat192Value(it) })
                     Spacer(Modifier.width(8.dp))
                     OrangeText("vivo 192 px 兼容模式", fontSize = 12.sp, color = colors.textSecondary)
                 }
+                val ctx = LocalContext.current
+                var vivoOsTarget by remember { mutableStateOf(ThemeExport.getVivoOsTarget(ctx)) }
+                var miuiOsTarget by remember { mutableStateOf(ThemeExport.getMiuiOsTarget(ctx)) }
+                var colorOsTarget by remember { mutableStateOf(ThemeExport.getColorOsTarget(ctx)) }
+                val vivoDetected = remember { ThemeExport.detectedVivoOsLabel() }
+                val miuiDetected = remember { ThemeExport.detectedMiuiOsLabel() }
+                val colorDetected = remember { ThemeExport.detectedColorOsLabel() }
+                OsVersionChipRow(
+                    options = listOf("auto" to "自动（$vivoDetected）", "legacy" to "OriginOS 4–6", "os7" to "OriginOS 7+"),
+                    selected = vivoOsTarget,
+                    enabled = !state.exportBusy,
+                    onSelect = {
+                        vivoOsTarget = it
+                        ThemeExport.setVivoOsTarget(ctx, it)
+                    },
+                )
                 val xiaomiHint = remember { ThemeExport.xiaomiProfileHint() }
                 val xiaomiSuffix = if (xiaomiHint != null) " · $xiaomiHint" else ""
                 val restThemes = listOf(
@@ -442,6 +486,27 @@ internal fun ExportSheet(
                         enabled = !state.exportBusy,
                         onClick = { triggerFile(fmt) },
                     )
+                    if (fmt == ExportDialog.XIAOMI) {
+                        OsVersionChipRow(
+                            options = listOf("auto" to "自动（$miuiDetected）", "14" to "MIUI 12–14", "15" to "澎湃 1–2", "17" to "澎湃 3"),
+                            selected = miuiOsTarget,
+                            enabled = !state.exportBusy,
+                            onSelect = {
+                                miuiOsTarget = it
+                                ThemeExport.setMiuiOsTarget(ctx, it)
+                            },
+                        )
+                    } else if (fmt == ExportDialog.OPPO) {
+                        OsVersionChipRow(
+                            options = listOf("auto" to "自动（$colorDetected）", "14000" to "ColorOS 14", "15000" to "15", "16000" to "16", "17000" to "17"),
+                            selected = colorOsTarget,
+                            enabled = !state.exportBusy,
+                            onSelect = {
+                                colorOsTarget = it
+                                ThemeExport.setColorOsTarget(ctx, it)
+                            },
+                        )
+                    }
                 }
             }
 
@@ -712,6 +777,7 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
 @Composable
 internal fun AssignToAppSheet(state: ToastAppState) {
     val target = state.assignIconTarget ?: return
+    val communityTarget = state.assignCommunityTarget
     val colors = OrangeTheme.colors
     val prefer = Product.SMARTISAN && state.preferOriginals
     var query by remember(target.iconKey) { mutableStateOf("") }
@@ -742,7 +808,10 @@ internal fun AssignToAppSheet(state: ToastAppState) {
 
     OrangeBottomSheet(
         visible = true,
-        onDismissRequest = { state.assignIconTarget = null },
+        onDismissRequest = {
+            state.assignIconTarget = null
+            state.assignCommunityTarget = null
+        },
         title = "指派给本机应用",
     ) {
         Row(
@@ -758,10 +827,12 @@ internal fun AssignToAppSheet(state: ToastAppState) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .then(if (targetGlass) Modifier.clip(G2RoundedCornerShape(11.dp)) else Modifier),
+                    .then(if (communityTarget == null && targetGlass) Modifier.clip(G2RoundedCornerShape(11.dp)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                if (targetGlass) {
+                if (communityTarget != null) {
+                    CommunityBitmapImage(relPath = communityTarget.iconPath, size = 42.dp)
+                } else if (targetGlass) {
                     GlassShowcaseSurface(
                         state = state,
                         allowLiveWindow = false,
@@ -864,12 +935,18 @@ internal fun AssignToAppSheet(state: ToastAppState) {
                         OrangeCard(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             onClick = {
+                                val community = state.assignCommunityTarget
                                 state.assignIconTarget = null
-                                state.saveChoice(
-                                    key = target.iconKey,
-                                    targetOverride = app.id,
-                                    successMessage = "已将「${target.iconLabel}」应用到「${app.label}」",
-                                )
+                                state.assignCommunityTarget = null
+                                if (community != null) {
+                                    state.applyCommunityIconToApp(community, app)
+                                } else {
+                                    state.saveChoice(
+                                        key = target.iconKey,
+                                        targetOverride = app.id,
+                                        successMessage = "已将「${target.iconLabel}」应用到「${app.label}」",
+                                    )
+                                }
                             },
                         ) {
                             Row(
