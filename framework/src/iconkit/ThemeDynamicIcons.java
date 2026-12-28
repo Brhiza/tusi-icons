@@ -1529,6 +1529,133 @@ final class ThemeDynamicIcons {
         return encodeRgbaPixels(w, h, out);
     }
 
+    /**
+     * Stretch card-style OriginOS 7 calendar_bg_1x1_*.png to full bleed with opaque corner extension
+     * so BBKLauncher2 g.m() never fills transparent outer padding with a white system plate.
+     */
+    static byte[] fillOs7CalendarFullBleed(byte[] pngBytes) {
+        RgbaImage img = decodeRgbaPng(pngBytes);
+        if (img == null || img.w < 32 || img.h < 32) return pngBytes;
+        int w = img.w, h = img.h;
+        byte[] px = img.pixels;
+        int minX = w, minY = h, maxX = -1, maxY = -1;
+        for (int y = 0; y < h; y++) {
+            int row = y * w * 4;
+            for (int x = 0; x < w; x++) {
+                if ((px[row + x * 4 + 3] & 0xFF) >= 16) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return pngBytes;
+        if (minX == 0 && minY == 0 && maxX == w - 1 && maxY == h - 1
+                && (px[3] & 0xFF) >= 250
+                && (px[(w - 1) * 4 + 3] & 0xFF) >= 250
+                && (px[(h - 1) * w * 4 + 3] & 0xFF) >= 250
+                && (px[((h - 1) * w + w - 1) * 4 + 3] & 0xFF) >= 250) {
+            return pngBytes;
+        }
+        int cropW = maxX - minX + 1;
+        int cropH = maxY - minY + 1;
+        long opaqueCnt = 0;
+        for (int y = minY; y <= maxY; y++) {
+            int row = y * w * 4;
+            for (int x = minX; x <= maxX; x++) {
+                if ((px[row + x * 4 + 3] & 0xFF) >= 180) opaqueCnt++;
+            }
+        }
+        if (opaqueCnt < (long) cropW * cropH * 0.72) return pngBytes;
+
+        byte[] out = new byte[w * h * 4];
+        int[] rowFirst = new int[h];
+        int[] rowLast = new int[h];
+        java.util.Arrays.fill(rowFirst, -1);
+        java.util.Arrays.fill(rowLast, -1);
+        double denomY = Math.max(1, h - 1);
+        double denomX = Math.max(1, w - 1);
+        for (int y = 0; y < h; y++) {
+            double sy = minY + (y * (cropH - 1)) / denomY;
+            int y0 = Math.min(maxY, (int) Math.floor(sy));
+            int y1 = Math.min(maxY, y0 + 1);
+            double fy = sy - y0;
+            int outRow = y * w * 4;
+            for (int x = 0; x < w; x++) {
+                double sx = minX + (x * (cropW - 1)) / denomX;
+                int x0 = Math.min(maxX, (int) Math.floor(sx));
+                int x1 = Math.min(maxX, x0 + 1);
+                double fx = sx - x0;
+                double w00 = (1.0 - fx) * (1.0 - fy);
+                double w10 = fx * (1.0 - fy);
+                double w01 = (1.0 - fx) * fy;
+                double w11 = fx * fy;
+                int i00 = (y0 * w + x0) * 4;
+                int i10 = (y0 * w + x1) * 4;
+                int i01 = (y1 * w + x0) * 4;
+                int i11 = (y1 * w + x1) * 4;
+                double a00 = px[i00 + 3] & 0xFF, a10 = px[i10 + 3] & 0xFF;
+                double a01 = px[i01 + 3] & 0xFF, a11 = px[i11 + 3] & 0xFF;
+                double aOut = w00 * a00 + w10 * a10 + w01 * a01 + w11 * a11;
+                double aw00 = w00 * a00, aw10 = w10 * a10, aw01 = w01 * a01, aw11 = w11 * a11;
+                double awSum = aw00 + aw10 + aw01 + aw11;
+                int o = outRow + x * 4;
+                if (awSum > 0.0) {
+                    double r = (aw00 * (px[i00] & 0xFF) + aw10 * (px[i10] & 0xFF) + aw01 * (px[i01] & 0xFF) + aw11 * (px[i11] & 0xFF)) / awSum;
+                    double g = (aw00 * (px[i00 + 1] & 0xFF) + aw10 * (px[i10 + 1] & 0xFF) + aw01 * (px[i01 + 1] & 0xFF) + aw11 * (px[i11 + 1] & 0xFF)) / awSum;
+                    double b = (aw00 * (px[i00 + 2] & 0xFF) + aw10 * (px[i10 + 2] & 0xFF) + aw01 * (px[i01 + 2] & 0xFF) + aw11 * (px[i11 + 2] & 0xFF)) / awSum;
+                    out[o] = (byte) Math.min(255, Math.max(0, Math.round(r)));
+                    out[o + 1] = (byte) Math.min(255, Math.max(0, Math.round(g)));
+                    out[o + 2] = (byte) Math.min(255, Math.max(0, Math.round(b)));
+                }
+                int ai = (int) Math.min(255, Math.max(0, Math.round(aOut)));
+                out[o + 3] = (byte) ai;
+                if (ai >= 250) {
+                    if (rowFirst[y] < 0) rowFirst[y] = x;
+                    rowLast[y] = x;
+                }
+            }
+        }
+        // Extend row-edge opaque RGB into corners and fill any fully non-opaque edge rows.
+        for (int y = 0; y < h; y++) {
+            if (rowFirst[y] < 0) continue;
+            int outRow = y * w * 4;
+            int first = rowFirst[y], last = rowLast[y];
+            int fo = outRow + first * 4, lo = outRow + last * 4;
+            for (int x = 0; x < first; x++) {
+                int o = outRow + x * 4;
+                out[o] = out[fo]; out[o + 1] = out[fo + 1]; out[o + 2] = out[fo + 2]; out[o + 3] = (byte) 255;
+            }
+            for (int x = last + 1; x < w; x++) {
+                int o = outRow + x * 4;
+                out[o] = out[lo]; out[o + 1] = out[lo + 1]; out[o + 2] = out[lo + 2]; out[o + 3] = (byte) 255;
+            }
+            for (int x = first; x <= last; x++) {
+                int o = outRow + x * 4;
+                if ((out[o + 3] & 0xFF) < 250) {
+                    int ref = (x - first <= last - x) ? fo : lo;
+                    out[o] = out[ref]; out[o + 1] = out[ref + 1]; out[o + 2] = out[ref + 2]; out[o + 3] = (byte) 255;
+                }
+            }
+        }
+        for (int y = 0; y < h; y++) {
+            if (rowFirst[y] >= 0) continue;
+            int srcY = -1;
+            int bestDist = h;
+            for (int cy = 0; cy < h; cy++) {
+                if (rowFirst[cy] >= 0) {
+                    int d = Math.abs(cy - y);
+                    if (d < bestDist) { bestDist = d; srcY = cy; }
+                }
+            }
+            if (srcY >= 0) {
+                System.arraycopy(out, srcY * w * 4, out, y * w * 4, w * 4);
+            }
+        }
+        return encodeRgbaPixels(w, h, out);
+    }
+
     private static void appendVivoCalendarBgFiles(List<Map.Entry<String, byte[]>> out, String calDir,
                                                   int size, int dynInset, ThemeArchive.Renderer renderer,
                                                   BooleanSupplier cancelled) throws IOException {
@@ -1556,6 +1683,10 @@ final class ThemeDynamicIcons {
             os7Dark0 = adaptOs7CalendarBgPng(dark, true);
             os7Dark1 = os7Dark0;
         }
+        os7Light0 = fillOs7CalendarFullBleed(os7Light0);
+        os7Light1 = os7Light1 == os7Light0 ? os7Light0 : fillOs7CalendarFullBleed(os7Light1);
+        os7Dark0 = fillOs7CalendarFullBleed(os7Dark0);
+        os7Dark1 = os7Dark1 == os7Dark0 ? os7Dark0 : fillOs7CalendarFullBleed(os7Dark1);
         // Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg.png", light));
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_update.png", light));
