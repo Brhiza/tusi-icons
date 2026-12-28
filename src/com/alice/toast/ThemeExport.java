@@ -860,22 +860,13 @@ final class ThemeExport implements ThemeArchive.Renderer {
         return true;
     }
 
-    private boolean isSlotCustomized(Map<String,String> icons, Map<String,String> choices, String... pkgs) {
+    private boolean isSlotCustomized(Map<String,String> choices, String... pkgs) {
+        if (choices == null || choices.isEmpty()) return false;
         Set<String> targetSet = new HashSet<>(Arrays.asList(pkgs));
-        if (choices != null && !choices.isEmpty()) {
-            for (String flat : choices.keySet()) {
-                if (flat == null) continue;
-                String pkg = entryPackage(flat);
-                if (targetSet.contains(pkg)) return true;
-            }
-        }
-        for (String pkg : pkgs) {
-            String drawableId = icons.get(pkg);
-            if (drawableId == null) continue;
-            String sel = catalog.selectionKey(drawableId);
-            if (sel != null && (sel.startsWith("s/") || sel.startsWith("r/") || sel.startsWith("u/"))) {
-                return true;
-            }
+        for (String flat : choices.keySet()) {
+            if (flat == null) continue;
+            String pkg = entryPackage(flat);
+            if (targetSet.contains(pkg)) return true;
         }
         return false;
     }
@@ -898,9 +889,9 @@ final class ThemeExport implements ThemeArchive.Renderer {
         calendarSelKey = pickDynamicSelKey(icons, calPkgs);
         clockSelKey = pickDynamicSelKey(icons, clkPkgs);
         weatherSelKey = pickDynamicSelKey(icons, wthPkgs);
-        allowDynamicCalendar = !isSlotCustomized(icons, choices, calPkgs);
-        allowDynamicClock = !isSlotCustomized(icons, choices, clkPkgs);
-        allowDynamicWeather = !isSlotCustomized(icons, choices, wthPkgs);
+        allowDynamicCalendar = !isSlotCustomized(choices, calPkgs);
+        allowDynamicClock = !isSlotCustomized(choices, clkPkgs);
+        allowDynamicWeather = !isSlotCustomized(choices, wthPkgs);
     }
 
     private String pickDynamicSelKey(Map<String,String> icons, String... pkgs) {
