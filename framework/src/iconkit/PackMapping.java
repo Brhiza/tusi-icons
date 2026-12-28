@@ -399,6 +399,7 @@ public final class PackMapping {
             int added=0;
             boolean preferDialer=isDialerPackage(p);
             String fallback=null;
+            String secondaryFallback=null;
             for(Map.Entry<String,String> entry:list) {
                 String icon=entry.getValue();
                 if(icon==null || icon.isEmpty()) continue;
@@ -410,9 +411,17 @@ public final class PackMapping {
                     result.put(fullCls,icon);
                     added++;
                 }
-                if(fallback==null && (preferDialer?isDialerActivity(fullCls):!isDialerActivity(fullCls)))
-                    fallback=icon;
+                if(preferDialer) {
+                    if(fallback==null && isDialerActivity(fullCls)) fallback=icon;
+                } else if(!isDialerActivity(fullCls)) {
+                    if(!isSecondaryShortcutActivity(fullCls)) {
+                        if(fallback==null) fallback=icon;
+                    } else if(secondaryFallback==null) {
+                        secondaryFallback=icon;
+                    }
+                }
             }
+            if(fallback==null) fallback=secondaryFallback;
             String manualIcon=manual.get(p);
             String pkgFallback=(manualIcon!=null && !manualIcon.isEmpty())?manualIcon:fallback;
             if(pkgFallback!=null && !result.containsKey(p)) {
@@ -435,6 +444,14 @@ public final class PackMapping {
         String simple=(dot>=0?fullCls.substring(dot+1):fullCls).toLowerCase(Locale.ROOT);
         return simple.contains("dial") || simple.contains("phone")
                 || simple.contains("call") || simple.contains("twelvekey");
+    }
+
+    private static boolean isSecondaryShortcutActivity(String fullCls) {
+        String low=fullCls.toLowerCase(Locale.ROOT);
+        if(low.contains(".packet.")) return true;
+        int dot=low.lastIndexOf('.');
+        String simple=dot>=0?low.substring(dot+1):low;
+        return simple.endsWith("shortcutactivity");
     }
 
     public Set<String> autoMatched() { return Collections.unmodifiableSet(autoMatched); }
