@@ -42,7 +42,7 @@ final class DynamicIconStyle {
 
     static Role classifyThemeAsset(String relPath, boolean hasClockBg) {
         if (relPath == null || relPath.isEmpty()) return Role.NONE;
-        if ("dynamic/calendar_bg.png".equals(relPath) || "dynamic/calendar_bg_dark.png".equals(relPath)) {
+        if (relPath.startsWith("dynamic/calendar_bg") && relPath.endsWith(".png")) {
             return Role.BASE_CALENDAR;
         }
         if ("dynamic/clock_bg.png".equals(relPath)) {
