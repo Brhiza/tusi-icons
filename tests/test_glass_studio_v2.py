@@ -280,7 +280,7 @@ public class CheckGlassStudioV2 {
                     eq(hd.tone.fgSecondaryColor, 0xFFFFC98B, "split-tone highlight color roundtrip");
                 }
             }
-            for (int ov : new int[]{IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW}) {
+            for (int ov : new int[]{IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_SUN_WINDOW, IconBackdrop.OVERLAY_LIQUID_CHROME, IconBackdrop.OVERLAY_OPAL_PEARL, IconBackdrop.OVERLAY_AMBER_CAUSTIC}) {
                 IconBackdrop ovOnly2 = IconBackdrop.NONE.withOverlay(ov, 74);
                 check(!ovOnly2.overlayName().isEmpty() && !"无".equals(ovOnly2.overlayName()), "overlay name " + ov);
                 String oc = AppearanceRecipe.encode(ovOnly2, IconTone.DEFAULT);
@@ -289,6 +289,12 @@ public class CheckGlassStudioV2 {
                 eq(od.backdrop.plateOverlay, ov, "universal new overlay id " + ov);
                 eq(od.backdrop.plateOverlayStrength, 74, "universal new overlay strength " + ov);
             }
+            eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_WATER_DROPLET, 80).overlayName(), "露珠穹顶", "droplet label");
+            eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_PRISM_CRYSTAL, 80).overlayName(), "棱镜色散", "prism label");
+            eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_SUN_WINDOW, 80).overlayName(), "暖阳窗棂", "sun label");
+            eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_LIQUID_CHROME, 80).overlayName(), "液银流框", "chrome label");
+            eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_OPAL_PEARL, 80).overlayName(), "贝母流光", "opal label");
+            eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_AMBER_CAUSTIC, 80).overlayName(), "琥珀流金", "amber label");
             for (int fg : new int[]{IconTone.FG_MINIMAL_IOS18, IconTone.FG_VOXEL_Y2K}) {
                 IconTone ft = new IconTone(0, 0, 100, 0, 100, false, false,
                     fg, 0xFFA855F7, 100, 68, 42, 0, 0, 315, 0xFF7E22CE, IconTone.HARMONY_WALLPAPER, 100);
@@ -584,7 +590,7 @@ public class CheckGlassStudioV2 {
             eq(dec.backdrop.plateOverlay, p.plateOverlay, "Wave 5 overlay mismatch " + i);
             eq(dec.backdrop.plateOverlayStrength, p.plateOverlayStrength, "Wave 5 overlayStrength mismatch " + i);
         }
-        for (int ov : new int[]{IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW}) {
+        for (int ov : new int[]{IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_SUN_WINDOW, IconBackdrop.OVERLAY_LIQUID_CHROME, IconBackdrop.OVERLAY_OPAL_PEARL, IconBackdrop.OVERLAY_AMBER_CAUSTIC}) {
             IconBackdrop ovOnly = IconBackdrop.NONE.withOverlay(ov, 80);
             check(ovOnly.isEnabled() && !ovOnly.hasPlate() && ovOnly.hasOverlay(), "overlay-only enabled " + ov);
             check(!ovOnly.overlayName().isEmpty() && !"无".equals(ovOnly.overlayName()), "overlay name " + ov);
@@ -617,6 +623,30 @@ public class CheckGlassStudioV2 {
             AppearanceRecipe.Entry fd = AppearanceRecipe.decode(fc, false, false, false, false);
             check(fd != null, "fgStyle decode failed: " + fg);
             eq(fd.tone.fgStyle, fg, "fgStyle V3 roundtrip: " + fg);
+        }
+
+        // Studio macro CGI optical overlay plate presets: V4 roundtrip & exact tuned geometry
+        IconBackdrop[] studioCgiPlates = {
+            IconBackdrop.DEW_DROP_GLASS,
+            IconBackdrop.PRISM_CRYSTAL_GLASS,
+            IconBackdrop.SUN_WINDOW_PLATE,
+            IconBackdrop.OPAL_PEARL_GLASS,
+            IconBackdrop.AMBER_CAUSTIC_GLASS,
+            IconBackdrop.LIQUID_CHROME_PLATE,
+        };
+        for (IconBackdrop p : studioCgiPlates) {
+            String code = AppearanceRecipe.encode(p, IconTone.DEFAULT);
+            byte[] raw = Base64.getUrlDecoder().decode(code.substring(AppearanceRecipe.PREFIX.length()));
+            eq((int) raw[0], 4, "studio CGI plate encodes as V4: " + p.overlayName());
+            AppearanceRecipe.Entry dec = AppearanceRecipe.decode(code, false, false, false, false);
+            check(dec != null, "studio CGI plate V4 decode failed: " + p.overlayName());
+            check(dec.backdrop.matchesPreset(p), "studio CGI plate matchesPreset failed: " + p.overlayName());
+            eq(dec.backdrop.corner, 25, "studio CGI plate corner: " + p.overlayName());
+            eq(dec.backdrop.iconScale, p.iconScale, "studio CGI plate iconScale: " + p.overlayName());
+            eq(dec.backdrop.rim, p.rim, "studio CGI plate rim: " + p.overlayName());
+            eq(dec.backdrop.plateOverlay, p.plateOverlay, "studio CGI plate overlay: " + p.overlayName());
+            eq(dec.backdrop.plateOverlayStrength, p.plateOverlayStrength, "studio CGI plate overlayStrength: " + p.overlayName());
+            eq(dec.backdrop.customColor, p.customColor, "studio CGI plate customColor: " + p.overlayName());
         }
 
         // Holistic studio overhaul assertions
@@ -859,6 +889,7 @@ class GlassStudioV2Tests(unittest.TestCase):
                 str(ROOT / 'src/com/alice/toast/BackdropImageStore.java'),
                 str(ROOT / 'src/com/alice/toast/BackdropRenderer.java'),
                 str(ROOT / 'src/com/alice/toast/StylizedPlateRenderer.java'),
+                str(ROOT / 'src/com/alice/toast/DynamicIconStyle.java'),
                 str(ROOT / 'src/com/alice/toast/IconBackdrop.java'),
                 str(ROOT / 'src/com/alice/toast/IconTone.java'),
                 str(ROOT / 'src/com/alice/toast/AppearanceRecipe.java'),
@@ -880,11 +911,30 @@ class GlassStudioV2Tests(unittest.TestCase):
     def test_models_and_recipe_v3_roundtrip_universal_pack(self):
         self._run_harness('toast', True, False)
 
+    def test_studio_overlay_assets(self):
+        from PIL import Image
+        rim_names = ('dew_dome', 'prism_crystal', 'liquid_chrome', 'opal_pearl', 'amber_caustic')
+        for name in rim_names + ('sun_window',):
+            p = ROOT / f'assets/overlays/{name}.webp'
+            self.assertTrue(p.is_file(), f'{name}.webp missing')
+            im = Image.open(p)
+            self.assertEqual(im.size, (288, 288), f'{name}.webp must be 288x288')
+            self.assertEqual(im.mode, 'RGBA', f'{name}.webp must be RGBA')
+            ca = im.getpixel((144, 144))[3]
+            if name in rim_names:
+                self.assertEqual(ca, 0, f'{name}.webp center alpha must be 0, got {ca}')
+            else:
+                self.assertLessEqual(ca, 120, f'{name}.webp center alpha too opaque: {ca}')
+
     def test_no_raw_set_shader_alpha_leak(self):
         import re
         pattern = re.compile(r'\b\w+\.setShader\s*\(([^;]+)\)')
         offenders = []
-        for rel in ('src/com/alice/toast/BackdropRenderer.java', 'src/com/alice/toast/StylizedPlateRenderer.java'):
+        for rel in (
+            'src/com/alice/toast/BackdropRenderer.java',
+            'src/com/alice/toast/StylizedPlateRenderer.java',
+            'src/com/alice/toast/DynamicIconStyle.java',
+        ):
             text = (ROOT / rel).read_text(encoding='utf-8')
             for m in pattern.finditer(text):
                 arg = m.group(1).strip()
@@ -893,6 +943,26 @@ class GlassStudioV2Tests(unittest.TestCase):
                 line = text.count('\n', 0, m.start()) + 1
                 offenders.append(f'{rel}:{line}: {m.group(0)}')
         self.assertEqual(offenders, [], f'Found raw non-null setShader calls prone to Paint alpha leak:\n' + '\n'.join(offenders))
+
+    def test_no_duplicate_preset_ids(self):
+        import re
+        text = (ROOT / 'src/com/alice/toast/ui/AppearancePresets.kt').read_text(encoding='utf-8')
+        list_names = (
+            'GLASS_LOOK_PRESETS',
+            'UNIVERSAL_TONE_PRESETS',
+            'IOS6_TONE_PRESETS',
+            'LIULI_TONE_PRESETS',
+            'SPATIAL_TONE_PRESETS',
+            'KCUTE_TONE_PRESETS',
+        )
+        id_re = re.compile(r'(?:GlassLookPreset|ToneLookPreset)\(\s*"([^"]+)"')
+        for name in list_names:
+            m = re.search(rf'internal val {name}\s*=\s*listOf\((.*?)\n\)', text, re.S)
+            self.assertIsNotNone(m, f'{name} not found in AppearancePresets.kt')
+            ids = id_re.findall(m.group(1))
+            self.assertGreater(len(ids), 0, f'{name} parsed empty')
+            dups = sorted({i for i in ids if ids.count(i) > 1})
+            self.assertEqual(dups, [], f'Duplicate preset IDs in {name}: {dups}')
 
 
 if __name__ == '__main__':
