@@ -123,6 +123,12 @@ final class ThemeExport implements ThemeArchive.Renderer {
     private Typeface dynamicTypeface;
     private boolean dynamicTypefaceLoaded;
     private ThemeArchive.DynamicMeta dynamicMeta;
+    private volatile float cachedClockDialFill = -1f;
+    private volatile float cachedVivoWrapperScale = Float.NaN;
+    private volatile float cachedClockSurfaceLum = Float.NaN;
+    private String calendarSelKey, clockSelKey, weatherSelKey;
+    private Bitmap cachedClockDialRaw;
+    private Bitmap cachedCalendarBgRaw;
     private final ExecutorService renderPool;
     private final ThreadLocal<WorkerScratch> workerScratch;
     private final List<Bitmap> workerBitmaps=Collections.synchronizedList(new ArrayList<>());
@@ -188,6 +194,10 @@ final class ThemeExport implements ThemeArchive.Renderer {
             dynamicFontFile=null;
         }
         dynamicTypeface=null;
+        if(cachedClockDialRaw!=null && !cachedClockDialRaw.isRecycled()) cachedClockDialRaw.recycle();
+        cachedClockDialRaw=null;
+        if(cachedCalendarBgRaw!=null && !cachedCalendarBgRaw.isRecycled()) cachedCalendarBgRaw.recycle();
+        cachedCalendarBgRaw=null;
         encodedCache.clear();
         batchCache.clear();
     }
@@ -409,253 +419,18 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 } catch(Throwable ignored) {
                     // Keep visible launcher packages if querying all installed packages is restricted.
                 }
-                Set<String> expanded=new HashSet<>(installedPackages);
-                for(String pkg:installedPackages) {
-                    String low=pkg.toLowerCase(Locale.ROOT);
-                    switch(low) {
-                        // AOSP / vivo
-                        case "com.android.contacts":
-                            expanded.add("com.android.dialer");
-                            expanded.add("com.huawei.contacts");
-                            expanded.add("com.hihonor.contacts");
-                            break;
-                        case "com.android.dialer": expanded.add("com.android.contacts"); break;
-                        case "com.android.phone": expanded.add("com.android.dialer"); break;
-                        case "com.vivo.browser": expanded.add("com.android.browser"); break;
-                        case "com.android.browser": expanded.add("com.vivo.browser"); break;
-                        case "com.vivo.gallery": expanded.add("com.android.gallery3d"); break;
-                        case "com.android.gallery3d": expanded.add("com.vivo.gallery"); break;
-                        case "com.android.bbkclock": expanded.add("com.android.deskclock"); break;
-                        case "com.android.deskclock":
-                            expanded.add("com.android.bbkclock");
-                            expanded.add("com.huawei.deskclock");
-                            expanded.add("com.hihonor.deskclock");
-                            break;
-                        case "com.bbk.calendar": expanded.add("com.android.calendar"); break;
-                        case "com.android.calendar":
-                            expanded.add("com.bbk.calendar");
-                            expanded.add("com.xiaomi.calendar");
-                            expanded.add("com.huawei.calendar");
-                            expanded.add("com.hihonor.calendar");
-                            break;
-                        case "com.android.bbkcalculator": expanded.add("com.bbk.calculator"); expanded.add("com.vivo.calculator"); break;
-                        case "com.bbk.calculator": expanded.add("com.android.bbkcalculator"); expanded.add("com.vivo.calculator"); break;
-                        case "com.vivo.calculator": expanded.add("com.bbk.calculator"); expanded.add("com.android.bbkcalculator"); break;
-                        case "com.android.notes": expanded.add("com.vivo.notes"); break;
-                        case "com.vivo.notes": expanded.add("com.android.notes"); break;
-                        case "com.android.videoplayer": expanded.add("com.vivo.video"); break;
-                        case "com.vivo.video": expanded.add("com.android.videoplayer"); break;
-                        case "com.bbk.cloud": expanded.add("com.vivo.cloud"); break;
-                        case "com.vivo.cloud": expanded.add("com.bbk.cloud"); break;
-                        case "com.vivo.space": expanded.add("com.vivo.tips"); break;
-                        case "com.vivo.tips": expanded.add("com.vivo.space"); break;
-                        // Xiaomi / HyperOS
-                        case "com.xiaomi.calendar": expanded.add("com.android.calendar"); break;
-                        case "com.miui.weather2": expanded.add("com.miui.weather"); break;
-                        case "com.miui.weather": expanded.add("com.miui.weather2"); break;
-                        case "com.xiaomi.market": expanded.add("com.miui.supermarket"); break;
-                        case "com.miui.supermarket": expanded.add("com.xiaomi.market"); break;
-                        case "com.miui.securitymanager": expanded.add("com.miui.securitycenter"); break;
-                        case "com.miui.securitycenter": expanded.add("com.miui.securitymanager"); break;
-                        case "com.miui.fm": expanded.add("com.miui.fmradio"); break;
-                        case "com.miui.fmradio": expanded.add("com.miui.fm"); break;
-                        case "com.miui.findmy": expanded.add("com.xiaomi.finddevice"); break;
-                        case "com.xiaomi.finddevice": expanded.add("com.miui.findmy"); break;
-                        case "com.miui.password": expanded.add("com.miui.passwords"); break;
-                        case "com.miui.passwords": expanded.add("com.miui.password"); break;
-                        case "com.miui.themestore": expanded.add("com.android.thememanager"); break;
-                        case "com.android.thememanager": expanded.add("com.miui.themestore"); break;
-                        case "com.miui.miservice": expanded.add("com.mi.misupport"); break;
-                        case "com.mi.misupport": expanded.add("com.miui.miservice"); break;
-                        // Huawei / Honor
-                        case "com.huawei.contacts":
-                            expanded.add("com.android.contacts");
-                            expanded.add("com.hihonor.contacts");
-                            break;
-                        case "com.hihonor.contacts":
-                            expanded.add("com.android.contacts");
-                            expanded.add("com.huawei.contacts");
-                            break;
-                        case "com.huawei.himovie":
-                            expanded.add("com.huawei.himovie.overseas");
-                            expanded.add("com.hihonor.hnvideoplayer");
-                            expanded.add("com.hihonor.video");
-                            break;
-                        case "com.huawei.himovie.overseas": expanded.add("com.huawei.himovie"); break;
-                        case "com.hihonor.hnvideoplayer":
-                            expanded.add("com.huawei.himovie");
-                            expanded.add("com.hihonor.video");
-                            break;
-                        case "com.hihonor.video":
-                            expanded.add("com.huawei.himovie");
-                            expanded.add("com.hihonor.hnvideoplayer");
-                            break;
-                        case "com.huawei.gamebox":
-                            expanded.add("com.huawei.gamecenter");
-                            expanded.add("com.huawei.gamebox.global");
-                            break;
-                        case "com.huawei.gamecenter":
-                            expanded.add("com.huawei.gamebox");
-                            expanded.add("com.huawei.gamebox.global");
-                            break;
-                        case "com.huawei.gamebox.global":
-                            expanded.add("com.huawei.gamebox");
-                            expanded.add("com.huawei.gamecenter");
-                            break;
-                        case "com.huawei.hwireader": expanded.add("com.huawei.hwread.dz"); break;
-                        case "com.huawei.hwread.dz": expanded.add("com.huawei.hwireader"); break;
-                        case "com.huawei.hwsearch": expanded.add("com.huawei.search"); break;
-                        case "com.huawei.search": expanded.add("com.huawei.hwsearch"); break;
-                        case "com.huawei.mirror": expanded.add("com.android.hwmirror"); break;
-                        case "com.android.hwmirror": expanded.add("com.huawei.mirror"); break;
-                        case "com.huawei.browser":
-                            expanded.add("com.honor.browser");
-                            expanded.add("com.hihonor.android.browser");
-                            break;
-                        case "com.honor.browser":
-                            expanded.add("com.huawei.browser");
-                            expanded.add("com.hihonor.android.browser");
-                            break;
-                        case "com.hihonor.android.browser":
-                            expanded.add("com.huawei.browser");
-                            expanded.add("com.honor.browser");
-                            break;
-                        case "com.huawei.music":
-                            expanded.add("com.hihonor.hnmusicplayer");
-                            expanded.add("com.hihonor.music");
-                            break;
-                        case "com.hihonor.hnmusicplayer":
-                            expanded.add("com.huawei.music");
-                            expanded.add("com.hihonor.music");
-                            break;
-                        case "com.hihonor.music":
-                            expanded.add("com.huawei.music");
-                            expanded.add("com.hihonor.hnmusicplayer");
-                            break;
-                        case "com.android.mms": expanded.add("com.hihonor.mms"); break;
-                        case "com.hihonor.mms": expanded.add("com.android.mms"); break;
-                        case "com.huawei.camera":
-                            expanded.add("com.hihonor.camera");
-                            expanded.add("com.honor.camera");
-                            break;
-                        case "com.hihonor.camera":
-                            expanded.add("com.huawei.camera");
-                            expanded.add("com.honor.camera");
-                            break;
-                        case "com.honor.camera":
-                            expanded.add("com.huawei.camera");
-                            expanded.add("com.hihonor.camera");
-                            break;
-                        case "com.huawei.calendar":
-                            expanded.add("com.android.calendar");
-                            expanded.add("com.hihonor.calendar");
-                            break;
-                        case "com.hihonor.calendar":
-                            expanded.add("com.android.calendar");
-                            expanded.add("com.huawei.calendar");
-                            break;
-                        case "com.huawei.deskclock":
-                            expanded.add("com.android.deskclock");
-                            expanded.add("com.hihonor.deskclock");
-                            break;
-                        case "com.hihonor.deskclock":
-                            expanded.add("com.android.deskclock");
-                            expanded.add("com.huawei.deskclock");
-                            break;
-                        case "com.huawei.calculator": expanded.add("com.hihonor.calculator"); break;
-                        case "com.hihonor.calculator": expanded.add("com.huawei.calculator"); break;
-                        case "com.huawei.photos": expanded.add("com.hihonor.photos"); break;
-                        case "com.hihonor.photos": expanded.add("com.huawei.photos"); break;
-                        case "com.huawei.hicloud": expanded.add("com.hihonor.hncloud"); break;
-                        case "com.hihonor.hncloud": expanded.add("com.huawei.hicloud"); break;
-                        case "com.huawei.kobackup": expanded.add("com.hihonor.KoBackup"); break;
-                        case "com.hihonor.kobackup": expanded.add("com.huawei.KoBackup"); break;
-                        case "com.huawei.tips": expanded.add("com.hihonor.tips"); break;
-                        case "com.hihonor.tips": expanded.add("com.huawei.tips"); break;
-                        // ColorOS / OnePlus
-                        case "com.heytap.themestore": expanded.add("com.nearme.themespace"); break;
-                        case "com.nearme.themespace": expanded.add("com.heytap.themestore"); break;
-                        case "com.heytap.market": expanded.add("com.oppo.market"); break;
-                        case "com.oppo.market": expanded.add("com.heytap.market"); break;
-                        case "com.coloros.weather2":
-                            expanded.add("com.coloros.weather");
-                            expanded.add("com.oneplus.weather");
-                            expanded.add("net.oneplus.weather");
-                            break;
-                        case "com.coloros.weather":
-                            expanded.add("com.coloros.weather2");
-                            expanded.add("com.oneplus.weather");
-                            expanded.add("net.oneplus.weather");
-                            break;
-                        case "com.oneplus.weather":
-                            expanded.add("com.coloros.weather2");
-                            expanded.add("com.coloros.weather");
-                            expanded.add("net.oneplus.weather");
-                            break;
-                        case "net.oneplus.weather":
-                            expanded.add("com.coloros.weather2");
-                            expanded.add("com.coloros.weather");
-                            expanded.add("com.oneplus.weather");
-                            break;
-                        case "com.heytap.yoli": expanded.add("com.coloros.video"); break;
-                        case "com.coloros.video": expanded.add("com.heytap.yoli"); break;
-                        case "com.coloros.soundrecorder": expanded.add("com.oneplus.soundrecorder"); break;
-                        case "com.oneplus.soundrecorder": expanded.add("com.coloros.soundrecorder"); break;
-                        case "com.oplus.games":
-                            expanded.add("com.coloros.gamespace");
-                            expanded.add("com.oplus.gamespace");
-                            expanded.add("com.oneplus.gamespace");
-                            expanded.add("com.coloros.gamespaceui");
-                            break;
-                        case "com.coloros.gamespace":
-                            expanded.add("com.oplus.games");
-                            expanded.add("com.oplus.gamespace");
-                            expanded.add("com.oneplus.gamespace");
-                            expanded.add("com.coloros.gamespaceui");
-                            break;
-                        case "com.oplus.gamespace":
-                            expanded.add("com.oplus.games");
-                            expanded.add("com.coloros.gamespace");
-                            expanded.add("com.oneplus.gamespace");
-                            expanded.add("com.coloros.gamespaceui");
-                            break;
-                        case "com.oneplus.gamespace":
-                            expanded.add("com.oplus.games");
-                            expanded.add("com.coloros.gamespace");
-                            expanded.add("com.oplus.gamespace");
-                            expanded.add("com.coloros.gamespaceui");
-                            break;
-                        case "com.coloros.gamespaceui":
-                            expanded.add("com.oplus.games");
-                            expanded.add("com.coloros.gamespace");
-                            expanded.add("com.oplus.gamespace");
-                            expanded.add("com.oneplus.gamespace");
-                            break;
-                        case "com.coloros.calendar":
-                            expanded.add("com.oplus.calendar");
-                            expanded.add("com.oneplus.calendar");
-                            break;
-                        case "com.oplus.calendar":
-                            expanded.add("com.coloros.calendar");
-                            expanded.add("com.oneplus.calendar");
-                            break;
-                        case "com.oneplus.calendar":
-                            expanded.add("com.coloros.calendar");
-                            expanded.add("com.oplus.calendar");
-                            break;
-                        case "com.coloros.alarmclock": expanded.add("com.oneplus.deskclock"); break;
-                        case "com.oneplus.deskclock": expanded.add("com.coloros.alarmclock"); break;
-                        default: break;
-                    }
-                }
-                installedPackages=expanded;
+                installedPackages = ThemeVendorRules.expandInstalledPackages(installedPackages);
             }
             LinkedHashMap<String,String> supplemented=ThemeArchive.supplementSystemSlots(
                     format,resolved,export.catalog::availableDrawable,installedPackages);
             LinkedHashMap<String,String> expanded=ThemeArchive.expandAliases(format,supplemented);
+            if(deviceOnly && !visible.isEmpty()) {
+                expanded=ThemeVendorRules.deduplicateDeviceEntries(format,expanded,visible,installedPackages);
+            }
             LinkedHashMap<String,String> icons=prioritize(expanded,choices,visible,format);
             conflicts.removeIf(icons::containsKey);
             if(icons.isEmpty()) throw new IOException("没有可导出的图标，请手选图标或切换到完整图库");
+            export.resolveDynamicSelectionKeys(icons);
             export.total=Math.min(icons.size(),format.maxIcons());
             Map<String,Integer> freq=new HashMap<>();
             for(String key:icons.values()) freq.merge(key,1,Integer::sum);
@@ -744,11 +519,9 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
-    private int computeStaticDrawSide(File file, Bitmap raw, int targetSize) {
-        int drawSide = ThemeVendorRules.packDrawSide(format, file == null ? Product.STYLE : null);
-        int safeBox = targetSize - 2 * inset;
-        if (drawSide <= safeBox) return drawSide;
+    private static int[] measureOpaqueBbox(Bitmap raw) {
         int w = raw.getWidth(), h = raw.getHeight();
+        if (w <= 0 || h <= 0) return null;
         int[] px = new int[w * h];
         raw.getPixels(px, 0, w, 0, 0, w, h);
         int minX = w, minY = h, maxX = -1, maxY = -1;
@@ -763,12 +536,69 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 }
             }
         }
-        if (maxX < minX || maxY < minY) return safeBox;
-        int bw = Math.max(1, maxX - minX + 1);
-        int bh = Math.max(1, maxY - minY + 1);
-        int maxNoClip = (int) (safeBox * Math.min((float) w / bw, (float) h / bh));
+        if (maxX < minX || maxY < minY) return null;
+        return new int[]{Math.max(1, maxX - minX + 1), Math.max(1, maxY - minY + 1)};
+    }
+
+    private static float clampScaledSide(int targetSize, float baseSide, float fill, float userScale) {
+        if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale);
+        float desired = baseSide * userScale;
+        float canvasSafe = Math.max(1f, targetSize - 4f);
+        float maxNoClip = canvasSafe / Math.max(0.1f, fill);
+        return Math.min(desired, Math.max(baseSide, maxNoClip));
+    }
+
+    private int computeStaticDrawSide(File file, Bitmap raw, int targetSize) {
+        int drawSide = ThemeVendorRules.packDrawSide(format, file == null ? Product.STYLE : null);
+        int safeBox = targetSize - 2 * inset;
+        if (drawSide <= safeBox) return drawSide;
+        int[] bbox = measureOpaqueBbox(raw);
+        if (bbox == null) return safeBox;
+        int bw = bbox[0], bh = bbox[1];
+        int maxNoClip = (int) (safeBox * Math.min((float) raw.getWidth() / bw, (float) raw.getHeight() / bh));
         int pad = inset == 0 ? 2 : 0;
         return Math.min(drawSide, Math.max(safeBox, maxNoClip - pad));
+    }
+
+    private float computeScaledDrawSide(File file, Bitmap raw, int targetSize, float userScale) {
+        float baseSide = computeStaticDrawSide(file, raw, targetSize);
+        if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale);
+        int[] bbox = measureOpaqueBbox(raw);
+        float fill = bbox == null ? 1.0f : Math.max((float) bbox[0] / raw.getWidth(), (float) bbox[1] / raw.getHeight());
+        return clampScaledSide(targetSize, baseSide, fill, userScale);
+    }
+
+    private float measureDynamicFill(Bitmap raw, String relPath) {
+        boolean isClockHand = relPath != null && (relPath.equals("dynamic/clock_hour.png")
+                || relPath.equals("dynamic/clock_minute.png")
+                || relPath.equals("dynamic/clock_second.png"));
+        if (isClockHand) {
+            float dialFill = cachedClockDialFill;
+            if (dialFill > 0f) return dialFill;
+            try {
+                byte[] dialBytes = readAssetBytes("assets/dynamic/clock_dial.png");
+                if (dialBytes != null) {
+                    Bitmap dial = BitmapFactory.decodeByteArray(dialBytes, 0, dialBytes.length);
+                    if (dial != null) {
+                        try {
+                            int[] bb = measureOpaqueBbox(dial);
+                            dialFill = bb == null ? 1f : Math.max((float) bb[0] / dial.getWidth(), (float) bb[1] / dial.getHeight());
+                        } finally {
+                            dial.recycle();
+                        }
+                        cachedClockDialFill = dialFill;
+                        return dialFill;
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+            return 1f;
+        }
+        if (raw == null) return 1f;
+        int[] bb = measureOpaqueBbox(raw);
+        float fill = bb == null ? 1f : Math.max((float) bb[0] / raw.getWidth(), (float) bb[1] / raw.getHeight());
+        if ("dynamic/clock_dial.png".equals(relPath)) cachedClockDialFill = fill;
+        return fill;
     }
 
     private RectF plateRect(Rect area, boolean applyFormatScale) {
@@ -777,13 +607,17 @@ final class ThemeExport implements ThemeArchive.Renderer {
         return new RectF(pi, pi, size - pi, size - pi);
     }
 
-    private RectF scaledDynamicDst(int targetSize, int targetInset) {
-        if (tone != null && tone.global != null && tone.global.scale != IconTone.DEFAULT_SCALE) {
-            float c = targetSize / 2f;
-            float half = (targetSize - 2 * targetInset) * tone.global.scaleFactor() / 2f;
-            return new RectF(c - half, c - half, c + half, c + half);
+    private RectF scaledDynamicDst(Bitmap raw, String relPath, int targetSize, int targetInset) {
+        float baseSide = targetSize - 2f * targetInset;
+        if (tone == null || tone.global == null || tone.global.scale == IconTone.DEFAULT_SCALE) {
+            return new RectF(targetInset, targetInset, targetSize - targetInset, targetSize - targetInset);
         }
-        return new RectF(targetInset, targetInset, targetSize - targetInset, targetSize - targetInset);
+        float f = tone.global.scaleFactor();
+        float desiredSide = f <= 1f ? Math.max(1f, baseSide * f)
+                : clampScaledSide(targetSize, baseSide, measureDynamicFill(raw, relPath), f);
+        float c = targetSize / 2f;
+        float half = desiredSide / 2f;
+        return new RectF(c - half, c - half, c + half, c + half);
     }
 
     private void draw(Canvas canvas,String key,Rect area,Paint localPaint,boolean applyFormatScale) throws IOException {
@@ -812,21 +646,32 @@ final class ThemeExport implements ThemeArchive.Renderer {
                     canvas.restore();
                 } else {
                     int baseSize=applyFormatScale?size:Math.max(area.width(),area.height());
-                    composed=IconTone.applyBitmap(raw,active,null,baseSize);
-                    badged=RegionBadge.apply(composed,regionSpec.badge);
-                    localPaint.setColorFilter(null);
-                    canvas.save();
-                    canvas.clipRect(area);
-                    if(applyFormatScale) {
-                        float baseSide=computeStaticDrawSide(file,raw,size);
-                        float scale=baseSide/Math.max(badged.getWidth(),badged.getHeight());
-                        float x=badged.getWidth()*scale/2f, y=badged.getHeight()*scale/2f;
-                        canvas.drawBitmap(badged,null,new RectF(area.centerX()-x,area.centerY()-y,
-                                area.centerX()+x,area.centerY()+y),localPaint);
-                    } else {
+                    float userScale=active==null?1f:active.scaleFactor();
+                    IconTone activeNoScale=active==null?null:active.withoutScale();
+                    Bitmap unbadged=IconTone.applyBitmap(raw,activeNoScale,null,baseSize);
+                    Bitmap canvasBmp=null;
+                    try {
+                        float scaledSide=applyFormatScale
+                                ? computeScaledDrawSide(file,raw,size,userScale)
+                                : Math.min((float)area.width(),(float)area.height())*userScale;
+                        canvasBmp=Bitmap.createBitmap(baseSize,baseSize,Bitmap.Config.ARGB_8888);
+                        Canvas tmpCanvas=new Canvas(canvasBmp);
+                        float scale=scaledSide/Math.max(unbadged.getWidth(),unbadged.getHeight());
+                        float x=unbadged.getWidth()*scale/2f, y=unbadged.getHeight()*scale/2f;
+                        tmpCanvas.drawBitmap(unbadged,null,new RectF(baseSize/2f-x,baseSize/2f-y,
+                                baseSize/2f+x,baseSize/2f+y),localPaint);
+                        composed=canvasBmp;
+                        canvasBmp=null;
+                        badged=RegionBadge.apply(composed,regionSpec.badge);
+                        localPaint.setColorFilter(null);
+                        canvas.save();
+                        canvas.clipRect(area);
                         canvas.drawBitmap(badged,null,new RectF(area),localPaint);
+                        canvas.restore();
+                    } finally {
+                        if(canvasBmp!=null && !canvasBmp.isRecycled()) canvasBmp.recycle();
+                        if(unbadged!=null && unbadged!=raw && unbadged!=composed && !unbadged.isRecycled()) unbadged.recycle();
                     }
-                    canvas.restore();
                 }
             } else if(bg!=null) {
                 RectF plateArea=plateRect(area,applyFormatScale);
@@ -836,22 +681,26 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 canvas.restore();
             } else if(active!=null && (active.hasPixelEffect() || active.hasPreGrade())) {
                 RectF fgArea;
+                IconTone fgTone=active;
                 if(applyFormatScale) {
-                    float half=computeStaticDrawSide(file,raw,size)/2f;
+                    float half=computeScaledDrawSide(file,raw,size,active.scaleFactor())/2f;
                     fgArea=new RectF(area.centerX()-half,area.centerY()-half,
                             area.centerX()+half,area.centerY()+half);
+                    fgTone=active.withoutScale();
                 } else {
                     fgArea=new RectF(area);
                 }
                 canvas.save();
                 canvas.clipRect(area);
-                IconBackdrop.drawForegroundOnBackdrop(canvas,fgArea,raw,active,null,localPaint);
+                IconBackdrop.drawForegroundOnBackdrop(canvas,fgArea,raw,fgTone,null,localPaint);
                 canvas.restore();
             } else {
                 localPaint.setColorFilter(active==null?null:active.filter);
-                float baseSide=applyFormatScale?computeStaticDrawSide(file,raw,size):Math.min((float)area.width(),(float)area.height());
-                float scale=baseSide/Math.max(raw.getWidth(),raw.getHeight());
-                if(active!=null) scale*=active.scaleFactor();
+                float userScale=active==null?1f:active.scaleFactor();
+                float drawSide=applyFormatScale
+                        ? computeScaledDrawSide(file,raw,size,userScale)
+                        : Math.min((float)area.width(),(float)area.height())*userScale;
+                float scale=drawSide/Math.max(raw.getWidth(),raw.getHeight());
                 float x=raw.getWidth()*scale/2f, y=raw.getHeight()*scale/2f;
                 canvas.save();
                 canvas.clipRect(area);
@@ -999,7 +848,81 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
+    private void resolveDynamicSelectionKeys(Map<String,String> icons) {
+        calendarSelKey = pickDynamicSelKey(icons,
+                "com.bbk.calendar", "com.android.calendar", "com.xiaomi.calendar",
+                "com.huawei.calendar", "com.hihonor.calendar", "com.coloros.calendar");
+        clockSelKey = pickDynamicSelKey(icons,
+                "com.android.BBKClock", "com.android.bbkclock", "com.android.deskclock",
+                "com.miui.deskclock", "com.huawei.deskclock", "com.hihonor.deskclock",
+                "com.coloros.alarmclock");
+        weatherSelKey = pickDynamicSelKey(icons,
+                "com.vivo.weather", "com.miui.weather2", "com.huawei.android.totemweather",
+                "com.hihonor.android.totemweather", "com.coloros.weather2");
+    }
+
+    private String pickDynamicSelKey(Map<String,String> icons, String... pkgs) {
+        String first = null;
+        for (String pkg : pkgs) {
+            String drawableId = icons.get(pkg);
+            if (drawableId == null) continue;
+            String sel = catalog.selectionKey(drawableId);
+            if (sel == null) continue;
+            if (tone != null && tone.hasOverride(sel)) return sel;
+            if (first == null) first = sel;
+        }
+        return first;
+    }
+
+    private IconTone resolveDynamicTone(DynamicIconStyle.Role role) {
+        if (tone == null) return null;
+        String key = DynamicIconStyle.kindKey(role, calendarSelKey, clockSelKey, weatherSelKey);
+        return key == null ? null : tone.resolve(key);
+    }
+
+    private IconBackdrop resolveDynamicBackdrop(DynamicIconStyle.Role role) {
+        if (tone == null) return null;
+        String key = DynamicIconStyle.kindKey(role, calendarSelKey, clockSelKey, weatherSelKey);
+        return key == null ? null : tone.resolveBackdrop(key);
+    }
+
+    private IconBackdrop resolveGlobalStyleBackdrop() {
+        if (tone == null || !Product.BACKDROP || tone.backdrop == null || !tone.backdrop.hasPlate()) return null;
+        return tone.backdrop;
+    }
+
+    private IconTone resolveGlobalStyleTone() {
+        if (tone == null || tone.global == null || tone.global.isDefault()) return null;
+        return tone.global;
+    }
+
+    private int themeAccentColor() {
+        try {
+            if (fullThemeMeta == null) fullThemeMeta = ThemeArchive.FullThemeMeta.parse(readFullThemeMeta());
+            return fullThemeMeta == null ? 0 : parseColorInt(fullThemeMeta.accent, 0);
+        } catch (IOException ignored) {
+            return 0;
+        }
+    }
+
+    private Bitmap getCachedDynamicBase(boolean clock) throws IOException {
+        if (clock) {
+            if (cachedClockDialRaw != null && !cachedClockDialRaw.isRecycled()) return cachedClockDialRaw;
+            String path = hasDynamicAsset("dynamic/clock_bg.png") ? "assets/dynamic/clock_bg.png" : "assets/dynamic/clock_dial.png";
+            byte[] bytes = readAssetBytes(path);
+            if (bytes == null) return null;
+            cachedClockDialRaw = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            return cachedClockDialRaw;
+        }
+        if (cachedCalendarBgRaw != null && !cachedCalendarBgRaw.isRecycled()) return cachedCalendarBgRaw;
+        byte[] bytes = readAssetBytes("assets/dynamic/calendar_bg.png");
+        if (bytes == null) return null;
+        cachedCalendarBgRaw = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        return cachedCalendarBgRaw;
+    }
+
     @Override public byte[] readDynamicMeta() throws IOException {
+        byte[] rawBytes;
         synchronized(source) {
             java.util.zip.ZipEntry entry=source.getEntry("assets/dynamic/meta.json");
             if(entry==null) return null;
@@ -1008,9 +931,15 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 byte[] buf=new byte[1024];
                 int n;
                 while((n=in.read(buf))!=-1) raw.write(buf,0,n);
-                return raw.toByteArray();
+                rawBytes=raw.toByteArray();
             }
         }
+        return DynamicIconStyle.adaptDynamicMetaJson(
+                rawBytes,
+                resolveDynamicBackdrop(DynamicIconStyle.Role.BASE_CALENDAR),
+                resolveDynamicTone(DynamicIconStyle.Role.BASE_CALENDAR),
+                resolveDynamicBackdrop(DynamicIconStyle.Role.BASE_WEATHER),
+                resolveDynamicTone(DynamicIconStyle.Role.BASE_WEATHER));
     }
 
     @Override public byte[] readDynamicFont() throws IOException {
@@ -1070,50 +999,11 @@ final class ThemeExport implements ThemeArchive.Renderer {
         Bitmap canvasBmp=Bitmap.createBitmap(targetSize,targetSize,Bitmap.Config.ARGB_8888);
         try {
             Canvas c=new Canvas(canvasBmp);
-            int flags=m.calendarAntiAlias?(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG):0;
-            Paint imgPaint=new Paint(flags);
-            RectF dst=scaledDynamicDst(targetSize,targetInset);
-            c.drawBitmap(bg,null,dst,imgPaint);
-
-            String text=Integer.toString(day);
-            float side=dst.width();
-            float cx=dst.left+side*m.calendarDateX;
-            float cy=dst.top+side*m.calendarDateY;
-            float textPx=Math.max(8f,side*m.calendarDateSize);
-
-            Paint tp=new Paint(m.calendarAntiAlias?(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG):0);
-            tp.setTypeface(tf);
-            tp.setTextSize(textPx);
-            tp.setTextAlign(Paint.Align.LEFT);
-            Rect bounds=new Rect();
-            tp.getTextBounds(text,0,text.length(),bounds);
-            float tx=cx-bounds.exactCenterX();
-            float ty=cy-bounds.exactCenterY();
-
-            c.save();
-            if(Math.abs(m.calendarDateRotate)>0.05f) {
-                c.rotate(-m.calendarDateRotate,cx,cy);
-            }
-            int shadowCol=parseColorInt(m.calendarDateShadowColor,0);
-            if(Color.alpha(shadowCol)>0 && Math.abs(m.calendarDateShadowDy)>0.001f) {
-                tp.setStyle(Paint.Style.FILL);
-                tp.setColor(shadowCol);
-                c.drawText(text,tx,ty+side*m.calendarDateShadowDy,tp);
-            }
-            int strokeCol=parseColorInt(m.calendarDateStrokeColor,0);
-            float strokeW=side*m.calendarDateStrokeWidth;
-            if(Color.alpha(strokeCol)>0 && strokeW>0.2f) {
-                tp.setStyle(Paint.Style.STROKE);
-                tp.setStrokeWidth(strokeW*2f);
-                tp.setStrokeJoin(Paint.Join.ROUND);
-                tp.setColor(strokeCol);
-                c.drawText(text,tx,ty,tp);
-            }
-            tp.setStyle(Paint.Style.FILL);
-            tp.setColor(parseColorInt(m.calendarDateColor,0xff222222));
-            c.drawText(text,tx,ty,tp);
-            c.restore();
-
+            RectF dst=scaledDynamicDst(bg,"dynamic/calendar_bg.png",targetSize,targetInset);
+            IconTone active=resolveDynamicTone(DynamicIconStyle.Role.BASE_CALENDAR);
+            IconBackdrop bd=resolveDynamicBackdrop(DynamicIconStyle.Role.BASE_CALENDAR);
+            DynamicIconStyle.drawCalendarDayStyled(c,targetSize,targetInset,format,bg,day,tf,m,dst,active,bd,
+                    ()->cancelled!=null && cancelled.get());
             return canvasBmp.compress(Bitmap.CompressFormat.PNG,100,out);
         } finally {
             bg.recycle();
@@ -1133,12 +1023,16 @@ final class ThemeExport implements ThemeArchive.Renderer {
         try {
             Canvas c=new Canvas(canvasBmp);
             Paint imgPaint=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-            RectF dst=scaledDynamicDst(targetSize,targetInset);
-            c.drawBitmap(raw,null,dst,imgPaint);
+            RectF dst=scaledDynamicDst(raw,relPath,targetSize,targetInset);
+            IconTone active=resolveDynamicTone(DynamicIconStyle.Role.BASE_WEATHER);
+            IconBackdrop bd=resolveDynamicBackdrop(DynamicIconStyle.Role.BASE_WEATHER);
+            DynamicIconStyle.drawBaseLayer(c,targetSize,targetInset,format,raw,dst,active,bd,imgPaint,false,
+                    ()->cancelled!=null && cancelled.get());
+            RectF pillArea=DynamicIconStyle.weatherPillContentBounds(format,targetSize,targetInset,dst,bd);
 
-            float side=dst.width();
-            float cx=dst.left+side*0.50f;
-            float cy=dst.top+side*0.475f;
+            float side=Math.min(pillArea.width(),pillArea.height());
+            float cx=pillArea.centerX();
+            float cy=pillArea.top+pillArea.height()*0.475f;
             float pillW=side*0.56f;
             float pillH=side*0.23f;
             float x0=cx-pillW/2f, y0=cy-pillH/2f, x1=cx+pillW/2f, y1=cy+pillH/2f;
@@ -1194,7 +1088,6 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 c.rotate(rotateDegrees,targetSize/2f,targetSize/2f);
             }
             Paint p=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-            RectF dstF=scaledDynamicDst(targetSize,targetInset);
             Rect dst=new Rect(targetInset,targetInset,targetSize-targetInset,targetSize-targetInset);
             if(relPath.startsWith("dynamic/")) {
                 byte[] rawBytes;
@@ -1212,8 +1105,35 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 Bitmap raw=BitmapFactory.decodeByteArray(rawBytes,0,rawBytes.length);
                 if(raw==null) throw new IOException("动态图标素材损坏："+relPath);
                 try {
-                    // Keep dynamic PNG layers (especially rotating clock hands and digit sprites) on a clean transparent canvas.
-                    c.drawBitmap(raw,null,dstF,p);
+                    DynamicIconStyle.Role role=DynamicIconStyle.classifyThemeAsset(
+                            relPath,hasDynamicAsset("dynamic/clock_bg.png"));
+                    IconTone active=resolveDynamicTone(role);
+                    IconBackdrop bd=resolveDynamicBackdrop(role);
+                    RectF dstF=scaledDynamicDst(raw,relPath,targetSize,targetInset);
+                    if(role==DynamicIconStyle.Role.OVERLAY_CLOCK
+                            || role==DynamicIconStyle.Role.OVERLAY_CALENDAR_DIGIT) {
+                        boolean isClock=(role==DynamicIconStyle.Role.OVERLAY_CLOCK);
+                        Bitmap refBase=getCachedDynamicBase(isClock);
+                        float surfLum=Float.NaN;
+                        if(isClock && ((bd!=null && bd.hasPlate()) || (active!=null && (active.hasPixelEffect() || active.hasPreGrade())))) {
+                            surfLum=cachedClockSurfaceLum;
+                            if(Float.isNaN(surfLum)) {
+                                String dialKey=hasDynamicAsset("dynamic/clock_bg.png")?"dynamic/clock_bg.png":"dynamic/clock_dial.png";
+                                RectF dialDst=scaledDynamicDst(refBase,dialKey,targetSize,targetInset);
+                                surfLum=DynamicIconStyle.measureRenderedClockLum(targetSize,targetInset,format,refBase,dialDst,active,bd,
+                                        ()->cancelled!=null && cancelled.get());
+                                cachedClockSurfaceLum=surfLum;
+                            }
+                        }
+                        DynamicIconStyle.drawOverlayLayer(c,targetSize,targetInset,format,raw,refBase,dstF,active,bd,p,
+                                isClock,surfLum,()->cancelled!=null && cancelled.get());
+                    } else if(role==DynamicIconStyle.Role.BASE_CLOCK) {
+                        DynamicIconStyle.drawBaseLayer(c,targetSize,targetInset,format,raw,dstF,active,bd,p,
+                                true,()->cancelled!=null && cancelled.get());
+                    } else {
+                        DynamicIconStyle.drawBaseLayer(c,targetSize,targetInset,format,raw,dstF,active,bd,p,
+                                false,()->cancelled!=null && cancelled.get());
+                    }
                 } finally {
                     raw.recycle();
                 }
@@ -1238,17 +1158,34 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 try {
                     IconTone active=tone==null?null:tone.resolve("t/"+relPath);
                     IconBackdrop bg=tone==null?null:tone.resolveBackdrop("t/"+relPath);
-                    if(bg!=null || (active!=null && (active.hasPixelEffect() || active.hasPreGrade()))) {
-                        IconBackdrop.drawForegroundOnBackdrop(c,new RectF(dst),raw,active,bg,p);
+                    if(bg!=null) {
+                        RectF plateArea=bg.hasPlate()
+                                ? DynamicIconStyle.dynamicPlateRect(format,targetSize,targetInset)
+                                : new RectF(dst);
+                        IconBackdrop.drawForegroundOnBackdrop(c,plateArea,raw,active,bg,p);
+                    } else if(active!=null && (active.hasPixelEffect() || active.hasPreGrade())) {
+                        float userScale=active.scaleFactor();
+                        float baseSide=dst.width();
+                        float scaledSide=userScale<=1f?Math.max(1f,baseSide*userScale)
+                                :clampScaledSide(targetSize,baseSide,measureDynamicFill(raw,relPath),userScale);
+                        float half=scaledSide/2f;
+                        RectF fgArea=new RectF(targetSize/2f-half,targetSize/2f-half,targetSize/2f+half,targetSize/2f+half);
+                        c.save();
+                        c.clipRect(0,0,targetSize,targetSize);
+                        IconBackdrop.drawForegroundOnBackdrop(c,fgArea,raw,active.withoutScale(),null,p);
+                        c.restore();
                     } else {
                         p.setColorFilter(active==null?null:active.filter);
-                        float scale=Math.min((float)dst.width()/raw.getWidth(),(float)dst.height()/raw.getHeight());
-                        if(active!=null) scale*=active.scaleFactor();
+                        float userScale=active==null?1f:active.scaleFactor();
+                        float baseSide=dst.width();
+                        float scaledSide=userScale<=1f?Math.max(1f,baseSide*userScale)
+                                :clampScaledSide(targetSize,baseSide,measureDynamicFill(raw,relPath),userScale);
+                        float scale=scaledSide/Math.max(raw.getWidth(),raw.getHeight());
                         float hw=raw.getWidth()*scale/2f, hh=raw.getHeight()*scale/2f;
                         c.save();
-                        c.clipRect(dst);
-                        c.drawBitmap(raw,null,new RectF(dst.centerX()-hw,dst.centerY()-hh,
-                                dst.centerX()+hw,dst.centerY()+hh),p);
+                        c.clipRect(0,0,targetSize,targetSize);
+                        c.drawBitmap(raw,null,new RectF(targetSize/2f-hw,targetSize/2f-hh,
+                                targetSize/2f+hw,targetSize/2f+hh),p);
                         c.restore();
                     }
                 } finally {
@@ -1305,9 +1242,93 @@ final class ThemeExport implements ThemeArchive.Renderer {
         return readAssetBytes("assets/theme/theme.json");
     }
 
+    private static boolean isVivoWrapperAsset(String relPath) {
+        return "theme/launcher_icon_mask.png".equals(relPath)
+                || "theme/launcher_icon_bg_solid.png".equals(relPath)
+                || "theme/launcher_icon_bg_frost.png".equals(relPath)
+                || "theme/launcher_icon_folder_dark.png".equals(relPath);
+    }
+
+    private float resolveVivoWrapperScale(String relPath, byte[] fallbackRaw) throws IOException {
+        float cached = cachedVivoWrapperScale;
+        if (!Float.isNaN(cached)) return cached;
+        float userScale = tone.global.scaleFactor();
+        float eff = userScale;
+        if (userScale > 1.0f) {
+            byte[] bgBytes = "theme/launcher_icon_bg_solid.png".equals(relPath)
+                    ? fallbackRaw : readAssetBytes("assets/theme/launcher_icon_bg_solid.png");
+            if (bgBytes == null) bgBytes = fallbackRaw;
+            Bitmap bg = BitmapFactory.decodeByteArray(bgBytes, 0, bgBytes.length);
+            if (bg != null) {
+                try {
+                    int[] bb = measureOpaqueBbox(bg);
+                    if (bb != null) {
+                        int w = bg.getWidth(), h = bg.getHeight();
+                        float bgFill = Math.max((float) bb[0] / w, (float) bb[1] / h);
+                        float maxScale = (Math.max(1f, Math.min(w, h) - 8f) / Math.max(1f, Math.min(w, h))) / Math.max(0.1f, bgFill);
+                        eff = Math.min(userScale, Math.max(1.0f, maxScale));
+                    }
+                } finally {
+                    bg.recycle();
+                }
+            }
+        }
+        cachedVivoWrapperScale = eff;
+        return eff;
+    }
+
+    private byte[] maybeScaleVivoWrapperAsset(String relPath, byte[] raw) throws IOException {
+        if (!format.vivo() || tone == null || tone.global == null || tone.global.scale == IconTone.DEFAULT_SCALE) {
+            return raw;
+        }
+        if (!isVivoWrapperAsset(relPath)) return raw;
+        float effScale = resolveVivoWrapperScale(relPath, raw);
+        if (Math.abs(effScale - 1.0f) < 0.001f) return raw;
+        Bitmap src = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+        if (src == null) return raw;
+        Bitmap dst = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+        try {
+            Canvas c = new Canvas(dst);
+            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            float hw = src.getWidth() * effScale / 2f;
+            float hh = src.getHeight() * effScale / 2f;
+            float cx = src.getWidth() / 2f;
+            float cy = src.getHeight() / 2f;
+            c.drawBitmap(src, null, new RectF(cx - hw, cy - hh, cx + hw, cy + hh), p);
+            ByteArrayOutputStream out = new ByteArrayOutputStream(raw.length);
+            return dst.compress(Bitmap.CompressFormat.PNG, 100, out) ? out.toByteArray() : raw;
+        } finally {
+            src.recycle();
+            dst.recycle();
+        }
+    }
+
     @Override public byte[] readFullThemeAssetBytes(String relPath) throws IOException {
         if(relPath==null || relPath.isEmpty()) return null;
-        return readAssetBytes("assets/"+relPath);
+        byte[] raw=readAssetBytes("assets/"+relPath);
+        if(raw==null) return null;
+        IconBackdrop globalBg=resolveGlobalStyleBackdrop();
+        if(globalBg!=null && isVivoWrapperAsset(relPath)) {
+            BitmapFactory.Options bo=new BitmapFactory.Options();
+            bo.inJustDecodeBounds=true;
+            BitmapFactory.decodeByteArray(raw,0,raw.length,bo);
+            int w=bo.outWidth>0?bo.outWidth:("theme/launcher_icon_mask.png".equals(relPath)?168:240);
+            int h=bo.outHeight>0?bo.outHeight:w;
+            IconTone globalTone=resolveGlobalStyleTone();
+            int accent=themeAccentColor();
+            byte[] styled;
+            if("theme/launcher_icon_mask.png".equals(relPath)) {
+                styled=DynamicIconStyle.renderWrapperMask(w,h,format,globalBg,globalTone);
+            } else if("theme/launcher_icon_bg_solid.png".equals(relPath)) {
+                styled=DynamicIconStyle.renderWrapperPlate(w,h,format,globalBg,globalTone,accent,false);
+            } else if("theme/launcher_icon_bg_frost.png".equals(relPath)) {
+                styled=DynamicIconStyle.renderWrapperPlate(w,h,format,globalBg,globalTone,accent,true);
+            } else {
+                styled=DynamicIconStyle.renderFolderPlate(w,h,globalBg,globalTone,accent,true);
+            }
+            if(styled!=null) return styled;
+        }
+        return maybeScaleVivoWrapperAsset(relPath,raw);
     }
 
     private Bitmap decodeAssetBitmap(String relPath) throws IOException {
@@ -1331,12 +1352,27 @@ final class ThemeExport implements ThemeArchive.Renderer {
 
     @Override public void themeImage(String relPath,int targetW,int targetH,boolean png,OutputStream out) throws IOException {
         checkCancel(cancelled);
+        if(png && ("theme/folder_bg.png".equals(relPath) || "theme/folder_bg_dark.png".equals(relPath))) {
+            IconBackdrop globalBg=resolveGlobalStyleBackdrop();
+            if(globalBg!=null) {
+                byte[] styledFolder=DynamicIconStyle.renderFolderPlate(
+                        targetW,targetH,globalBg,resolveGlobalStyleTone(),themeAccentColor(),relPath.endsWith("_dark.png"));
+                if(styledFolder!=null) {
+                    out.write(styledFolder);
+                    return;
+                }
+            }
+        }
         Bitmap src=decodeAssetBitmap(relPath);
         if(src==null) throw new IOException("缺少完整主题素材："+relPath);
         Bitmap dst=Bitmap.createBitmap(targetW,targetH,Bitmap.Config.ARGB_8888);
         try {
             Canvas c=new Canvas(dst);
             Paint p=new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            if(png && ("theme/folder_bg.png".equals(relPath) || "theme/folder_bg_dark.png".equals(relPath))) {
+                IconTone globalTone=resolveGlobalStyleTone();
+                if(globalTone!=null && globalTone.filter!=null) p.setColorFilter(globalTone.filter);
+            }
             if(png) {
                 c.drawBitmap(src,null,new Rect(0,0,targetW,targetH),p);
             } else {
@@ -1485,7 +1521,15 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 int usableH=Math.max(1,h-topPad-botPad);
                 int cell=Math.min(w/cols,usableH/rows);
                 int side=Math.max(1,cell*72/100);
-                Bitmap folderBg=("home".equals(kind) && rows>=4)?decodeAssetBitmap("theme/folder_bg.png"):null;
+                Bitmap folderBg=null;
+                if("home".equals(kind) && rows>=4) {
+                    IconBackdrop globalBg=resolveGlobalStyleBackdrop();
+                    if(globalBg!=null) {
+                        byte[] fb=DynamicIconStyle.renderFolderPlate(256,256,globalBg,resolveGlobalStyleTone(),themeAccentColor(),false);
+                        if(fb!=null) folderBg=BitmapFactory.decodeByteArray(fb,0,fb.length);
+                    }
+                    if(folderBg==null) folderBg=decodeAssetBitmap("theme/folder_bg.png");
+                }
                 try {
                     for(int i=0;i<cols*rows;i++) {
                         int cx=(2*(i%cols)+1)*w/(2*cols);

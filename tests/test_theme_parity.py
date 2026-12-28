@@ -1166,6 +1166,472 @@ public class JavaSbParity {
                         self.assertEqual(pi.size, ji.size, f"size mismatch {fn}")
                         self.assertEqual(pi.convert("RGBA").tobytes(), ji.convert("RGBA").tobytes(), f"pixel mismatch {fn}")
 
+    def test_v12_5_new_assets_python_java_parity(self):
+        """Ensure all 15 v12.5 assets stay 1:1 wired across Python & Java for all 5 vendors."""
+        theme_meta = (
+            '{"schemaVersion":1,"style":"toast","displayName":"吐司拟物主题",'
+            '"palette":{"accent":"#C86432","qsActiveBg":"#C86432","folderBgLight":"#CCFAF3E8",'
+            '"surfaceCardLight":"#FFF8F0","surfaceCardDark":"#26211D"},'
+            '"lockscreen":{"clockColor":"#FFF8EE","dateColor":"#E8D9C5","unlockHint":"上滑解锁","styleVariant":"skeuo"},'
+            '"launcher":{"folderCornerRadius":22,"indicatorActive":"#C86432"}}'
+        ).encode("utf-8")
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (242, 232, 218)).save(wall_buf, "WEBP", quality=80)
+        wall_webp = wall_buf.getvalue()
+        land_buf = BytesIO()
+        Image.new("RGB", (640, 400), (238, 226, 210)).save(land_buf, "WEBP", quality=80)
+        land_webp = land_buf.getvalue()
+        rgba_cache: dict[tuple[int, int, str], bytes] = {}
+
+        def solid(w: int, h: int, mode: str = "RGBA") -> bytes:
+            key = (w, h, mode)
+            if key not in rgba_cache:
+                buf = BytesIO()
+                col = (200, 100, 50) if mode == "RGB" else (200, 100, 50, 220)
+                Image.new(mode, (w, h), col).save(buf, "PNG")
+                rgba_cache[key] = buf.getvalue()
+            return rgba_cache[key]
+
+        new_assets = {
+            "theme/widget_weather_card.png": solid(480, 240),
+            "theme/widget_music_card.png": solid(480, 240),
+            "theme/widget_calendar_card.png": solid(480, 240),
+            "theme/incall_avatar_bg.png": solid(240, 240),
+            "theme/incall_answer.png": solid(144, 144),
+            "theme/incall_decline.png": solid(144, 144),
+            "theme/calc_key_num.png": solid(144, 144),
+            "theme/calc_key_op.png": solid(144, 144),
+            "theme/calc_key_eq.png": solid(144, 144),
+            "theme/notes_paper_bg.png": solid(360, 360, "RGB"),
+            "theme/notes_fab_add.png": solid(128, 128),
+            "theme/recorder_disc.png": solid(256, 256),
+            "theme/recorder_btn_rec.png": solid(144, 144),
+            "theme/media_player_bg.png": solid(540, 240),
+            "theme/volume_panel_bg.png": solid(200, 420),
+        }
+        extra_assets = {
+            "theme/clock_dial_day.png": solid(420, 420),
+            "theme/clock_dial_night.png": solid(420, 420),
+            "theme/clock_hand_hour.png": solid(420, 420),
+            "theme/clock_hand_minute.png": solid(420, 420),
+            "theme/clock_hand_second.png": solid(420, 420),
+            "theme/lock_unlock_indicator_white.png": solid(160, 48),
+            "theme/lock_unlock_indicator_dark.png": solid(160, 48),
+            "theme/lock_pin_key_bg.png": solid(144, 144),
+            "theme/lock_pin_dot_empty.png": solid(44, 44),
+            "theme/lock_pin_dot_filled.png": solid(44, 44),
+            "theme/dialog_close_light.png": solid(72, 72),
+            "theme/dialog_close_dark.png": solid(72, 72),
+            "theme/switch_track_on.png": solid(150, 90),
+            "theme/check_on.png": solid(72, 72),
+        }
+        fallback_ids = sorted({
+            fb["drawable"]
+            for vdata in theme_vendors.VENDORS.values()
+            for fb in vdata["fallbacks"]
+        })
+        required_slots = {
+            "itz": {
+                "com.vivo.widgetweather": ("widget_weather_card.png",),
+                "com.vivo.musicwidgetmix": ("widget_music_card.png",),
+                "com.vivo.widget.timemanager": ("widget_calendar_card.png",),
+                "com.vivo.widget.calendar": ("widget_calendar_card.png",),
+                "com.bbk.calendar": ("widget_calendar_card.png",),
+                "com.android.bbkcalculator": ("calc_key_num.png", "calc_key_op.png", "calc_key_eq.png"),
+                "com.vivo.notes": ("notes_paper_bg.png", "notes_fab_add.png"),
+                "com.android.notes": ("notes_paper_bg.png", "notes_fab_add.png"),
+                "com.vivo.soundrecorder": ("recorder_disc.png", "recorder_btn_rec.png"),
+                "com.android.bbksoundrecorder": ("recorder_disc.png", "recorder_btn_rec.png"),
+                "com.android.incallui": ("incall_avatar_bg.png", "incall_answer.png", "incall_decline.png"),
+                "com.android.systemui": ("media_player_bg.png", "volume_panel_bg.png"),
+                "com.vivo.systemuiplugin": ("media_player_bg.png", "volume_panel_bg.png"),
+            },
+            "mtz": {
+                "miui.systemui.plugin": ("res/drawable-xxhdpi/qs_media_player_bg.png", "nightmode/res/drawable-xxhdpi/miui_volume_panel_bg.png"),
+                "com.android.systemui": ("res/drawable-xxhdpi/media_player_bg.png", "res/drawable-xxhdpi/volume_panel_bg.png", "res/drawable-xxhdpi/keyguard_pin_key_bg.png"),
+                "com.android.incallui": ("res/drawable-xxhdpi/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_btn_answer.png", "res/drawable-xxhdpi/incall_btn_decline.png"),
+                "com.miui.calculator": ("res/drawable-xxhdpi/calc_key_num.png", "res/drawable-xxhdpi/calc_key_op.png", "res/drawable-xxhdpi/calc_key_eq.png"),
+                "com.miui.notes": ("res/drawable-xxhdpi/notes_paper_bg.png", "nightmode/res/drawable-xxhdpi/notes_paper_bg.png", "res/drawable-xxhdpi/notes_fab_add.png"),
+                "com.miui.weather2": ("res/drawable-xxhdpi/widget_weather_card.png",),
+                "com.android.calendar": ("res/drawable-xxhdpi/widget_calendar_card.png",),
+                "lockscreen": ("advance/widget_music_card.png", "advance/clock_dial_night.png"),
+                "clock_2x4": ("advance/widget_calendar_card.png", "advance/clock_dial_night.png"),
+            },
+            "hwt": {
+                "framework-res-hwext": ("res/drawable-xxhdpi/dialog_full_emui.9.png", "res/drawable-xxhdpi/switch_track_on_emui.png"),
+                "com.android.systemui": ("res/drawable-xxhdpi/media_player_bg.png", "res/drawable-xxhdpi/volume_panel_bg.png"),
+                "com.android.incallui": ("res/drawable-xxhdpi/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_answer_btn.png", "res/drawable-xxhdpi/incall_decline_btn.png"),
+                "com.huawei.phone.recorder": ("res/drawable-xxhdpi/recorder_disc.png", "res/drawable-xxhdpi/recorder_btn_rec.png"),
+            },
+            "hnt": {
+                "com.android.systemui": ("res/drawable-xxhdpi/media_player_bg.png", "res/drawable-xxhdpi/volume_panel_bg.png", "res/drawable-xxhdpi/keyguard_pin_key_bg.png"),
+                "com.hihonor.calendar": ("res/drawable-xxhdpi/widget_calendar_card.png",),
+                "com.hihonor.notepad": ("res/drawable-xxhdpi/notes_paper_bg.png", "res/drawable-xxhdpi/notes_fab_add.png"),
+                "com.hihonor.phone.recorder": ("res/drawable-xxhdpi/recorder_disc.png", "res/drawable-xxhdpi/recorder_btn_rec.png"),
+                "com.android.incallui": ("res/drawable-xxhdpi/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_answer_btn.png", "res/drawable-xxhdpi/incall_decline_btn.png"),
+                "com.hihonor.assistant": ("res/drawable-xxhdpi/widget_weather_card.png", "res/drawable-xxhdpi/widget_music_card.png", "res/drawable-xxhdpi/widget_calendar_card.png"),
+            },
+            "theme": {
+                "assets": ("res/drawable-xxhdpi/coui_card_background.9.png", "res/drawable-xxhdpi/coui_switch_track_on.png"),
+                "com.android.systemui": ("res/drawable-xxhdpi/systemui_media_player_bg.png", "res/drawable-xxhdpi/systemui_volume_panel_bg.png"),
+                "com.android.incallui": ("res/drawable-xxhdpi/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_answer_btn.png", "res/drawable-xxhdpi/incall_decline_btn.png"),
+                "com.coloros.calculator": ("res/drawable-xxhdpi/calc_key_num.png", "res/drawable-xxhdpi/calc_key_op.png", "res/drawable-xxhdpi/calc_key_eq.png"),
+                "com.coloros.calendar": ("res/drawable-xxhdpi/widget_calendar_card.png",),
+                "com.coloros.note": ("res/drawable-xxhdpi/notes_paper_bg.png", "res/drawable-xxhdpi/notes_fab_add.png"),
+                "com.coloros.weather2": ("res/drawable-xxhdpi/widget_weather_card.png",),
+                "lockscreen": ("advance/lock_unlock_indicator_white.png", "advance/19x9/manifest.xml", "advance/20x9/manifest.xml", "advance/11x5/manifest.xml"),
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            apk_path = tmp_path / "v12_5_parity.apk"
+            with ZipFile(apk_path, "w") as z:
+                z.writestr("assets/appfilter.xml", b'<resources><item component="ComponentInfo{com.demo.app/com.demo.app.Main}" drawable="toast_self"/></resources>')
+                z.writestr("assets/aliases.tsv", b"")
+                icon_png = solid(96, 96)
+                for key in set(fallback_ids) | {"toast_self"}:
+                    z.writestr(f"res/drawable-nodpi-v4/{key}.png", icon_png)
+                z.writestr("assets/theme/theme.json", theme_meta)
+                for wn in ("wallpaper_home_light.webp", "wallpaper_home_dark.webp", "wallpaper_lock.webp"):
+                    z.writestr(f"assets/theme/{wn}", wall_webp)
+                z.writestr("assets/theme/wallpaper_land.webp", land_webp)
+                for rel, raw in {**new_assets, **extra_assets}.items():
+                    z.writestr(f"assets/{rel}", raw)
+            classes_dir = tmp_path / "classes"
+            classes_dir.mkdir()
+            driver = tmp_path / "JavaV125Parity.java"
+            driver.write_text(
+                '''import iconkit.ThemeArchive;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+import javax.imageio.ImageIO;
+public class JavaV125Parity {
+    public static void main(String[] args) throws Exception {
+        File apkFile = new File(args[0]);
+        File outDir = new File(args[1]);
+        ThemeArchive.Format fmt = ThemeArchive.Format.valueOf(args[2]);
+        Map<String, String> base = new LinkedHashMap<>();
+        base.put("com.demo.app", "toast_self");
+        try (ZipFile z = new ZipFile(apkFile)) {
+            Set<String> avail = new HashSet<>();
+            Enumeration<? extends ZipEntry> en = z.entries();
+            while (en.hasMoreElements()) {
+                String n = en.nextElement().getName();
+                if (n.startsWith("res/drawable-nodpi-v4/") && n.endsWith(".png")) {
+                    avail.add(n.substring("res/drawable-nodpi-v4/".length(), n.length() - 4));
+                }
+            }
+            LinkedHashMap<String, String> supp = ThemeArchive.supplementSystemSlots(
+                fmt, base, id -> avail.contains(id) ? id : null, null);
+            LinkedHashMap<String, String> exp = ThemeArchive.expandAliases(fmt, supp);
+            File out = new File(outDir, "java_v125_" + args[2].toLowerCase(Locale.ROOT) + "." + fmt.suffix);
+            ThemeArchive.Renderer renderer = new ThemeArchive.Renderer() {
+                @Override public void icon(String key, OutputStream os) throws IOException {
+                    int sz = fmt.canvas();
+                    ImageIO.write(new BufferedImage(sz, sz, BufferedImage.TYPE_INT_ARGB), "png", os);
+                }
+                @Override public void preview(int off, int cols, int rows, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public boolean hasFullThemeAsset(String relPath) {
+                    return z.getEntry("assets/" + relPath) != null;
+                }
+                @Override public byte[] readFullThemeMeta() throws IOException {
+                    try (InputStream is = z.getInputStream(z.getEntry("assets/theme/theme.json"))) { return is.readAllBytes(); }
+                }
+                @Override public byte[] readFullThemeAssetBytes(String relPath) throws IOException {
+                    ZipEntry e = z.getEntry("assets/" + relPath);
+                    if (e == null) return null;
+                    try (InputStream is = z.getInputStream(e)) { return is.readAllBytes(); }
+                }
+                @Override public void themeImage(String relPath, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public void renderFullPreview(String kind, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+            };
+            try (OutputStream os = new FileOutputStream(out)) {
+                ThemeArchive.write(os, fmt, "V125Parity", "V125Parity", "Brhiza", "1.12.5", "16000", exp, renderer, outDir, null, false, true);
+            }
+        }
+    }
+}
+''',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["javac", "--release", "17", "-encoding", "UTF-8", "-d", classes_dir,
+                 *(ROOT / "framework/src/iconkit").glob("*.java"), driver],
+                check=True,
+            )
+            for py_fmt, java_fmt in (("itz", "ITZ"), ("hwt", "HWT"), ("hnt", "HNT"), ("mtz", "MTZ"), ("theme", "COLOR")):
+                py_out = tmp_path / f"py_v125.{py_fmt}"
+                subprocess.run(
+                    [sys.executable, str(ROOT / "framework/export_themes.py"),
+                     str(apk_path), str(py_out),
+                     "--title", "V125Parity", "--version", "1.12.5", "--author", "Brhiza", "--full-theme"],
+                    check=True, capture_output=True,
+                )
+                subprocess.run(
+                    ["java", "-ea", "-cp", str(classes_dir), "JavaV125Parity",
+                     str(apk_path), str(tmp_path), java_fmt],
+                    check=True,
+                )
+                java_out = tmp_path / f"java_v125_{java_fmt.lower()}.{py_fmt}"
+                py_rep = audit_themes.audit_theme(py_out, fmt=py_fmt)
+                java_rep = audit_themes.audit_theme(java_out, fmt=py_fmt)
+                self.assertTrue(py_rep["ok"], f"py v12.5 {py_fmt}: {py_rep['errors']}")
+                self.assertEqual(py_rep["warnings"], [], f"py v12.5 {py_fmt} warnings: {py_rep['warnings']}")
+                self.assertTrue(java_rep["ok"], f"java v12.5 {java_fmt}: {java_rep['errors']}")
+                self.assertEqual(java_rep["warnings"], [], f"java v12.5 {java_fmt} warnings: {java_rep['warnings']}")
+                with ZipFile(py_out) as pz, ZipFile(java_out) as jz:
+                    self.assertEqual(set(pz.namelist()), set(jz.namelist()), f"outer mismatch {py_fmt}")
+                    for mod, reqs in required_slots[py_fmt].items():
+                        with ZipFile(BytesIO(pz.read(mod))) as pm, ZipFile(BytesIO(jz.read(mod))) as jm:
+                            p_names, j_names = set(pm.namelist()), set(jm.namelist())
+                            self.assertEqual(p_names, j_names, f"nested mismatch {py_fmt}:{mod}")
+                            for rf in reqs:
+                                self.assertIn(rf, p_names, f"missing {py_fmt}:{mod}/{rf}")
+                            for xml_name in p_names:
+                                if xml_name.endswith(".xml"):
+                                    self.assertEqual(pm.read(xml_name), jm.read(xml_name), f"xml mismatch {py_fmt}:{mod}/{xml_name}")
+                    if py_fmt == "hnt":
+                        with ZipFile(BytesIO(pz.read("com.android.systemui.status"))) as sz:
+                            self.assertEqual(sum(1 for n in sz.namelist() if not n.endswith("/")), 32)
+                    elif py_fmt == "mtz":
+                        with ZipFile(BytesIO(pz.read("com.android.contacts"))) as cz:
+                            self.assertIn(b'name="default_theme">true<', cz.read("theme_values.xml"))
+
+    def test_v12_6_advanced_modules_parity(self):
+        """Ensure v12.6 advanced modules, STORED bootanimation, dial guards, and AOD/FP stay 1:1."""
+        from zipfile import ZIP_STORED
+        theme_meta = (
+            '{"schemaVersion":1,"style":"toast","displayName":"吐司拟物主题",'
+            '"palette":{"accent":"#C86432","qsActiveBg":"#C86432","folderBgLight":"#CCFAF3E8",'
+            '"surfaceCardLight":"#FFF8F0","surfaceCardDark":"#26211D"},'
+            '"lockscreen":{"clockColor":"#FFF8EE","dateColor":"#E8D9C5","unlockHint":"上滑解锁","styleVariant":"skeuo"},'
+            '"launcher":{"folderCornerRadius":22,"indicatorActive":"#C86432"}}'
+        ).encode("utf-8")
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (242, 232, 218)).save(wall_buf, "WEBP", quality=80)
+        wall_webp = wall_buf.getvalue()
+        land_buf = BytesIO()
+        Image.new("RGB", (640, 400), (238, 226, 210)).save(land_buf, "WEBP", quality=80)
+        land_webp = land_buf.getvalue()
+        png_cache: dict[tuple[int, int], bytes] = {}
+
+        def rgba(w: int, h: int) -> bytes:
+            key = (w, h)
+            if key not in png_cache:
+                buf = BytesIO()
+                Image.new("RGBA", (w, h), (200, 100, 50, 220)).save(buf, "PNG")
+                png_cache[key] = buf.getvalue()
+            return png_cache[key]
+
+        dial_keys = ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound")
+        v126_assets = {
+            **{f"theme/dial_num_{k}.png": rgba(120, 120) for k in dial_keys},
+            **{f"theme/dial_num_dark_{k}.png": rgba(120, 120) for k in dial_keys},
+            "theme/aod_emblem.png": rgba(240, 240),
+            "theme/fp_icon.png": rgba(144, 144),
+            "theme/fp_ring.png": rgba(216, 216),
+            "theme/compass_dial.png": rgba(360, 360),
+            "theme/compass_needle.png": rgba(360, 360),
+            "theme/music_disc.png": rgba(256, 256),
+            "theme/browser_bar_bg.png": rgba(480, 96),
+            "theme/boot_emblem.png": rgba(288, 288),
+        }
+        fallback_ids = sorted({
+            fb["drawable"]
+            for vdata in theme_vendors.VENDORS.values()
+            for fb in vdata["fallbacks"]
+        })
+        check_mods = {
+            "itz": (
+                "com.vivo.compass", "com.android.dialer", "com.android.contacts",
+                "com.android.bbkmusic", "com.vivo.dream.music", "com.vivo.browser",
+                "com.android.systemui", "lockscreen",
+            ),
+            "mtz": (
+                "aod", "clock_1x2", "com.android.soundrecorder", "com.miui.player",
+                "com.android.browser", "com.miui.compass", "com.miui.packageinstaller",
+                "com.android.contacts", "lockscreen",
+            ),
+            "hwt": (
+                "com.huawei.deskclock", "com.huawei.calendar", "com.huawei.notepad",
+                "com.huawei.filemanager", "com.huawei.calculator", "com.huawei.photos",
+                "com.android.contacts", "com.android.systemui",
+            ),
+            "hnt": (
+                "com.hihonor.calculator", "com.hihonor.weather", "com.hihonor.browser",
+                "com.hihonor.music", "com.hihonor.contacts", "com.android.systemui",
+            ),
+            "theme": (
+                "com.coloros.soundrecorder", "com.heytap.music", "com.heytap.browser",
+                "com.coloros.compass2", "com.android.contacts", "com.android.systemui",
+                "lockscreen",
+            ),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            classes_dir = tmp_path / "classes"
+            classes_dir.mkdir()
+            driver = tmp_path / "JavaV126Parity.java"
+            driver.write_text(
+                '''import iconkit.ThemeArchive;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+import javax.imageio.ImageIO;
+public class JavaV126Parity {
+    public static void main(String[] args) throws Exception {
+        File apkFile = new File(args[0]);
+        File outDir = new File(args[1]);
+        ThemeArchive.Format fmt = ThemeArchive.Format.valueOf(args[2]);
+        Map<String, String> base = new LinkedHashMap<>();
+        base.put("com.demo.app", "toast_self");
+        try (ZipFile z = new ZipFile(apkFile)) {
+            Set<String> avail = new HashSet<>();
+            Enumeration<? extends ZipEntry> en = z.entries();
+            while (en.hasMoreElements()) {
+                String n = en.nextElement().getName();
+                if (n.startsWith("res/drawable-nodpi-v4/") && n.endsWith(".png")) {
+                    avail.add(n.substring("res/drawable-nodpi-v4/".length(), n.length() - 4));
+                }
+            }
+            LinkedHashMap<String, String> supp = ThemeArchive.supplementSystemSlots(
+                fmt, base, id -> avail.contains(id) ? id : null, null);
+            LinkedHashMap<String, String> exp = ThemeArchive.expandAliases(fmt, supp);
+            File out = new File(outDir, args[3]);
+            ThemeArchive.Renderer renderer = new ThemeArchive.Renderer() {
+                @Override public void icon(String key, OutputStream os) throws IOException {
+                    int sz = fmt.canvas();
+                    ImageIO.write(new BufferedImage(sz, sz, BufferedImage.TYPE_INT_ARGB), "png", os);
+                }
+                @Override public void preview(int off, int cols, int rows, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public boolean hasFullThemeAsset(String relPath) {
+                    return z.getEntry("assets/" + relPath) != null;
+                }
+                @Override public byte[] readFullThemeMeta() throws IOException {
+                    try (InputStream is = z.getInputStream(z.getEntry("assets/theme/theme.json"))) { return is.readAllBytes(); }
+                }
+                @Override public byte[] readFullThemeAssetBytes(String relPath) throws IOException {
+                    ZipEntry e = z.getEntry("assets/" + relPath);
+                    if (e == null) return null;
+                    try (InputStream is = z.getInputStream(e)) { return is.readAllBytes(); }
+                }
+                @Override public void themeImage(String relPath, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ZipEntry e = z.getEntry("assets/" + relPath);
+                    if (e != null && png) {
+                        try (InputStream is = z.getInputStream(e)) { os.write(is.readAllBytes()); return; }
+                    }
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public void renderFullPreview(String kind, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+            };
+            try (OutputStream os = new FileOutputStream(out)) {
+                ThemeArchive.write(os, fmt, "V126Parity", "V126Parity", "Brhiza", "1.12.6", "16000", exp, renderer, outDir, null, false, true);
+            }
+        }
+    }
+}
+''',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["javac", "--release", "17", "-encoding", "UTF-8", "-d", classes_dir,
+                 *(ROOT / "framework/src/iconkit").glob("*.java"), driver],
+                check=True,
+            )
+            for variant in ("partial", "full"):
+                apk_path = tmp_path / f"v126_{variant}.apk"
+                with ZipFile(apk_path, "w") as z:
+                    z.writestr("assets/appfilter.xml", b'<resources><item component="ComponentInfo{com.demo.app/com.demo.app.Main}" drawable="toast_self"/></resources>')
+                    z.writestr("assets/aliases.tsv", b"")
+                    icon_png = rgba(96, 96)
+                    for key in set(fallback_ids) | {"toast_self"}:
+                        z.writestr(f"res/drawable-nodpi-v4/{key}.png", icon_png)
+                    z.writestr("assets/theme/theme.json", theme_meta)
+                    for wn in ("wallpaper_home_light.webp", "wallpaper_home_dark.webp", "wallpaper_lock.webp"):
+                        z.writestr(f"assets/theme/{wn}", wall_webp)
+                    z.writestr("assets/theme/wallpaper_land.webp", land_webp)
+                    for rel, raw in v126_assets.items():
+                        if variant == "partial" and rel in (
+                            "theme/dial_num_star.png",
+                            "theme/dial_num_dark_pound.png",
+                            "theme/aod_emblem.png",
+                            "theme/boot_emblem.png",
+                        ):
+                            continue
+                        z.writestr(f"assets/{rel}", raw)
+                for py_fmt, java_fmt in (("itz", "ITZ"), ("hwt", "HWT"), ("hnt", "HNT"), ("mtz", "MTZ"), ("theme", "COLOR")):
+                    py_out = tmp_path / f"py_{variant}.{py_fmt}"
+                    java_name = f"java_{variant}.{py_fmt}"
+                    java_out = tmp_path / java_name
+                    subprocess.run(
+                        [sys.executable, str(ROOT / "framework/export_themes.py"),
+                         str(apk_path), str(py_out),
+                         "--title", "V126Parity", "--version", "1.12.6", "--author", "Brhiza", "--full-theme"],
+                        check=True, capture_output=True,
+                    )
+                    subprocess.run(
+                        ["java", "-ea", "-cp", str(classes_dir), "JavaV126Parity",
+                         str(apk_path), str(tmp_path), java_fmt, java_name],
+                        check=True,
+                    )
+                    py_rep = audit_themes.audit_theme(py_out, fmt=py_fmt)
+                    java_rep = audit_themes.audit_theme(java_out, fmt=py_fmt)
+                    self.assertTrue(py_rep["ok"], f"py v12.6 {variant}/{py_fmt}: {py_rep['errors']}")
+                    self.assertEqual(py_rep["warnings"], [])
+                    self.assertTrue(java_rep["ok"], f"java v12.6 {variant}/{java_fmt}: {java_rep['errors']}")
+                    self.assertEqual(java_rep["warnings"], [])
+                    with ZipFile(py_out) as pz, ZipFile(java_out) as jz:
+                        self.assertEqual(set(pz.namelist()), set(jz.namelist()), f"outer mismatch {variant}/{py_fmt}")
+                        for mod in check_mods[py_fmt]:
+                            if mod not in pz.namelist():
+                                continue
+                            with ZipFile(BytesIO(pz.read(mod))) as pm, ZipFile(BytesIO(jz.read(mod))) as jm:
+                                p_names, j_names = set(pm.namelist()), set(jm.namelist())
+                                self.assertEqual(p_names, j_names, f"nested mismatch {variant}/{py_fmt}:{mod}")
+                                for xml_name in p_names:
+                                    if xml_name.endswith(".xml"):
+                                        self.assertEqual(pm.read(xml_name), jm.read(xml_name), f"xml mismatch {variant}/{py_fmt}:{mod}/{xml_name}")
+                        if py_fmt == "mtz":
+                            with ZipFile(BytesIO(pz.read("com.android.contacts"))) as cz:
+                                tv_day = cz.read("theme_values.xml")
+                                tv_night = cz.read("nightmode/theme_values.xml")
+                                want_def = b"true" if variant == "partial" else b"false"
+                                self.assertIn(b'name="default_theme">' + want_def + b"<", tv_day)
+                                self.assertIn(b'name="default_theme">' + want_def + b"<", tv_night)
+                            if variant == "partial":
+                                self.assertNotIn("aod", pz.namelist())
+                                self.assertNotIn("boots/bootanimation.zip", pz.namelist())
+                            else:
+                                self.assertIn("aod", pz.namelist())
+                                self.assertIn("boots/bootanimation.zip", pz.namelist())
+                                with ZipFile(BytesIO(pz.read("boots/bootanimation.zip"))) as bz:
+                                    self.assertTrue(all(i.compress_type == ZIP_STORED for i in bz.infolist()))
+                                with ZipFile(BytesIO(jz.read("boots/bootanimation.zip"))) as bz:
+                                    self.assertTrue(all(i.compress_type == ZIP_STORED for i in bz.infolist()))
+                        elif py_fmt == "hnt":
+                            with ZipFile(BytesIO(pz.read("com.android.systemui.status"))) as sz:
+                                self.assertEqual(sum(1 for n in sz.namelist() if not n.endswith("/")), 32)
+                        elif py_fmt == "theme":
+                            with ZipFile(BytesIO(pz.read("com.android.systemui"))) as sz:
+                                cxml = sz.read("assets/colors.xml")
+                                self.assertIn(b'name="status_bar_qs_icon_bg_drawable_global_theme">false<', cxml)
+                                want_aod = b"false" if variant == "partial" else b"true"
+                                self.assertIn(b'name="aod_clock_global_theme">' + want_aod + b"<", cxml)
+                                self.assertIn(b'name="keyguard_fp_global_theme_enable">true<', cxml)
+
 
 if __name__ == "__main__":
     unittest.main()
