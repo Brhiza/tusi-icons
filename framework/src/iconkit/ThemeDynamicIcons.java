@@ -1071,7 +1071,7 @@ final class ThemeDynamicIcons {
 
         if (format == ThemeArchive.Format.HWT || format == ThemeArchive.Format.HNT) {
             boolean isHonor = format == ThemeArchive.Format.HNT;
-            int hwInset = 2;
+            int hwInset = isHonor ? 10 : 2;
             String calPkg = isHonor ? "com.hihonor.calendar" : "com.huawei.calendar";
             String clockPkg = isHonor ? "com.hihonor.deskclock" : "com.huawei.deskclock";
             String[] clockPkgs = isHonor
@@ -1390,38 +1390,46 @@ final class ThemeDynamicIcons {
                 }
             }
             int headerEndY = firstLightY > 0
-                    ? Math.min(maxY, firstLightY + 2)
+                    ? Math.min(maxY, firstLightY)
                     : Math.min(maxY, minY + Math.round(cardH * 0.36f));
-            int stripEnd = Math.min(minY + Math.max(3, Math.round(cardH * 0.085f)), Math.round(h * 0.115f));
-            int refY = Math.min(maxY - 2, headerEndY + Math.max(3, Math.round(cardH * 0.03f)));
-            if (refY < 0) refY = 0;
-            while (refY < maxY && rowMaxX[refY] < rowMinX[refY]) refY++;
-            if (rowMaxX[refY] < rowMinX[refY]) refY = Math.min(h - 1, headerEndY);
-            int refRowMin = rowMinX[refY];
-            int refRowMax = rowMaxX[refY];
-            if (refRowMax >= refRowMin) {
-                for (int y = stripEnd; y < headerEndY; y++) {
-                    if (rowMaxX[y] < rowMinX[y]) continue;
-                    int row = y * w * 4;
-                    int refRow = refY * w * 4;
-                    boolean isSeam = (y == stripEnd);
-                    for (int x = rowMinX[y]; x <= rowMaxX[y]; x++) {
-                        int o = row + x * 4;
-                        if ((px[o + 3] & 0xFF) < 16) continue;
-                        int refX = Math.max(refRowMin, Math.min(refRowMax, x));
-                        int ro = refRow + refX * 4;
-                        int rr = px[ro] & 0xFF, rg = px[ro + 1] & 0xFF, rb = px[ro + 2] & 0xFF;
-                        if (isSeam) {
-                            int r = px[o] & 0xFF, g = px[o + 1] & 0xFF, b = px[o + 2] & 0xFF;
-                            out[o] = (byte) Math.min(255, Math.max(0, Math.round(rr * 0.80 + r * 0.20)));
-                            out[o + 1] = (byte) Math.min(255, Math.max(0, Math.round(rg * 0.80 + g * 0.20)));
-                            out[o + 2] = (byte) Math.min(255, Math.max(0, Math.round(rb * 0.80 + b * 0.20)));
-                        } else {
-                            out[o] = (byte) rr;
-                            out[o + 1] = (byte) rg;
-                            out[o + 2] = (byte) rb;
-                        }
+            double boostedSum = 0.0;
+            int boostedCnt = 0;
+            for (int y = wyStart; y < wyEnd; y++) {
+                int row = y * w * 4;
+                for (int x = xStart; x < xEnd; x++) {
+                    int o = row + x * 4;
+                    if ((px[o + 3] & 0xFF) >= 200) {
+                        int r = px[o] & 0xFF, g = px[o + 1] & 0xFF, b = px[o + 2] & 0xFF;
+                        int maxC = Math.max(r, Math.max(g, b));
+                        double scale = maxC > 0 ? Math.min(255.0 / maxC, 1.38) : 1.0;
+                        double vr = Math.min(255.0, r * scale);
+                        double vg = Math.min(255.0, g * scale);
+                        double vb = Math.min(255.0, b * scale);
+                        boostedSum += 0.2126 * vr + 0.7152 * vg + 0.0722 * vb;
+                        boostedCnt++;
                     }
+                }
+            }
+            double boostedWeekLum = boostedCnt > 0 ? (boostedSum / boostedCnt) : weekLum;
+            double t = boostedWeekLum >= 178.0 ? 0.0
+                    : Math.max(0.25, Math.min(0.72, (178.0 - boostedWeekLum) / Math.max(1.0, 255.0 - boostedWeekLum)));
+            int topRimEnd = minY + Math.max(2, Math.round(cardH * 0.05f));
+            for (int y = minY; y < headerEndY; y++) {
+                if (rowMaxX[y] < rowMinX[y]) continue;
+                int row = y * w * 4;
+                double tLocal = (y < topRimEnd) ? (t * 0.70) : t;
+                for (int x = rowMinX[y]; x <= rowMaxX[y]; x++) {
+                    int o = row + x * 4;
+                    if ((px[o + 3] & 0xFF) < 16) continue;
+                    int r = px[o] & 0xFF, g = px[o + 1] & 0xFF, b = px[o + 2] & 0xFF;
+                    int maxC = Math.max(r, Math.max(g, b));
+                    double scale = maxC > 0 ? Math.min(255.0 / maxC, 1.38) : 1.0;
+                    double vr = Math.min(255.0, r * scale);
+                    double vg = Math.min(255.0, g * scale);
+                    double vb = Math.min(255.0, b * scale);
+                    out[o] = (byte) Math.min(255, Math.max(0, Math.round(vr * (1.0 - tLocal) + 255.0 * tLocal)));
+                    out[o + 1] = (byte) Math.min(255, Math.max(0, Math.round(vg * (1.0 - tLocal) + 255.0 * tLocal)));
+                    out[o + 2] = (byte) Math.min(255, Math.max(0, Math.round(vb * (1.0 - tLocal) + 255.0 * tLocal)));
                 }
             }
             return encodeRgbaPixels(w, h, out);
@@ -1712,9 +1720,12 @@ final class ThemeDynamicIcons {
                     wDir + "dynamic_weather_degree.png", VIVO_WEATHER_DEGREE_PNG));
             wFiles.add(new AbstractMap.SimpleImmutableEntry<>(
                     wDir + "dynamic_weather_minus.png", VIVO_WEATHER_MINUS_PNG));
+            // BBKLauncher2 17.0.0.474 n1/d.java:685 hardcodes /system/etc/theme/style/1/ via g.j0(),
+            // so OriginOS 7+ must emit weatherEnabled=false to fall back to the theme's static weather icon;
+            // OriginOS 4–6 still supports custom dynamic weather sprites.
             String manifest = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                     + "<ICON Version=\"3\">\n"
-                    + "  <weatherEnabled>true</weatherEnabled>\n"
+                    + "  <weatherEnabled>" + (vivoLegacy1x1ClockHands ? "true" : "false") + "</weatherEnabled>\n"
                     + "  <version>3</version>\n"
                     + "  <degreetextsize>64</degreetextsize>\n"
                     + "  <degreetextcolor>16777215</degreetextcolor>\n"
