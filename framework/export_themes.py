@@ -783,7 +783,52 @@ def expand_vendor_aliases(fmt: str, entries: dict[str, str], vivo_style=None) ->
         if src in out and alias.lower() not in existing_lower:
             out[alias] = out[src]
             existing_lower.add(alias.lower())
+    if fmt == "theme":
+        # HeyTapThemeEditor 6.3.5 cleanIcons blackList excludes com.google.android.apps.messaging.
+        out = {k: v for k, v in out.items() if k.lower() != "com.google.android.apps.messaging"}
     return out
+
+
+def _resolve_ui_version(args) -> int:
+    explicit = getattr(args, "miui_ui_version", None)
+    if explicit is not None:
+        return int(explicit)
+    if getattr(args, "legacy_miui_transform", False):
+        return 14
+    try:
+        return int(str(args.ui).strip())
+    except ValueError:
+        return 15
+
+
+def miui_adapter_version(ui_num: int) -> str:
+    if ui_num < 15:
+        return "2.0"
+    if ui_num <= 16:
+        return "3.1"
+    return "3.2"
+
+
+def coloros_module_version(mod: str, color_editor: str) -> str:
+    try:
+        ver = int(str(color_editor).strip())
+    except ValueError:
+        ver = 16000
+    if mod == "com.android.mms":
+        if ver >= 16000:
+            return "007"
+        if ver >= 12000:
+            return "006"
+        return "005"
+    if mod in (
+        "com.android.settings",
+        "com.android.contacts",
+        "com.android.incallui",
+        "com.coloros.alarmclock",
+        "com.heytap.browser",
+    ):
+        return "002" if ver >= 12000 else "001"
+    return "001"
 
 
 def expand_hyperos_aliases(entries: dict[str, str]) -> dict[str, str]:
@@ -824,15 +869,12 @@ def description(fmt: str, args, full_theme: bool = False) -> bytes:
         return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
     if fmt == "mtz":
-        try:
-            ui_num = int(str(args.ui).strip())
-        except ValueError:
-            ui_num = 15
-        adapter_ver = "2.0" if ui_num < 15 else "3.0"
+        ui_num = _resolve_ui_version(args)
+        adapter_ver = miui_adapter_version(ui_num)
         root = ET.Element("theme")
         for tag, val in (
             ("version", ver),
-            ("uiVersion", args.ui),
+            ("uiVersion", str(ui_num)),
             ("miuiAdapterVersion", adapter_ver),
             ("author", author),
             ("designer", author),
@@ -853,17 +895,20 @@ def description(fmt: str, args, full_theme: bool = False) -> bytes:
 
     if fmt == "hwt":
         root = ET.Element("HwTheme")
-        for tag, val in (
+        fields = [
             ("title", en_title),
             ("title-cn", title),
             ("author", author),
             ("designer", author),
+            ("screen", "FHD"),
             ("version", ENGINE_VERSION),
             ("font", "Default"),
             ("font-cn", "默认"),
-            ("briefinfo", title),
-            ("briefInfo", title),
-        ):
+        ]
+        if not full_theme:
+            fields.append(("formatType", "2"))
+        fields.append(("briefinfo", title))
+        for tag, val in fields:
             ET.SubElement(root, tag).text = val
         return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
@@ -906,7 +951,7 @@ def description(fmt: str, args, full_theme: bool = False) -> bytes:
     pkg_info = ET.SubElement(root, "packageInfo")
     mods = _theme_full.COLOR_PACKAGES if full_theme else ("icons", "wallpaper")
     for mod in mods:
-        ET.SubElement(pkg_info, "package", name=mod, version="001")
+        ET.SubElement(pkg_info, "package", name=mod, version=coloros_module_version(mod, args.color_editor))
     res_info = ET.SubElement(root, "resolutionInfo")
     ET.SubElement(res_info, "resolution").text = "2400*1080"
     ET.SubElement(res_info, "resolution").text = "1920*1080"
@@ -952,19 +997,19 @@ def dimensions(fmt: str, style):
     if fmt == "itz" and style is False:
         return cfg["prefix"], 192, 0
     if fmt == "magisk" and style is True:
-        return cfg["prefix"], 240, 22
+        return cfg["prefix"], 240, 0
     return cfg["prefix"], cfg["size"], cfg.get("inset", 0)
 
 
 _TARGET_CONTENT = {
-    "itz": 196,
-    "magisk_vivo": 196,
-    "itz_compat": 178,
-    "mtz": 238,
-    "magisk": 238,
-    "hnt": 162,
-    "hwt": 178,
-    "theme": 178,
+    "itz": 234,
+    "magisk_vivo": 234,
+    "itz_compat": 186,
+    "mtz": 218,
+    "magisk": 218,
+    "hnt": 186,
+    "hwt": 186,
+    "theme": 186,
 }
 
 
@@ -1065,11 +1110,12 @@ def _render_icon_png_bytes(raw: bytes, key: str, size: int, inset: int,
             if eff_side > safe_box:
                 bbox = rgba.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
                 if bbox:
-                    bw = max(1, bbox[2] - bbox[0])
-                    bh = max(1, bbox[3] - bbox[1])
-                    max_no_clip = int(safe_box * min(rgba.width / bw, rgba.height / bh))
+                    cx, cy = rgba.width / 2.0, rgba.height / 2.0
+                    span_x = max(1.0, 2.0 * max(cx - bbox[0], bbox[2] - cx))
+                    span_y = max(1.0, 2.0 * max(cy - bbox[1], bbox[3] - cy))
                     pad = 2 if inset == 0 else 0
-                    eff_side = min(eff_side, max(safe_box, max_no_clip - pad))
+                    max_no_clip = int((safe_box - 2 * pad) * min(rgba.width / span_x, rgba.height / span_y))
+                    eff_side = min(eff_side, max(safe_box, max_no_clip))
                 else:
                     eff_side = safe_box
         icon = rgba.resize((eff_side, eff_side), Image.Resampling.LANCZOS)
@@ -1283,15 +1329,27 @@ def verify(path: Path, fmt: str, rows, style, max_icons: int, full_theme: bool =
                 assert json.loads(root.findtext("extra")).get("extraContentFlag") == "0"
             if fmt in ("hwt", "hnt"):
                 assert root.findtext("version") == ENGINE_VERSION
+                land_reqs = (
+                    (
+                        "preview-tablet/cover_land.jpg",
+                        "preview-tablet/preview_land_icons_0.jpg",
+                        "preview-tablet/preview_land_unlock_0.jpg",
+                        "preview-tablet/preview_land_widget_0.jpg",
+                    )
+                    if fmt == "hwt"
+                    else (
+                        "preview/preview_land_icons_0.jpg",
+                        "preview/preview_land_unlock_0.jpg",
+                        "preview/preview_land_widget_0.jpg",
+                    )
+                )
                 for req in (
                     "wallpaper/home_wallpaper_0.jpg",
                     "wallpaper/unlock_wallpaper_0.jpg",
                     "unlock/theme.xml",
                     "preview/cover.jpg",
                     "preview/preview_widget_1.jpg",
-                    "preview/preview_land_icons_0.jpg",
-                    "preview/preview_land_unlock_0.jpg",
-                    "preview/preview_land_widget_0.jpg",
+                    *land_reqs,
                 ):
                     assert req in outer.namelist(), f"缺少 {req}"
             if fmt == "mtz":
@@ -1328,6 +1386,7 @@ def verify(path: Path, fmt: str, rows, style, max_icons: int, full_theme: bool =
         png_names = [
             n for n in icons.namelist()
             if n.startswith(prefix) and n.endswith(".png") and "/" not in n[len(prefix):]
+            and not (fmt == "hwt" and n == "icon_stack_largefolder_background.png")
         ]
         if fmt == "theme":
             assert 1 <= len(png_names) <= len(expected_entries), f"图标数不符: {len(png_names)} / {len(expected_entries)}"
@@ -1369,6 +1428,10 @@ def main():
     parser.add_argument("--vivo-os7-1x1-hands", action="store_true", default=False,
                         help="OriginOS 7 开放风格(3/4/8) 1×1 时钟指针使用 +180/0/0（默认保留 OS4 非探索 1×1 +180/+180/+180；*_2x2* 始终为 +180/0/0）")
     parser.add_argument("--ui", default="15", help="指定 MTZ 的 uiVersion，默认 15")
+    parser.add_argument("--miui-ui-version", type=int, choices=(14, 15, 17), default=None,
+                        help="显式指定小米目标版本：14（MIUI 12–14）/ 15（澎湃 1–2）/ 17（澎湃 3）")
+    parser.add_argument("--legacy-miui-transform", action="store_true", default=False,
+                        help="强制启用经典 MIUI 12–14 导出配置（等价 --miui-ui-version 14）")
     parser.add_argument("--color-editor", default=DEFAULT_COLOR_EDITOR_VERSION, help="指定 ColorOS EditorVersion（对应 ro.oplus.theme.version），默认 16000")
     parser.add_argument("--max-icons", type=int, help="覆盖厂商默认图标上限")
     parser.add_argument("--dynamic-icons", action="store_true", default=True, help="按 APK 内置动态素材（日历 / 时钟 / 天气）写出动态图标（默认开启）")
@@ -1379,7 +1442,7 @@ def main():
     pkg_filter.add_argument("--adb-serial", help="通过 adb -s <serial> 读取设备已装应用并仅导出其图标")
     parser.add_argument("--magisk", action="store_true", help="输出 Magisk / KernelSU / APatch 模块（.zip）")
     vivo = parser.add_mutually_exclusive_group()
-    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 240 px，每边预留 22 px")
+    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 240 px（默认满占比）")
     vivo.add_argument("--vivo-compat", dest="vivo_style", action="store_false", help="ITZ 兼容版 192 px，不增加留边")
     args = parser.parse_args()
 
@@ -1396,7 +1459,7 @@ def main():
     if args.vivo_style is not None and fmt not in ("itz", "magisk"):
         parser.error("vivo 尺寸选项仅适用 ITZ 或 Magisk 模块")
     if fmt == "magisk" and args.vivo_style is False:
-        parser.error("Magisk 模块默认即为 256 px（MIUI / HyperOS），无需 --vivo-compat")
+        parser.error("Magisk 模块默认即为 224 px（MIUI / HyperOS），无需 --vivo-compat")
     if fmt not in FORMATS:
         parser.error("仅支持 .itz、.mtz、.hwt、.hnt、.theme 和 *magisk.zip（或 --magisk）")
     cfg = FORMATS[fmt]
@@ -1484,6 +1547,7 @@ def main():
                 full_modules = _theme_full.write_full_shell(
                     apk, outer, fmt, samples, Path(folder), CompliantZip,
                     dyn_meta=dyn_meta, legacy_sw360_nptc=(args.vivo_os == "os4-5"),
+                    color_editor_version=args.color_editor,
                 )
             else:
                 meta = description(fmt, args, full_theme=False)
@@ -1500,9 +1564,15 @@ def main():
                     outer.put_bytes("preview/preview_unlock_0.jpg", lock_wall)
                     outer.put_bytes("preview/preview_widget_0.jpg", render_grid(samples, 0, 4, 6, 1080, 2160))
                     outer.put_bytes("preview/preview_widget_1.jpg", render_grid(samples, 24, 4, 6, 1080, 2160))
-                    outer.put_bytes("preview/preview_land_icons_0.jpg", render_grid(samples, 0, 6, 4, 2560, 1600))
-                    outer.put_bytes("preview/preview_land_unlock_0.jpg", render_wallpaper(2560, 1600, True))
-                    outer.put_bytes("preview/preview_land_widget_0.jpg", render_grid(samples, 24, 6, 4, 2560, 1600))
+                    if fmt == "hwt":
+                        outer.put_bytes("preview-tablet/cover_land.jpg", render_grid(samples, 0, 6, 3, 1920, 1080))
+                        outer.put_bytes("preview-tablet/preview_land_icons_0.jpg", render_grid(samples, 0, 6, 3, 2160, 1080))
+                        outer.put_bytes("preview-tablet/preview_land_unlock_0.jpg", render_wallpaper(2160, 1080, True))
+                        outer.put_bytes("preview-tablet/preview_land_widget_0.jpg", render_grid(samples, 24, 6, 3, 2160, 1080))
+                    else:
+                        outer.put_bytes("preview/preview_land_icons_0.jpg", render_grid(samples, 0, 6, 4, 2560, 1600))
+                        outer.put_bytes("preview/preview_land_unlock_0.jpg", render_wallpaper(2560, 1600, True))
+                        outer.put_bytes("preview/preview_land_widget_0.jpg", render_grid(samples, 24, 6, 4, 2560, 1600))
                     outer.put_bytes("description.xml", meta, deflate=True)
                 elif fmt == "theme":
                     outer.put_bytes("themeInfo.xml", meta, deflate=True)
@@ -1528,10 +1598,7 @@ def main():
                     outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_wall)
                     outer.put_bytes("com.miui.home", EMPTY_ZIP, deflate=False)
 
-            try:
-                ui_num = int(str(args.ui).strip())
-            except ValueError:
-                ui_num = 15
+            ui_num = _resolve_ui_version(args)
             legacy_miui = ui_num < 15
             if cfg["nested"]:
                 if not use_full and args.dynamic_icons and fmt in ("hwt", "hnt"):
@@ -1544,6 +1611,14 @@ def main():
                         dynamic_groups = _theme_dynamic.write_inner_dynamic(
                             apk, inner, fmt, args.vivo_style, vivo_legacy_1x1_hands=(not args.vivo_os7_1x1_hands))
                     rows, written = write_icons(apk, entries, inner, fmt, args.vivo_style, max_icons, reserve, dynamic_groups > 0, core_keys=core_keys, legacy_miui=legacy_miui)
+                    if fmt == "hwt":
+                        try:
+                            from theme_full_huawei_honor import render_large_folder_plate
+                        except ImportError:
+                            from .theme_full_huawei_honor import render_large_folder_plate
+                        folder_meta = _theme_full.load_meta(apk) if use_full else None
+                        if not inner.put_bytes("icon_stack_largefolder_background.png", render_large_folder_plate(folder_meta), deflate=False):
+                            raise ValueError("导出主题包超出厂商容量上限，无法写入 icon_stack_largefolder_background.png")
                 if not written:
                     raise ValueError("没有可导出的图标")
                 if not outer.put_file("icons", module):
