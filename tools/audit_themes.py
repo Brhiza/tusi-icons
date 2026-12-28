@@ -302,8 +302,10 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
 FULL_THEME_MODULE_NAMES = (
     "assets",
     "lockscreen",
+    "aod",
     "clock_2x4",
     "clock_2x2",
+    "clock_1x2",
     "com.android.systemui",
     "miui.systemui.plugin",
     "com.vivo.systemuiplugin",
@@ -315,10 +317,20 @@ FULL_THEME_MODULE_NAMES = (
     "com.android.incallui",
     "com.android.mms",
     "com.hihonor.mms",
+    "com.huawei.deskclock",
+    "com.huawei.calendar",
+    "com.huawei.notepad",
+    "com.huawei.filemanager",
+    "com.huawei.calculator",
+    "com.huawei.photos",
     "com.hihonor.filemanager",
     "com.hihonor.deskclock",
     "com.hihonor.calendar",
     "com.hihonor.notepad",
+    "com.hihonor.calculator",
+    "com.hihonor.weather",
+    "com.hihonor.browser",
+    "com.hihonor.music",
     "com.hihonor.phone.recorder",
     "com.hihonor.photos",
     "com.hihonor.systemmanager",
@@ -337,11 +349,16 @@ FULL_THEME_MODULE_NAMES = (
     "com.coloros.weather2",
     "com.coloros.phonemanager",
     "com.coloros.gallery3d",
+    "com.coloros.soundrecorder",
+    "com.heytap.music",
+    "com.heytap.browser",
+    "com.coloros.compass2",
     "com.oplus.battery",
     "com.oplus.notificationmanager",
     "com.android.phone",
     "com.android.server.telecom",
     "com.huawei.phone.recorder",
+    "com.android.soundrecorder",
     "com.android.dialer",
     "com.android.camera",
     "com.android.filemanager",
@@ -353,6 +370,10 @@ FULL_THEME_MODULE_NAMES = (
     "com.miui.calculator",
     "com.miui.notes",
     "com.miui.weather2",
+    "com.miui.player",
+    "com.android.browser",
+    "com.miui.compass",
+    "com.miui.packageinstaller",
     "com.android.thememanager",
     "com.miui.gallery",
     "com.miui.powerkeeper",
@@ -361,6 +382,7 @@ FULL_THEME_MODULE_NAMES = (
     "com.android.notes",
     "com.vivo.gallery",
     "com.vivo.browser",
+    "com.vivo.compass",
     "com.android.bbkmusic",
     "com.bbk.calendar",
     "com.vivo.soundrecorder",
@@ -537,7 +559,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
         with mz:
             mnames = mz.namelist()
             _audit_nested_zip_contents(mz, f"{label}:{mod}", fmt, errors, metrics)
-            if is_mtz_full and mod not in ("lockscreen", "clock_2x4", "clock_2x2"):
+            if is_mtz_full and mod not in ("lockscreen", "aod", "clock_2x4", "clock_2x2", "clock_1x2"):
                 if "theme_values.xml" in mnames:
                     tv_day = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
                     if tv_day is not None and tv_day.get("template") != "LightTemplate":
@@ -765,6 +787,28 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                         if missing_bat:
                             errors.append(f"[{label}:{mod}] 缺少省电模式电池配色键：{missing_bat[:5]}")
             checked += 1
+    if fmt == "mtz" and "boots/bootanimation.zip" in name_set:
+        bz = _open_nested(outer, "boots/bootanimation.zip", label, errors)
+        if bz is not None:
+            with bz:
+                binfos = bz.infolist()
+                bnames = [i.filename for i in binfos]
+                if "desc.txt" not in bnames:
+                    errors.append(f"[{label}:boots/bootanimation.zip] 缺少 desc.txt")
+                compressed = [i.filename for i in binfos if i.compress_type != ZIP_STORED]
+                if compressed:
+                    errors.append(f"[{label}:boots/bootanimation.zip] 所有条目须为 ZIP_STORED（未压缩），发现压缩项：{compressed[:5]}")
+                frame_dirs = {
+                    n.split("/", 1)[0]
+                    for n in bnames
+                    if "/" in n and not n.endswith("/") and n.lower().endswith((".png", ".jpg", ".jpeg"))
+                }
+                if not frame_dirs:
+                    errors.append(f"[{label}:boots/bootanimation.zip] 至少须包含 1 个带图片的帧目录")
+                metrics["bootanimation_frames"] = sum(
+                    1 for n in bnames
+                    if "/" in n and not n.endswith("/") and n.lower().endswith((".png", ".jpg", ".jpeg"))
+                )
     if fmt == "itz" and "lockscreen/manifest.xml" in name_set:
         _parse_xml(outer, "lockscreen/manifest.xml", label, errors)
         checked += 1
@@ -1142,7 +1186,7 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
             pngs = [n for n in inames if n.startswith(prefix) and n.endswith(".png") and "/" not in n[len(prefix):]]
             metrics["icons"] = len(pngs)
             size = _png_size(icons.read(pngs[0])) if pngs else None
-            if size == (320, 320):
+            if size in ((240, 240), (320, 320)):
                 if "transform_config.xml" in inames:
                     errors.append(f"[{label}:icons] OriginOS Magisk 模块不应包含 transform_config.xml")
                 tc = None
@@ -1153,7 +1197,7 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
             if not pngs:
                 errors.append(f"[{label}:icons] 未找到 {prefix}*.png 图标")
             else:
-                if size == (320, 320):
+                if size in ((240, 240), (320, 320)):
                     _check_vendor_aliases(_png_stems_lower(pngs), VIVO_ALIASES, "vivo", f"{label}:icons", warnings)
                 else:
                     _check_hyperos_aliases(pngs, f"{label}:icons", warnings)

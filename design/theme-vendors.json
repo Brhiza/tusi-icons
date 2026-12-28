@@ -4,8 +4,8 @@
   "formats": {
     "itz": {
       "prefix": "icons/",
-      "size": 320,
-      "inset": 30,
+      "size": 240,
+      "inset": 22,
       "maxBytes": 251658240,
       "maxIcons": 2000,
       "nested": false,
@@ -67,8 +67,8 @@
     },
     "magisk_vivo": {
       "prefix": "res/drawable-xxhdpi/",
-      "size": 320,
-      "inset": 30,
+      "size": 240,
+      "inset": 22,
       "maxBytes": null,
       "maxIcons": 18000,
       "nested": true,
@@ -1561,6 +1561,375 @@
       "service.sh",
       "uninstall.sh",
       "icons"
+    ]
+  },
+  "systemPackageAliases": {
+    "com.android.contacts": [
+      "com.android.dialer",
+      "com.huawei.contacts",
+      "com.hihonor.contacts"
+    ],
+    "com.android.dialer": [
+      "com.android.contacts"
+    ],
+    "com.android.phone": [
+      "com.android.dialer"
+    ],
+    "com.android.camera": [
+      "com.vivo.alphacamera"
+    ],
+    "com.vivo.alphacamera": [
+      "com.android.camera"
+    ],
+    "com.vivo.browser": [
+      "com.android.browser"
+    ],
+    "com.android.browser": [
+      "com.vivo.browser"
+    ],
+    "com.vivo.gallery": [
+      "com.android.gallery3d"
+    ],
+    "com.android.gallery3d": [
+      "com.vivo.gallery"
+    ],
+    "com.android.bbkclock": [
+      "com.android.deskclock"
+    ],
+    "com.android.deskclock": [
+      "com.android.bbkclock",
+      "com.huawei.deskclock",
+      "com.hihonor.deskclock"
+    ],
+    "com.bbk.calendar": [
+      "com.android.calendar"
+    ],
+    "com.android.calendar": [
+      "com.bbk.calendar",
+      "com.xiaomi.calendar",
+      "com.huawei.calendar",
+      "com.hihonor.calendar"
+    ],
+    "com.android.bbkcalculator": [
+      "com.bbk.calculator",
+      "com.vivo.calculator"
+    ],
+    "com.bbk.calculator": [
+      "com.android.bbkcalculator",
+      "com.vivo.calculator"
+    ],
+    "com.vivo.calculator": [
+      "com.bbk.calculator",
+      "com.android.bbkcalculator"
+    ],
+    "com.android.notes": [
+      "com.vivo.notes"
+    ],
+    "com.vivo.notes": [
+      "com.android.notes"
+    ],
+    "com.android.videoplayer": [
+      "com.vivo.video"
+    ],
+    "com.vivo.video": [
+      "com.android.VideoPlayer"
+    ],
+    "com.bbk.cloud": [
+      "com.vivo.cloud"
+    ],
+    "com.vivo.cloud": [
+      "com.bbk.cloud"
+    ],
+    "com.vivo.space": [
+      "com.vivo.tips"
+    ],
+    "com.vivo.tips": [
+      "com.vivo.space"
+    ],
+    "com.xiaomi.calendar": [
+      "com.android.calendar"
+    ],
+    "com.miui.weather2": [
+      "com.miui.weather"
+    ],
+    "com.miui.weather": [
+      "com.miui.weather2"
+    ],
+    "com.xiaomi.market": [
+      "com.miui.supermarket"
+    ],
+    "com.miui.supermarket": [
+      "com.xiaomi.market"
+    ],
+    "com.miui.securitymanager": [
+      "com.miui.securitycenter"
+    ],
+    "com.miui.securitycenter": [
+      "com.miui.securitymanager"
+    ],
+    "com.miui.fm": [
+      "com.miui.fmradio"
+    ],
+    "com.miui.fmradio": [
+      "com.miui.fm"
+    ],
+    "com.miui.findmy": [
+      "com.xiaomi.finddevice"
+    ],
+    "com.xiaomi.finddevice": [
+      "com.miui.findmy"
+    ],
+    "com.miui.password": [
+      "com.miui.passwords"
+    ],
+    "com.miui.passwords": [
+      "com.miui.password"
+    ],
+    "com.miui.themestore": [
+      "com.android.thememanager"
+    ],
+    "com.android.thememanager": [
+      "com.miui.themestore"
+    ],
+    "com.miui.miservice": [
+      "com.mi.misupport"
+    ],
+    "com.mi.misupport": [
+      "com.miui.miservice"
+    ],
+    "com.huawei.contacts": [
+      "com.android.contacts",
+      "com.hihonor.contacts"
+    ],
+    "com.hihonor.contacts": [
+      "com.android.contacts",
+      "com.huawei.contacts"
+    ],
+    "com.huawei.himovie": [
+      "com.huawei.himovie.overseas",
+      "com.hihonor.hnvideoplayer",
+      "com.hihonor.video"
+    ],
+    "com.huawei.himovie.overseas": [
+      "com.huawei.himovie"
+    ],
+    "com.hihonor.hnvideoplayer": [
+      "com.huawei.himovie",
+      "com.hihonor.video"
+    ],
+    "com.hihonor.video": [
+      "com.huawei.himovie",
+      "com.hihonor.hnvideoplayer"
+    ],
+    "com.huawei.gamebox": [
+      "com.huawei.gamecenter",
+      "com.huawei.gamebox.global"
+    ],
+    "com.huawei.gamecenter": [
+      "com.huawei.gamebox",
+      "com.huawei.gamebox.global"
+    ],
+    "com.huawei.gamebox.global": [
+      "com.huawei.gamebox",
+      "com.huawei.gamecenter"
+    ],
+    "com.huawei.hwireader": [
+      "com.huawei.hwread.dz"
+    ],
+    "com.huawei.hwread.dz": [
+      "com.huawei.hwireader"
+    ],
+    "com.huawei.hwsearch": [
+      "com.huawei.search"
+    ],
+    "com.huawei.search": [
+      "com.huawei.hwsearch"
+    ],
+    "com.huawei.mirror": [
+      "com.android.hwmirror"
+    ],
+    "com.android.hwmirror": [
+      "com.huawei.mirror"
+    ],
+    "com.huawei.browser": [
+      "com.honor.browser",
+      "com.hihonor.android.browser"
+    ],
+    "com.honor.browser": [
+      "com.huawei.browser",
+      "com.hihonor.android.browser"
+    ],
+    "com.hihonor.android.browser": [
+      "com.huawei.browser",
+      "com.honor.browser"
+    ],
+    "com.huawei.music": [
+      "com.hihonor.hnmusicplayer",
+      "com.hihonor.music"
+    ],
+    "com.hihonor.hnmusicplayer": [
+      "com.huawei.music",
+      "com.hihonor.music"
+    ],
+    "com.hihonor.music": [
+      "com.huawei.music",
+      "com.hihonor.hnmusicplayer"
+    ],
+    "com.android.mms": [
+      "com.hihonor.mms"
+    ],
+    "com.hihonor.mms": [
+      "com.android.mms"
+    ],
+    "com.huawei.camera": [
+      "com.hihonor.camera",
+      "com.honor.camera"
+    ],
+    "com.hihonor.camera": [
+      "com.huawei.camera",
+      "com.honor.camera"
+    ],
+    "com.honor.camera": [
+      "com.huawei.camera",
+      "com.hihonor.camera"
+    ],
+    "com.huawei.calendar": [
+      "com.android.calendar",
+      "com.hihonor.calendar"
+    ],
+    "com.hihonor.calendar": [
+      "com.android.calendar",
+      "com.huawei.calendar"
+    ],
+    "com.huawei.deskclock": [
+      "com.android.deskclock",
+      "com.hihonor.deskclock"
+    ],
+    "com.hihonor.deskclock": [
+      "com.android.deskclock",
+      "com.huawei.deskclock"
+    ],
+    "com.huawei.calculator": [
+      "com.hihonor.calculator"
+    ],
+    "com.hihonor.calculator": [
+      "com.huawei.calculator"
+    ],
+    "com.huawei.photos": [
+      "com.hihonor.photos"
+    ],
+    "com.hihonor.photos": [
+      "com.huawei.photos"
+    ],
+    "com.huawei.hicloud": [
+      "com.hihonor.hncloud"
+    ],
+    "com.hihonor.hncloud": [
+      "com.huawei.hicloud"
+    ],
+    "com.huawei.kobackup": [
+      "com.hihonor.KoBackup"
+    ],
+    "com.hihonor.kobackup": [
+      "com.huawei.KoBackup"
+    ],
+    "com.huawei.tips": [
+      "com.hihonor.tips"
+    ],
+    "com.hihonor.tips": [
+      "com.huawei.tips"
+    ],
+    "com.heytap.themestore": [
+      "com.nearme.themespace"
+    ],
+    "com.nearme.themespace": [
+      "com.heytap.themestore"
+    ],
+    "com.heytap.market": [
+      "com.oppo.market"
+    ],
+    "com.oppo.market": [
+      "com.heytap.market"
+    ],
+    "com.coloros.weather2": [
+      "com.coloros.weather",
+      "com.oneplus.weather",
+      "net.oneplus.weather"
+    ],
+    "com.coloros.weather": [
+      "com.coloros.weather2",
+      "com.oneplus.weather",
+      "net.oneplus.weather"
+    ],
+    "com.oneplus.weather": [
+      "com.coloros.weather2",
+      "com.coloros.weather",
+      "net.oneplus.weather"
+    ],
+    "net.oneplus.weather": [
+      "com.coloros.weather2",
+      "com.coloros.weather",
+      "com.oneplus.weather"
+    ],
+    "com.heytap.yoli": [
+      "com.coloros.video"
+    ],
+    "com.coloros.video": [
+      "com.heytap.yoli"
+    ],
+    "com.coloros.soundrecorder": [
+      "com.oneplus.soundrecorder"
+    ],
+    "com.oneplus.soundrecorder": [
+      "com.coloros.soundrecorder"
+    ],
+    "com.oplus.games": [
+      "com.coloros.gamespace",
+      "com.oplus.gamespace",
+      "com.oneplus.gamespace",
+      "com.coloros.gamespaceui"
+    ],
+    "com.coloros.gamespace": [
+      "com.oplus.games",
+      "com.oplus.gamespace",
+      "com.oneplus.gamespace",
+      "com.coloros.gamespaceui"
+    ],
+    "com.oplus.gamespace": [
+      "com.oplus.games",
+      "com.coloros.gamespace",
+      "com.oneplus.gamespace",
+      "com.coloros.gamespaceui"
+    ],
+    "com.oneplus.gamespace": [
+      "com.oplus.games",
+      "com.coloros.gamespace",
+      "com.oplus.gamespace",
+      "com.coloros.gamespaceui"
+    ],
+    "com.coloros.gamespaceui": [
+      "com.oplus.games",
+      "com.coloros.gamespace",
+      "com.oplus.gamespace",
+      "com.oneplus.gamespace"
+    ],
+    "com.coloros.calendar": [
+      "com.oplus.calendar",
+      "com.oneplus.calendar"
+    ],
+    "com.oplus.calendar": [
+      "com.coloros.calendar",
+      "com.oneplus.calendar"
+    ],
+    "com.oneplus.calendar": [
+      "com.coloros.calendar",
+      "com.oplus.calendar"
+    ],
+    "com.coloros.alarmclock": [
+      "com.oneplus.deskclock"
+    ],
+    "com.oneplus.deskclock": [
+      "com.coloros.alarmclock"
     ]
   }
 }
