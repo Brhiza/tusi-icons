@@ -249,9 +249,24 @@ def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: b
                 errors.append(f"[{label}] 动态图标 manifest.xml 根节点须为 <Icon>：{manifest} -> <{root.tag}>")
             elif root is not None and grp in ("com.miui.weather2", "com.miui.weather"):
                 raw_xml = zf.read(manifest).decode("utf-8", errors="ignore")
-                temp_var = next((el for el in root.findall(".//Variable") if el.get("name") == "weather_temp"), None)
-                if temp_var is not None and "#weather_temp" in raw_xml and temp_var.get("type") != "int":
-                    errors.append(f"[{label}] weather_temp 用 #weather_temp 数值读取时须为 type=\"int\"：{manifest}")
+                temp_vars = [el for el in root.findall(".//Variable") if el.get("column") == "temperature"]
+                for el in temp_vars:
+                    if el.get("type") != "string":
+                        errors.append(f"[{label}] temperature 绑定须为 type=\"string\" 以兼容带单位字符串（避免 NumberFormatException 变 0）：{manifest}")
+                str_names = {
+                    el.get("name")
+                    for el in (*root.findall(".//Variable"), *root.findall("./Var"))
+                    if el.get("type") == "string" and el.get("name")
+                }
+                for name in sorted(str_names):
+                    if re.search(rf"#{re.escape(name)}\b", raw_xml):
+                        errors.append(f"[{label}] string 变量 {name} 不可用 #{name} 数值引用：{manifest}")
+                uris = {el.get("uri") for el in root.findall(".//ContentProviderBinder")}
+                for req_uri in ("content://weather/actualWeatherData/4", "content://weather/actualWeatherData/1"):
+                    if req_uri not in uris:
+                        errors.append(f"[{label}] 动态天气缺少数据源 {req_uri}：{manifest}")
+                if "textExp=\"@weather_temp_clean+'°'\"" not in raw_xml or 'visibility="#has_weather_temp"' not in raw_xml:
+                    errors.append(f"[{label}] 动态天气温度须用 @weather_temp_clean+'°' 与 #has_weather_temp 显隐守卫：{manifest}")
                 w_pic = next((el for el in root.findall("./Var") if el.get("name") == "weather_pic"), None)
                 if w_pic is not None:
                     expr = w_pic.get("expression") or ""
