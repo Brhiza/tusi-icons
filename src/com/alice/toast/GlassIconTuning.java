@@ -92,16 +92,22 @@ final class GlassIconTuning {
 
     Entry entryForKey(String key) {
         if (key == null || key.isEmpty() || byIconId.isEmpty()) return null;
+        String iconId;
         if (key.startsWith("t/")) {
-            return byIconId.get(key.substring(2));
+            iconId = key.substring(2);
+        } else if (key.startsWith("r/")) {
+            String rest = key.substring(2);
+            int sep = rest.indexOf("__");
+            String trimmed = sep > 0 ? rest.substring(0, sep) : rest;
+            if (trimmed.startsWith("region_")) trimmed = trimmed.substring("region_".length());
+            if (trimmed.startsWith("series_")) trimmed = trimmed.substring("series_".length());
+            iconId = trimmed;
+        } else if (key.indexOf('/') < 0) {
+            iconId = key;
+        } else {
+            return null;
         }
-        if (key.startsWith("r/series_")) {
-            return byIconId.get(key.substring("r/series_".length()));
-        }
-        if (key.indexOf('/') < 0) {
-            return byIconId.get(key);
-        }
-        return null;
+        return byIconId.get(iconId);
     }
 
     IconBackdrop applyBackdrop(String key, IconBackdrop base) {

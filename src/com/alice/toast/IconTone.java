@@ -708,6 +708,9 @@ final class IconTone implements PackWriter.Transform {
         final Map<String, AppearanceRecipe.Entry> styleOverrides;
         final GlassIconTuning tuning;
         final BrandColorTable brandColors;
+        final String dynamicCalendarKey;
+        final String dynamicClockKey;
+        final String dynamicWeatherKey;
 
         Profile(IconTone global, IconBackdrop backdrop, Map<String, IconTone> overrides) {
             this(global, backdrop, overrides, Collections.emptyMap(), GlassIconTuning.EMPTY, BrandColorTable.EMPTY);
@@ -721,10 +724,20 @@ final class IconTone implements PackWriter.Transform {
         Profile(IconTone global, IconBackdrop backdrop, Map<String, IconTone> overrides,
                 Map<String, AppearanceRecipe.Entry> styleOverrides, GlassIconTuning tuning,
                 BrandColorTable brandColors) {
+            this(global, backdrop, overrides, styleOverrides, tuning, brandColors, null, null, null);
+        }
+
+        Profile(IconTone global, IconBackdrop backdrop, Map<String, IconTone> overrides,
+                Map<String, AppearanceRecipe.Entry> styleOverrides, GlassIconTuning tuning,
+                BrandColorTable brandColors,
+                String dynamicCalendarKey, String dynamicClockKey, String dynamicWeatherKey) {
             this.global = global == null ? DEFAULT : global;
             this.backdrop = backdrop == null ? IconBackdrop.NONE : backdrop;
             this.tuning = tuning == null ? GlassIconTuning.EMPTY : tuning;
             this.brandColors = brandColors == null ? BrandColorTable.EMPTY : brandColors;
+            this.dynamicCalendarKey = dynamicCalendarKey;
+            this.dynamicClockKey = dynamicClockKey;
+            this.dynamicWeatherKey = dynamicWeatherKey;
             Map<String, AppearanceRecipe.Entry> styleCopy = new LinkedHashMap<>();
             if (styleOverrides != null) {
                 for (Map.Entry<String, AppearanceRecipe.Entry> e : styleOverrides.entrySet()) {
@@ -1006,12 +1019,20 @@ final class IconTone implements PackWriter.Transform {
             return hasAny();
         }
 
+        @Override public boolean hasDynamicOverride(String key) {
+            return hasOverride(key);
+        }
+
+        @Override public PackWriter.Transform withDynamicKeys(String calKey, String clkKey, String wthKey) {
+            return new Profile(global, backdrop, overrides, styleOverrides, tuning, brandColors, calKey, clkKey, wthKey);
+        }
+
         @Override public byte[] transformDynamicDrawable(String entryName, byte[] rawBytes,
                                                          byte[] clockDialBytes) throws IOException {
             if (rawBytes == null || rawBytes.length == 0) return rawBytes;
             DynamicIconStyle.Role role = DynamicIconStyle.classifyApkDrawable(entryName);
             if (role == DynamicIconStyle.Role.NONE) return rawBytes;
-            String key = DynamicIconStyle.kindKey(role, null, null, null);
+            String key = DynamicIconStyle.kindKey(role, dynamicCalendarKey, dynamicClockKey, dynamicWeatherKey);
             IconTone active = resolve(key);
             IconBackdrop bg = resolveBackdrop(key);
             if (active == null && bg == null) return rawBytes;
@@ -1062,7 +1083,7 @@ final class IconTone implements PackWriter.Transform {
                     : (rawXmlName.endsWith("weather.xml") ? DynamicIconStyle.Role.BASE_WEATHER
                     : DynamicIconStyle.Role.NONE);
             if (role == DynamicIconStyle.Role.NONE) return xmlBytes;
-            String key = DynamicIconStyle.kindKey(role, null, null, null);
+            String key = DynamicIconStyle.kindKey(role, dynamicCalendarKey, dynamicClockKey, dynamicWeatherKey);
             return DynamicIconStyle.adaptColorOsDynamicXml(rawXmlName, xmlBytes, resolveBackdrop(key), resolve(key));
         }
     }
