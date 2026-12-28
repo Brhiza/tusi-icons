@@ -26,6 +26,14 @@ ANDROID_PKG_KEYS = frozenset({
     "system_neutral1_900",
     "system_neutral2_700",
     "system_neutral2_500",
+    "system_neutral1_200",
+    "system_accent1_600",
+    "system_outline_light",
+    "system_surface_container_light",
+    "system_surface_container_highest_light",
+    "system_on_surface_variant_light",
+    "materialColorOnSurface",
+    "materialColorOnSurfaceVariant",
     "notification_time_color",
     "notification_progress_horizontal_bg_color",
     "notification_progress_horizontal_progress_color",
@@ -758,6 +766,10 @@ def _home_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("edit_mode_bottom_bar_bg_color", menu_bg),
         ("recent_clear_button_bg_color", acc),
         ("recent_clear_button_tint_color", acc_fg),
+        # HyperOS 3 v17 launcher tokens
+        ("grid_cell_activate", _tf._with_alpha_hex(text_main, "1A" if dark else "0F")),
+        ("miuix_appcompat_dialog_default_checkbox_btn_on_background_color_light", acc),
+        ("miuix_appcompat_dialog_default_checkbox_btn_on_foreground_color_light", m["qsIconActive"]),
     ]
 
 
@@ -1242,7 +1254,7 @@ def _xiaomi_aod_xml(m: dict, has_font: bool) -> bytes:
     aod_dim = _tf._blend_hex("#FF626872", m["accent"], 0.12)
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<AOD version="2" frameRate="1" screenWidth="1080" useVariableUpdater="DateTime.Minute">\n'
+        '<Aod version="2" frameRate="1" screenWidth="1080" useVariableUpdater="DateTime.Minute">\n'
         '  <Rectangle x="0" y="0" w="1080" h="#screen_height" fillColor="#FF000000"/>\n'
         '  <Group y="(#minute%3-1)*8">\n'
         '    <Image x="540" y="520" w="216" h="216" align="center" alignV="center" src="aod_emblem.png"/>\n'
@@ -1250,7 +1262,7 @@ def _xiaomi_aod_xml(m: dict, has_font: bool) -> bytes:
         f'    <DateTime x="540" y="852" align="center" alignV="center" size="34" color="{aod_dim}" format="M月d日 EEEE"/>\n'
         f'    <Text x="540" y="924" align="center" alignV="center" size="26" color="{aod_dim}" format="电量 %d%%" paras="#battery_level"/>\n'
         '  </Group>\n'
-        '</AOD>\n'
+        '</Aod>\n'
     ).encode("utf-8")
 
 
@@ -1987,17 +1999,33 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     _new_app_module(outer, work_dir, zip_cls, "com.miui.securitycenter", m, _security_colors, (), _sec_extras)
     modules += 1
 
-    # 8. framework-res (system_neutral* with package="android")
+    # 8. framework-res (system_neutral* and HyperOS 3 v17 Material You keys with package="android")
     _tf._put_nested_zip(outer, "framework-res", work_dir, zip_cls, {
         "theme_values.xml": _miui_values_xml(False, [
             ("system_neutral1_900", m["textPrimaryLight"]),
             ("system_neutral2_700", m["textSecondaryLight"]),
             ("system_neutral2_500", m["textSecondaryLight"]),
+            ("system_outline_light", m["textSecondaryLight"]),
+            ("system_surface_container_light", m["surfaceCardLight"]),
+            ("system_on_surface_variant_light", m["textSecondaryLight"]),
+            ("system_surface_container_highest_light", _tf._blend_hex(m["surfaceCardLight"], m["textPrimaryLight"], 0.08)),
+            ("system_neutral1_200", _tf._with_alpha_hex(m["textPrimaryLight"], "24")),
+            ("system_accent1_600", m["accent"]),
+            ("materialColorOnSurface", m["textPrimaryLight"]),
+            ("materialColorOnSurfaceVariant", m["textSecondaryLight"]),
         ]),
         "nightmode/theme_values.xml": _miui_values_xml(True, [
             ("system_neutral1_900", m["textPrimaryDark"]),
             ("system_neutral2_700", m["textSecondaryDark"]),
             ("system_neutral2_500", m["textSecondaryDark"]),
+            ("system_outline_light", m["textSecondaryDark"]),
+            ("system_surface_container_light", m["surfaceCardDark"]),
+            ("system_on_surface_variant_light", m["textSecondaryDark"]),
+            ("system_surface_container_highest_light", _tf._blend_hex(m["surfaceCardDark"], m["textPrimaryDark"], 0.12)),
+            ("system_neutral1_200", _tf._with_alpha_hex(m["textPrimaryDark"], "33")),
+            ("system_accent1_600", m["accentDark"]),
+            ("materialColorOnSurface", m["textPrimaryDark"]),
+            ("materialColorOnSurfaceVariant", m["textSecondaryDark"]),
         ]),
     })
     modules += 1

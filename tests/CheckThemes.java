@@ -214,35 +214,35 @@ class CheckThemes {
                 out.write(new byte[]{13, 14, 15, 16});
             }
         };
-        check(ThemeArchive.Format.ITZ.canvas() == 240 && ThemeArchive.Format.ITZ.inset() == 22, "ITZ 画布异常");
+        check(ThemeArchive.Format.ITZ.canvas() == 240 && ThemeArchive.Format.ITZ.inset() == 0, "ITZ 画布异常");
         check(ThemeArchive.Format.ITZ_COMPAT.canvas() == 192 && ThemeArchive.Format.ITZ_COMPAT.inset() == 0, "ITZ_COMPAT 画布异常");
-        check(ThemeArchive.Format.MTZ.canvas() == 256 && ThemeArchive.Format.MTZ.supportsActivityNames(), "MTZ 参数异常");
-        check(ThemeArchive.Format.MAGISK.canvas() == 256 && ThemeArchive.Format.MAGISK.inset() == 0
+        check(ThemeArchive.Format.MTZ.canvas() == 224 && ThemeArchive.Format.MTZ.supportsActivityNames(), "MTZ 参数异常");
+        check(ThemeArchive.Format.MAGISK.canvas() == 224 && ThemeArchive.Format.MAGISK.inset() == 0
                 && ThemeArchive.Format.MAGISK.magisk() && ThemeArchive.Format.MAGISK.supportsActivityNames(), "MAGISK 参数异常");
-        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 240 && ThemeArchive.Format.MAGISK_VIVO.inset() == 22
+        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 240 && ThemeArchive.Format.MAGISK_VIVO.inset() == 0
                 && ThemeArchive.Format.MAGISK_VIVO.magisk() && ThemeArchive.Format.MAGISK_VIVO.supportsActivityNames(), "MAGISK_VIVO 参数异常");
-        check(iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 8
-                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MAGISK_VIVO) == 8
-                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HNT) == 10
+        check(iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 0
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MAGISK_VIVO) == 0
+                && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HNT) == 0
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.HWT) == 0
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MTZ) == 0
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.COLOR) == 0,
                 "plateInset 异常");
-        check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 196
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 208
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 239
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 239
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 178
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 188
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 217
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 238
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 252
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 290
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 162
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 172
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 198
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 178
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 217,
+        check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 234
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 248
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 286
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 286
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 186
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 197
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 227
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 218
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 231
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 266
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 186
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 197
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 227
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 186
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 227,
                 "packDrawSide 归一化尺寸异常");
         check(!ThemeArchive.Format.COLOR.supportsActivityNames() && !ThemeArchive.Format.ZIP.supportsActivityNames(),
                 "COLOR/ZIP 不应启用 Activity 名导出");
@@ -503,13 +503,18 @@ class CheckThemes {
                 check("HWTheme".equals(parseXml(outer.get("unlock/theme.xml")).getDocumentElement().getTagName()),
                         "HWT unlock/theme.xml 根节点异常");
                 check("12.0.0".equals(tagText(root, "version")), "HWT 引擎版本异常");
+                check("FHD".equals(tagText(root, "screen")), "HWT 缺少 <screen>FHD</screen>");
+                check("2".equals(tagText(root, "formatType")), "纯图标 HWT 缺少 <formatType>2</formatType>");
+                check(root.getElementsByTagName("briefInfo").getLength() == 0, "HWT 不应重复大写 <briefInfo>");
                 check("Toast Test 1.0".equals(tagText(root, "title")), "HWT 英文标题不应写死");
                 check(outer.containsKey("wallpaper/home_wallpaper_0.jpg") && outer.containsKey("wallpaper/unlock_wallpaper_0.jpg"), "HWT 缺少壁纸");
                 check(outer.containsKey("unlock/theme.xml") && outer.containsKey("preview/cover.jpg")
                         && outer.containsKey("preview/preview_widget_1.jpg")
-                        && outer.containsKey("preview/preview_land_icons_0.jpg")
-                        && outer.containsKey("preview/preview_land_unlock_0.jpg")
-                        && outer.containsKey("preview/preview_land_widget_0.jpg"), "HWT 缺少锁屏或横竖屏预览");
+                        && outer.containsKey("preview-tablet/cover_land.jpg")
+                        && outer.containsKey("preview-tablet/preview_land_icons_0.jpg")
+                        && outer.containsKey("preview-tablet/preview_land_unlock_0.jpg")
+                        && outer.containsKey("preview-tablet/preview_land_widget_0.jpg"), "HWT 缺少锁屏或平板横屏预览");
+                check(images.containsKey("icon_stack_largefolder_background.png"), "HWT icons 缺少 icon_stack_largefolder_background.png");
             }
             if (f == ThemeArchive.Format.HNT) {
                 Element root = parseXml(outer.get("description.xml")).getDocumentElement();
@@ -833,18 +838,19 @@ class CheckThemes {
                 "HWT launcher theme.xml 内容异常: " + hwtThemeXml);
         Map<String, byte[]> hwtFullInner = entries(hwtFullOuter.get("icons"), "HWT-FULL:icons");
         check(hwtFullInner.containsKey("dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png")
-                && hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/ic_deskclock_dial.png")
-                && hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/ic_deskclock_hour.png")
+                && hwtFullInner.containsKey("dynamic_icons/com.huawei.deskclock/ic_deskclock_hour.png")
+                && !hwtFullInner.containsKey("dynamic_icons/com.huawei.deskclock/ic_deskclock_background.png")
+                && !hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/ic_deskclock_dial.png")
                 && !hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/deskclock_bg.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.calendar/ic_calendar_background.png")
-                && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/ic_weather_background.png")
+                && !hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/ic_weather_background.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/sunny.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/rain.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/mostlycloudy.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/showers.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/thundershowers.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/unknown.png"),
-                "HWT 全套动态文件缺失");
+                "HWT 全套动态文件缺失或包含非官方文件");
         check(hwtFullInner.get("dynamic_icons/com.huawei.calendar/ic_calendar_background.png")[3] == 2,
                 "HWT 动态图标 hw_inset 应为 2");
         check(mtzFullInner.get("fancy_icons/com.android.calendar/icon_bg.png")[3] == 2,
@@ -862,8 +868,8 @@ class CheckThemes {
                 && hntFullInner.containsKey("dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png")
                 && hntFullInner.containsKey("dynamic_icons/com.hihonor.calendar/ic_calendar_background.png")
                 && Arrays.equals(hntFullInner.get("dynamic_icons/com.hihonor.calendar/ic_calendar_background.png"),
-                        new byte[]{7, 8, (byte) 192, (byte) 10}),
-                "HNT 动态图标须使用 inset=10");
+                        new byte[]{7, 8, (byte) 192, (byte) 2}),
+                "HNT 动态图标须使用 inset=2");
 
         ByteArrayOutputStream itzFullOut = new ByteArrayOutputStream();
         Map<String, Integer> rotatedAngles = new HashMap<>();
@@ -899,6 +905,7 @@ class CheckThemes {
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_1.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_1.png")
+                && itzCalManifest.contains("<calendardate>true</calendardate>")
                 && itzCalManifest.contains("<weektextcolor>" + 0x445566 + "</weektextcolor>")
                 && itzCalManifest.contains("<datetextcolor>" + 0x112233 + "</datetextcolor>"),
                 "ITZ 动态日历路径或十进制 RGB 色值异常: " + itzCalManifest);
@@ -951,11 +958,56 @@ class CheckThemes {
                 "Brhiza", "1.0", "16000", sampleIcons, itzAngleRenderer, null, null,
                 true, false, false, false, false);
         Map<String, byte[]> itzOs7Map = entries(itzOs7Out.toByteArray(), "ITZ-OS7");
+        String itzOs7ClkManifest = new String(itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/manifest.xml"), StandardCharsets.UTF_8);
         check((itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_hour.png")[4] & 0xFF) == 180
                 && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_minute.png")[4] & 0xFF) == 0
                 && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_dial_center.png")[4] & 0xFF) == 0
-                && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png")[4] & 0xFF) == 0,
-                "vivoLegacy1x1ClockHands=false 时 1x1 min/center 须为 0° 且 hour 为 180°");
+                && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png")[4] & 0xFF) == 0
+                && itzOs7ClkManifest.contains("<enableClock>false</enableClock>"),
+                "vivoLegacy1x1ClockHands=false 时 1x1 min/center 须为 0°、hour 为 180° 且 enableClock=false");
+        // Verify OS7 calendar_bg_1x1 adaptation end-to-end via ThemeArchive.write on a 64x64 red-header/white-card PNG.
+        java.awt.image.BufferedImage calImg = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 2; y < 62; y++) {
+            for (int x = 2; x < 62; x++) {
+                calImg.setRGB(x, y, y < 21 ? 0xFFC33732 : 0xFFF8F8FA);
+            }
+        }
+        ByteArrayOutputStream calBuf = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(calImg, "PNG", calBuf);
+        byte[] calTestPng = calBuf.toByteArray();
+        Set<String> calOnlySet = Collections.singleton("dynamic/calendar_bg.png");
+        ThemeArchive.Renderer calOnlyRenderer = new ThemeArchive.Renderer() {
+            public void icon(String key, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4}); }
+            public void preview(int i, int c, int r, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{5, 6}); }
+            public boolean hasDynamicAsset(String relPath) { return calOnlySet.contains(relPath); }
+            public void dynamicAsset(String relPath, int size, int inset, OutputStream out) throws IOException { out.write(calTestPng); }
+        };
+        ByteArrayOutputStream calItzOut = new ByteArrayOutputStream();
+        ThemeArchive.write(calItzOut, ThemeArchive.Format.ITZ, "CalAdapt", "CalAdapt",
+                "Brhiza", "1.0", "16000", sampleIcons, calOnlyRenderer, null, null, true);
+        Map<String, byte[]> calItzMap = entries(calItzOut.toByteArray(), "ITZ-CAL-ADAPT");
+        check(Arrays.equals(calItzMap.get("icons/dynamic_icon/com.bbk.calendar/calendar_bg.png"), calTestPng),
+                "OS4 calendar_bg.png 不应被 OS7 适配器改动");
+        java.awt.image.BufferedImage adaptedLight = javax.imageio.ImageIO.read(
+                new ByteArrayInputStream(calItzMap.get("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png")));
+        java.awt.image.BufferedImage adaptedDark = javax.imageio.ImageIO.read(
+                new ByteArrayInputStream(calItzMap.get("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png")));
+        check(adaptedLight != null && adaptedDark != null, "adaptOs7CalendarBgPng 输出解码失败");
+        int lwRgb = adaptedLight.getRGB(32, 14);
+        double lightWeekLum = 0.2126 * ((lwRgb >> 16) & 0xFF) + 0.7152 * ((lwRgb >> 8) & 0xFF) + 0.0722 * (lwRgb & 0xFF);
+        int tsRgb = adaptedLight.getRGB(32, 5);
+        int cornerRgb = adaptedLight.getRGB(0, 0);
+        check(lightWeekLum >= 175.0
+                && ((tsRgb >> 16) & 0xFF) > 150
+                && ((tsRgb >> 8) & 0xFF) < 100
+                && ((cornerRgb >>> 24) & 0xFF) == 0,
+                "OS7 浅色日历适配异常：weekLum=" + lightWeekLum);
+        int dwRgb = adaptedDark.getRGB(32, 14);
+        int ddRgb = adaptedDark.getRGB(32, 36);
+        double darkWeekLum = 0.2126 * ((dwRgb >> 16) & 0xFF) + 0.7152 * ((dwRgb >> 8) & 0xFF) + 0.0722 * (dwRgb & 0xFF);
+        double darkDateLum = 0.2126 * ((ddRgb >> 16) & 0xFF) + 0.7152 * ((ddRgb >> 8) & 0xFF) + 0.0722 * (ddRgb & 0xFF);
+        check(darkWeekLum <= 95.0 && darkDateLum <= 95.0,
+                "OS7 深色日历适配异常：weekLum=" + darkWeekLum + ", dateLum=" + darkDateLum);
         // Verify !hasSecond still emits valid transparent PNG stubs for clock_dial_center*.
         Set<String> noSecSet = new HashSet<>(fullDynSet);
         noSecSet.remove("dynamic/clock_second.png");
@@ -984,12 +1036,15 @@ class CheckThemes {
                 && !itzWeatherManifest.contains("<enableWeather>")
                 && itzWeatherManifest.contains("<degreetextcolor>16777215</degreetextcolor>")
                 && itzWeatherManifest.contains("<degreetextcolorcloudy>16777215</degreetextcolorcloudy>")
-                && itzWeatherManifest.contains("<temperaturetopoffset>0</temperaturetopoffset>")
-                && itzWeatherManifest.contains("<temperaturetopoffset_46>0</temperaturetopoffset_46>")
-                && itzWeatherManifest.contains("<tempnumtextsize>48</tempnumtextsize>")
-                && itzWeatherManifest.contains("<tempoctextsize>44</tempoctextsize>")
-                && itzWeatherManifest.contains("<tempnumtextsize_46>48</tempnumtextsize_46>")
-                && itzWeatherManifest.contains("<tempoctextsize_46>44</tempoctextsize_46>")
+                && itzWeatherManifest.contains("<temperatureleftoffset>-23</temperatureleftoffset>")
+                && itzWeatherManifest.contains("<temperaturetopoffset>-48</temperaturetopoffset>")
+                && itzWeatherManifest.contains("<temperatureleftoffset_46>-21</temperatureleftoffset_46>")
+                && itzWeatherManifest.contains("<temperaturetopoffset_46>-50</temperaturetopoffset_46>")
+                && itzWeatherManifest.contains("<tempnumtextsize>54</tempnumtextsize>")
+                && itzWeatherManifest.contains("<tempoctextsize>30</tempoctextsize>")
+                && itzWeatherManifest.contains("<tempocfontweight>280</tempocfontweight>")
+                && itzWeatherManifest.contains("<tempnumtextsize_46>55</tempnumtextsize_46>")
+                && itzWeatherManifest.contains("<tempoctextsize_46>33</tempoctextsize_46>")
                 && itzWeatherManifest.contains("<background>dynamic_weather_bg.png</background>"),
                 "ITZ 动态天气 v3 manifest 异常: " + itzWeatherManifest);
         // Verify renderVivoWeatherSprite hook is called for the 8 state sprites and NOT for dynamic_weather_bg.png.
@@ -1051,15 +1106,20 @@ class CheckThemes {
         check(colorFullRes.dynamicWritten == 2, "COLOR 动态日历与时钟应写入 2 组");
         Map<String, byte[]> colorFullInner = entries(entries(colorFullOut.toByteArray(), "COLOR-FULL").get("icons"), "COLOR-FULL:icons");
         String colorClkXml = new String(colorFullInner.get("fancy_icons/ic_launcher_clock/manifest.xml"), StandardCharsets.UTF_8);
+        String colorCalXml = new String(colorFullInner.get("fancy_icons/ic_launcher_calender/manifest.xml"), StandardCharsets.UTF_8);
         check(colorFullInner.containsKey("fancy_icons/ic_launcher_calender/manifest.xml")
-                && colorFullInner.containsKey("fancy_icons/ic_launcher_calendar/manifest.xml")
+                && !colorFullInner.containsKey("fancy_icons/ic_launcher_calendar/manifest.xml")
+                && colorFullInner.containsKey("fancy_icons/ic_launcher_calender/images/drawable-xxhdpi/icon_bg.png")
+                && colorCalXml.contains("width=\"190\"") && colorCalXml.contains("height=\"190\"")
+                && colorCalXml.contains("screenWidth=\"1080\"") && colorCalXml.contains("DateTime.Hour")
+                && !colorCalXml.contains("VariableBinders") && !colorCalXml.contains("BroadcastBinder")
                 && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/manifest.xml")
                 && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/images/drawable-xxhdpi/clock_day_bg.png")
                 && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/images/drawable-xxhdpi/clock_day_hour.png")
                 && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/images/drawable-xxhdpi/clock_day_minute.png")
                 && colorClkXml.contains("angle=") && colorClkXml.contains("centerX=") && colorClkXml.contains("centerY=")
                 && colorClkXml.contains("frameRate=\"0\"") && colorClkXml.contains("DateTime.Minute"),
-                "COLOR fancy_icons 缺失或时钟 manifest 协议异常: " + colorClkXml);
+                "COLOR fancy_icons 缺失或日历/时钟 manifest 协议异常: " + colorCalXml + " / " + colorClkXml);
 
         ByteArrayOutputStream mvOut = new ByteArrayOutputStream();
         ThemeArchive.Result mvRes = ThemeArchive.write(mvOut, ThemeArchive.Format.MAGISK_VIVO, "VivoM", "VivoM",
@@ -1265,7 +1325,7 @@ class CheckThemes {
                         && outerMap.containsKey("framework-res") && outerMap.containsKey("framework-miui-res")
                         && outerMap.get("com.miui.home").length > 22, "MTZ 完整官方 28 模块缺失");
                 String mtzDesc = new String(outerMap.get("description.xml"), StandardCharsets.UTF_8);
-                check(mtzDesc.contains("<miuiAdapterVersion>3.0</miuiAdapterVersion>"), "MTZ miuiAdapterVersion 须为 3.0");
+                check(mtzDesc.contains("<miuiAdapterVersion>3.1</miuiAdapterVersion>"), "MTZ miuiAdapterVersion 须为 3.1");
                 Map<String, byte[]> plugMap = entries(outerMap.get("miui.systemui.plugin"), "MTZ:plugin");
                 String plugXml = new String(plugMap.get("theme_values.xml"), StandardCharsets.UTF_8);
                 check(plugXml.contains("template=\"LightTemplate\"") && plugXml.contains("qs_card_enabled_color"),
@@ -1454,8 +1514,16 @@ class CheckThemes {
                         && outerMap.containsKey("com.oplus.battery") && outerMap.containsKey("com.oplus.notificationmanager")
                         && !outerMap.containsKey("framework-res"),
                         "COLOR 完整官方 20 声明（19 子模块）异常");
+                Map<String, byte[]> cAssets = entries(outerMap.get("assets"), "COLOR:assets");
+                check(cAssets.containsKey("colors.xml") && !cAssets.containsKey("assets/colors.xml"),
+                        "COLOR assets 模块 colors.xml 须位于子包根目录");
                 Map<String, byte[]> cLs = entries(outerMap.get("lockscreen"), "COLOR:lockscreen");
-                for (String rm : new String[]{"advance/manifest.xml", "advance/19x9/manifest.xml", "advance/20x9/manifest.xml", "advance/11x5/manifest.xml"}) {
+                for (String rm : new String[]{
+                        "advance/manifest.xml", "advance/19x9/manifest.xml", "advance/20x9/manifest.xml",
+                        "advance/11x5/manifest.xml", "advance/2x1/manifest.xml", "advance/7x3/manifest.xml",
+                        "advance/13x6/manifest.xml", "advance/67x30/manifest.xml", "advance/301x135/manifest.xml",
+                        "advance/403x180/manifest.xml", "advance/693x310/manifest.xml"
+                }) {
                     byte[] rawM = cLs.get(rm);
                     check(rawM != null, "COLOR 锁屏缺少比例清单: " + rm);
                     String txtM = new String(rawM, StandardCharsets.UTF_8);
@@ -1781,6 +1849,104 @@ class CheckThemes {
                 && legacyMagiskTc.contains("OverridedIrregularContentWidth value=\"54dp\"")
                 && legacyMagiskTc.contains("OverridedIrregularContentHeight value=\"54dp\""),
                 "经典 MIUI MAGISK transform_config.xml 应保留 PointsMapping 与 54dp 约束");
+
+        // #46 editor-audit checks: miuiAdapterVersion, ColorOS blacklist & OS14 battery gate, Xiaomi <Aod> + v17 keys.
+        check("2.0".equals(ThemeArchive.miuiAdapterVersion(14))
+                && "3.1".equals(ThemeArchive.miuiAdapterVersion(15))
+                && "3.1".equals(ThemeArchive.miuiAdapterVersion(16))
+                && "3.2".equals(ThemeArchive.miuiAdapterVersion(17)),
+                "miuiAdapterVersion 映射异常");
+        check(!ThemeArchive.expandAliases(ThemeArchive.Format.COLOR,
+                Map.of("com.google.android.apps.messaging", "sms", "a.b", "ab"))
+                .containsKey("com.google.android.apps.messaging"),
+                "ColorOS 应跳过黑名单包 com.google.android.apps.messaging");
+        ByteArrayOutputStream color14Out = new ByteArrayOutputStream();
+        ThemeArchive.write(color14Out, ThemeArchive.Format.COLOR, "C14", "C14", "Brhiza", "1.0",
+                "14000", sampleIcons, fullThemeRenderer, null, null, false, true);
+        Map<String, byte[]> color14Outer = entries(color14Out.toByteArray(), "COLOR-14");
+        String color14Info = new String(color14Outer.get("themeInfo.xml"), StandardCharsets.UTF_8);
+        check(color14Info.contains("name=\"com.android.mms\" version=\"006\"")
+                && color14Info.contains("name=\"com.android.settings\" version=\"002\""),
+                "ColorOS 14 packageInfo 版本异常: " + color14Info);
+        String color14Colors = new String(entries(color14Outer.get("assets"), "COLOR-14:assets").get("colors.xml"), StandardCharsets.UTF_8);
+        check(!color14Colors.contains("oplus_battery_theme_version"),
+                "ColorOS 14 不应写入 OS15+ oplus_battery_theme_version");
+        ByteArrayOutputStream color16Out = new ByteArrayOutputStream();
+        ThemeArchive.write(color16Out, ThemeArchive.Format.COLOR, "C16", "C16", "Brhiza", "1.0",
+                "16000", sampleIcons, fullThemeRenderer, null, null, false, true);
+        Map<String, byte[]> color16Outer = entries(color16Out.toByteArray(), "COLOR-16");
+        String color16Info = new String(color16Outer.get("themeInfo.xml"), StandardCharsets.UTF_8);
+        check(color16Info.contains("name=\"com.android.mms\" version=\"007\""),
+                "ColorOS 16 packageInfo mms 版本须为 007: " + color16Info);
+        String color16Colors = new String(entries(color16Outer.get("assets"), "COLOR-16:assets").get("colors.xml"), StandardCharsets.UTF_8);
+        check(color16Colors.contains("oplus_battery_theme_version"),
+                "ColorOS 16 须写入 oplus_battery_theme_version");
+
+        ByteArrayOutputStream mtzV17Out = new ByteArrayOutputStream();
+        ThemeArchive.write(mtzV17Out, ThemeArchive.Format.MTZ, "X17", "X17", "Brhiza", "1.0",
+                "16000", sampleIcons, fullThemeRenderer, null, null, false, true);
+        Map<String, byte[]> mtzV17Outer = entries(mtzV17Out.toByteArray(), "MTZ-V17");
+        String fwV17Xml = new String(entries(mtzV17Outer.get("framework-res"), "MTZ-V17:fw").get("theme_values.xml"), StandardCharsets.UTF_8);
+        for (String k : new String[]{"system_outline_light", "system_surface_container_light",
+                "system_on_surface_variant_light", "system_surface_container_highest_light",
+                "system_neutral1_200", "system_accent1_600", "materialColorOnSurface", "materialColorOnSurfaceVariant"}) {
+            check(fwV17Xml.contains("name=\"" + k + "\" package=\"android\""), "MTZ framework-res 缺少 v17 键: " + k);
+        }
+        String homeV17Xml = new String(entries(mtzV17Outer.get("com.miui.home"), "MTZ-V17:home").get("theme_values.xml"), StandardCharsets.UTF_8);
+        for (String k : new String[]{"grid_cell_activate",
+                "miuix_appcompat_dialog_default_checkbox_btn_on_background_color_light",
+                "miuix_appcompat_dialog_default_checkbox_btn_on_foreground_color_light"}) {
+            check(homeV17Xml.contains("name=\"" + k + "\""), "MTZ com.miui.home 缺少 v17 键: " + k);
+        }
+        if (mtzV17Outer.containsKey("aod")) {
+            String aodXml = new String(entries(mtzV17Outer.get("aod"), "MTZ-V17:aod").get("advance/manifest.xml"), StandardCharsets.UTF_8);
+            check(aodXml.contains("<Aod ") && aodXml.contains("</Aod>") && !aodXml.contains("<AOD"),
+                    "MTZ AOD 根节点须为 <Aod>: " + aodXml);
+        }
+
+        // #58 OS auto-detection helpers + explicit miuiUiVersion overload.
+        check(ThemeArchive.detectVivoLegacy1x1ClockHands("OriginOS 5", "15.0.1.462", true, 35), "Vivo OS5 应返回 legacy=true");
+        check(ThemeArchive.detectVivoLegacy1x1ClockHands("OriginOS 6", "16.0.0.734", true, 36), "Vivo OS6 应返回 legacy=true");
+        check(!ThemeArchive.detectVivoLegacy1x1ClockHands("OriginOS 7", "17.0.0.474", true, 37), "Vivo OS7 应返回 legacy=false");
+        check(!ThemeArchive.detectVivoLegacy1x1ClockHands("OriginOS 7", "", true, 36), "Vivo displayId=OriginOS 7 应返回 legacy=false");
+        check(ThemeArchive.detectVivoLegacy1x1ClockHands("OriginOS 6", "", true, 37), "Vivo displayId=OriginOS 6 应返回 legacy=true");
+        check(ThemeArchive.detectVivoLegacy1x1ClockHands("", "", true, 36), "Vivo SDK 36 兜底应返回 legacy=true");
+        check(!ThemeArchive.detectVivoLegacy1x1ClockHands("", "", true, 37), "Vivo SDK 37 兜底应返回 legacy=false");
+        check(ThemeArchive.detectVivoLegacy1x1ClockHands("", "", false, 37), "非 Vivo 默认应返回 legacy=true");
+
+        check(ThemeArchive.detectMiuiUiVersion("OS3.0.1.0", "3", "V816", "15", 36) == 17, "HyperOS 3 应返回 uiVersion=17");
+        check(ThemeArchive.detectMiuiUiVersion("HyperOS 3.1", "", "", "", 36) == 17, "HyperOS 3.1 应返回 uiVersion=17");
+        check(ThemeArchive.detectMiuiUiVersion("OS2.0.10.0", "2", "V816", "15", 35) == 15, "HyperOS 2 应返回 uiVersion=15");
+        check(ThemeArchive.detectMiuiUiVersion("OS1.0.3.0", "1", "V816", "15", 34) == 15, "HyperOS 1 应返回 uiVersion=15");
+        check(ThemeArchive.detectMiuiUiVersion("", "", "V15.0", "", 34) == 15, "V15 应返回 uiVersion=15");
+        check(ThemeArchive.detectMiuiUiVersion("", "", "V14.0.8", "14", 33) == 14, "MIUI 14 应返回 uiVersion=14");
+        check(ThemeArchive.detectMiuiUiVersion("", "", "V12.5", "11", 31) == 14, "MIUI 12.5 应返回 uiVersion=14");
+        check(ThemeArchive.detectMiuiUiVersion("", "", "", "", 35) == 15, "空属性应默认返回 uiVersion=15");
+
+        check("15000".equals(ThemeArchive.detectColorOsEditorVersion("15000", "V14.0.0", "", true, 34)), "ColorOS themeVer 优先");
+        check("15000".equals(ThemeArchive.detectColorOsEditorVersion("", "V15.0.0", "", true, 34)), "ColorOS oplusRom V15");
+        check("16000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "ColorOS 16", true, 34)), "ColorOS oppoRom 16");
+        check("14000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", true, 34)), "ColorOS SDK 34 -> 14000");
+        check("15000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", true, 35)), "ColorOS SDK 35 -> 15000");
+        check("16000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", true, 36)), "ColorOS SDK 36 -> 16000");
+        check("17000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", true, 37)), "ColorOS SDK 37 -> 17000");
+        check("16000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", false, 34)), "非 Oplus 默认 16000");
+
+        ByteArrayOutputStream mtzExplicit17Out = new ByteArrayOutputStream();
+        ThemeArchive.write(mtzExplicit17Out, ThemeArchive.Format.MTZ, "H3", "H3", "Brhiza", "1.0",
+                "16000", sampleIcons, renderer, null, null, false, false, false, false, true, 17);
+        Element h3Desc = parseXml(entries(mtzExplicit17Out.toByteArray(), "MTZ-H3").get("description.xml")).getDocumentElement();
+        check("17".equals(tagText(h3Desc, "uiVersion")) && "3.2".equals(tagText(h3Desc, "miuiAdapterVersion")),
+                "显式 miuiUiVersion=17 应输出 uiVersion=17 与 miuiAdapterVersion=3.2");
+        ByteArrayOutputStream mtzExplicit14Out = new ByteArrayOutputStream();
+        ThemeArchive.write(mtzExplicit14Out, ThemeArchive.Format.MTZ, "M14", "M14", "Brhiza", "1.0",
+                "16000", sampleIcons, renderer, null, null, false, false, false, false, true, 14);
+        Map<String, byte[]> m14Outer = entries(mtzExplicit14Out.toByteArray(), "MTZ-M14");
+        Element m14Desc = parseXml(m14Outer.get("description.xml")).getDocumentElement();
+        check("14".equals(tagText(m14Desc, "uiVersion")) && "2.0".equals(tagText(m14Desc, "miuiAdapterVersion")),
+                "显式 miuiUiVersion=14 应输出 uiVersion=14 与 miuiAdapterVersion=2.0");
+        check(new String(entries(m14Outer.get("icons"), "MTZ-M14:icons").get("transform_config.xml"), StandardCharsets.UTF_8)
+                .contains("<PointsMapping>"), "显式 miuiUiVersion=14 应启用经典 MIUI PointsMapping");
 
         System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心、紧凑状态栏与上限校验通过");
     }
