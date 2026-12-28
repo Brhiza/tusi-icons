@@ -662,6 +662,32 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             mem_outer.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png"],
         )
 
+        # Verify vendor-specific calendar_bg_vivo / calendar_bg_vivo_dark bypass _adapt_os7_calendar_bg_png.
+        vivo_cal_apk = self.root / "vivo_native_cal.apk"
+        vivo_light_src = _make_png((250, 248, 242, 255))
+        vivo_dark_src = _make_png((28, 30, 36, 255))
+        with ZipFile(self.apk, "r") as src, ZipFile(vivo_cal_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            dst.writestr("assets/dynamic/calendar_bg.png", cal_bytes)
+            dst.writestr("assets/dynamic/calendar_bg_vivo.png", vivo_light_src)
+            dst.writestr("assets/dynamic/calendar_bg_vivo_dark.png", vivo_dark_src)
+        mem_vivo = _MemOuter()
+        with ZipFile(vivo_cal_apk, "r") as az:
+            td.write_vivo_dynamic(az, mem_vivo, 240, 2, vivo_legacy_1x1_hands=False)
+        self.assertEqual(
+            mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png"],
+            td._render_asset_png(ZipFile(vivo_cal_apk), "dynamic/calendar_bg_vivo.png", 240, 3),
+        )
+        self.assertEqual(
+            mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png"],
+            td._render_asset_png(ZipFile(vivo_cal_apk), "dynamic/calendar_bg_vivo_dark.png", 240, 3),
+        )
+        self.assertNotEqual(
+            mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg.png"],
+            mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png"],
+        )
+
         # Verify weatherBgTransparent=true writes transparent dynamic_weather_bg.png and icon-only ITZ honors folderCornerRadius.
         trans_apk = self.root / "trans_weather_radius.apk"
         with ZipFile(self.apk, "r") as src, ZipFile(trans_apk, "w", compression=ZIP_DEFLATED) as dst:
