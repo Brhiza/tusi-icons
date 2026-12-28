@@ -221,7 +221,8 @@ def filter_installed_entries(
         low = k.lower()
         if low in expanded or low in explicit_targets:
             out[k] = v
-            covered_pairs.add((_owner_pkg(k), v))
+            if low not in expanded:
+                covered_pairs.add((_owner_pkg(k), v))
     for k, v in sorted(matched.items(), key=lambda kv: (len(kv[0]), kv[0])):
         if k in out:
             continue
@@ -706,13 +707,36 @@ def parse_mapping(xml_bytes: bytes, aliases: dict[str, str] | None = None):
     return pkg_keys, pkg_items
 
 
-def resolve_entries(pkg_keys, pkg_items, allow_activity: bool):
+def resolve_entries(pkg_keys, pkg_items, allow_activity: bool, installed_lower: set[str] | None = None):
     entries = {}
+    existing_lower: set[str] = set()
     rows = []
+    global_cls_owners: dict[str, str] = {}
+    if allow_activity and installed_lower is not None:
+        for package_name, items in pkg_items.items():
+            for cls, key in items:
+                if not VALID_NAME.fullmatch(cls) or cls == package_name:
+                    continue
+                low = cls.lower()
+                prev = global_cls_owners.get(low)
+                if prev is None:
+                    global_cls_owners[low] = key
+                elif prev != key:
+                    global_cls_owners[low] = ""
     for package in sorted(pkg_keys):
         keys = pkg_keys[package]
         if len(keys) == 1:
-            entries[package] = next(iter(keys))
+            key = next(iter(keys))
+            entries[package] = key
+            existing_lower.add(package.lower())
+            if allow_activity and installed_lower is not None and package.lower() in installed_lower:
+                for cls, item_key in pkg_items.get(package, ()):
+                    if item_key != key or not VALID_NAME.fullmatch(cls) or cls == package:
+                        continue
+                    low = cls.lower()
+                    if global_cls_owners.get(low) == key and low not in existing_lower:
+                        entries[cls] = key
+                        existing_lower.add(low)
             continue
         if not allow_activity:
             rows.append((package, "多图跳过", " ".join(sorted(keys))))
@@ -725,8 +749,10 @@ def resolve_entries(pkg_keys, pkg_items, allow_activity: bool):
         for cls, key in items:
             if not VALID_NAME.fullmatch(cls) or cls == package:
                 continue
-            if cls not in entries:
+            low = cls.lower()
+            if cls not in entries and low not in existing_lower:
                 entries[cls] = key
+                existing_lower.add(low)
                 added += 1
             if prefer_dialer:
                 if fallback is None and is_dialer(cls):
@@ -739,8 +765,9 @@ def resolve_entries(pkg_keys, pkg_items, allow_activity: bool):
                     secondary_fallback = key
         if fallback is None:
             fallback = secondary_fallback
-        if fallback and package not in entries:
+        if fallback and package not in entries and package.lower() not in existing_lower:
             entries[package] = fallback
+            existing_lower.add(package.lower())
             added += 1
         if added == 0:
             rows.append((package, "多图跳过", " ".join(sorted(keys))))
@@ -997,19 +1024,19 @@ def dimensions(fmt: str, style):
     if fmt == "itz" and style is False:
         return cfg["prefix"], 192, 0
     if fmt == "magisk" and style is True:
-        return cfg["prefix"], 240, 0
+        return cfg["prefix"], 240, 22
     return cfg["prefix"], cfg["size"], cfg.get("inset", 0)
 
 
 _TARGET_CONTENT = {
-    "itz": 234,
-    "magisk_vivo": 234,
-    "itz_compat": 186,
-    "mtz": 218,
-    "magisk": 218,
-    "hnt": 186,
-    "hwt": 186,
-    "theme": 186,
+    "itz": 196,
+    "magisk_vivo": 196,
+    "itz_compat": 178,
+    "mtz": 208,
+    "magisk": 208,
+    "hnt": 162,
+    "hwt": 178,
+    "theme": 178,
 }
 
 
@@ -1442,7 +1469,7 @@ def main():
     pkg_filter.add_argument("--adb-serial", help="通过 adb -s <serial> 读取设备已装应用并仅导出其图标")
     parser.add_argument("--magisk", action="store_true", help="输出 Magisk / KernelSU / APatch 模块（.zip）")
     vivo = parser.add_mutually_exclusive_group()
-    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 240 px（默认满占比）")
+    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 240 px，每边预留 22 px")
     vivo.add_argument("--vivo-compat", dest="vivo_style", action="store_false", help="ITZ 兼容版 192 px，不增加留边")
     args = parser.parse_args()
 
@@ -1474,9 +1501,9 @@ def main():
     with TemporaryDirectory(dir=target.parent) as folder, ZipFile(args.apk) as apk:
         aliases = load_aliases(apk)
         pkg_keys, pkg_items = parse_mapping(apk.read("assets/appfilter.xml"), aliases)
-        entries, skipped_rows = resolve_entries(pkg_keys, pkg_items, cfg["activity"])
-        avail = available_drawables(apk, aliases)
         installed = load_installed_packages(args.installed_packages, args.adb_serial)
+        entries, skipped_rows = resolve_entries(pkg_keys, pkg_items, cfg["activity"], installed_lower=installed)
+        avail = available_drawables(apk, aliases)
         entries = supplement_system_slots(fmt, entries, avail, aliases, args.vivo_style, installed_lower=installed)
         entries = expand_vendor_aliases(fmt, entries, args.vivo_style)
         if installed is not None:

@@ -124,7 +124,7 @@ public class CheckDynamicStyleStudio {
                 "FG_PHOSPHOR explicit custom color wins");
 
         // 5. dynamicPlateRect parity with ThemeVendorRules.plateInset
-        check(ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 0, "ITZ plateInset should be 0");
+        check(ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 8, "ITZ plateInset should be 8");
 
         // 6. adaptDynamicMetaJson contrast adaptation
         String rawMeta = "{"
