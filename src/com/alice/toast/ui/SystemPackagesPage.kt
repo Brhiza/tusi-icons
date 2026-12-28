@@ -72,6 +72,7 @@ internal fun SystemPackagesPage(
     state: ToastAppState,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
+    initialQuery: String = "",
 ) {
     val colors = OrangeTheme.colors
     val ctx = LocalContext.current
@@ -79,8 +80,8 @@ internal fun SystemPackagesPage(
 
     LaunchedEffect(Unit) { state.ensureSystemPackagesLoaded() }
 
-    var query by remember { mutableStateOf("") }
-    var tabIndex by remember { mutableIntStateOf(0) }
+    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
+    var tabIndex by remember(initialQuery) { mutableIntStateOf(if (initialQuery.isNotBlank()) 2 else 0) }
     var expandedPkg by remember { mutableStateOf<String?>(null) }
 
     var showManualDialog by remember { mutableStateOf(false) }

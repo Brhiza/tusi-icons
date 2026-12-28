@@ -90,7 +90,8 @@ internal fun WorkbenchScreen(
     val isExpanded = OrangeTheme.windowInfo.useTwoPaneLayout
     val hasActiveDetail = isExpanded && (
         (state.workbenchView == WorkbenchView.MY_APPS && state.selectedApp != null) ||
-            (state.workbenchView == WorkbenchView.LIBRARY && state.selectedIcon != null)
+            (state.workbenchView == WorkbenchView.LIBRARY && state.selectedIcon != null) ||
+            (state.workbenchView == WorkbenchView.COMMUNITY && state.selectedCommunityIcon != null)
         )
 
     val masterSlot = remember(state, isExpanded, onPickWallpaper) {
@@ -118,7 +119,8 @@ internal fun WorkbenchScreen(
                 val layoutDir = LocalLayoutDirection.current
                 val activeApp = state.selectedApp
                 val activeIcon = state.selectedIcon
-                val detailKey = "${state.workbenchView.name}:${activeApp?.id.orEmpty()}:${activeIcon?.id.orEmpty()}"
+                val activeCommunity = state.selectedCommunityIcon
+                val detailKey = "${state.workbenchView.name}:${activeApp?.id.orEmpty()}:${activeIcon?.id.orEmpty()}:${activeCommunity?.id.orEmpty()}"
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -140,20 +142,25 @@ internal fun WorkbenchScreen(
                                 .orangeOverScroll()
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
                         ) {
-                            if (state.workbenchView == WorkbenchView.MY_APPS && activeApp != null) {
-                                AppDetailPanel(
+                            when {
+                                state.workbenchView == WorkbenchView.MY_APPS && activeApp != null -> AppDetailPanel(
                                     state = state,
                                     app = activeApp,
                                     onPickImageFile = onPickImageFile,
                                     onDismiss = null,
                                     onCloseDetail = { state.selectedApp = null },
                                 )
-                            } else if (state.workbenchView == WorkbenchView.LIBRARY && activeIcon != null) {
-                                IconDetailPanel(
+                                state.workbenchView == WorkbenchView.LIBRARY && activeIcon != null -> IconDetailPanel(
                                     state = state,
                                     icon = activeIcon,
                                     onDismiss = null,
                                     onCloseDetail = { state.selectedIcon = null },
+                                )
+                                state.workbenchView == WorkbenchView.COMMUNITY && activeCommunity != null -> CommunityIconDetailPanel(
+                                    state = state,
+                                    icon = activeCommunity,
+                                    onDismiss = null,
+                                    onCloseDetail = { state.selectedCommunityIcon = null },
                                 )
                             }
                         }
@@ -185,13 +192,22 @@ private fun WorkbenchMasterPane(
     val feedbackBadge = pendingCount + state.redrawItems.size
 
     BackHandler(enabled = searchOpen) {
-        if (state.workbenchView == WorkbenchView.MY_APPS) state.appsQuery = "" else state.libraryQuery = ""
+        when (state.workbenchView) {
+            WorkbenchView.MY_APPS -> state.appsQuery = ""
+            WorkbenchView.LIBRARY -> state.libraryQuery = ""
+            WorkbenchView.COMMUNITY -> state.communityQuery = ""
+        }
         searchOpen = false
     }
 
-    LaunchedEffect(state.workbenchView, state.appsQuery, state.libraryQuery) {
-        val activeQuery = if (state.workbenchView == WorkbenchView.MY_APPS) state.appsQuery else state.libraryQuery
+    LaunchedEffect(state.workbenchView, state.appsQuery, state.libraryQuery, state.communityQuery) {
+        val activeQuery = when (state.workbenchView) {
+            WorkbenchView.MY_APPS -> state.appsQuery
+            WorkbenchView.LIBRARY -> state.libraryQuery
+            WorkbenchView.COMMUNITY -> state.communityQuery
+        }
         if (activeQuery.isNotEmpty()) searchOpen = true
+        if (state.workbenchView == WorkbenchView.COMMUNITY) state.ensureCommunityLoaded()
     }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -314,7 +330,11 @@ private fun WorkbenchMasterPane(
                     OrangeIconButton(
                         onClick = {
                             if (searchOpen) {
-                                if (state.workbenchView == WorkbenchView.MY_APPS) state.appsQuery = "" else state.libraryQuery = ""
+                                when (state.workbenchView) {
+                                    WorkbenchView.MY_APPS -> state.appsQuery = ""
+                                    WorkbenchView.LIBRARY -> state.libraryQuery = ""
+                                    WorkbenchView.COMMUNITY -> state.communityQuery = ""
+                                }
                                 searchOpen = false
                             } else {
                                 searchOpen = true
@@ -353,18 +373,31 @@ private fun WorkbenchMasterPane(
                 if (searchOpen) {
                     Spacer(Modifier.height(8.dp))
                     OrangeSearchBar(
-                        query = if (state.workbenchView == WorkbenchView.MY_APPS) state.appsQuery else state.libraryQuery,
-                        onQueryChange = {
-                            if (state.workbenchView == WorkbenchView.MY_APPS) state.appsQuery = it else state.libraryQuery = it
+                        query = when (state.workbenchView) {
+                            WorkbenchView.MY_APPS -> state.appsQuery
+                            WorkbenchView.LIBRARY -> state.libraryQuery
+                            WorkbenchView.COMMUNITY -> state.communityQuery
                         },
-                        placeholder = if (state.workbenchView == WorkbenchView.MY_APPS) "搜索应用名、包名或启动类" else "搜索应用、分类或包名",
+                        onQueryChange = {
+                            when (state.workbenchView) {
+                                WorkbenchView.MY_APPS -> state.appsQuery = it
+                                WorkbenchView.LIBRARY -> state.libraryQuery = it
+                                WorkbenchView.COMMUNITY -> state.communityQuery = it
+                            }
+                        },
+                        placeholder = when (state.workbenchView) {
+                            WorkbenchView.MY_APPS -> "搜索应用名、包名或启动类"
+                            WorkbenchView.LIBRARY -> "搜索应用、分类或包名"
+                            WorkbenchView.COMMUNITY -> "搜索社区应用、包名或作者"
+                        },
                         useGlass = true,
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
-
-                StyleQuickBar(state = state, onPickWallpaper = onPickWallpaper)
+                if (state.workbenchView != WorkbenchView.COMMUNITY) {
+                    Spacer(Modifier.height(8.dp))
+                    StyleQuickBar(state = state, onPickWallpaper = onPickWallpaper)
+                }
             }
         }
         if (state.liveSystemWallpaperActive) {
@@ -385,8 +418,8 @@ private fun WorkbenchMasterPane(
         Spacer(Modifier.height(6.dp))
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            if (state.workbenchView == WorkbenchView.MY_APPS) {
-                MyAppsContent(
+            when (state.workbenchView) {
+                WorkbenchView.MY_APPS -> MyAppsContent(
                     state = state,
                     contentPadding = innerContentPadding,
                     isExpanded = isExpanded,
@@ -399,14 +432,22 @@ private fun WorkbenchMasterPane(
                         }
                     },
                 )
-            } else {
-                LibraryContent(
+                WorkbenchView.LIBRARY -> LibraryContent(
                     state = state,
                     contentPadding = innerContentPadding,
                     isExpanded = isExpanded,
                     onIconClick = { icon ->
                         state.selectedIcon = icon
                         if (!isExpanded) state.showIconDetailSheet = true
+                    },
+                )
+                WorkbenchView.COMMUNITY -> CommunityContent(
+                    state = state,
+                    contentPadding = innerContentPadding,
+                    isExpanded = isExpanded,
+                    onIconClick = { icon ->
+                        state.selectedCommunityIcon = icon
+                        if (!isExpanded) state.showCommunityDetailSheet = true
                     },
                 )
             }
@@ -571,16 +612,6 @@ private fun StyleQuickBar(
                 )
             }
         }
-        if (state.workbenchView == WorkbenchView.MY_APPS) {
-            item(key = "sys_pkgs") {
-                OrangeChip(
-                    label = "系统包",
-                    enabled = !state.exportBusy,
-                    minHeight = 32.dp,
-                    onClick = { state.openSystemPackages() },
-                )
-            }
-        }
         }
         Box(
             modifier = Modifier
@@ -591,6 +622,16 @@ private fun StyleQuickBar(
         )
     }
 }
+
+private data class AppsFilterResult(
+    val visible: List<CustomUiApps.Entry>,
+    val pendingIds: Set<String>,
+    val byPkgIds: Set<String>,
+    val allCount: Int,
+    val pendingCount: Int,
+    val customCount: Int,
+    val byPkgCount: Int,
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -618,7 +659,7 @@ private fun MyAppsContent(
     }
 
     val filterResult by produceState(
-        initialValue = Triple(emptyList<CustomUiApps.Entry>(), emptySet<String>(), intArrayOf(0, 0, choices.size, 0)),
+        initialValue = AppsFilterResult(emptyList(), emptySet(), emptySet(), 0, 0, choices.size, 0),
         loaded,
         prefer,
         choices,
@@ -626,13 +667,14 @@ private fun MyAppsContent(
         q,
     ) {
         if (loaded == null) {
-            value = Triple(emptyList(), emptySet(), intArrayOf(0, 0, choices.size, 0))
+            value = AppsFilterResult(emptyList(), emptySet(), emptySet(), 0, 0, choices.size, 0)
             return@produceState
         }
         value = withContext(Dispatchers.Default) {
             var pending = 0
             var automatic = 0
             val pIds = HashSet<String>()
+            val bIds = HashSet<String>()
             val out = ArrayList<CustomUiApps.Entry>()
             for (app in loaded.entries) {
                 val saved = app.id in choices
@@ -642,7 +684,10 @@ private fun MyAppsContent(
                     pIds.add(app.id)
                 }
                 val byPkg = app.byPackage(prefer) && !saved
-                if (byPkg) automatic++
+                if (byPkg) {
+                    automatic++
+                    bIds.add(app.id)
+                }
                 val pass = when (state.appsFilter) {
                     AppsFilter.ALL -> true
                     AppsFilter.PENDING -> needs
@@ -651,26 +696,40 @@ private fun MyAppsContent(
                 }
                 if (pass && (q.isEmpty() || app.keywords.contains(q))) out.add(app)
             }
-            Triple(out, pIds, intArrayOf(loaded.entries.size, pending, choices.size, automatic))
+            AppsFilterResult(out, pIds, bIds, loaded.entries.size, pending, choices.size, automatic)
         }
     }
-    val (visible, pendingIds, counts) = filterResult
+    val (visible, pendingIds, byPkgIds, allCount, pendingCount, customCount, byPkgCount) = filterResult
 
     val tabs = listOf(
-        "全部 ${counts[0]}",
-        "待适配 ${counts[1]}",
-        "已自选 ${counts[2]}",
-        "按包名 ${counts[3]}",
+        "全部 $allCount",
+        "待适配 $pendingCount",
+        "已自选 $customCount",
+        "按包名 $byPkgCount",
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
         val appsTabRow: @Composable () -> Unit = {
-            OrangeScrollableTabRow(
-                tabs = tabs,
-                selectedIndex = state.appsFilter.ordinal,
-                onTabSelected = { state.appsFilter = AppsFilter.entries[it] },
-                contentPadding = PaddingValues(horizontal = 0.dp),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    OrangeScrollableTabRow(
+                        tabs = tabs,
+                        selectedIndex = state.appsFilter.ordinal,
+                        onTabSelected = { state.appsFilter = AppsFilter.entries[it] },
+                        contentPadding = PaddingValues(horizontal = 0.dp),
+                    )
+                }
+                OrangeChip(
+                    label = "系统包",
+                    enabled = !state.exportBusy,
+                    minHeight = 32.dp,
+                    onClick = { state.openSystemPackages(state.appsQuery) },
+                )
+            }
         }
         if (state.liveSystemWallpaperActive) {
             Box(
@@ -707,6 +766,8 @@ private fun MyAppsContent(
                         title = "没有符合条件的应用",
                         description = if (q.isNotEmpty()) "试试其他关键词。" else "切换筛选标签查看全部应用。",
                         icon = { ToastAppsIcon(size = 28.dp, tint = colors.textTertiary) },
+                        actionText = if (q.isNotEmpty()) "去系统包查找" else null,
+                        onAction = if (q.isNotEmpty()) ({ state.openSystemPackages(state.appsQuery) }) else null,
                     )
                 }
             }
@@ -756,6 +817,39 @@ private fun MyAppsContent(
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                         ) {
                                             OrangeText("一键申请适配", fontSize = 12.sp, color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (state.appsFilter == AppsFilter.BY_PACKAGE && byPkgIds.isNotEmpty() && !multiSelect) {
+                            item(key = "by_pkg_batch_cta", span = { GridItemSpan(maxLineSpan) }, contentType = "cta") {
+                                OrangeCard(
+                                    containerColor = colors.primary.copy(alpha = 0.08f),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        OrangeText(
+                                            text = "${byPkgIds.size} 款仅按包名匹配",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.primary,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        OrangeButton(
+                                            onClick = { state.openFeedback(redrawOnly = false, preselectedAppIds = byPkgIds) },
+                                            enabled = !state.exportBusy,
+                                            style = OrangeButtonStyle.Primary,
+                                            minHeight = 32.dp,
+                                            cornerRadius = 10.dp,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        ) {
+                                            OrangeText("反馈补启动类", fontSize = 12.sp, color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
