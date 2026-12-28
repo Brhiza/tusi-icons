@@ -452,11 +452,29 @@ public final class ThemeVendorRules {
     }
 
     static int inset(ThemeArchive.Format format) {
-        return 0;
+        switch (format) {
+            case ITZ: return 22;
+            case ITZ_COMPAT: return 0;
+            case MTZ: return 0;
+            case HWT: return 0;
+            case HNT: return 10;
+            case COLOR: return 0;
+            case MAGISK: return 0;
+            case MAGISK_VIVO: return 22;
+            default: return 0;
+        }
     }
 
     public static int plateInset(ThemeArchive.Format format) {
-        return 0;
+        switch (format) {
+            case ITZ:
+            case MAGISK_VIVO:
+                return 8;
+            case HNT:
+                return 10;
+            default:
+                return 0;
+        }
     }
 
     /** Normalized draw side compensating for source canvas fill so all packs share uniform visual size. */
@@ -473,17 +491,19 @@ public final class ThemeVendorRules {
         switch (format) {
             case ITZ:
             case MAGISK_VIVO:
-                targetContent = 234;
+                targetContent = 196;
                 break;
             case ITZ_COMPAT:
             case HWT:
-            case HNT:
             case COLOR:
-                targetContent = 186;
+                targetContent = 178;
+                break;
+            case HNT:
+                targetContent = 162;
                 break;
             case MTZ:
             case MAGISK:
-                targetContent = 218;
+                targetContent = 208;
                 break;
             default:
                 return canvas(format) - 2 * inset(format);
@@ -724,7 +744,9 @@ public final class ThemeVendorRules {
             String low = k.toLowerCase(Locale.ROOT);
             if (visibleKeys.contains(low) || installedLower.contains(low) || explicitTargets.contains(low)) {
                 out.put(k, v);
-                coveredPairs.add(ownerPkg(low, installedLower) + "\t" + v);
+                if (!installedLower.contains(low)) {
+                    coveredPairs.add(ownerPkg(low, installedLower) + "\t" + v);
+                }
             }
         }
         java.util.List<Map.Entry<String, String>> rest = new java.util.ArrayList<>();
