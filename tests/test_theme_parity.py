@@ -278,6 +278,8 @@ public class JavaExportParity {
         })
         dyn_assets = [
             "calendar_bg.png", "calendar_bg_dark.png",
+            "calendar_bg_vivo.png", "calendar_bg_vivo_dark.png",
+            "calendar_bg_miui.png", "calendar_bg_huawei.png", "calendar_bg_coloros.png",
             "clock_bg.png", "clock_dial.png", "clock_hour.png", "clock_minute.png", "clock_second.png",
             "weather_bg.png", "weather_sunny.png", "weather_cloudy.png", "weather_overcast.png",
             "weather_fog.png", "weather_rain.png", "weather_thunder.png", "weather_snow.png",
