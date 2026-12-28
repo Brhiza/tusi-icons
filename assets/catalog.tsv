@@ -4663,7 +4663,7 @@ app_toast_kcute	吐司奶油	个性化	com.alice.toast.kcute
 app_toast_dotmatrix	吐司点阵	个性化	com.alice.toast.dotmatrix	
 app_toast_sketch	吐司手绘	个性化	com.alice.toast.sketch	
 app_toast_sticker	吐司贴纸	个性化	com.alice.toast.sticker	
-app_toast_assistant	吐司主题助手	个性化	com.alice.toast.assistant	
+app_toast_assistant	吐司图标助手	个性化	com.alice.toast.assistant	
 app_iduanju_21c433	i短剧	娱乐	app.iduanju	
 app_cc_baka_57a669	BakaMusic	娱乐	cc.baka.music	
 app_abitdo_advance_00512b	精英软件	工具	com.abitdo.advance	
@@ -7860,3 +7860,33 @@ app_kuyo_game	Kuyo	游戏	org.kuyo.game
 app_se_footballaddicts_livesco	Forza	体育	se.footballaddicts.livescore	
 app_synjones_commerce	小灵龙	校园	synjones.commerce	
 app_w2a_app_iptv800_com	电视直播	影音	w2a.app.iptv800.com	
+generic_app_browser	通用浏览器	工具		
+generic_app_video	通用视频播放器	娱乐		
+generic_app_music	通用音乐播放器	娱乐		
+generic_app_live	通用直播	娱乐		
+generic_app_podcast	通用播客	娱乐		
+generic_app_shop	通用购物	购物		
+generic_app_takeout	通用外卖	生活服务		
+generic_app_store	通用应用商店	应用商店		
+generic_app_proxy	通用代理	玩机工具		
+generic_app_ai	通用AI助手	AI助手		
+generic_app_reader	通用阅读器	新闻阅读		
+generic_app_note	通用笔记	办公		
+generic_app_mail	通用邮件	办公		
+generic_app_docs	通用办公文档	办公		
+generic_app_translate	通用翻译	教育		
+generic_app_files	通用文件管理	工具		
+generic_app_archive	通用压缩解压	工具		
+generic_app_cleaner	通用清理优化	玩机工具		
+generic_app_vault	通用密码箱	工具		
+generic_app_gallery	通用相册	摄影		
+generic_app_photo_edit	通用修图	摄影		
+generic_app_video_edit	通用视频剪辑	摄影		
+generic_app_social	通用社交	社交		
+generic_app_forum	通用社区论坛	社交		
+generic_app_finance	通用记账理财	金融		
+generic_app_pay	通用支付	金融		
+generic_app_travel	通用出行导航	出行		
+generic_app_smarthome	通用智能家居	智能设备		
+generic_app_gamebox	通用游戏盒	游戏		
+generic_app_health	通用运动健康	运动健康		
