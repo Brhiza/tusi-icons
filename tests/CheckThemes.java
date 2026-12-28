@@ -856,7 +856,15 @@ class CheckThemes {
                 && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
                         .contains("#FFF0F0F0")
                 && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
-                        .contains("name=\"weather_temp\" type=\"int\"")
+                        .contains("uri=\"content://weather/actualWeatherData/4\"")
+                && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
+                        .contains("name=\"weather_temp_local\" type=\"string\"")
+                && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
+                        .contains("name=\"weather_temp_raw\" type=\"string\"")
+                && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
+                        .contains("textExp=\"@weather_temp_clean+'°'\"")
+                && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
+                        .contains("visibility=\"#has_weather_temp\"")
                 && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
                         .contains("eq(#weather_type,9),5"),
                 "MTZ 全套动态条目或 meta 颜色异常");
