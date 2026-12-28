@@ -494,20 +494,26 @@ final class ThemeExport implements ThemeArchive.Renderer {
         try(ZipFile source=new ZipFile(app.getApplicationInfo().sourceDir)) {
             export=new ThemeExport(labels,source,tone,progress,format,cancelled,tmpDir);
             PackMapping rules=export.catalog.prepare(source,useOriginals,seriesOverrides,choices,visible,LocalIcons.directory(app),export.local);
-            Map<String,String> resolved=rules.themeEntries(deviceOnly?visible:null,format.supportsActivityNames(),conflicts);
-            Set<String> installedPackages=null;
+            Set<String> rawInstalledPackages=null;
             if(deviceOnly) {
-                installedPackages=new HashSet<>();
-                for(String flat:visible) installedPackages.add(entryPackage(flat));
+                rawInstalledPackages=new HashSet<>();
+                for(String flat:visible) rawInstalledPackages.add(entryPackage(flat));
                 try {
                     for(android.content.pm.PackageInfo pi:app.getPackageManager().getInstalledPackages(0)) {
-                        if(pi.packageName!=null && !pi.packageName.isEmpty()) installedPackages.add(pi.packageName);
+                        if(pi.packageName!=null && !pi.packageName.isEmpty()) rawInstalledPackages.add(pi.packageName);
                     }
                 } catch(Throwable ignored) {
                     // Keep visible launcher packages if querying all installed packages is restricted.
                 }
-                installedPackages = ThemeVendorRules.expandInstalledPackages(installedPackages);
             }
+            Map<String,String> resolved=rules.themeEntries(
+                    deviceOnly?visible:null,
+                    deviceOnly?rawInstalledPackages:null,
+                    format.supportsActivityNames(),
+                    conflicts);
+            Set<String> installedPackages=deviceOnly
+                    ? ThemeVendorRules.expandInstalledPackages(rawInstalledPackages)
+                    : null;
             LinkedHashMap<String,String> supplemented=ThemeArchive.supplementSystemSlots(
                     format,resolved,export.catalog::availableDrawable,installedPackages);
             LinkedHashMap<String,String> expanded=ThemeArchive.expandAliases(format,supplemented);
