@@ -780,29 +780,46 @@ final class ThemeDynamicIcons {
                         .append("\" weight=\"").append(fmtFloat(meta.weatherPillBorderWidth))
                         .append("\" strokeAlign=\"inner\"");
             }
-            pill.append(" visibility=\"#has_weather\"/>\n");
+            pill.append(" visibility=\"#has_weather_temp\"/>\n");
         }
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Icon version=\"1\" frameRate=\"0\" width=\"" + MIUI_SIZE + "\" height=\"" + MIUI_SIZE
-                + "\" resDensity=\"480\" " + MIUI_EXTRA_RES + " useVariableUpdater=\"DateTime.Hour\">\n"
+                + "\" resDensity=\"480\" " + MIUI_EXTRA_RES + " useVariableUpdater=\"DateTime.Minute\">\n"
                 + "  <ExternalCommands>\n"
                 + "    <Trigger action=\"init,resume\">\n"
+                + "      <BinderCommand name=\"weather_local\" command=\"refresh\"/>\n"
                 + "      <BinderCommand name=\"weather\" command=\"refresh\"/>\n"
+                + "      <BinderCommand name=\"weather_legacy\" command=\"refresh\"/>\n"
                 + "    </Trigger>\n"
                 + "  </ExternalCommands>\n"
                 + "  <VariableBinders>\n"
+                + "    <ContentProviderBinder name=\"weather_local\" uri=\"content://weather/actualWeatherData/4\" "
+                + "columns=\"temperature\" countName=\"has_weather_local\">\n"
+                + "      <Variable name=\"weather_temp_local\" type=\"string\" column=\"temperature\"/>\n"
+                + "    </ContentProviderBinder>\n"
                 + "    <ContentProviderBinder name=\"weather\" uri=\"content://weather/actualWeatherData/1\" "
                 + "columns=\"city_name,description,temperature,weather_type\" countName=\"has_weather\">\n"
-                + "      <Variable name=\"weather_type\" type=\"int\" column=\"weather_type\"/>\n"
-                + "      <Variable name=\"weather_temp\" type=\"int\" column=\"temperature\"/>\n"
+                + "      <Variable name=\"weather_type_v1\" type=\"int\" column=\"weather_type\"/>\n"
+                + "      <Variable name=\"weather_temp_raw\" type=\"string\" column=\"temperature\"/>\n"
+                + "    </ContentProviderBinder>\n"
+                + "    <ContentProviderBinder name=\"weather_legacy\" uri=\"content://weather/weather\" "
+                + "columns=\"city_name,description,temperature,weather_type\" countName=\"has_weather_legacy\">\n"
+                + "      <Variable name=\"weather_type_legacy\" type=\"int\" column=\"weather_type\"/>\n"
+                + "      <Variable name=\"weather_temp_legacy\" type=\"string\" column=\"temperature\"/>\n"
                 + "    </ContentProviderBinder>\n"
                 + "  </VariableBinders>\n"
+                + "  <Var name=\"weather_type\" expression=\"ifelse(#has_weather,#weather_type_v1,#has_weather_legacy,#weather_type_legacy,2)\"/>\n"
                 + "  <Var name=\"weather_pic\" expression=\"" + MAML_WEATHER_EXPR + "\"/>\n"
+                + "  <Var name=\"weather_temp_c4\" type=\"string\" expression=\"strReplaceAll(@weather_temp_local,'[.][0-9]*|[^0-9-]','')\"/>\n"
+                + "  <Var name=\"weather_temp_c1\" type=\"string\" expression=\"strReplaceAll(@weather_temp_raw,'[.][0-9]*|[^0-9-]','')\"/>\n"
+                + "  <Var name=\"weather_temp_c0\" type=\"string\" expression=\"strReplaceAll(@weather_temp_legacy,'[.][0-9]*|[^0-9-]','')\"/>\n"
+                + "  <Var name=\"weather_temp_clean\" type=\"string\" expression=\"ifelse(strMatches(@weather_temp_c4,'-?[0-9]+'),@weather_temp_c4,strMatches(@weather_temp_c1,'-?[0-9]+'),@weather_temp_c1,strMatches(@weather_temp_c0,'-?[0-9]+'),@weather_temp_c0,'')\"/>\n"
+                + "  <Var name=\"has_weather_temp\" expression=\"strMatches(@weather_temp_clean,'-?[0-9]+')\"/>\n"
                 + "  <Image x=\"91\" y=\"91\" align=\"center\" alignV=\"center\" src=\"weather.png\" srcid=\"#weather_pic\"/>\n"
                 + pill
                 + "  <Text x=\"91\" y=\"" + textY + "\" align=\"center\" alignV=\"center\" size=\"" + textSize
                 + "\" color=\"" + meta.weatherTextColor + "\"" + fontAttr
-                + " textExp=\"#weather_temp+'°'\" visibility=\"#has_weather\"/>\n"
+                + " textExp=\"@weather_temp_clean+'°'\" visibility=\"#has_weather_temp\"/>\n"
                 + "</Icon>\n";
     }
 
