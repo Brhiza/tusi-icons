@@ -21,6 +21,17 @@ COLOR_INSET = 2
 
 CALENDAR_BG = "dynamic/calendar_bg.png"
 CALENDAR_BG_DARK = "dynamic/calendar_bg_dark.png"
+CALENDAR_BG_VIVO = "dynamic/calendar_bg_vivo.png"
+CALENDAR_BG_VIVO_DARK = "dynamic/calendar_bg_vivo_dark.png"
+CALENDAR_BG_VIVO_AGENDA = "dynamic/calendar_bg_vivo_1.png"
+CALENDAR_BG_VIVO_DARK_AGENDA = "dynamic/calendar_bg_vivo_dark_1.png"
+CALENDAR_BG_MIUI = "dynamic/calendar_bg_miui.png"
+CALENDAR_BG_HUAWEI = "dynamic/calendar_bg_huawei.png"
+CALENDAR_BG_COLOROS = "dynamic/calendar_bg_coloros.png"
+
+
+def _resolve_calendar_bg_key(apk: ZipFile, vendor_key: str | None) -> str:
+    return vendor_key if (vendor_key and has_asset(apk, vendor_key)) else CALENDAR_BG
 DIGITS_FONT = "dynamic/digits.ttf"
 CLOCK_BG = "dynamic/clock_bg.png"
 CLOCK_DIAL = "dynamic/clock_dial.png"
@@ -795,7 +806,8 @@ def _render_fancy_calendar_files(apk: ZipFile, size: int,
         files.append(("manifest.xml", _calendar_sprite_manifest(size, include_miui_extra, is_color_os)))
         return files
     if has_asset(apk, CALENDAR_BG):
-        files.append((f"{img_subdir}icon_bg.png", _render_asset_png(apk, CALENDAR_BG, size, inset)))
+        bg_key = _resolve_calendar_bg_key(apk, CALENDAR_BG_COLOROS if is_color_os else CALENDAR_BG_MIUI)
+        files.append((f"{img_subdir}icon_bg.png", _render_asset_png(apk, bg_key, size, inset)))
         has_digits = has_all_calendar_digits(apk)
         if has_digits:
             for d in range(10):
@@ -925,7 +937,7 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_leg
             ]
             sprite_calendar_mode = True
         elif has_asset(apk, CALENDAR_BG):
-            bg = _render_asset_png(apk, CALENDAR_BG, HW_SIZE, hw_inset)
+            bg = _render_asset_png(apk, _resolve_calendar_bg_key(apk, CALENDAR_BG_HUAWEI), HW_SIZE, hw_inset)
             cal_payload = [
                 ("ic_calendar_background.png", bg),
                 ("calendar_background.png", bg),
@@ -1209,18 +1221,34 @@ def _adapt_os7_calendar_bg_png(png_bytes: bytes, dark_mode: bool) -> bytes:
 def _vivo_calendar_bg_files(apk: ZipFile, cal_dir: str, size: int, dyn_inset: int) -> list[tuple[str, bytes]]:
     light = _render_asset_png(apk, CALENDAR_BG, size, dyn_inset)
     dark = _render_asset_png(apk, CALENDAR_BG_DARK, size, dyn_inset) if has_asset(apk, CALENDAR_BG_DARK) else light
-    os7_light = _adapt_os7_calendar_bg_png(light, False)
-    os7_dark = _adapt_os7_calendar_bg_png(dark, True)
+    if has_asset(apk, CALENDAR_BG_VIVO):
+        os7_light_0 = _render_asset_png(apk, CALENDAR_BG_VIVO, size, dyn_inset)
+        os7_light_1 = (
+            _render_asset_png(apk, CALENDAR_BG_VIVO_AGENDA, size, dyn_inset)
+            if has_asset(apk, CALENDAR_BG_VIVO_AGENDA) else os7_light_0
+        )
+    else:
+        os7_light_0 = _adapt_os7_calendar_bg_png(light, False)
+        os7_light_1 = os7_light_0
+    if has_asset(apk, CALENDAR_BG_VIVO_DARK):
+        os7_dark_0 = _render_asset_png(apk, CALENDAR_BG_VIVO_DARK, size, dyn_inset)
+        os7_dark_1 = (
+            _render_asset_png(apk, CALENDAR_BG_VIVO_DARK_AGENDA, size, dyn_inset)
+            if has_asset(apk, CALENDAR_BG_VIVO_DARK_AGENDA) else os7_dark_0
+        )
+    else:
+        os7_dark_0 = _adapt_os7_calendar_bg_png(dark, True)
+        os7_dark_1 = os7_dark_0
     # Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
     return [
         (cal_dir + "calendar_bg.png", light),
         (cal_dir + "calendar_bg_update.png", light),
         (cal_dir + "calendar_bg_0.png", light),
         (cal_dir + "calendar_bg_1.png", light),
-        (cal_dir + "calendar_bg_1x1_0.png", os7_light),
-        (cal_dir + "calendar_bg_1x1_1.png", os7_light),
-        (cal_dir + "dark/calendar_bg_1x1_0.png", os7_dark),
-        (cal_dir + "dark/calendar_bg_1x1_1.png", os7_dark),
+        (cal_dir + "calendar_bg_1x1_0.png", os7_light_0),
+        (cal_dir + "calendar_bg_1x1_1.png", os7_light_1),
+        (cal_dir + "dark/calendar_bg_1x1_0.png", os7_dark_0),
+        (cal_dir + "dark/calendar_bg_1x1_1.png", os7_dark_1),
     ]
 
 
