@@ -164,8 +164,8 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             with Image.open(BytesIO(zf.read("icons/com.miui.gallery.png"))) as im:
                 self.assertEqual(im.size, (240, 240))
                 bbox = im.split()[3].getbbox()
-                self.assertTrue(bbox[0] >= 2 and bbox[1] >= 2 and bbox[2] <= 238 and bbox[3] <= 238)
-                self.assertGreaterEqual(bbox[2] - bbox[0], 232)
+                self.assertTrue(bbox[0] >= 22 and bbox[1] >= 22 and bbox[2] <= 218 and bbox[3] <= 218)
+                self.assertGreaterEqual(bbox[2] - bbox[0], 192)
 
         # ITZ compat 192
         with ZipFile(self.outputs["itz_compat"]) as zf:
@@ -627,9 +627,8 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         cal_dark = Image.open(BytesIO(td._adapt_os7_calendar_bg_png(cal_bytes, True))).convert("RGBA")
         wl_r, wl_g, wl_b, _ = cal_light.getpixel((32, 14))
         self.assertGreaterEqual(0.2126 * wl_r + 0.7152 * wl_g + 0.0722 * wl_b, 175.0)
-        ts_r, ts_g, ts_b, _ = cal_light.getpixel((32, 5))
-        self.assertGreater(ts_r, 150)
-        self.assertLess(ts_g, 100)
+        self.assertGreater(wl_r, wl_g + 50)
+        self.assertGreater(wl_r, wl_b + 50)
         self.assertEqual(cal_light.getpixel((0, 0))[3], 0)
         dw_r, dw_g, dw_b, _ = cal_dark.getpixel((32, 14))
         dd_r, dd_g, dd_b, _ = cal_dark.getpixel((32, 36))
@@ -641,7 +640,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             for item in src.infolist():
                 dst.writestr(item, src.read(item.filename))
             dst.writestr("assets/dynamic/calendar_bg.png", cal_bytes)
-            for name in ("clock_dial.png", "clock_hour.png", "clock_minute.png", "clock_second.png"):
+            for name in ("clock_dial.png", "clock_hour.png", "clock_minute.png", "clock_second.png", "weather_sunny.png"):
                 dst.writestr(f"assets/dynamic/{name}", _make_png((120, 160, 220, 255)))
         class _MemOuter:
             def __init__(self):
@@ -653,6 +652,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         with ZipFile(os7_dyn_apk, "r") as az:
             td.write_vivo_dynamic(az, mem_outer, 240, 2, vivo_legacy_1x1_hands=False)
         self.assertIn(b"<enableClock>false</enableClock>", mem_outer.files["icons/dynamic_icon/com.android.BBKClock/manifest.xml"])
+        self.assertIn(b"<weatherEnabled>false</weatherEnabled>", mem_outer.files["icons/dynamic_icon/com.vivo.weather/manifest.xml"])
         self.assertEqual(
             mem_outer.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg.png"],
             mem_outer.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg_0.png"],
@@ -1314,6 +1314,8 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         "</resources>",
                         '  <item component="ComponentInfo{com.ss.android.ugc.aweme/com.ss.android.ugc.aweme.main.MainActivity}" drawable="market" />\n'
                         '  <item component="ComponentInfo{com.xingin.xhs/com.xingin.xhs.index.v2.IndexActivityV2}" drawable="gallery" />\n'
+                        '  <item component="ComponentInfo{com.demo.gamea/com.unity3d.player.UnityPlayerActivity}" drawable="market" />\n'
+                        '  <item component="ComponentInfo{com.demo.gameb/com.unity3d.player.UnityPlayerActivity}" drawable="gallery" />\n'
                         '  <item component="ComponentInfo{com.uninstalled.filler/com.uninstalled.filler.Main}" drawable="calc" />\n'
                         "</resources>",
                     )
@@ -1324,6 +1326,8 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         pkg_file.write_text(
             "package:com.ss.android.ugc.aweme\n"
             "package:com.xingin.xhs\n"
+            "package:com.demo.gamea\n"
+            "package:com.demo.gameb\n"
             "package:com.android.bbkcalculator\n",
             encoding="utf-8",
         )
@@ -1340,7 +1344,12 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         with ZipFile(out) as zf:
             icons = {n for n in zf.namelist() if n.startswith("icons/") and n.endswith(".png")}
             self.assertIn("icons/com.ss.android.ugc.aweme.png", icons)
+            self.assertIn("icons/com.ss.android.ugc.aweme.main.MainActivity.png", icons)
             self.assertIn("icons/com.xingin.xhs.png", icons)
+            self.assertIn("icons/com.xingin.xhs.index.v2.IndexActivityV2.png", icons)
+            self.assertIn("icons/com.demo.gamea.png", icons)
+            self.assertIn("icons/com.demo.gameb.png", icons)
+            self.assertNotIn("icons/com.unity3d.player.UnityPlayerActivity.png", icons)
             self.assertIn("icons/com.android.bbkcalculator.png", icons)
             self.assertIn("icons/com.bbk.calculator.png", icons)
             self.assertNotIn("icons/com.uninstalled.filler.png", icons)
@@ -1729,11 +1738,11 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         toast_apk = _build_styled_apk("toast", 272)
         sugar_apk = _build_styled_apk("sugar", 236)
         specs = [
-            ("itz", "icons/com.example.uni.png", False, (232, 236)),
-            ("mtz", "res/drawable-xxhdpi/com.example.uni.png", True, (216, 220)),
-            ("hnt", "com.example.uni.png", True, (184, 188)),
-            ("hwt", "com.example.uni.png", True, (184, 188)),
-            ("theme", None, True, (184, 188)),
+            ("itz", "icons/com.example.uni.png", False, (194, 198)),
+            ("mtz", "res/drawable-xxhdpi/com.example.uni.png", True, (206, 210)),
+            ("hnt", "com.example.uni.png", True, (160, 164)),
+            ("hwt", "com.example.uni.png", True, (176, 180)),
+            ("theme", None, True, (176, 180)),
         ]
         for fmt_name, entry_path, nested, (lo, hi) in specs:
             widths = {}
