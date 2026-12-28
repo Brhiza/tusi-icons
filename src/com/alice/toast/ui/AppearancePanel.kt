@@ -24,7 +24,6 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
 import com.orange.ui.OrangeChip
-import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeText
 import kotlin.math.roundToInt
 
@@ -87,6 +86,7 @@ internal fun AppearanceLiveDock(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OrangeText(
@@ -96,6 +96,24 @@ internal fun AppearanceLiveDock(
                     color = colors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
+                if (canReset) {
+                    OrangeChip(
+                        label = "重置",
+                        minHeight = 30.dp,
+                        onClick = {
+                            state.comparingOriginalAppearance = false
+                            state.resetSizeDraft()
+                        },
+                    )
+                }
+                if (state.hasAppearanceDraftChanges()) {
+                    OrangeChip(
+                        label = if (state.comparingOriginalAppearance) "原样" else "对比",
+                        selected = state.comparingOriginalAppearance,
+                        minHeight = 30.dp,
+                        onClick = { state.comparingOriginalAppearance = !state.comparingOriginalAppearance },
+                    )
+                }
                 OrangeChip(
                     label = if (state.hasBackdropStudio) "样式工坊" else "调色工坊",
                     minHeight = 30.dp,
@@ -103,6 +121,11 @@ internal fun AppearanceLiveDock(
                         if (state.hasBackdropStudio) state.openGlassStyles(keepDraft = true)
                         else state.openToneStudio(keepDraft = true)
                     },
+                )
+                OrangeChip(
+                    label = "收起",
+                    minHeight = 30.dp,
+                    onClick = { state.closeSizeDock() },
                 )
             }
 
@@ -149,24 +172,6 @@ internal fun AppearanceLiveDock(
                     updateBackdrop(backdrop.copy(outerInset = it))
                 }
             }
-
-            Spacer(Modifier.height(8.dp))
-            OrangeDivider()
-            Spacer(Modifier.height(8.dp))
-
-            StudioActionBar(
-                canReset = canReset,
-                hasDraftChanges = state.hasAppearanceDraftChanges(),
-                comparingOriginal = state.comparingOriginalAppearance,
-                onReset = {
-                    state.comparingOriginalAppearance = false
-                    state.resetSizeDraft()
-                },
-                onToggleCompare = { state.comparingOriginalAppearance = !state.comparingOriginalAppearance },
-                onCancel = { state.cancelInlineAppearance() },
-                onApply = { state.commitInlineAppearance() },
-                applyLabel = "完成",
-            )
         }
     }
 }

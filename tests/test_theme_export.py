@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from PIL import Image
 
@@ -118,7 +118,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         _build_synthetic_apk(cls.apk)
         cls.outputs = {}
         cases = [
-            ("itz", "toast_320.itz", []),
+            ("itz", "toast_240.itz", []),
             ("itz_compat", "toast_192.itz", ["--vivo-compat"]),
             ("mtz", "toast_custom.mtz", []),
             ("hwt", "toast_custom.hwt", []),
@@ -149,19 +149,22 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             self.assertEqual(report["warnings"], [], f"{key} 存在提示：{report['warnings']}")
 
     def test_dimensions_and_vendor_specifics(self):
-        # ITZ 320 with >=30px transparent margin + vivo aliases + dialer package fallback
+        # ITZ 240 with >=22px transparent margin + vivo aliases + dialer package fallback
         with ZipFile(self.outputs["itz"]) as zf:
             names = set(zf.namelist())
             self.assertIn("icons/com.bbk.calculator.png", names)
             self.assertIn("icons/com.android.dialer.BBKTwelveKeyDialer.png", names)
             self.assertIn("launcher/xxxhdpi/iconsize.xml", names)
             self.assertIn(b"<originostheme>1</originostheme>", zf.read("launcher/iconsize.xml"))
+            self.assertIn(b"<iconsneedredraw>0</iconsneedredraw>", zf.read("launcher/iconsize.xml"))
+            self.assertIn(b"<iconsneedredraw>0</iconsneedredraw>", zf.read("launcher/xxxhdpi/iconsize.xml"))
+            self.assertIn(b"<shape>0</shape>", zf.read("launcher/xxxhdpi/iconsize.xml"))
             with Image.open(BytesIO(zf.read("icons/com.android.dialer.png"))) as im:
-                self.assertEqual(im.getpixel((160, 160)), (30, 180, 90, 255))
+                self.assertEqual(im.getpixel((120, 120)), (30, 180, 90, 255))
             with Image.open(BytesIO(zf.read("icons/com.miui.gallery.png"))) as im:
-                self.assertEqual(im.size, (320, 320))
+                self.assertEqual(im.size, (240, 240))
                 bbox = im.split()[3].getbbox()
-                self.assertTrue(bbox[0] >= 30 and bbox[1] >= 30 and bbox[2] <= 290 and bbox[3] <= 290)
+                self.assertTrue(bbox[0] >= 22 and bbox[1] >= 22 and bbox[2] <= 218 and bbox[3] <= 218)
 
         # ITZ compat 192
         with ZipFile(self.outputs["itz_compat"]) as zf:
@@ -238,7 +241,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 for req in ("com.android.contacts", "com.android.dialer", "com.android.phone", "com.coloros.soundrecorder", "com.nearme.themespace", "com.coloros.gamespaceui", "com.oneplus.market"):
                     self.assertIn(req, pkgs)
 
-        # Magisk default 256 with HyperOS aliases & service.sh; vivo-style 320 without HyperOS aliases or transform_config.xml
+        # Magisk default 256 with HyperOS aliases & service.sh; vivo-style 240 without HyperOS aliases or transform_config.xml
         with ZipFile(self.outputs["magisk"]) as zf:
             self.assertIn("service.sh", zf.namelist())
             self.assertNotIn(b"/data/user/0", zf.read("post-fs-data.sh"))
@@ -257,7 +260,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 self.assertNotIn("transform_config.xml", names)
                 self.assertNotIn("res/drawable-xxhdpi/com.android.gallery.png", names)
                 with Image.open(BytesIO(icons.read("res/drawable-xxhdpi/com.miui.gallery.png"))) as im:
-                    self.assertEqual(im.size, (320, 320))
+                    self.assertEqual(im.size, (240, 240))
 
     def test_audit_catches_real_vendor_defects(self):
         # 1. Fake <VivoTheme> root (like OriginIcon)
@@ -505,9 +508,9 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             if fmt_name == "itz":
                 with ZipFile(out) as zf:
                     with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_hour.png"))) as im:
-                        # Source red bar was at top (y=4..24); after 180° rotation inside 320px/dyn_inset=4, bottom should be red and top transparent.
-                        self.assertEqual(im.getpixel((160, 260))[3], 255)
-                        self.assertEqual(im.getpixel((160, 60))[3], 0)
+                        # Source red bar was at top (y=4..24); after 180° rotation inside 240px/dyn_inset=3, bottom should be red and top transparent.
+                        self.assertEqual(im.getpixel((120, 195))[3], 255)
+                        self.assertEqual(im.getpixel((120, 45))[3], 0)
                     clk_manifest = zf.read("icons/dynamic_icon/com.android.BBKClock/manifest.xml")
                     self.assertIn(b"<enableClock>false</enableClock>", clk_manifest)
                     self.assertIn(b"<enableSecond>true</enableSecond>", clk_manifest)
@@ -930,6 +933,16 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 self.assertEqual(rep["metrics"]["sw360dp_nptc"], 0)
                 with ZipFile(out) as zf:
                     names = set(zf.namelist())
+                    self.assertIn(b"<iconsneedredraw>0</iconsneedredraw>", zf.read("launcher/iconsize.xml"))
+                    self.assertIn(b"<iconsneedredraw>0</iconsneedredraw>", zf.read("launcher/xxxhdpi/iconsize.xml"))
+                    self.assertIn(b"<shape>0</shape>", zf.read("launcher/xxxhdpi/iconsize.xml"))
+                    from framework.theme_full import _vivo_iconsize_xml
+                    fw_xml = _vivo_iconsize_xml(
+                        {"style": "fangwu", "folderCornerRadius": 22, "folderBgLight": "#CCFAF3E8", "folderTextLight": "#FF2B241E"},
+                        True,
+                    )
+                    self.assertIn(b"<iconsneedredraw>0</iconsneedredraw>", fw_xml)
+                    self.assertIn(b"<shape>1</shape>", fw_xml)
                     for req in ("lockscreen", "vivo", "com.android.systemui", "com.vivo.systemuiplugin", "com.bbk.launcher2",
                                 "com.android.settings", "com.android.dialer", "com.android.contacts",
                                 "com.android.incallui", "com.android.mms", "com.android.filemanager",
@@ -1142,6 +1155,34 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             ],
         )
         self.assertTrue(any("com.coloros.alarmclock" in e for e in audit_theme(bad_pkg)["errors"]))
+
+        # Audit negative: MTZ boots/bootanimation.zip with DEFLATED entry must be rejected.
+        bad_boot = self.root / "bad_boot.mtz"
+        boot_buf = BytesIO()
+        with ZipFile(boot_buf, "w") as bz:
+            di = ZipInfo("desc.txt")
+            di.create_system = 0
+            di.external_attr = 0x20
+            bz.writestr(di, b"240 240 24\np 1 0 part0\n", compress_type=ZIP_DEFLATED)
+            pdir = ZipInfo("part0/")
+            pdir.create_system = 0
+            pdir.external_attr = 0x10
+            bz.writestr(pdir, b"", compress_type=ZIP_STORED)
+            fi = ZipInfo("part0/0000.png")
+            fi.create_system = 0
+            fi.external_attr = 0x20
+            bz.writestr(fi, _make_png((0, 0, 0, 255), 32), compress_type=ZIP_STORED)
+        def inject_bad_boot(entries):
+            bdir = ZipInfo("boots/")
+            bdir.create_system = 0
+            bdir.external_attr = 0x10
+            bzi = ZipInfo("boots/bootanimation.zip")
+            bzi.create_system = 0
+            bzi.external_attr = 0x20
+            bzi.compress_type = ZIP_STORED
+            return [*entries, (bdir, b""), (bzi, boot_buf.getvalue())]
+        _rewrite_zip(self.root / "toast_full_test.mtz", bad_boot, inject_bad_boot)
+        self.assertTrue(any("ZIP_STORED" in e for e in audit_theme(bad_boot)["errors"]))
 
     def test_installed_packages_filter_keeps_only_installed_and_aliases(self):
         ext_apk = self.root / "installed_filter.apk"
@@ -1567,7 +1608,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         toast_apk = _build_styled_apk("toast", 272)
         sugar_apk = _build_styled_apk("sugar", 236)
         specs = [
-            ("itz", "icons/com.example.uni.png", False, (258, 262)),
+            ("itz", "icons/com.example.uni.png", False, (194, 198)),
             ("mtz", "res/drawable-xxhdpi/com.example.uni.png", True, (236, 240)),
             ("hnt", "com.example.uni.png", True, (160, 164)),
             ("hwt", "com.example.uni.png", True, (176, 180)),
@@ -1603,6 +1644,50 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     self.assertTrue(bb[0] > 0 and bb[1] > 0 and bb[2] < im.width and bb[3] < im.height, f"{st} {fmt_name} edge clipped: {bb} / {im.size}")
                     widths[st] = w
             self.assertLessEqual(abs(widths["toast"] - widths["sugar"]), 2, f"{fmt_name} mismatch: {widths}")
+
+    def test_itz_icons_before_lockscreen_and_iconkit_sync(self):
+        sync_res = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "sync_iconkit.py"), "--check"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(sync_res.returncode, 0, sync_res.stdout + sync_res.stderr)
+
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (242, 232, 218)).save(wall_buf, "WEBP", quality=80)
+        wall_webp = wall_buf.getvalue()
+        mini_full_apk = self.root / "mini_full_order.apk"
+        with ZipFile(self.apk, "r") as src, ZipFile(mini_full_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            dst.writestr(
+                "assets/theme/theme.json",
+                b'{"schemaVersion":1,"style":"toast","displayName":"OrderCheck","palette":{"accent":"#C86432"}}',
+            )
+            dst.writestr("assets/theme/wallpaper_home_light.webp", wall_webp)
+            dst.writestr("assets/theme/wallpaper_home_dark.webp", wall_webp)
+            dst.writestr("assets/theme/wallpaper_lock.webp", wall_webp)
+            dst.writestr("assets/theme/wallpaper_land.webp", wall_webp)
+            dst.writestr("assets/theme/supercard_camera_576.webp", wall_webp)
+
+        itz_full = self.root / "slim_order_check.itz"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(mini_full_apk), str(itz_full),
+             "--title", "OrderCheck", "--author", "Brhiza", "--version", "1.0.0",
+             "--full-theme"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertLessEqual(itz_full.stat().st_size, 15 * 1024 * 1024, f"synthetic full ITZ too large: {itz_full.stat().st_size}")
+        with ZipFile(itz_full) as zf:
+            names = zf.namelist()
+            first_icon = next((i for i, n in enumerate(names) if n.startswith("icons/")), None)
+            first_lock = next((i for i, n in enumerate(names) if n == "lockscreen" or n.startswith("lockscreen/")), None)
+            self.assertIsNotNone(first_icon, f"missing icons/ in {names[:20]}")
+            self.assertIsNotNone(first_lock, f"missing lockscreen in {names}")
+            self.assertLess(first_icon, first_lock, f"icons/ ({first_icon}) must precede lockscreen ({first_lock})")
+            info_map = {info.filename: info for info in zf.infolist()}
+            for req in ("vivo", "lockscreen", "com.vivo.card", "com.android.systemui"):
+                self.assertIn(req, info_map, f"missing {req} in full ITZ")
+                self.assertEqual(info_map[req].compress_type, 0, f"{req} must be STORED")
 
 
 if __name__ == "__main__":
