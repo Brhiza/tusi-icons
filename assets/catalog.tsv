@@ -30,7 +30,7 @@ icon1755db2a	相册	系统	cn.nubia.gallery3d com.android.gallery com.android.ga
 icon1b207903	时钟	系统	cn.nubia.deskclock.preset com.android.BBKClock com.android.alarmclock com.android.deskclock com.coloros.alarmclock com.google.android.deskclock com.sec.android.app.clockpackage com.sec.android.app.clockpackagechina com.smartisanos.clock com.sonyericsson.organizer com.yulong.android.xtime com.zui.deskclock net.oneplus.deskclock org.fossify.clock zte.com.cn.alarmclock com.hihonor.deskclock com.huawei.deskclock com.miui.deskclock com.oneplus.deskclock com.lenovo.deskclock com.motorola.cn.deskclock com.blackshark.deskclock com.asus.deskclock com.android.deskclock.go com.android.deskclock.bb com.android.deskclock2	s_f9035c7c41d78fd6991e375e95c89a21
 icon34b2a969	设置	系统	com.android.settings	s_7f5caee61c626c98198142bcb1e898be
 icon55084832	电话	系统	cn.nubia.contacts com.android.contacts com.android.dialer com.huawei.contacts com.lenovo.ideafriend com.lewa.PIM com.samsung.android.contacts com.sonyericsson.android.socialphonebook com.zui.contacts org.fossify.phone com.hihonor.contacts com.android.incallui com.android.mms com.asus.contacts com.asus.dialer com.huawei.android.dialer com.motorola.dialer com.asus.asusincallui	s_80802ea4a7b3ade145160e83b6a17d4c
-icon051c2cc1	联系人	系统	cn.nubia.contacts com.android.contacts com.android.mms com.blackberry.contacts com.lenovo.ideafriend com.oneplus.contacts com.samsung.android.contacts com.sonyericsson.android.socialphonebook com.zui.contacts org.fossify.contacts com.samsung.android.app.contacts com.sonymobile.android.contacts com.google.android.contacts com.hihonor.contacts com.huawei.contacts com.android.dialer com.android.htccontacts com.asus.contacts com.motorola.dialer com.sonyericsson.contacts	
+icon051c2cc1	联系人	系统	cn.nubia.contacts com.android.contacts com.android.mms com.blackberry.contacts com.lenovo.ideafriend com.oneplus.contacts com.samsung.android.contacts com.sonyericsson.android.socialphonebook com.zui.contacts org.fossify.contacts com.samsung.android.app.contacts com.sonymobile.android.contacts com.google.android.contacts com.hihonor.contacts com.huawei.contacts com.android.dialer com.android.htccontacts com.asus.contacts com.motorola.dialer com.sonyericsson.contacts com.android.contactspicker	
 icon7eaca9fc	信息	系统	cn.nubia.mms com.android.messaging com.android.mms com.google.android.apps.messaging com.htc.sense.mms com.lenovo.ideafriend com.oneplus.mms com.samsung.android.messaging com.zui.mms org.fossify.messages com.hihonor.mms com.motorola.messaging com.android.contacts com.android.dialer	s_c9a13d2d19d5542fdc26a88f89707651
 iconb3978f8a	浏览器	工具	cn.nubia.browser com.android.browser com.browser_llqhz com.heytap.browser com.huawei.browser com.lenovo.browser com.mokee.yubrowser com.sec.android.app.sbrowser com.sec.android.app.sbrowser.beta com.sec.android.app.sbrowser.lite com.vivo.browser com.zui.browser org.cyanogenmod.gello.browser org.lineageos.jelly com.hicloud.browser com.honor.browser com.coloros.browser com.ume.browser.hs com.go.browser com.asus.browser com.nubia.nubrowser	s_24bc2cc56727400df00d465af5956325
 icon10af872e	便签	系统	cn.nubia.notepad.preset com.android.notes com.blackberry.notes com.blackberry.tasks com.coloros.note com.example.android.notepad com.fihtdc.note com.htc.task com.huawei.notepad com.letv.android.note com.mediatek.todos com.meizu.notepaper com.miui.notes com.oneplus.note com.qiku.android.memo com.samsung.android.app.memo com.samsung.android.app.notes com.samsung.android.snote com.simplemobiletools.notes com.simplemobiletools.notes.pro com.sonyericsson.notes com.sonymobile.notes com.vivo.notes com.wingtech.note com.yulong.android.memo com.zui.notes org.fossify.notes com.hihonor.notepad com.meizu.notes com.motorola.cn.notes com.blackshark.note com.asus.supernote com.android.notepads com.motorola.journal com.smartisanos.notes	s_00be622fd69ca8927c8f2a9ef347a3eb
@@ -750,7 +750,7 @@ icondd64a412	堆糖	社交	com.duitang.main	s_4bb621e09cd8e997fedd5269e35a4271
 icon0115b3b6	儿歌多多	教育	com.duoduo.child.story	s_af2a1dde7d86f33d451d92eb6959436b
 icon089192d9	小米小说	新闻阅读	com.duokan.fiction	
 icon4a6cbb3f	万能遥控	智能设备	com.duokan.phone.remotecontroller xiaomi.mi.tv.remote.xiaomismarttvremote	s_83005d67e17efe14abf4787f4ac6cbb7
-icon4e2ee2ef	多看阅读	新闻阅读	com.duokan.reader	s_c2d9740d911b11188d3e3bd8d54c3212
+icon4e2ee2ef	多看阅读	新闻阅读	com.duokan.reader com.duokan.readMark	s_c2d9740d911b11188d3e3bd8d54c3212
 icone4e5574d	毒舌影视	娱乐	com.dushe.movie	
 icon40f82fc4	有钱花	金融	com.duxiaoman.umoney	
 icon99ec50b6	度小满金融	金融	com.duxiaoman.wallet	
@@ -1594,7 +1594,7 @@ icon9b641467	红外	智能设备	com.oplus.consumerIRApp com.huawei.android.remo
 icondf74daa3	石头	智能设备	com.roborock.smart	
 iconc55f5f6a	康泰医生	运动健康	com.taikang.tkdoctor	
 icond6d59e91	泰康泰生活	金融	com.taikang.tailife	
-icon2d21a838	相机	系统	com.samsung.agc.gcam92	
+icon2d21a838	相机	系统	com.samsung.agc.gcam92 com.samsung.agc.gcam96	
 icon720a84b5	小鹰看看	智能设备	com.okcam.ookcam	
 icon6101af57	亲领开门	生活服务	com.qinlin.edoor	
 iconedb94bee	南网在线	生活服务	com.csg.palmhall	
@@ -1641,7 +1641,7 @@ icon6d7dfd06	云鲸智能	智能设备	com.narwel.narwelrobots
 icon1c92c990	江西银行	金融	com.jxbank.mbank	
 icon173cbc6e	九江银行	金融	com.jjccb.mobilebank	
 icon1f9bdf97	手机公积金	金融	com.shineyue.sjgjj	
-iconb90e0b77	实况足球	运动健康	com.netease.pes	
+iconb90e0b77	实况足球	运动健康	com.netease.pes com.netease.pes.vivo	
 iconc5cb9793	上饶银行	金融	cn.srbank.zyx	
 icon3ea4f68a	建行员工	金融	com.ccb.ecpmobile.ecp	
 icond0f98041	胜利女神：新的希望	游戏	com.tencent.nikke com.proximabeta.nikke	
@@ -1833,7 +1833,7 @@ rank_420828975a	潇湘高考	教育	com.ksxxzk.edu
 rank_779e12c07c	万词王	教育	com.ihuman.recite	
 rank_247e8f5f28	ClassIn	教育	cn.eeo.classin	
 rank_8394aa8c2b	小盒课堂	教育	cn.knowbox.androidaiclass	
-rank_7d5e0af81e	宝宝巴士	教育	com.sinyee.babybus.recommendapp	
+rank_7d5e0af81e	宝宝巴士	教育	com.sinyee.babybus.recommendapp com.sinyee.babybus.recommend.pad	
 rank_4f06864edf	学有优教	教育	com.app.educard.idma	
 rank_5dde80b2ff	洪恩识字	教育	com.hongen.app.word	
 rank_91fb825067	宝宝巴士世界	教育	com.sinyee.babybus.world	
@@ -3570,7 +3570,7 @@ toast_mail_7dc570affc	Leaf VPN	工具	com.leaf.and.aleaf
 toast_mail_eb7f330b24	老司机软件库	应用商店	com.lsj.Sof4j	
 toast_mail_f3388c787a	螺丝消除大师	游戏	com.lsxcds.exe	
 toast_mail_2321291c35	奇妙搜索	工具	com.magicalstory.search	
-toast_mail_00615b10d8	9.2-V14	摄影	com.mediatek.expert.mtkcamhelper	
+toast_mail_00615b10d8	9.2-V14	摄影	com.mediatek.expert.mtkcamhelper com.google.android.GoogleCameraEng	
 toast_mail_2473609a87	游戏空间	游戏	com.miui.securityadd	
 toast_mail_2d7da5df00	超级小爱	AI助手	com.miui.voiceassistProxy	
 toast_mail_6ec0051b44	安装狮	玩机工具	com.modosa.apkinstaller	
@@ -3726,7 +3726,7 @@ generic_trophy	奖杯	游戏
 toast_mail_9836a8ae6c	三合一状态图标	系统	com.aiden.combinedstatus	
 toast_mail_04a965c468	PUI 安装器	系统	com.android.packageinstaller	
 toast_mail_1e5346e62f	大华云联	智能设备	com.dahuatech.yunruilite	
-toast_mail_735db427fd	c001apk	社交	com.example.c001apk.compose app.awavenue.c001apk com.example.c001apk	
+toast_mail_735db427fd	c001apk	社交	com.example.c001apk.compose app.awavenue.c001apk com.example.c001apk app.awavenue.c001apk.coui	
 toast_mail_d74c59bb13	潮汐	生活服务	com.example.mybasic.mxhy	
 toast_mail_42d1e7609e	PiliNara	影音	com.example.pilinara	
 toast_mail_d076e1e316	凚	工具	com.jin.freeze	
@@ -3994,7 +3994,7 @@ app_browsec_vpn	BROWSEC	工具	com.browsec.vpn
 app_bungieinc_bungiemobi	Destiny 2	工具	com.bungieinc.bungiemobile	
 app_busuu_enc	博树	工具	com.busuu.android.enc	
 app_catchingnow_np	通知滤盒	工具	com.catchingnow.np	
-app_cerdillac_proccd	ProCCD复古CCD相机	摄影	com.cerdillac.proccd.cn	
+app_cerdillac_proccd	ProCCD复古CCD相机	摄影	com.cerdillac.proccd.cn com.cerdillac.proccd	
 app_chery_icarprodandroi	奇瑞EV	工具	com.chery.iCarProdAndroid	
 app_containerofsoul_gp	魂坠深境	游戏	com.chillyroom.containerofsoul.gp	
 app_mcloud_file	魔方文件	工具	com.chinamobile.mcloud.file	
