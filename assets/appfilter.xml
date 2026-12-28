@@ -12656,7 +12656,7 @@
     <item component="ComponentInfo{com.doubao.spwpt.workshop.v43/com.doubao.spwpt.workshop.IconClassic}" drawable="app_doubao_spwpt_workshop_v43" />
     <item component="ComponentInfo{com.dreame.movahome/com.dreame.movahome.ui.activity.SplashActivity}" drawable="app_dreame_movahome" />
     <item component="ComponentInfo{com.dsocial.eftools/com.dsocial.eftools.MainActivity}" drawable="app_dsocial_eftools" />
-    <item component="ComponentInfo{com.duokan.readMark/com.duokan.reader.DkReaderActivity}" drawable="icon4e2ee2ef" />
+    <item component="ComponentInfo{com.duokan.readMark/com.duokan.reader.DkReaderActivity}" drawable="icon4e2ee2ef_readmark" />
     <item component="ComponentInfo{com.dylan.moment/com.dylan.mimas.MainActivity}" drawable="app_dylan_moment" />
     <item component="ComponentInfo{com.eatos.icpx/com.eatos.icpx.activities.MainActivity}" drawable="app_eatos_icpx" />
     <item component="ComponentInfo{com.eatos.ippx/com.eatos.ippx.activities.MainActivity}" drawable="app_eatos_ippx" />
