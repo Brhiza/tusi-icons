@@ -603,6 +603,72 @@ def _hw_hwext_bundle(fw_xml: bytes, bg_emui_9: bytes, edit_9: bytes, spinner_9: 
     return files
 
 
+def _parse_hex_argb(hex_col: str | None) -> tuple[int, int, int, int]:
+    if hex_col and hex_col.startswith("#") and len(hex_col) == 9:
+        v = int(hex_col[1:], 16)
+        return ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, (v >> 24) & 0xFF)
+    return (244, 241, 236, 217)
+
+
+def _rounded_box_coverage(px: float, py: float, x0: float, y0: float, x1: float, y1: float, r: float) -> float:
+    import math
+    cx = (x0 + x1) * 0.5
+    cy = (y0 + y1) * 0.5
+    hx = (x1 - x0) * 0.5 - r
+    hy = (y1 - y0) * 0.5 - r
+    dx = abs(px - cx) - hx
+    dy = abs(py - cy) - hy
+    dist = math.hypot(max(dx, 0.0), max(dy, 0.0)) + min(max(dx, dy), 0.0) - r
+    if dist <= -0.5:
+        return 1.0
+    if dist >= 0.5:
+        return 0.0
+    return 0.5 - dist
+
+
+def render_rounded_card_png(size: int, pad: int, radius: float, fill_hex: str, border_hex: str) -> bytes:
+    """Pure SDF AA rounded card matching ThemeFullHuaweiHonor.renderRoundedCardPng."""
+    from io import BytesIO
+    from PIL import Image
+    fill = _parse_hex_argb(fill_hex)
+    border = _parse_hex_argb(border_hex)
+    data = bytearray(size * size * 4)
+    x0, y0, x1, y1 = float(pad), float(pad), float(size - pad), float(size - pad)
+    stroke = 1.5
+    ix0, iy0, ix1, iy1 = x0 + stroke, y0 + stroke, x1 - stroke, y1 - stroke
+    ir = max(0.0, radius - stroke)
+    for y in range(size):
+        py = y + 0.5
+        row = y * size * 4
+        for x in range(size):
+            px = x + 0.5
+            outer_cov = _rounded_box_coverage(px, py, x0, y0, x1, y1, radius)
+            if outer_cov <= 0.0:
+                continue
+            inner_cov = _rounded_box_coverage(px, py, ix0, iy0, ix1, iy1, ir)
+            fa = (fill[3] / 255.0) * inner_cov
+            ba = (border[3] / 255.0) * max(0.0, outer_cov - inner_cov)
+            oa = fa + ba
+            if oa <= 1e-6:
+                continue
+            off = row + x * 4
+            data[off] = min(255, max(0, int(round((fill[0] * fa + border[0] * ba) / oa))))
+            data[off + 1] = min(255, max(0, int(round((fill[1] * fa + border[1] * ba) / oa))))
+            data[off + 2] = min(255, max(0, int(round((fill[2] * fa + border[2] * ba) / oa))))
+            data[off + 3] = min(255, max(0, int(round(oa * 255.0))))
+    buf = BytesIO()
+    Image.frombytes("RGBA", (size, size), bytes(data)).save(buf, "PNG", compress_level=6)
+    return buf.getvalue()
+
+
+def render_large_folder_plate(m: dict | None) -> bytes:
+    fill_hex = m["folderBgLight"] if m is not None else "#D9F4F1EC"
+    pri_hex = m["textPrimaryLight"] if m is not None else "#FF262320"
+    border_hex = _with_alpha_hex(pri_hex, "22")
+    radius = 12.0 if (m is not None and m.get("styleVariant") == "voxel") else 40.0
+    return render_rounded_card_png(192, 10, radius, fill_hex, border_hex)
+
+
 def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
                       work_dir: Path, zip_cls, dyn_meta: dict | None = None) -> int:
     """Write official Huawei HarmonyOS/EMUI 12.0 (.hwt) theme structure (9 official modules, no night/)."""
@@ -614,21 +680,24 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     border = _blend_hex(bg, pri, 0.14)
     fw_xml = _color_xml("resources", _hw_framework_colors(m))
 
-    # Wallpapers (phone 2160x2160 / 1080x2160 + tablet/foldable reuse WALL_LAND)
+    # Wallpapers (phone 2160x2160 / 1080x2160 + tablet 3200x2560 + foldable 2480x2480)
     home_preview = render_full_preview(apk, samples, m, "home", 1080, 2160)
     lock_preview = render_full_preview(apk, samples, m, "lock", 1080, 2160)
-    land_preview = render_full_preview(apk, samples, m, "land", 2560, 1600)
-    land_wall = render_theme_image(apk, WALL_LAND, 2560, 1600)
+    land_preview = render_full_preview(apk, samples, m, "land", 2160, 1080)
+    land_cover = render_full_preview(apk, samples, m, "land", 1920, 1080)
+    tablet_wall = render_theme_image(apk, WALL_LAND, 3200, 2560)
+    fold_wall = render_theme_image(apk, WALL_LAND, 2480, 2480)
+    land_preview_wall = render_theme_image(apk, WALL_LAND, 2160, 1080)
     lock_wall = render_theme_image(apk, WALL_LOCK, 1080, 2160)
     outer.put_bytes("wallpaper/home_wallpaper_0.jpg", render_theme_image(apk, WALL_HOME_LIGHT, 2160, 2160))
     outer.put_bytes("wallpaper/unlock_wallpaper_0.jpg", lock_wall)
-    outer.put_bytes("wallpaper-tablet/home_wallpaper_0.jpg", land_wall)
-    outer.put_bytes("wallpaper-tablet/unlock_wallpaper_0.jpg", land_wall)
-    outer.put_bytes("wallpaper-foldable/home_wallpaper_0.jpg", land_wall)
-    outer.put_bytes("wallpaper-foldable/unlock_wallpaper_0.jpg", land_wall)
+    outer.put_bytes("wallpaper-tablet/home_wallpaper_0.jpg", tablet_wall)
+    outer.put_bytes("wallpaper-tablet/unlock_wallpaper_0.jpg", tablet_wall)
+    outer.put_bytes("wallpaper-foldable/home_wallpaper_0.jpg", fold_wall)
+    outer.put_bytes("wallpaper-foldable/unlock_wallpaper_0.jpg", fold_wall)
     _write_dynamic_unlock(apk, outer, m, lock_wall, _hw_unlock_xml())
 
-    # 11 preview JPGs (icon_small.jpg strictly 510x340)
+    # 8 portrait preview JPGs + 4 official 12.0 preview-tablet JPGs
     outer.put_bytes("preview/cover.jpg", render_full_preview(apk, samples, m, "home", 1080, 1920))
     outer.put_bytes("preview/icon_small.jpg", render_full_preview(apk, samples, m, "icons", 510, 340))
     outer.put_bytes("preview/icon_small_1.jpg", render_full_preview(apk, samples, m, "icons", 640, 640))
@@ -637,9 +706,10 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     outer.put_bytes("preview/preview_unlock_0.jpg", lock_preview)
     outer.put_bytes("preview/preview_widget_0.jpg", home_preview)
     outer.put_bytes("preview/preview_widget_1.jpg", render_full_preview(apk, samples, m, "icons2", 1080, 2160))
-    outer.put_bytes("preview/preview_land_icons_0.jpg", land_preview)
-    outer.put_bytes("preview/preview_land_unlock_0.jpg", land_wall)
-    outer.put_bytes("preview/preview_land_widget_0.jpg", land_preview)
+    outer.put_bytes("preview-tablet/cover_land.jpg", land_cover)
+    outer.put_bytes("preview-tablet/preview_land_icons_0.jpg", land_preview)
+    outer.put_bytes("preview-tablet/preview_land_unlock_0.jpg", land_preview_wall)
+    outer.put_bytes("preview-tablet/preview_land_widget_0.jpg", land_preview)
 
     modules = 0
     has_thumb = _has_asset(apk, "theme/seek_thumb.png")

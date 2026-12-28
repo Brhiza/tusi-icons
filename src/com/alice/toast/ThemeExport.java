@@ -316,6 +316,11 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
+    private static final String OS_PREFS = "toast_export_os_prefs";
+    private static final String KEY_VIVO_OS = "vivo_os_target";
+    private static final String KEY_MIUI_OS = "miui_os_target";
+    private static final String KEY_COLOR_OS = "color_os_target";
+
     private static String readSystemProperty(String key) {
         try {
             Class<?> sp = Class.forName("android.os.SystemProperties");
@@ -327,9 +332,92 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
-    private static String readColorOsEditorVersion() {
-        String digits = readSystemProperty("ro.oplus.theme.version");
-        return digits.matches("\\d{4,6}") ? digits : ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION;
+    static String getVivoOsTarget(Context ctx) {
+        String v = ctx.getSharedPreferences(OS_PREFS, Context.MODE_PRIVATE).getString(KEY_VIVO_OS, "auto");
+        return ("legacy".equals(v) || "os7".equals(v)) ? v : "auto";
+    }
+
+    static void setVivoOsTarget(Context ctx, String val) {
+        String safe = ("legacy".equals(val) || "os7".equals(val)) ? val : "auto";
+        ctx.getSharedPreferences(OS_PREFS, Context.MODE_PRIVATE).edit().putString(KEY_VIVO_OS, safe).apply();
+    }
+
+    static String getMiuiOsTarget(Context ctx) {
+        String v = ctx.getSharedPreferences(OS_PREFS, Context.MODE_PRIVATE).getString(KEY_MIUI_OS, "auto");
+        return ("14".equals(v) || "15".equals(v) || "17".equals(v)) ? v : "auto";
+    }
+
+    static void setMiuiOsTarget(Context ctx, String val) {
+        String safe = ("14".equals(val) || "15".equals(val) || "17".equals(val)) ? val : "auto";
+        ctx.getSharedPreferences(OS_PREFS, Context.MODE_PRIVATE).edit().putString(KEY_MIUI_OS, safe).apply();
+    }
+
+    static String getColorOsTarget(Context ctx) {
+        String v = ctx.getSharedPreferences(OS_PREFS, Context.MODE_PRIVATE).getString(KEY_COLOR_OS, "auto");
+        return ("14000".equals(v) || "15000".equals(v) || "16000".equals(v) || "17000".equals(v)) ? v : "auto";
+    }
+
+    static void setColorOsTarget(Context ctx, String val) {
+        String safe = ("14000".equals(val) || "15000".equals(val) || "16000".equals(val) || "17000".equals(val)) ? val : "auto";
+        ctx.getSharedPreferences(OS_PREFS, Context.MODE_PRIVATE).edit().putString(KEY_COLOR_OS, safe).apply();
+    }
+
+    static boolean isOplusDevice() {
+        String brand = (android.os.Build.BRAND == null ? "" : android.os.Build.BRAND).toLowerCase(Locale.ROOT);
+        String maker = (android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER).toLowerCase(Locale.ROOT);
+        if (brand.contains("oppo") || brand.contains("oneplus") || brand.contains("realme") || brand.contains("oplus")
+                || maker.contains("oppo") || maker.contains("oneplus") || maker.contains("realme") || maker.contains("oplus")) {
+            return true;
+        }
+        return !readSystemProperty("ro.oplus.theme.version").isEmpty()
+                || !readSystemProperty("ro.build.version.oplusrom").isEmpty()
+                || !readSystemProperty("ro.build.version.opporom").isEmpty();
+    }
+
+    static boolean detectedVivoLegacy1x1ClockHands() {
+        return ThemeArchive.detectVivoLegacy1x1ClockHands(
+                readSystemProperty("ro.vivo.os.build.display.id"),
+                readSystemProperty("ro.vivo.os.version"),
+                isVivoDevice(),
+                android.os.Build.VERSION.SDK_INT);
+    }
+
+    static String detectedVivoOsLabel() {
+        return detectedVivoLegacy1x1ClockHands() ? "OriginOS 4–6" : "OriginOS 7+";
+    }
+
+    static int detectedMiuiUiVersion() {
+        return ThemeArchive.detectMiuiUiVersion(
+                readSystemProperty("ro.mi.os.version.name"),
+                readSystemProperty("ro.mi.os.version.code"),
+                readSystemProperty("ro.miui.ui.version.name"),
+                readSystemProperty("ro.miui.ui.version.code"),
+                android.os.Build.VERSION.SDK_INT);
+    }
+
+    static String detectedMiuiOsLabel() {
+        int ui = detectedMiuiUiVersion();
+        if (ui < 15) return "MIUI 12–14";
+        return ui >= 17 ? "澎湃 3" : "澎湃 1–2";
+    }
+
+    static String readColorOsEditorVersion() {
+        return ThemeArchive.detectColorOsEditorVersion(
+                readSystemProperty("ro.oplus.theme.version"),
+                readSystemProperty("ro.build.version.oplusrom"),
+                readSystemProperty("ro.build.version.opporom"),
+                isOplusDevice(),
+                android.os.Build.VERSION.SDK_INT);
+    }
+
+    static String detectedColorOsLabel() {
+        String ver = readColorOsEditorVersion();
+        if ("14000".equals(ver)) return "ColorOS 14";
+        if ("15000".equals(ver)) return "ColorOS 15";
+        if ("16000".equals(ver)) return "ColorOS 16";
+        if ("17000".equals(ver)) return "ColorOS 17";
+        if (ver.length() >= 5) return "ColorOS " + ver.substring(0, 2);
+        return "ColorOS " + ver;
     }
 
     static boolean isXiaomiDevice() {
@@ -345,16 +433,14 @@ final class ThemeExport implements ThemeArchive.Renderer {
     }
 
     static boolean isLegacyMiuiDevice() {
-        return ThemeArchive.isLegacyMiuiSystem(
-                readSystemProperty("ro.mi.os.version.name"),
-                readSystemProperty("ro.mi.os.version.code"),
-                readSystemProperty("ro.miui.ui.version.name"),
-                readSystemProperty("ro.miui.ui.version.code"));
+        return detectedMiuiUiVersion() < 15;
     }
 
     static String xiaomiProfileHint() {
         if (!isXiaomiDevice()) return null;
-        return isLegacyMiuiDevice() ? "已自动适配经典 MIUI" : "已自动适配澎湃 OS";
+        int ui = detectedMiuiUiVersion();
+        if (ui < 15) return "已自动适配经典 MIUI";
+        return ui >= 17 ? "已自动适配澎湃 OS 3" : "已自动适配澎湃 OS 1–2";
     }
 
     private static boolean isVivoDevice() {
@@ -456,12 +542,21 @@ final class ThemeExport implements ThemeArchive.Renderer {
             String title=customized?(Product.CUSTOM+" "+version):(Product.NAME+" "+version);
             String asciiTitle=asciiProduct(Product.PREFIX)+" "+version+(customized?" Custom":"");
             ThemeArchive.Result stats;
+            String colorTarget = getColorOsTarget(app);
             String editorVersion = format == ThemeArchive.Format.COLOR
-                    ? readColorOsEditorVersion()
+                    ? ("auto".equals(colorTarget) ? readColorOsEditorVersion() : colorTarget)
                     : ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION;
+            String miuiTarget = getMiuiOsTarget(app);
+            int miuiUiVersion = "14".equals(miuiTarget) ? 14
+                    : "15".equals(miuiTarget) ? 15
+                    : "17".equals(miuiTarget) ? 17
+                    : detectedMiuiUiVersion();
             boolean legacyMiui = (format == ThemeArchive.Format.MTZ || format == ThemeArchive.Format.MAGISK)
-                    && isLegacyMiuiDevice();
-            boolean vivoLegacy1x1ClockHands = android.os.Build.VERSION.SDK_INT <= 34;
+                    && miuiUiVersion < 15;
+            String vivoTarget = getVivoOsTarget(app);
+            boolean vivoLegacy1x1ClockHands = "legacy".equals(vivoTarget) ? true
+                    : "os7".equals(vivoTarget) ? false
+                    : detectedVivoLegacy1x1ClockHands();
             progress.accept("正在生成 "+format.suffix.toUpperCase(Locale.ROOT));
             try(OutputStream rawOut=app.getContentResolver().openOutputStream(uri,"wt")) {
                 if(rawOut==null) throw new IOException("无法写入，请重新选择保存位置");
@@ -469,7 +564,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                     stats=ThemeArchive.write(buffered,format,title,asciiTitle,"Brhiza",version,
                             editorVersion,icons,export,tmpDir,
                             ()->cancelled!=null && cancelled.get(),includeDynamicIcons,fullTheme,false,legacyMiui,
-                            vivoLegacy1x1ClockHands);
+                            vivoLegacy1x1ClockHands,miuiUiVersion);
                 }
             }
             checkCancel(cancelled);
@@ -477,7 +572,10 @@ final class ThemeExport implements ThemeArchive.Renderer {
             String sizeText=String.format(Locale.ROOT,"%.1f MiB",stats.bytes/(1024.0*1024.0));
             StringBuilder result=new StringBuilder("已写入 "+stats.written+" 个图标（"+sizeText+"）· ."+format.suffix);
             if(format == ThemeArchive.Format.MTZ || format == ThemeArchive.Format.MAGISK) {
-                String profileHint = xiaomiProfileHint();
+                String profileHint = "auto".equals(miuiTarget)
+                        ? xiaomiProfileHint()
+                        : (miuiUiVersion < 15 ? "已按手动选择适配 MIUI 12–14"
+                                : miuiUiVersion >= 17 ? "已按手动选择适配澎湃 OS 3" : "已按手动选择适配澎湃 OS 1–2");
                 if(profileHint != null) {
                     result.append(" · ").append(profileHint);
                 }
@@ -524,7 +622,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
-    private static int[] measureOpaqueBbox(Bitmap raw) {
+    private static int[] measureOpaqueBounds(Bitmap raw) {
         int w = raw.getWidth(), h = raw.getHeight();
         if (w <= 0 || h <= 0) return null;
         int[] px = new int[w * h];
@@ -542,7 +640,13 @@ final class ThemeExport implements ThemeArchive.Renderer {
             }
         }
         if (maxX < minX || maxY < minY) return null;
-        return new int[]{Math.max(1, maxX - minX + 1), Math.max(1, maxY - minY + 1)};
+        return new int[]{minX, minY, maxX + 1, maxY + 1};
+    }
+
+    private static int[] measureOpaqueBbox(Bitmap raw) {
+        int[] bounds = measureOpaqueBounds(raw);
+        if (bounds == null) return null;
+        return new int[]{Math.max(1, bounds[2] - bounds[0]), Math.max(1, bounds[3] - bounds[1])};
     }
 
     private static float clampScaledSide(int targetSize, float baseSide, float fill, float userScale) {
@@ -557,12 +661,14 @@ final class ThemeExport implements ThemeArchive.Renderer {
         int drawSide = ThemeVendorRules.packDrawSide(format, file == null ? Product.STYLE : null);
         int safeBox = targetSize - 2 * inset;
         if (drawSide <= safeBox) return drawSide;
-        int[] bbox = measureOpaqueBbox(raw);
-        if (bbox == null) return safeBox;
-        int bw = bbox[0], bh = bbox[1];
-        int maxNoClip = (int) (safeBox * Math.min((float) raw.getWidth() / bw, (float) raw.getHeight() / bh));
+        int[] bounds = measureOpaqueBounds(raw);
+        if (bounds == null) return safeBox;
+        float cx = raw.getWidth() / 2f, cy = raw.getHeight() / 2f;
+        float spanX = Math.max(1f, 2f * Math.max(cx - bounds[0], bounds[2] - cx));
+        float spanY = Math.max(1f, 2f * Math.max(cy - bounds[1], bounds[3] - cy));
         int pad = inset == 0 ? 2 : 0;
-        return Math.min(drawSide, Math.max(safeBox, maxNoClip - pad));
+        int maxNoClip = (int) ((safeBox - 2 * pad) * Math.min((float) raw.getWidth() / spanX, (float) raw.getHeight() / spanY));
+        return Math.min(drawSide, Math.max(safeBox, maxNoClip));
     }
 
     private float computeScaledDrawSide(File file, Bitmap raw, int targetSize, float userScale) {
@@ -1052,8 +1158,6 @@ final class ThemeExport implements ThemeArchive.Renderer {
         if(rawBytes==null) return false;
         Bitmap raw=BitmapFactory.decodeByteArray(rawBytes,0,rawBytes.length);
         if(raw==null) return false;
-        if(dynamicMeta==null) dynamicMeta=ThemeArchive.DynamicMeta.parse(readDynamicMeta());
-        ThemeArchive.DynamicMeta m=dynamicMeta;
         Bitmap canvasBmp=Bitmap.createBitmap(targetSize,targetSize,Bitmap.Config.ARGB_8888);
         try {
             Canvas c=new Canvas(canvasBmp);
@@ -1063,8 +1167,6 @@ final class ThemeExport implements ThemeArchive.Renderer {
             RectF dst=scaledDynamicDst(raw,relPath,targetSize,targetInset,active);
             DynamicIconStyle.drawBaseLayer(c,targetSize,targetInset,format,raw,dst,active,bd,imgPaint,false,
                     ()->cancelled!=null && cancelled.get());
-            RectF pillArea=DynamicIconStyle.weatherPillContentBounds(format,targetSize,targetInset,dst,bd);
-            DynamicIconStyle.compositeWeatherPill(c,pillArea,targetSize,m,0.475f);
             return canvasBmp.compress(Bitmap.CompressFormat.PNG,100,out);
         } finally {
             raw.recycle();

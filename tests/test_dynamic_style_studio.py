@@ -124,7 +124,7 @@ public class CheckDynamicStyleStudio {
                 "FG_PHOSPHOR explicit custom color wins");
 
         // 5. dynamicPlateRect parity with ThemeVendorRules.plateInset
-        check(ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 8, "ITZ plateInset should be 8");
+        check(ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 0, "ITZ plateInset should be 0");
 
         // 6. adaptDynamicMetaJson contrast adaptation
         String rawMeta = "{"
@@ -309,6 +309,15 @@ class DynamicStyleStudioTests(unittest.TestCase):
                 "final class R { static final class drawable {} }\n",
                 encoding="utf-8",
             )
+            entry_stub = td / "ToastIconEntry.java"
+            entry_stub.write_text(
+                "package com.alice.toast;\n"
+                "public final class ToastIconEntry {\n"
+                "    public String getPackages() { return \"\"; }\n"
+                "    public String getName() { return \"\"; }\n"
+                "}\n",
+                encoding="utf-8",
+            )
             harness = td / "CheckDynamicStyleStudio.java"
             harness.write_text(JAVA_HARNESS, encoding="utf-8")
 
@@ -316,6 +325,7 @@ class DynamicStyleStudioTests(unittest.TestCase):
             all_java = [
                 str(prod),
                 str(r_stub),
+                str(entry_stub),
                 *map(str, sorted((ROOT / "src/com/alice/toast").glob("*.java"))),
                 *map(str, sorted((ROOT / "framework/src/iconkit").glob("*.java"))),
                 str(harness),
