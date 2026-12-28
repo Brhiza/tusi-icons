@@ -2876,6 +2876,10 @@ final class ThemeFullPack {
         return encodeRgbaPng(168, 168, new byte[168 * (1 + 168 * 4)]);
     }
 
+    static byte[] fallbackMask168() {
+        return FALLBACK_MASK_168_PNG;
+    }
+
     private static byte[] buildFallbackMaskPng168() {
         int size = 168;
         byte[] raw = new byte[size * (1 + size * 4)];
@@ -2885,7 +2889,7 @@ final class ThemeFullPack {
             double py = y + 0.5;
             for (int x = 0; x < size; x++) {
                 double px = x + 0.5;
-                int a = roundedRectAlpha(px, py, 28.0, 140.0, 24.0);
+                int a = roundedRectAlpha(px, py, 15.0, 153.0, 31.0);
                 raw[pos++] = 0;
                 raw[pos++] = 0;
                 raw[pos++] = 0;
