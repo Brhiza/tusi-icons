@@ -267,7 +267,7 @@ toast_phone_watch	vivo推荐 新增适配
 toast_camera_home	vivo推荐 新增适配
 toast_mobile_monitor	vivo推荐 新增适配
 toast_baseus	Baseus 倍思 智能设备 耳机 充电
-generic_record	动听
+generic_record	动听 黑胶唱片 音乐 唱片 听歌
 icond898a2bf	和家亲
 icond5d6f462	AdbManager
 toast_feedback_hassle	Hassle Kam CN
@@ -547,3 +547,185 @@ icon21fe02ab	贝宝 跨境支付
 z_zoom	视频会议
 toast_feedback_gxbank	广西农信 贵州农信 黔农云 内蒙古农信 内蒙古农商银行 四川农信 蜀信e 福建农信 福农 山西农信 山西农商银行 河南农信 黑龙江农信 江西农商 农村信用社 农信社 农信
 app_vivo_camera_packet	vivo镜头包 相机镜头包 LENS 蔡司镜头包 摄影
+generic_toolbag	工具箱 工具包 通用工具 实用工具 维修
+generic_gear	系统 设置 齿轮 通用系统 调节
+generic_tape	卷尺 测量 尺子 通用测量
+generic_flashlight	手电筒 照明 灯光
+generic_switch	开关 控制 切换 快捷开关
+generic_lock	挂锁 锁定 隐私 应用锁
+generic_key	钥匙 密钥 密码 门锁
+generic_mixer	调音台 音效 均衡器 混音
+generic_terminal	终端 命令行 Shell SSH 极客
+generic_drive	硬盘 存储 磁盘 本地存储
+generic_router	路由器 WiFi 网络 无线网
+generic_remote	遥控器 红外 万能遥控
+generic_compass	指南针 罗盘 方向 户外
+generic_binoculars	望远镜 探索 发现 观察
+generic_timer	秒表 计时器 倒计时 运动计时
+generic_lens	放大镜 搜索 检索 查找
+generic_book	书籍 读书 看书 阅读 通用阅读
+generic_journal	笔记本 记事本 手账 日记 通用笔记
+generic_folder	文件夹 文件 分类 资料夹
+generic_checklist	清单 待办 任务 打卡 TODO
+generic_ink	墨水瓶 写作 书写 钢笔
+generic_board	黑板 课堂 学习 教育 培训
+generic_graduate	学士帽 大学 高考 学习 课程
+generic_calculator	计算器 算术 财务计算
+generic_phone	电话 座机 通话 拨号
+generic_letter	信封 邮件 邮箱 书信
+generic_chat	对话 聊天 消息 社交 通讯
+generic_contacts	通讯录 联系人 名片
+generic_purse	零钱包 钱包 零钱 消费
+generic_wallet	钱包 卡包 资产 支付
+generic_pig	存钱罐 储蓄 攒钱 理财
+generic_receipt	票据 发票 小票 记账 账单
+generic_radio	收音机 广播 FM 电台
+generic_headphones	耳机 音频 听歌 播客
+generic_mic	麦克风 录音 语音 K歌
+generic_film	胶片 电影 影音 视频
+generic_clapper	场记板 影视 视频 追剧 电影
+generic_camera	相机 拍照 摄影
+generic_palette	调色盘 绘画 画画 设计 美术
+generic_gamepad	游戏手柄 游戏 手游 模拟器
+generic_dice	骰子 桌游 随机 棋牌
+generic_basketball	篮球 体育 运动 比赛
+generic_shoe	跑鞋 跑步 运动 步数
+generic_house	小屋 首页 租房 房产 社区
+generic_basket	菜篮 买菜 生鲜 购物 通用购物
+generic_suitcase	行李箱 旅行 出差 旅游 出行
+generic_coffee	咖啡 饮品 餐饮 外卖
+generic_car	小汽车 汽车 车控 车主 用车
+generic_bus	公交车 公交 乘车 出行
+generic_train	高铁 火车 铁路 12306 票务
+generic_plane	飞机 航班 机票 航空 旅行
+generic_taxi	出租车 打车 网约车 出行
+generic_bike	自行车 骑行 单车 共享单车
+generic_map	地图定位 地图 导航 位置 通用导航
+generic_passport	护照 签证 出境 政务 证件
+generic_gas	加油机 加油 油站 能源
+generic_charge	充电桩 新能源 充电 电车
+generic_cone	路锥 交通 路况 违章
+generic_wheel	方向盘 驾照 驾驶 车机
+generic_parcel	快递箱 快递 物流 查件 驿站
+generic_scooter	外卖车 外卖 跑腿 配送
+generic_tent	帐篷 露营 户外 旅行
+generic_bell	酒店服务铃 酒店 住宿 提醒
+generic_firstaid	急救箱 医疗 医院 挂号 健康
+generic_pills	药瓶 用药 药店 买药 健康
+generic_thermometer	体温计 健康 温度 医疗
+generic_heart	心率 健康 运动 监测
+generic_scale	体重秤 减脂 体重 健康
+generic_dumbbell	哑铃 健身 力量 训练
+generic_football	足球 体育 赛事 运动
+generic_tennis	网球 球类 运动 体育
+generic_pillow	睡眠枕头 睡眠 助眠 休息
+generic_bottle	水壶 喝水 补水 运动
+generic_alarm	闹钟 时钟 提醒 作息
+generic_watch	智能手表 手表 穿戴 手环
+generic_apple	苹果 生鲜 水果 饮食 健康
+generic_pot	炖锅 做饭 菜谱 美食
+generic_chef	厨师帽 美食 菜谱 下厨 餐饮
+generic_paw	宠物爪印 宠物 猫狗 萌宠
+generic_robot	机器人 AI 助手 智能 自动化
+generic_crystal	水晶 AI 灵感 预测 美化
+generic_brain	大脑 AI 思考 知识 脑图
+generic_chip	芯片 硬件 性能 极客 AI
+generic_voice	语音识别 语音 助手 转写
+generic_cloud	云下载 云盘 网盘 备份 同步
+generic_usb	优盘 U盘 拷贝 传输 工具
+generic_nas	网络存储 NAS 私有云 备份
+generic_monitor	监控摄像头 监控 安防 摄像头
+generic_speaker	智能音箱 音箱 喇叭 音频
+generic_vacuum	扫地机 家电 智能家居 清洁
+generic_ac	空调 家电 遥控 智能家居
+generic_bulb	灯泡 灯光 智能照明 创意
+generic_magnet	磁铁 磁力 下载 抓取
+generic_outlet	插座 电源 电量 功耗
+generic_dish	卫星天线 信号 广播 电视
+generic_globe	地球仪 国际 地理 翻译 外语
+generic_flask	烧瓶 实验 科学 化学
+generic_microscope	显微镜 科研 学习 生物
+generic_dictionary	词典 字典 翻译 查询 背单词
+generic_cards	记忆卡 闪卡 背单词 学习
+generic_abacus	算盘 财务 记账 算账
+generic_diploma	毕业证 证书 考试 学历
+generic_pen	钢笔尖 写作 编辑 文档
+generic_brush	油漆刷 美化 主题 壁纸 装修
+generic_picture	拍立得 相册 照片 图库 摄影
+generic_swatch	色卡 配色 设计 主题 调色
+generic_ruler	三角尺 测量 绘图 设计
+generic_joystick	街机摇杆 街机 游戏 怀旧
+generic_knight	国际象棋 棋类 策略 桌游
+generic_ticket	演出票 门票 电影票 票务
+generic_theater	剧院 演出 影视 文化
+generic_shield	盾牌 安全 杀毒 防护 代理
+generic_module	模块积木 插件 模块 Xposed Magisk
+generic_tunnel	网络隧道 代理 VPN 加速 内网穿透
+generic_scanner	扫描仪 扫码 二维码 OCR 识别
+generic_clipboard	剪贴板 剪切板 复制 粘贴
+generic_browser	网页罗盘 通用浏览器 浏览器 网页 上网
+generic_download	下载托盘 下载器 下载 离线
+generic_cassette	磁带 怀旧 音乐 录音
+generic_tv	复古电视 电视 直播 影视 播放器
+generic_comic	漫画书 漫画 二次元 追漫 阅读
+generic_news	折叠报纸 新闻 资讯 头条 阅读
+generic_bankcard	银行卡 银行 金融 通用银行
+generic_stock	走势屏 股票 基金 理财 金融
+generic_weather	晴雨云 天气 预报 气象
+generic_schedule	翻页日程 日历 日程 计划
+generic_printer	打印机 打印 文档 办公
+generic_drone	无人机 航拍 飞行器 智能设备
+generic_badge	门禁卡 NFC 工牌 校园卡 证件
+generic_scissors	剪辑剪刀 剪辑 裁剪 图片编辑
+generic_trophy	奖杯 排行 成就 赛事 游戏
+generic_bank_red	银行卡 红 银行 金融 通用银行卡
+generic_bank_blue	银行卡 蓝 银行 金融 通用银行卡
+generic_bank_green	银行卡 绿 银行 金融 通用银行卡
+generic_bank_gold	银行卡 金 银行 金融 通用银行卡
+generic_bank_black	银行卡 黑金 银行 金融 通用银行卡
+generic_drive_blue	云盘 蓝 网盘 云存储 备份
+generic_drive_indigo	云盘 靛蓝 网盘 云存储 备份
+generic_drive_teal	云盘 青绿 网盘 云存储 备份
+generic_drive_orange	云盘 暖橙 网盘 云存储 备份
+generic_drive_slate	云盘 钛灰 网盘 云存储 备份
+generic_video_red	影视 红 视频 播放器 通用播放器
+generic_video_blue	影视 蓝 视频 播放器 通用播放器
+generic_video_green	影视 绿 视频 播放器 通用播放器
+generic_video_purple	影视 紫 视频 播放器 通用播放器
+generic_video_amber	影视 琥珀 视频 播放器 通用播放器
+generic_music_red	音乐 红 播放器 通用播放器 听歌
+generic_music_green	音乐 绿 播放器 通用播放器 听歌
+generic_music_blue	音乐 蓝 播放器 通用播放器 听歌
+generic_music_purple	音乐 紫 播放器 通用播放器 听歌
+generic_music_amber	音乐 暖黄 播放器 通用播放器 听歌
+generic_app_browser	通用浏览器 浏览器 网页 上网 冲浪
+generic_app_video	通用视频播放器 通用播放器 视频 影视 播放器 看片 追剧
+generic_app_music	通用音乐播放器 通用播放器 音乐 播放器 听歌 歌曲 音频
+generic_app_live	通用直播 直播 直播间 推流 开播
+generic_app_podcast	通用播客 播客 电台 听书 有声书 FM
+generic_app_shop	通用购物 购物软件 电商 商城 买东西 网购
+generic_app_takeout	通用外卖 外卖 点餐 餐盒 送餐 美食
+generic_app_store	通用应用商店 应用商店 应用市场 软件商店 下载市场
+generic_app_proxy	通用代理 代理 梯子 VPN 节点 加速器 网络加速
+generic_app_ai	通用AI助手 AI 智能助手 大模型 对话助手 人工智能
+generic_app_reader	通用阅读器 阅读 阅读器 电子书 小说 看书
+generic_app_note	通用笔记 笔记 便签 备忘录 日记 手账
+generic_app_mail	通用邮件 邮件 邮箱 信箱 电子邮箱
+generic_app_docs	通用办公文档 文档 办公 表格 演示 PDF Office
+generic_app_translate	通用翻译 翻译 词典 互译 多语言
+generic_app_files	通用文件管理 文件管理器 文件 文档管理 资源管理
+generic_app_archive	通用压缩解压 压缩包 解压 ZIP RAR 归档
+generic_app_cleaner	通用清理优化 清理 垃圾清理 加速 优化 空间清理
+generic_app_vault	通用密码箱 密码 密码管理器 保险箱 密钥 隐私箱
+generic_app_gallery	通用相册 相册 图库 照片 图片浏览
+generic_app_photo_edit	通用修图 修图 P图 滤镜 图片编辑 美图
+generic_app_video_edit	通用视频剪辑 剪辑 视频制作 剪映 录像编辑
+generic_app_social	通用社交 社交 聊天 即时通讯 消息 交友
+generic_app_forum	通用社区论坛 社区 论坛 贴吧 讨论 圈子
+generic_app_finance	通用记账理财 记账 理财 基金 资产 财务 股票
+generic_app_pay	通用支付 支付 付款 收款 扫码付 钱包支付
+generic_app_travel	通用出行导航 导航 地图 路线 打车 旅游
+generic_app_smarthome	通用智能家居 智能家居 米家 全屋智能 物联网
+generic_app_gamebox	通用游戏盒 游戏中心 游戏盒 手游 模拟器 游戏库
+generic_app_health	通用运动健康 运动 健康 计步 健身 跑步 睡眠
+app_toast_assistant	吐司主题助手 主题助手 吐司图标助手 图标助手
