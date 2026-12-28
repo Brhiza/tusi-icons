@@ -158,9 +158,24 @@ for path in cli.apks:
             assert b'PK\x03\x04' not in raw and b'dex\n' not in raw, tpl
         assert 'classes.dex' in names
         assert not any(n.endswith(('.apk', '.pk8', '.jks', '.keystore')) for n in names)
+        has_dynamic_cal = (assets / 'dynamic/calendar_bg.png').is_file() and (assets / 'dynamic/digits.ttf').is_file()
         if not product.grade:
-            subprocess.run([sys.executable, 'framework/icon_resources.py', 'verify', Path(path).resolve(),
-                            root / 'res/drawable-nodpi'], cwd=root, check=True)
+            if cli.graded_dir is not None:
+                src_dir = root / 'res/drawable-nodpi'
+                src_names = {p.name for p in src_dir.glob('*.png')}
+                staged_names = {p.name for p in cli.graded_dir.glob('*.png')}
+                extras = staged_names - src_names
+                allowed_extras = {f'calendar_d{i}.png' for i in range(1, 32)} if has_dynamic_cal else set()
+                if not src_names <= staged_names or not extras <= allowed_extras:
+                    raise ValueError(f'暂存图标目录与源图不符：缺少 {len(src_names - staged_names)}，多余 {sorted(extras - allowed_extras)[:10]}')
+                for name in src_names:
+                    if (src_dir / name).read_bytes() != (cli.graded_dir / name).read_bytes():
+                        raise ValueError(f'非校色暂存图标与源图不一致：{name}')
+                subprocess.run([sys.executable, 'framework/icon_resources.py', 'verify', Path(path).resolve(),
+                                cli.graded_dir.resolve()], cwd=root, check=True)
+            else:
+                subprocess.run([sys.executable, 'framework/icon_resources.py', 'verify', Path(path).resolve(),
+                                root / 'res/drawable-nodpi'], cwd=root, check=True)
         elif cli.graded_dir is not None:
             verify_graded_dir(cli.graded_dir)
             subprocess.run([sys.executable, 'framework/icon_resources.py', 'verify', Path(path).resolve(),
@@ -188,7 +203,7 @@ for path in cli.apks:
         assert displayed == {r[0] for r in mat.catalog_rows} - pages
         if product.smartisan:
             assert all(r[0] not in pages for r in mat.catalog_rows if r[4])
-        if pages <= mat.available_ids:
+        if pages <= mat.available_ids or has_dynamic_cal:
             assert any(i.get('prefix') == 'calendar_d' for i in doc.iter('calendar'))
         else:
             assert not list(doc.iter('calendar')), '稀疏包在日期页未齐时不应声明悬空 calendar'
