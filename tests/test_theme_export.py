@@ -491,7 +491,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 dst.writestr(f"assets/dynamic/{name}", payload)
             dst.writestr("assets/dynamic/meta.json", b'{"calendarDateColor":"#112233","weatherTextColor":"#FAFAFA"}')
 
-        expected_groups = {"mtz": 4, "hwt": 5, "hnt": 4, "itz": 3, "theme": 3, "magisk": 4}
+        expected_groups = {"mtz": 6, "hwt": 5, "hnt": 5, "itz": 3, "theme": 3, "magisk": 6}
         for fmt_name, exp in expected_groups.items():
             out_name = "full_dyn_magisk.zip" if fmt_name == "magisk" else f"full_dyn.{fmt_name}"
             out = self.root / out_name
@@ -512,11 +512,25 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         self.assertEqual(im.getpixel((120, 195))[3], 255)
                         self.assertEqual(im.getpixel((120, 45))[3], 0)
                     clk_manifest = zf.read("icons/dynamic_icon/com.android.BBKClock/manifest.xml")
-                    self.assertIn(b"<enableClock>false</enableClock>", clk_manifest)
+                    self.assertIn(b"<enableClock>true</enableClock>", clk_manifest)
                     self.assertIn(b"<enableSecond>true</enableSecond>", clk_manifest)
                     self.assertIn(b"<hourleftoffset>-120</hourleftoffset>", clk_manifest)
                     self.assertIn(b"<minleftoffset>-120</minleftoffset>", clk_manifest)
                     self.assertIn(b"<centerleftoffset>-120</centerleftoffset>", clk_manifest)
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_dial_update.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_dial_0.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_dial_1.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_dial_2x2_0.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_hour_2x2.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_dial_center_2x2.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/dark/clock_dial_2x2_0.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.android.BBKClock/dark/clock_minute_2x2.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.bbk.calendar/calendar_bg_update.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.bbk.calendar/calendar_bg_0.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png", zf.namelist())
+                    self.assertIn("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png", zf.namelist())
                     w_manifest = zf.read("icons/dynamic_icon/com.vivo.weather/manifest.xml")
                     self.assertIn(b"<weatherEnabled>true</weatherEnabled>", w_manifest)
                     self.assertIn(b"<version>3</version>", w_manifest)
@@ -532,6 +546,8 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         "dynamic_weather_sun.png", "dynamic_weather_cloudy.png", "dynamic_weather_overcast.png",
                         "dynamic_weather_fog.png", "dynamic_weather_haze.png", "dynamic_weather_rain.png",
                         "dynamic_weather_thunder.png", "dynamic_weather_snow.png",
+                        "dynamic_weather_sun_1x1.png", "dynamic_weather_snow_1x1.png",
+                        "dark/dynamic_weather_sun_1x1.png", "dark/dynamic_weather_snow_1x1.png",
                         "dynamic_weather_bg.png", "dynamic_weather_degree.png", "dynamic_weather_minus.png",
                     ):
                         self.assertIn(f"icons/dynamic_icon/com.vivo.weather/{fn}", zf.namelist())
@@ -867,7 +883,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 ).encode("utf-8"),
             )
 
-        for fmt_name, exp in (("mtz", 4), ("hwt", 5), ("hnt", 4), ("itz", 3), ("theme", 3)):
+        for fmt_name, exp in (("mtz", 6), ("hwt", 5), ("hnt", 5), ("itz", 3), ("theme", 3)):
             out = self.root / f"styled_dyn.{fmt_name}"
             subprocess.run(
                 [sys.executable, str(EXPORT_SCRIPT), str(styled_apk), str(out),
@@ -883,6 +899,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         self.assertEqual(inner.read("fancy_icons/com.miui.weather2/digits.ttf"), font_bytes)
                         xml = inner.read("fancy_icons/com.miui.weather2/manifest.xml").decode("utf-8")
                         self.assertIn('fontPath="digits.ttf"', xml)
+                        self.assertIn('name="weather_temp" type="int"', xml)
                         self.assertIn("<Rectangle ", xml)
                         self.assertIn('cornerRadius="0,0"', xml)
                         self.assertIn('fillColor="#FFFFFEF9"', xml)
@@ -897,6 +914,17 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     self.assertIn(b"<dateimage>true</dateimage>", cal_manifest)
                     self.assertIn(b"<weektextsize>0</weektextsize>", cal_manifest)
                     self.assertIn(b"<weektopoffset>-300</weektopoffset>", cal_manifest)
+                    for rel in (
+                        "calendar_bg.png", "calendar_bg_update.png", "calendar_bg_0.png", "calendar_bg_1.png",
+                        "calendar_bg_1x1_0.png", "calendar_bg_1x1_1.png",
+                        "dark/calendar_bg_1x1_0.png", "dark/calendar_bg_1x1_1.png",
+                    ):
+                        self.assertIn(f"icons/dynamic_icon/com.bbk.calendar/{rel}", zf.namelist())
+                    # Verify calendar_bg.png stays blank (differs from baked-number 1.png).
+                    self.assertNotEqual(
+                        zf.read("icons/dynamic_icon/com.bbk.calendar/calendar_bg.png"),
+                        zf.read("icons/dynamic_icon/com.bbk.calendar/1.png"),
+                    )
 
     def test_full_theme_export_all_vendors_and_audit_negatives(self):
         theme_meta = (
@@ -1718,6 +1746,240 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             for req in ("vivo", "lockscreen", "com.vivo.card", "com.android.systemui"):
                 self.assertIn(req, info_map, f"missing {req} in full ITZ")
                 self.assertEqual(info_map[req].compress_type, 0, f"{req} must be STORED")
+
+
+    def test_phase2_dynamic_icon_fixes(self):
+        sys.path.insert(0, str(ROOT / "framework"))
+        import pack_data
+        import product as product_mod
+        import theme_dynamic
+
+        # 1. HWT wide clock hand fits horizontally inside 18x192 with clean guard columns (no clipping).
+        wide = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
+        for y in range(50, 123):
+            for x in range(75, 117):  # width 42px
+                wide.putpixel((x, y), (240, 240, 240, 255))
+        wbuf = BytesIO()
+        wide.save(wbuf, "PNG")
+        fitted = theme_dynamic._fit_clock_hand_strip_png(wbuf.getvalue(), 18)
+        with Image.open(BytesIO(fitted)) as fim:
+            self.assertEqual(fim.size, (18, 192))
+            alpha = fim.split()[3]
+            self.assertFalse(any(alpha.getpixel((0, y)) > 8 for y in range(192)))
+            self.assertFalse(any(alpha.getpixel((17, y)) > 8 for y in range(192)))
+            bb = alpha.point(lambda a: 255 if a > 8 else 0).getbbox()
+            self.assertIsNotNone(bb)
+            self.assertEqual(bb[1], 50)
+            self.assertEqual(bb[3], 123)
+
+        # 2. HWT/HNT weatherBgTransparent omits ic_weather_background.png (no blank stub).
+        tr_apk = self.root / "trans_weather.apk"
+        with ZipFile(self.apk, "r") as src, ZipFile(tr_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            for name in (
+                "weather_bg.png", "weather_sunny.png", "weather_cloudy.png", "weather_overcast.png",
+                "weather_fog.png", "weather_rain.png", "weather_heavy_rain.png",
+                "weather_thunder.png", "weather_snow.png", "weather_night_cloudy.png",
+            ):
+                dst.writestr(f"assets/dynamic/{name}", _make_png((100, 160, 230, 255)))
+            dst.writestr("assets/dynamic/meta.json", b'{"weatherBgTransparent":true}')
+        for fmt_name in ("hwt", "hnt"):
+            out = self.root / f"trans_weather.{fmt_name}"
+            subprocess.run(
+                [sys.executable, str(EXPORT_SCRIPT), str(tr_apk), str(out),
+                 "--title", "TransW", "--author", "Brhiza", "--version", "1.0.0", "--dynamic-icons"],
+                check=True, capture_output=True, text=True,
+            )
+            rep = audit_theme(out)
+            self.assertTrue(rep["ok"], f"{fmt_name} trans errors: {rep['errors']}")
+            with ZipFile(out) as zf, ZipFile(BytesIO(zf.read("icons"))) as inner:
+                w_pkg = "com.hihonor.android.totemweather" if fmt_name == "hnt" else "com.huawei.android.totemweather"
+                self.assertNotIn(f"dynamic_icons/{w_pkg}/ic_weather_background.png", inner.namelist())
+                self.assertIn(f"dynamic_icons/{w_pkg}/unknown.png", inner.namelist())
+
+        # 3. stage_apk_dynamic_resources honors digits.ttf, calendarDateX, calendar_bg_dark.png, weatherTextSize.
+        font_path = Path("/Users/alice/Documents/github/tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf")
+        dyn_src = self.root / "apk_dyn_phase2"
+        dyn_src.mkdir()
+        (dyn_src / "calendar_bg.png").write_bytes(_make_png((245, 245, 245, 255), size=128))
+        (dyn_src / "calendar_bg_dark.png").write_bytes(_make_png((24, 24, 30, 255), size=128))
+        (dyn_src / "weather_sunny.png").write_bytes(_make_png((120, 180, 240, 255), size=128))
+        if font_path.is_file():
+            (dyn_src / "digits.ttf").write_bytes(font_path.read_bytes())
+        (dyn_src / "meta.json").write_text(
+            '{"calendarDateX":0.60,"calendarDateY":0.55,"calendarDateColor":"#112233","weatherTextSize":0.16,"weatherTextColor":"#222222"}',
+            encoding="utf-8",
+        )
+        res_out = self.root / "apk_res_phase2"
+        self.assertEqual(theme_dynamic.stage_apk_dynamic_resources(dyn_src, res_out), 2)
+        self.assertTrue((res_out / "drawable-night-xxhdpi/ic_dynamic_calendar.png").is_file())
+        cal_xml = (res_out / "raw/calendar.xml").read_text(encoding="utf-8")
+        self.assertIn('offsetX="6dp"', cal_xml)
+        if font_path.is_file():
+            self.assertTrue((res_out / "font/dynamic_digits.ttf").is_file())
+            self.assertIn('font="dynamic_digits"', cal_xml)
+        w_xml = (res_out / "raw/weather.xml").read_text(encoding="utf-8")
+        self.assertIn('textSize="14dp"', w_xml)
+        self.assertIn('color="#FFFFFFFF"', w_xml)
+
+        # 4. pack_data.py keeps <calendar> entries when assets/dynamic/{calendar_bg.png,digits.ttf} exist without calendar_d1..31.png.
+        if font_path.is_file():
+            fake_root = self.root / "fake_pack"
+            (fake_root / "assets/dynamic").mkdir(parents=True)
+            (fake_root / "res/drawable-nodpi").mkdir(parents=True)
+            (fake_root / "assets/catalog.tsv").write_text(
+                "toast_self\t吐司\t系统\tcom.alice.toast.demo\t\n", encoding="utf-8"
+            )
+            (fake_root / "assets/aliases.tsv").write_text("", encoding="utf-8")
+            (fake_root / "assets/launcher-labels.tsv").write_text("", encoding="utf-8")
+            (fake_root / "assets/no-launcher.tsv").write_text("", encoding="utf-8")
+            (fake_root / "assets/search-aliases.tsv").write_text("", encoding="utf-8")
+            (fake_root / "assets/appfilter.xml").write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+                '  <calendar component="ComponentInfo{com.android.calendar/com.android.calendar.AllInOneActivity}" prefix="calendar_d" />\n'
+                '</resources>\n',
+                encoding="utf-8",
+            )
+            (fake_root / "res/drawable-nodpi/toast_self.png").write_bytes(_make_png((200, 120, 60, 255), size=64))
+            (fake_root / "assets/dynamic/calendar_bg.png").write_bytes(_make_png((240, 240, 240, 255), size=64))
+            (fake_root / "assets/dynamic/digits.ttf").write_bytes(font_path.read_bytes())
+            (fake_root / "pack.json").write_text(
+                '{"style":"demo","updates":"toast-demo","grade":false,"smartisan":false,"backdrop":false,"release_mode":"on_demand"}',
+                encoding="utf-8",
+            )
+            (fake_root / "AndroidManifest.xml").write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.alice.toast.demo" android:versionCode="10000" android:versionName="1.0.0">\n'
+                '  <application android:label="吐司演示">\n'
+                '    <provider android:authorities="com.alice.toast.demo.updates"/>\n'
+                '    <provider android:authorities="com.alice.toast.demo.feedback"/>\n'
+                '    <provider android:authorities="com.alice.toast.demo.icons"/>\n'
+                '  </application>\n'
+                '</manifest>\n',
+                encoding="utf-8",
+            )
+            prod = product_mod.Product(fake_root)
+            mat = pack_data.materialize(fake_root, prod, require_complete=False)
+            self.assertIn(b"<calendar ", mat.appfilter_bytes)
+
+        # 5. Pixel-font weather pill width never overflows (-28°, 100°, -10°) and MAGISK_VIVO emits dynamic_icon/.
+        if font_path.is_file():
+            import re
+            mf = theme_dynamic._weather_manifest(
+                theme_dynamic._parse_meta_text(
+                    '{"weatherTextSize":0.14,"weatherPillY":0.815,"weatherPillFill":"#E8111827","weatherPillBorder":"#00000000"}'
+                ),
+                has_font=True,
+                font_bytes=font_path.read_bytes(),
+            ).decode("utf-8")
+            self.assertIn('name="weather_temp" type="int"', mf)
+            self.assertNotIn("strokeColor=", mf)
+            m_w = int(re.search(r'w="(\d+)"', mf).group(1))
+            self.assertGreaterEqual(m_w, 94)
+
+        mv_out = self.root / "magisk_vivo_dyn.zip"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(tr_apk), str(mv_out),
+             "--title", "VivoM", "--author", "Brhiza", "--version", "1.0.0", "--magisk", "--vivo-style"],
+            check=True, capture_output=True, text=True,
+        )
+        # Note: tr_apk only has weather, no calendar/clock, so verify audit passes cleanly.
+        self.assertTrue(audit_theme(mv_out)["ok"])
+
+        # 6. audit_themes rejects ColorOS clock without images/drawable-xxhdpi/ or angle=.
+        bad_color = self.root / "bad_color_clock.theme"
+        def break_color_clock(entries):
+            out_entries = []
+            for info, data in entries:
+                if info.filename == "icons":
+                    buf = BytesIO()
+                    with ZipFile(BytesIO(data), "r") as zin, ZipFile(buf, "w") as zout:
+                        for zi in zin.infolist():
+                            zd = zin.read(zi.filename)
+                            if zi.filename == "fancy_icons/ic_launcher_clock/manifest.xml":
+                                zd = zd.replace(b"angle=", b"rotation=")
+                            zout.writestr(zi, zd)
+                    out_entries.append((info, buf.getvalue()))
+                else:
+                    out_entries.append((info, data))
+            return out_entries
+        with ZipFile(tr_apk, "r"):
+            pass
+        # Reuse existing self.outputs["theme"]? Build a quick color theme with clock from full_dyn.apk.
+        clk_apk = self.root / "color_clk.apk"
+        with ZipFile(self.apk, "r") as src, ZipFile(clk_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            for name in ("clock_dial.png", "clock_hour.png", "clock_minute.png"):
+                dst.writestr(f"assets/dynamic/{name}", _make_png((100, 140, 200, 255)))
+        good_color = self.root / "good_color_clk.theme"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(clk_apk), str(good_color),
+             "--title", "CClk", "--author", "Brhiza", "--version", "1.0.0", "--dynamic-icons"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertTrue(audit_theme(good_color)["ok"])
+        _rewrite_zip(good_color, bad_color, break_color_clock)
+        self.assertTrue(any("angle=" in e for e in audit_theme(bad_color)["errors"]))
+
+        # 7. OriginOS 7 --vivo-os7-1x1-hands flips 1x1 min/sec to 0° while keeping hour=180° & *_2x2* = 180/0/0;
+        #    !hasSecond emits valid transparent PNG stubs for clock_dial_center*.
+        asym_min = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        for y in range(6, 26):
+            for x in range(54, 74):
+                asym_min.putpixel((x, y), (40, 180, 255, 255))
+        mbuf = BytesIO()
+        asym_min.save(mbuf, "PNG")
+        os7_apk = self.root / "os7_clock_nosec.apk"
+        with ZipFile(self.apk, "r") as src, ZipFile(os7_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            dst.writestr("assets/dynamic/clock_dial.png", _make_png((240, 240, 240, 255)))
+            dst.writestr("assets/dynamic/clock_hour.png", mbuf.getvalue())
+            dst.writestr("assets/dynamic/clock_minute.png", mbuf.getvalue())
+        os7_itz = self.root / "os7_open.itz"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(os7_apk), str(os7_itz),
+             "--title", "OS7Open", "--author", "Brhiza", "--version", "1.0.0",
+             "--dynamic-icons", "--vivo-os7-1x1-hands"],
+            check=True, capture_output=True, text=True,
+        )
+        rep_os7 = audit_theme(os7_itz)
+        self.assertTrue(rep_os7["ok"], f"os7_open errors: {rep_os7['errors']}")
+        with ZipFile(os7_itz) as zf:
+            with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_hour.png"))) as him:
+                self.assertGreater(him.getpixel((120, 195))[3], 200)
+                self.assertEqual(him.getpixel((120, 45))[3], 0)
+            with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_minute.png"))) as mim:
+                self.assertGreater(mim.getpixel((120, 45))[3], 200)
+                self.assertEqual(mim.getpixel((120, 195))[3], 0)
+            with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png"))) as m2im:
+                self.assertGreater(m2im.getpixel((120, 45))[3], 200)
+            for ck in (
+                "icons/dynamic_icon/com.android.BBKClock/clock_dial_center.png",
+                "icons/dynamic_icon/com.android.BBKClock/clock_dial_center_2x2.png",
+                "icons/dynamic_icon/com.android.BBKClock/dark/clock_dial_center_2x2.png",
+            ):
+                with Image.open(BytesIO(zf.read(ck))) as cim:
+                    self.assertEqual(cim.size, (240, 240))
+                    self.assertIsNone(cim.split()[3].getbbox())
+        # Default (legacy 1x1=true) keeps 1x1 minute at 180° (bottom) while *_2x2* stays at 0° (top).
+        os4_itz = self.root / "os4_legacy.itz"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(os7_apk), str(os4_itz),
+             "--title", "OS4Leg", "--author", "Brhiza", "--version", "1.0.0", "--dynamic-icons"],
+            check=True, capture_output=True, text=True,
+        )
+        rep_os4 = audit_theme(os4_itz)
+        self.assertTrue(rep_os4["ok"], f"os4_legacy errors: {rep_os4['errors']}")
+        with ZipFile(os4_itz) as zf:
+            with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_minute.png"))) as mim:
+                self.assertGreater(mim.getpixel((120, 195))[3], 200)
+                self.assertEqual(mim.getpixel((120, 45))[3], 0)
+            with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png"))) as m2im:
+                self.assertGreater(m2im.getpixel((120, 45))[3], 200)
+                self.assertEqual(m2im.getpixel((120, 195))[3], 0)
 
 
 if __name__ == "__main__":

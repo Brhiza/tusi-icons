@@ -75,7 +75,8 @@ final class ThemeDynamicIcons {
             {"dynamic/weather_snow.png", "cold.png"},
             {"dynamic/weather_sunny.png", "hot.png"},
             {"dynamic/weather_overcast.png", "duststorm.png"},
-            {"dynamic/weather_sunny.png", "unknown.png"},
+            // smartisan173.hwt maps unknown -> mostlycloudy; weather_night_clear.png has no EMUI 15-file slot.
+            {"dynamic/weather_overcast.png", "unknown.png"},
     };
 
     private static final String[][] VIVO_WEATHER_MAP = new String[][]{
@@ -99,10 +100,10 @@ final class ThemeDynamicIcons {
             + "ifelse(eq(#weather_type,2),2,"
             + "ifelse(eq(#weather_type,3)+ge(#weather_type,18)*le(#weather_type,21)"
             + "+eq(#weather_type,23)+eq(#weather_type,24),3,"
-            + "ifelse(ge(#weather_type,4)*le(#weather_type,6),5,"
+            + "ifelse(ge(#weather_type,4)*le(#weather_type,6)+eq(#weather_type,9),5,"
             + "ifelse(eq(#weather_type,7)+eq(#weather_type,22),6,"
-            + "ifelse(ge(#weather_type,8)*le(#weather_type,11),4,"
-            + "ifelse(ge(#weather_type,12)*le(#weather_type,17),7,0))))))))";
+            + "ifelse(eq(#weather_type,8)+eq(#weather_type,10)+eq(#weather_type,11)+eq(#weather_type,25),4,"
+            + "ifelse(ge(#weather_type,12)*le(#weather_type,17),7,2))))))))";
 
     private static final String DEFAULT_CAL_DATE = "#FF222222";
     private static final String DEFAULT_CAL_WEEK = "#FFD93829";
@@ -341,6 +342,14 @@ final class ThemeDynamicIcons {
                 | ((b[off + 2] & 0xFF) << 8) | (b[off + 3] & 0xFF);
     }
 
+    private static int readBeUShort(byte[] b, int off) {
+        return ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
+    }
+
+    private static int readBeShort(byte[] b, int off) {
+        return (short) readBeUShort(b, off);
+    }
+
     private static int paethPredictor(int a, int b, int c) {
         int p = a + b - c;
         int pa = Math.abs(p - a);
@@ -350,18 +359,30 @@ final class ThemeDynamicIcons {
         return pb <= pc ? b : c;
     }
 
-    private static byte[] cropCenterStripPng(byte[] pngBytes, int cropW) {
+    private static final class RgbaImage {
+        final int w;
+        final int h;
+        final byte[] pixels; // w * h * 4 RGBA bytes
+
+        RgbaImage(int w, int h, byte[] pixels) {
+            this.w = w;
+            this.h = h;
+            this.pixels = pixels;
+        }
+    }
+
+    private static RgbaImage decodeRgbaPng(byte[] pngBytes) {
         if (pngBytes == null || pngBytes.length < 33
                 || pngBytes[0] != (byte) 0x89 || pngBytes[1] != 0x50
                 || pngBytes[2] != 0x4E || pngBytes[3] != 0x47) {
-            return pngBytes;
+            return null;
         }
         int pos = 8;
         int w = -1, h = -1, bitDepth = -1, colorType = -1, interlace = -1;
         ByteArrayOutputStream idat = new ByteArrayOutputStream(pngBytes.length);
         while (pos + 12 <= pngBytes.length) {
             int len = readBeInt(pngBytes, pos);
-            if (len < 0 || pos + 12 + len > pngBytes.length) return pngBytes;
+            if (len < 0 || pos + 12 + len > pngBytes.length) return null;
             String type = new String(pngBytes, pos + 4, 4, StandardCharsets.US_ASCII);
             int dataOff = pos + 8;
             if ("IHDR".equals(type) && len >= 13) {
@@ -377,8 +398,8 @@ final class ThemeDynamicIcons {
             }
             pos += 12 + len;
         }
-        if (w <= cropW || h <= 0 || bitDepth != 8 || interlace != 0 || (colorType != 6 && colorType != 2)) {
-            return pngBytes;
+        if (w <= 0 || h <= 0 || bitDepth != 8 || interlace != 0 || (colorType != 6 && colorType != 2)) {
+            return null;
         }
         int bpp = colorType == 6 ? 4 : 3;
         int stride = w * bpp;
@@ -393,16 +414,15 @@ final class ThemeDynamicIcons {
                 if (n <= 0) break;
                 off += n;
             }
-            if (off < expected) return pngBytes;
+            if (off < expected) return null;
         } catch (java.util.zip.DataFormatException ignored) {
-            return pngBytes;
+            return null;
         } finally {
             inf.end();
         }
         byte[] prev = new byte[stride];
         byte[] curr = new byte[stride];
-        int x0 = (w - cropW) / 2;
-        byte[] outRaw = new byte[h * (1 + cropW * 4)];
+        byte[] rgba = new byte[w * h * 4];
         for (int y = 0; y < h; y++) {
             int inRow = y * (1 + stride);
             int filter = raw[inRow] & 0xFF;
@@ -418,24 +438,238 @@ final class ThemeDynamicIcons {
                     case 2: recon = (v + b) & 0xFF; break;
                     case 3: recon = (v + ((a + b) >>> 1)) & 0xFF; break;
                     case 4: recon = (v + paethPredictor(a, b, c)) & 0xFF; break;
-                    default: return pngBytes;
+                    default: return null;
                 }
                 curr[i] = (byte) recon;
             }
-            int outRow = y * (1 + cropW * 4) + 1;
-            for (int x = 0; x < cropW; x++) {
-                int srcOff = (x0 + x) * bpp;
-                int dstOff = outRow + x * 4;
-                outRaw[dstOff] = curr[srcOff];
-                outRaw[dstOff + 1] = curr[srcOff + 1];
-                outRaw[dstOff + 2] = curr[srcOff + 2];
-                outRaw[dstOff + 3] = bpp == 4 ? curr[srcOff + 3] : (byte) 255;
+            int dstRow = y * w * 4;
+            for (int x = 0; x < w; x++) {
+                int srcOff = x * bpp;
+                int dstOff = dstRow + x * 4;
+                rgba[dstOff] = curr[srcOff];
+                rgba[dstOff + 1] = curr[srcOff + 1];
+                rgba[dstOff + 2] = curr[srcOff + 2];
+                rgba[dstOff + 3] = bpp == 4 ? curr[srcOff + 3] : (byte) 255;
             }
             byte[] tmp = prev;
             prev = curr;
             curr = tmp;
         }
-        return ThemeFullPack.encodeRgbaPng(cropW, h, outRaw);
+        return new RgbaImage(w, h, rgba);
+    }
+
+    private static byte[] encodeRgbaPixels(int w, int h, byte[] rgba) {
+        byte[] outRaw = new byte[h * (1 + w * 4)];
+        for (int y = 0; y < h; y++) {
+            System.arraycopy(rgba, y * w * 4, outRaw, y * (1 + w * 4) + 1, w * 4);
+        }
+        return ThemeFullPack.encodeRgbaPng(w, h, outRaw);
+    }
+
+    static byte[] alphaCompositePngs(byte[] bgPng, byte[] fgPng) {
+        RgbaImage bg = decodeRgbaPng(bgPng);
+        RgbaImage fg = decodeRgbaPng(fgPng);
+        if (bg == null || fg == null || bg.w != fg.w || bg.h != fg.h) {
+            return fgPng;
+        }
+        byte[] out = new byte[bg.pixels.length];
+        for (int i = 0; i < out.length; i += 4) {
+            float fa = (fg.pixels[i + 3] & 0xFF) / 255f;
+            float ba = (bg.pixels[i + 3] & 0xFF) / 255f;
+            float oa = fa + ba * (1f - fa);
+            if (oa <= 1e-6f) continue;
+            for (int ch = 0; ch < 3; ch++) {
+                float fc = (fg.pixels[i + ch] & 0xFF) / 255f;
+                float bc = (bg.pixels[i + ch] & 0xFF) / 255f;
+                float oc = (fc * fa + bc * ba * (1f - fa)) / oa;
+                out[i + ch] = (byte) Math.min(255, Math.max(0, Math.round(oc * 255f)));
+            }
+            out[i + 3] = (byte) Math.min(255, Math.max(0, Math.round(oa * 255f)));
+        }
+        return encodeRgbaPixels(bg.w, bg.h, out);
+    }
+
+    /**
+     * Fit a Huawei HWT clock hand inside a {@code stripW x h} PNG without clipping silhouettes.
+     * Hands already fitting inside columns {@code [1, stripW-2]} of the centered strip are cropped untouched;
+     * wider hands are compressed horizontally around the canvas center into {@code stripW - 2} pixels
+     * (preserving full vertical length, pivot center, and transparent left/right guard columns).
+     */
+    static byte[] fitClockHandStripPng(byte[] pngBytes, int stripW) {
+        RgbaImage img = decodeRgbaPng(pngBytes);
+        if (img == null || img.w <= stripW) return pngBytes;
+        int w = img.w, h = img.h;
+        int x0 = (w - stripW) / 2;
+        int minX = w, maxX = -1;
+        for (int y = 0; y < h; y++) {
+            int row = y * w * 4;
+            for (int x = 0; x < w; x++) {
+                if ((img.pixels[row + x * 4 + 3] & 0xFF) > 8) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                }
+            }
+        }
+        byte[] out = new byte[stripW * h * 4];
+        if (maxX < minX || (minX >= x0 + 1 && maxX <= x0 + stripW - 2)) {
+            for (int y = 0; y < h; y++) {
+                System.arraycopy(img.pixels, (y * w + x0) * 4, out, y * stripW * 4, stripW * 4);
+            }
+            return encodeRgbaPixels(stripW, h, out);
+        }
+        float centerX = w / 2f;
+        float halfSpan = Math.max(centerX - minX, (maxX + 1) - centerX);
+        float targetHalf = Math.max(1f, (stripW - 2) / 2f);
+        float invScale = halfSpan / targetHalf;
+        for (int y = 0; y < h; y++) {
+            int srcRow = y * w * 4;
+            int dstRow = y * stripW * 4;
+            for (int dx = 1; dx < stripW - 1; dx++) {
+                float sx = centerX + (dx + 0.5f - stripW / 2f) * invScale - 0.5f;
+                int ix0 = (int) Math.floor(sx);
+                float fx = sx - ix0;
+                int ix1 = ix0 + 1;
+                float a0 = 0f, r0 = 0f, g0 = 0f, b0 = 0f;
+                if (ix0 >= 0 && ix0 < w) {
+                    int o = srcRow + ix0 * 4;
+                    a0 = (img.pixels[o + 3] & 0xFF) / 255f;
+                    r0 = (img.pixels[o] & 0xFF) * a0;
+                    g0 = (img.pixels[o + 1] & 0xFF) * a0;
+                    b0 = (img.pixels[o + 2] & 0xFF) * a0;
+                }
+                float a1 = 0f, r1 = 0f, g1 = 0f, b1 = 0f;
+                if (ix1 >= 0 && ix1 < w) {
+                    int o = srcRow + ix1 * 4;
+                    a1 = (img.pixels[o + 3] & 0xFF) / 255f;
+                    r1 = (img.pixels[o] & 0xFF) * a1;
+                    g1 = (img.pixels[o + 1] & 0xFF) * a1;
+                    b1 = (img.pixels[o + 2] & 0xFF) * a1;
+                }
+                float oa = a0 * (1f - fx) + a1 * fx;
+                if (oa <= 1e-4f) continue;
+                int o = dstRow + dx * 4;
+                out[o] = (byte) Math.min(255, Math.max(0, Math.round((r0 * (1f - fx) + r1 * fx) / oa)));
+                out[o + 1] = (byte) Math.min(255, Math.max(0, Math.round((g0 * (1f - fx) + g1 * fx) / oa)));
+                out[o + 2] = (byte) Math.min(255, Math.max(0, Math.round((b0 * (1f - fx) + b1 * fx) / oa)));
+                out[o + 3] = (byte) Math.min(255, Math.max(0, Math.round(oa * 255f)));
+            }
+        }
+        return encodeRgbaPixels(stripW, h, out);
+    }
+
+    /** Pure-Java TrueType advance-width measurer (cmap format 4/12 + head/hhea/hmtx) matching PIL getlength. */
+    static float measureFontMaxWidth(byte[] ttf, int pixelSize, String... samples) {
+        if (ttf == null || ttf.length < 64 || pixelSize <= 0 || samples == null || samples.length == 0) {
+            return -1f;
+        }
+        try {
+            int numTables = readBeUShort(ttf, 4);
+            if (12 + numTables * 16 > ttf.length) return -1f;
+            int headOff = -1, headLen = 0, hheaOff = -1, hheaLen = 0;
+            int maxpOff = -1, maxpLen = 0, hmtxOff = -1, hmtxLen = 0;
+            int cmapOff = -1, cmapLen = 0;
+            for (int i = 0; i < numTables; i++) {
+                int entry = 12 + i * 16;
+                String tag = new String(ttf, entry, 4, StandardCharsets.US_ASCII);
+                int off = readBeInt(ttf, entry + 8);
+                int len = readBeInt(ttf, entry + 12);
+                if (off < 0 || len < 0 || off + len > ttf.length) return -1f;
+                if ("head".equals(tag)) { headOff = off; headLen = len; }
+                else if ("hhea".equals(tag)) { hheaOff = off; hheaLen = len; }
+                else if ("maxp".equals(tag)) { maxpOff = off; maxpLen = len; }
+                else if ("hmtx".equals(tag)) { hmtxOff = off; hmtxLen = len; }
+                else if ("cmap".equals(tag)) { cmapOff = off; cmapLen = len; }
+            }
+            if (headOff < 0 || headLen < 20 || hheaOff < 0 || hheaLen < 36
+                    || maxpOff < 0 || maxpLen < 6 || hmtxOff < 0 || cmapOff < 0 || cmapLen < 4) {
+                return -1f;
+            }
+            int unitsPerEm = readBeUShort(ttf, headOff + 18);
+            int numHMetrics = readBeUShort(ttf, hheaOff + 34);
+            int numGlyphs = readBeUShort(ttf, maxpOff + 4);
+            if (unitsPerEm <= 0 || numHMetrics <= 0 || numGlyphs <= 0 || hmtxLen < numHMetrics * 4) return -1f;
+
+            int numSub = readBeUShort(ttf, cmapOff + 2);
+            int fmt4Off = -1, fmt12Off = -1;
+            for (int i = 0; i < numSub; i++) {
+                int rec = cmapOff + 4 + i * 8;
+                if (rec + 8 > cmapOff + cmapLen) break;
+                int pid = readBeUShort(ttf, rec);
+                int eid = readBeUShort(ttf, rec + 2);
+                int subOff = cmapOff + readBeInt(ttf, rec + 4);
+                if (subOff < cmapOff || subOff + 4 > cmapOff + cmapLen) continue;
+                int fmt = readBeUShort(ttf, subOff);
+                if ((pid == 3 && (eid == 1 || eid == 10)) || pid == 0) {
+                    if (fmt == 12 && (fmt12Off < 0 || pid == 3)) fmt12Off = subOff;
+                    else if (fmt == 4 && (fmt4Off < 0 || pid == 3)) fmt4Off = subOff;
+                }
+            }
+            if (fmt4Off < 0 && fmt12Off < 0) return -1f;
+
+            float maxPx = 0f;
+            float scale = pixelSize / (float) unitsPerEm;
+            for (String s : samples) {
+                int totalUnits = 0;
+                for (int idx = 0; idx < s.length(); ) {
+                    int cp = s.codePointAt(idx);
+                    idx += Character.charCount(cp);
+                    int gid = lookupGlyphId(ttf, fmt4Off, fmt12Off, cmapOff + cmapLen, cp);
+                    if (gid < 0 || gid >= numGlyphs) gid = 0;
+                    int metricIdx = Math.min(gid, numHMetrics - 1);
+                    totalUnits += readBeUShort(ttf, hmtxOff + metricIdx * 4);
+                }
+                float wPx = totalUnits * scale;
+                if (wPx > maxPx) maxPx = wPx;
+            }
+            return maxPx > 0f ? (float) Math.ceil(maxPx) : -1f;
+        } catch (RuntimeException ignored) {
+            return -1f;
+        }
+    }
+
+    private static int lookupGlyphId(byte[] ttf, int fmt4Off, int fmt12Off, int cmapEnd, int cp) {
+        if (fmt12Off >= 0 && fmt12Off + 16 <= cmapEnd) {
+            int nGroups = readBeInt(ttf, fmt12Off + 12);
+            for (int i = 0; i < nGroups; i++) {
+                int gOff = fmt12Off + 16 + i * 12;
+                if (gOff + 12 > cmapEnd) break;
+                int start = readBeInt(ttf, gOff);
+                int end = readBeInt(ttf, gOff + 4);
+                if (cp >= start && cp <= end) {
+                    return readBeInt(ttf, gOff + 8) + (cp - start);
+                }
+            }
+        }
+        if (fmt4Off >= 0 && fmt4Off + 14 <= cmapEnd) {
+            int segCount = readBeUShort(ttf, fmt4Off + 6) / 2;
+            int endCodes = fmt4Off + 14;
+            int startCodes = endCodes + segCount * 2 + 2;
+            int idDeltas = startCodes + segCount * 2;
+            int idRangeOffsets = idDeltas + segCount * 2;
+            if (idRangeOffsets + segCount * 2 > cmapEnd) return 0;
+            for (int i = 0; i < segCount; i++) {
+                int endCode = readBeUShort(ttf, endCodes + i * 2);
+                int startCode = readBeUShort(ttf, startCodes + i * 2);
+                if (cp >= startCode && cp <= endCode) {
+                    int delta = readBeShort(ttf, idDeltas + i * 2);
+                    int rangeOffPos = idRangeOffsets + i * 2;
+                    int rangeOff = readBeUShort(ttf, rangeOffPos);
+                    if (rangeOff == 0) {
+                        return (cp + delta) & 0xFFFF;
+                    }
+                    int glyphOff = rangeOffPos + rangeOff + (cp - startCode) * 2;
+                    if (glyphOff + 2 > cmapEnd) return 0;
+                    int gid = readBeUShort(ttf, glyphOff);
+                    return gid == 0 ? 0 : (gid + delta) & 0xFFFF;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private static boolean hasVisibleColor(String argbHex) {
+        return argbHex != null && argbHex.length() == 9 && argbHex.charAt(0) == '#'
+                && !"00".equals(argbHex.substring(1, 3));
     }
 
     private static String clockManifest(int size, boolean includeMiuiExtra, boolean hasBg, boolean hasSecond,
@@ -443,13 +677,16 @@ final class ThemeDynamicIcons {
         int half = size / 2;
         String extra = includeMiuiExtra ? " " + MIUI_EXTRA_RES : "";
         String updater = hasSecond ? "DateTime.Second" : "DateTime.Minute";
+        String frameRate = hasSecond ? "1" : "0";
+        String minExpr = hasSecond ? "#minute*6+#second/10" : "#minute*6";
         StringBuilder sb = new StringBuilder();
         sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
-        sb.append("<Icon version=\"1\" frameRate=\"1\" width=\"").append(size).append("\" height=\"").append(size)
+        sb.append("<Icon version=\"1\" frameRate=\"").append(frameRate)
+                .append("\" width=\"").append(size).append("\" height=\"").append(size)
                 .append("\" resDensity=\"480\"").append(extra)
                 .append(" useVariableUpdater=\"").append(updater).append("\">\n");
         sb.append("  <Var name=\"hour_angle_raw\" expression=\"#hour12*30+#minute/2\"/>\n");
-        sb.append("  <Var name=\"minute_angle_raw\" expression=\"#minute*6+#second/10\"/>\n");
+        sb.append("  <Var name=\"minute_angle_raw\" expression=\"").append(minExpr).append("\"/>\n");
         if (hasSecond) {
             sb.append("  <Var name=\"second_angle\" expression=\"#second*6\"/>\n");
         }
@@ -474,24 +711,47 @@ final class ThemeDynamicIcons {
         return sb.toString();
     }
 
-    private static String weatherManifest(ThemeArchive.DynamicMeta meta, boolean hasFont) {
+    /** ColorOS .theme clock manifest matching real Minma/OneUI samples (images/drawable-xxhdpi/, angle/centerX/centerY, no second). */
+    private static String colorClockManifest(int size) {
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<Icon version=\"1\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
+                + "\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Minute\">\n"
+                + "  <Var name=\"icon_width\" expression=\"" + size + "\" type=\"int\" const=\"true\"/>\n"
+                + "  <Var name=\"icon_height\" expression=\"" + size + "\" type=\"int\" const=\"true\"/>\n"
+                + "  <Var name=\"icon_aspect_ratio\" expression=\"1.0*#icon_width/#icon_height\" type=\"float\" const=\"true\"/>\n"
+                + "  <Var name=\"hour_angle_raw\" expression=\"#hour12*30+#minute/2\"/>\n"
+                + "  <Var name=\"minute_angle_raw\" expression=\"#minute*6\"/>\n"
+                + "  <Group>\n"
+                + "    <Image w=\"#icon_width\" h=\"#icon_height\" x=\"#icon_width/2\" y=\"#icon_height/2\" align=\"center\" alignV=\"center\" src=\"clock_day_bg.png\"/>\n"
+                + "    <Image w=\"#icon_width\" h=\"#icon_height\" x=\"#icon_width/2\" y=\"#icon_height/2\" align=\"center\" alignV=\"center\" angle=\"#minute_angle_raw\" centerX=\"#icon_width/2\" centerY=\"#icon_height/2\" src=\"clock_day_minute.png\"/>\n"
+                + "    <Image w=\"#icon_width\" h=\"#icon_height\" x=\"#icon_width/2\" y=\"#icon_height/2\" align=\"center\" alignV=\"center\" angle=\"#hour_angle_raw\" centerX=\"#icon_width/2\" centerY=\"#icon_height/2\" src=\"clock_day_hour.png\"/>\n"
+                + "  </Group>\n"
+                + "</Icon>\n";
+    }
+
+    private static String weatherManifest(ThemeArchive.DynamicMeta meta, boolean hasFont, byte[] fontBytes) {
         int textSize = Math.max(16, Math.round(MIUI_SIZE * meta.weatherTextSize));
         int textY = Math.round(MIUI_SIZE * meta.weatherPillY);
         String fontAttr = hasFont ? " fontPath=\"digits.ttf\"" : "";
         StringBuilder pill = new StringBuilder();
         if (meta.weatherPillFill != null && !meta.weatherPillFill.isEmpty()) {
             int pillH = Math.max(36, textSize + 14);
-            int pillW = Math.max(74, Math.round(textSize * 3.0f));
+            float measured = hasFont ? measureFontMaxWidth(fontBytes, textSize, "-28°", "100°", "-10°") : -1f;
+            int rawW = measured > 0f
+                    ? (int) Math.ceil(measured + textSize * 0.6f)
+                    : Math.round(textSize * 3.0f);
+            int pillW = Math.min(MIUI_SIZE - 8, Math.max(74, rawW));
             String rad = fmtFloat(Math.max(0f, meta.weatherPillRadius));
-            String border = (meta.weatherPillBorder == null || meta.weatherPillBorder.isEmpty())
-                    ? "#00000000" : meta.weatherPillBorder;
             pill.append("  <Rectangle x=\"91\" y=\"").append(textY)
                     .append("\" w=\"").append(pillW).append("\" h=\"").append(pillH)
                     .append("\" align=\"center\" alignV=\"center\" cornerRadius=\"").append(rad).append(',').append(rad)
-                    .append("\" fillColor=\"").append(meta.weatherPillFill)
-                    .append("\" strokeColor=\"").append(border)
-                    .append("\" weight=\"").append(fmtFloat(Math.max(0f, meta.weatherPillBorderWidth)))
-                    .append("\" strokeAlign=\"inner\" visibility=\"#has_weather\"/>\n");
+                    .append("\" fillColor=\"").append(meta.weatherPillFill).append("\"");
+            if (hasVisibleColor(meta.weatherPillBorder) && meta.weatherPillBorderWidth > 0f) {
+                pill.append(" strokeColor=\"").append(meta.weatherPillBorder)
+                        .append("\" weight=\"").append(fmtFloat(meta.weatherPillBorderWidth))
+                        .append("\" strokeAlign=\"inner\"");
+            }
+            pill.append(" visibility=\"#has_weather\"/>\n");
         }
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Icon version=\"1\" frameRate=\"0\" width=\"" + MIUI_SIZE + "\" height=\"" + MIUI_SIZE
@@ -505,7 +765,7 @@ final class ThemeDynamicIcons {
                 + "    <ContentProviderBinder name=\"weather\" uri=\"content://weather/actualWeatherData/1\" "
                 + "columns=\"city_name,description,temperature,weather_type\" countName=\"has_weather\">\n"
                 + "      <Variable name=\"weather_type\" type=\"int\" column=\"weather_type\"/>\n"
-                + "      <Variable name=\"weather_temp\" type=\"string\" column=\"temperature\"/>\n"
+                + "      <Variable name=\"weather_temp\" type=\"int\" column=\"temperature\"/>\n"
                 + "    </ContentProviderBinder>\n"
                 + "  </VariableBinders>\n"
                 + "  <Var name=\"weather_pic\" expression=\"" + MAML_WEATHER_EXPR + "\"/>\n"
@@ -593,89 +853,113 @@ final class ThemeDynamicIcons {
         return null;
     }
 
-    private static boolean writeFancyCalendar(ThemeZip inner, String dir, int size, int inset, boolean includeMiuiExtra,
-                                                ThemeArchive.Renderer renderer, ThemeArchive.DynamicMeta meta,
-                                                BooleanSupplier cancelled) throws IOException {
-        List<Map.Entry<String, byte[]>> payload = renderFancyCalendarFiles(size, inset, includeMiuiExtra, renderer, meta, cancelled);
-        if (payload == null) return false;
-        List<Map.Entry<String, byte[]>> prefixed = new ArrayList<>(payload.size());
-        for (Map.Entry<String, byte[]> entry : payload) {
-            prefixed.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/" + entry.getKey(), entry.getValue()));
-        }
-        return putAllOrStop(inner, prefixed, cancelled);
-    }
-
-    private static boolean writeFancyClock(ThemeZip inner, String dir, int size, int inset, boolean includeMiuiExtra,
-                                             ThemeArchive.Renderer renderer,
-                                             BooleanSupplier cancelled) throws IOException {
-        return writeFancyClock(inner, dir, size, inset, includeMiuiExtra, renderer, cancelled,
-                "icon_bg.png", "clock_hour.png", "clock_minute.png");
-    }
-
-    private static boolean writeFancyClock(ThemeZip inner, String dir, int size, int inset, boolean includeMiuiExtra,
-                                             ThemeArchive.Renderer renderer,
-                                             BooleanSupplier cancelled,
-                                             String bgName, String hourName, String minuteName) throws IOException {
-        if (!hasClockAssets(renderer)) return false;
+    private static List<Map.Entry<String, byte[]>> renderFancyClockFiles(
+            int size, int inset, boolean includeMiuiExtra,
+            ThemeArchive.Renderer renderer, BooleanSupplier cancelled,
+            String bgName, String hourName, String minuteName) throws IOException {
+        if (!hasClockAssets(renderer)) return null;
         boolean hasBg = renderer.hasDynamicAsset(CLOCK_BG);
         boolean hasSecond = renderer.hasDynamicAsset(CLOCK_SECOND);
         List<Map.Entry<String, byte[]>> files = new ArrayList<>();
         checkCancel(cancelled);
         files.add(new AbstractMap.SimpleImmutableEntry<>(
-                dir + "/" + bgName,
+                bgName,
                 render(renderer, hasBg ? CLOCK_BG : CLOCK_DIAL, size, inset)));
         if (hasBg) {
             checkCancel(cancelled);
             files.add(new AbstractMap.SimpleImmutableEntry<>(
-                    dir + "/clock_dial.png",
+                    "clock_dial.png",
                     render(renderer, CLOCK_DIAL, size, inset)));
         }
         checkCancel(cancelled);
         files.add(new AbstractMap.SimpleImmutableEntry<>(
-                dir + "/" + hourName,
+                hourName,
                 render(renderer, CLOCK_HOUR, size, inset)));
         checkCancel(cancelled);
         files.add(new AbstractMap.SimpleImmutableEntry<>(
-                dir + "/" + minuteName,
+                minuteName,
                 render(renderer, CLOCK_MINUTE, size, inset)));
         if (hasSecond) {
             checkCancel(cancelled);
             files.add(new AbstractMap.SimpleImmutableEntry<>(
-                    dir + "/clock_second.png",
+                    "clock_second.png",
                     render(renderer, CLOCK_SECOND, size, inset)));
         }
         files.add(new AbstractMap.SimpleImmutableEntry<>(
-                dir + "/manifest.xml",
+                "manifest.xml",
                 clockManifest(size, includeMiuiExtra, hasBg, hasSecond, bgName, hourName, minuteName).getBytes(StandardCharsets.UTF_8)));
+        return files;
+    }
+
+    private static boolean writeColorClock(ThemeZip inner, String dir, int size, int inset,
+                                           ThemeArchive.Renderer renderer,
+                                           BooleanSupplier cancelled) throws IOException {
+        if (!hasClockAssets(renderer)) return false;
+        String imgDir = dir + "/images/drawable-xxhdpi/";
+        checkCancel(cancelled);
+        byte[] dialPng = render(renderer, CLOCK_DIAL, size, inset);
+        byte[] bgPng = dialPng;
+        if (renderer.hasDynamicAsset(CLOCK_BG)) {
+            checkCancel(cancelled);
+            bgPng = alphaCompositePngs(render(renderer, CLOCK_BG, size, inset), dialPng);
+        }
+        checkCancel(cancelled);
+        byte[] hourPng = render(renderer, CLOCK_HOUR, size, inset);
+        checkCancel(cancelled);
+        byte[] minutePng = render(renderer, CLOCK_MINUTE, size, inset);
+        List<Map.Entry<String, byte[]>> files = Arrays.asList(
+                new AbstractMap.SimpleImmutableEntry<>(imgDir + "clock_day_bg.png", bgPng),
+                new AbstractMap.SimpleImmutableEntry<>(imgDir + "clock_day_hour.png", hourPng),
+                new AbstractMap.SimpleImmutableEntry<>(imgDir + "clock_day_minute.png", minutePng),
+                new AbstractMap.SimpleImmutableEntry<>(dir + "/manifest.xml",
+                        colorClockManifest(size).getBytes(StandardCharsets.UTF_8))
+        );
         return putAllOrStop(inner, files, cancelled);
     }
 
     private static boolean writeMiuiWeather(ThemeZip inner, int inset, ThemeArchive.Renderer renderer,
                                             ThemeArchive.DynamicMeta meta, BooleanSupplier cancelled) throws IOException {
         if (!renderer.hasDynamicAsset(WEATHER_KEYS[0])) return false;
-        List<Map.Entry<String, byte[]>> files = new ArrayList<>();
+        List<Map.Entry<String, byte[]>> payload = new ArrayList<>();
         for (int i = 0; i < WEATHER_KEYS.length; i++) {
             checkCancel(cancelled);
             String key = renderer.hasDynamicAsset(WEATHER_KEYS[i]) ? WEATHER_KEYS[i] : WEATHER_KEYS[0];
-            files.add(new AbstractMap.SimpleImmutableEntry<>(
-                    "fancy_icons/com.miui.weather2/weather_" + i + ".png",
+            payload.add(new AbstractMap.SimpleImmutableEntry<>(
+                    "weather_" + i + ".png",
                     render(renderer, key, MIUI_SIZE, inset)));
         }
         byte[] fontBytes = renderer.hasDynamicFont() ? renderer.readDynamicFont() : null;
         boolean hasFont = fontBytes != null && fontBytes.length > 0;
         if (hasFont) {
-            files.add(new AbstractMap.SimpleImmutableEntry<>(
-                    "fancy_icons/com.miui.weather2/digits.ttf", fontBytes));
+            payload.add(new AbstractMap.SimpleImmutableEntry<>("digits.ttf", fontBytes));
         }
-        files.add(new AbstractMap.SimpleImmutableEntry<>(
-                "fancy_icons/com.miui.weather2/manifest.xml",
-                weatherManifest(meta, hasFont).getBytes(StandardCharsets.UTF_8)));
+        payload.add(new AbstractMap.SimpleImmutableEntry<>(
+                "manifest.xml",
+                weatherManifest(meta, hasFont, fontBytes).getBytes(StandardCharsets.UTF_8)));
+        List<Map.Entry<String, byte[]>> files = new ArrayList<>(payload.size() * 2);
+        for (String pkg : new String[]{"com.miui.weather2", "com.miui.weather"}) {
+            for (Map.Entry<String, byte[]> entry : payload) {
+                files.add(new AbstractMap.SimpleImmutableEntry<>(
+                        "fancy_icons/" + pkg + "/" + entry.getKey(), entry.getValue()));
+            }
+        }
         return putAllOrStop(inner, files, cancelled);
     }
 
     static Outcome writeInnerDynamic(ThemeZip inner, ThemeArchive.Format format,
                                      ThemeArchive.Renderer renderer,
                                      BooleanSupplier cancelled) throws IOException {
+        return writeInnerDynamic(inner, format, renderer, cancelled, true);
+    }
+
+    static Outcome writeInnerDynamic(ThemeZip inner, ThemeArchive.Format format,
+                                     ThemeArchive.Renderer renderer,
+                                     BooleanSupplier cancelled,
+                                     boolean vivoLegacy1x1ClockHands) throws IOException {
+        if (format == ThemeArchive.Format.MAGISK_VIVO) {
+            int groups = writeVivoDynamicToPrefix(inner, "dynamic_icon/", format.canvas(), renderer, cancelled, vivoLegacy1x1ClockHands);
+            return new Outcome(groups, false);
+        }
         ThemeArchive.DynamicMeta meta = parseMeta(renderer.readDynamicMeta());
         int groups = 0;
         boolean needsLauncher = false;
@@ -694,9 +978,20 @@ final class ThemeDynamicIcons {
                     if (putAllOrStop(inner, calFiles, cancelled)) groups++;
                 }
             }
-            if (renderer.allowDynamicSlot("clock")
-                    && writeFancyClock(inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, MIUI_INSET, true, renderer, cancelled)) {
-                groups++;
+            if (renderer.allowDynamicSlot("clock")) {
+                List<Map.Entry<String, byte[]>> clkPayload = renderFancyClockFiles(
+                        MIUI_SIZE, MIUI_INSET, true, renderer, cancelled,
+                        "icon_bg.png", "clock_hour.png", "clock_minute.png");
+                if (clkPayload != null) {
+                    List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>(clkPayload.size() * 2);
+                    for (String pkg : new String[]{"com.android.deskclock", "com.miui.deskclock"}) {
+                        for (Map.Entry<String, byte[]> entry : clkPayload) {
+                            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
+                                    "fancy_icons/" + pkg + "/" + entry.getKey(), entry.getValue()));
+                        }
+                    }
+                    if (putAllOrStop(inner, clkFiles, cancelled)) groups++;
+                }
             }
             if (renderer.allowDynamicSlot("weather")
                     && writeMiuiWeather(inner, MIUI_INSET, renderer, meta, cancelled)) {
@@ -720,8 +1015,7 @@ final class ThemeDynamicIcons {
                 }
             }
             if (renderer.allowDynamicSlot("clock")
-                    && writeFancyClock(inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, COLOR_INSET, false, renderer, cancelled,
-                    "clock_day_bg.png", "clock_day_hour.png", "clock_day_minute.png")) {
+                    && writeColorClock(inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, COLOR_INSET, renderer, cancelled)) {
                 groups++;
             }
             return new Outcome(groups, false);
@@ -732,22 +1026,26 @@ final class ThemeDynamicIcons {
             int hwInset = isHonor ? 10 : 2;
             String calPkg = isHonor ? "com.hihonor.calendar" : "com.huawei.calendar";
             String clockPkg = isHonor ? "com.hihonor.deskclock" : "com.huawei.deskclock";
+            String clockFallbackPkg = isHonor ? "com.huawei.deskclock" : "com.android.deskclock";
             String weatherPkg = isHonor
                     ? "com.hihonor.android.totemweather" : "com.huawei.android.totemweather";
 
             List<Map.Entry<String, byte[]>> calPayload = null;
+            boolean spriteCalendarMode = false;
             if (renderer.allowDynamicSlot("calendar")) {
                 if (useStyledCalendar(renderer, meta)) {
                     calPayload = renderStyledCalendarFiles("calendar", ".png", HW_SIZE, hwInset, renderer, cancelled);
+                    spriteCalendarMode = calPayload != null;
                 }
                 if (calPayload == null && hasFullCalendarSprites(renderer)) {
-                    calPayload = new ArrayList<>(31);
+                    calPayload = new ArrayList<>(45);
                     for (int day = 1; day <= 31; day++) {
                         checkCancel(cancelled);
                         calPayload.add(new AbstractMap.SimpleImmutableEntry<>(
                                 "calendar" + day + ".png",
                                 render(renderer, calendarSpriteKey(day), HW_SIZE, hwInset)));
                     }
+                    spriteCalendarMode = true;
                 } else if (calPayload == null && renderer.hasDynamicAsset(CALENDAR_BG)) {
                     checkCancel(cancelled);
                     byte[] bg = render(renderer, CALENDAR_BG, HW_SIZE, hwInset);
@@ -759,6 +1057,16 @@ final class ThemeDynamicIcons {
                 }
             }
             if (calPayload != null) {
+                if (spriteCalendarMode) {
+                    // Match smartisan173.hwt: 14 transparent weekday masks stop EMUI/MagicOS from drawing weekday text over pre-baked cards.
+                    byte[] blank = ThemeFullPack.encodeTransparentPng(HW_SIZE, HW_SIZE);
+                    for (String lang : new String[]{"ch", "en"}) {
+                        for (int wd = 1; wd <= 7; wd++) {
+                            calPayload.add(new AbstractMap.SimpleImmutableEntry<>(
+                                    "day" + wd + "_" + lang + ".png", blank));
+                        }
+                    }
+                }
                 List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
                 for (String pkg : new String[]{"com.android.calendar", calPkg}) {
                     for (Map.Entry<String, byte[]> entry : calPayload) {
@@ -770,43 +1078,50 @@ final class ThemeDynamicIcons {
             }
 
             if (renderer.allowDynamicSlot("clock") && hasClockAssets(renderer)) {
-                String dir = "dynamic_icons/" + clockPkg;
-                List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>();
+                List<Map.Entry<String, byte[]>> clkPayload = new ArrayList<>();
                 boolean hasClkBg = renderer.hasDynamicAsset(CLOCK_BG);
-                byte[] bgPng = null;
                 if (hasClkBg) {
                     checkCancel(cancelled);
-                    bgPng = render(renderer, CLOCK_BG, HW_SIZE, hwInset);
-                    clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/ic_deskclock_background.png", bgPng));
+                    clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
+                            "ic_deskclock_background.png", render(renderer, CLOCK_BG, HW_SIZE, hwInset)));
                 }
                 checkCancel(cancelled);
-                byte[] dialPng = render(renderer, CLOCK_DIAL, HW_SIZE, hwInset);
-                clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/ic_deskclock_dial.png", dialPng));
+                clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
+                        "ic_deskclock_dial.png", render(renderer, CLOCK_DIAL, HW_SIZE, hwInset)));
                 checkCancel(cancelled);
                 byte[] hourPng = render(renderer, CLOCK_HOUR, HW_SIZE, hwInset);
                 checkCancel(cancelled);
                 byte[] minPng = render(renderer, CLOCK_MINUTE, HW_SIZE, hwInset);
+                boolean hasSec = renderer.hasDynamicAsset(CLOCK_SECOND);
+                byte[] secPng = null;
+                if (hasSec) {
+                    checkCancel(cancelled);
+                    secPng = render(renderer, CLOCK_SECOND, HW_SIZE, hwInset);
+                }
                 if (isHonor) {
-                    clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/ic_deskclock_hour.png", hourPng));
-                    clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/ic_deskclock_minute.png", minPng));
-                    if (renderer.hasDynamicAsset(CLOCK_SECOND)) {
-                        checkCancel(cancelled);
-                        clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                                dir + "/ic_deskclock_second.png", render(renderer, CLOCK_SECOND, HW_SIZE, hwInset)));
+                    // Per dh27sc/glaze: Honor MagicOS uses full 192x192 clock hands and mirrors com.huawei.deskclock.
+                    clkPayload.add(new AbstractMap.SimpleImmutableEntry<>("ic_deskclock_hour.png", hourPng));
+                    clkPayload.add(new AbstractMap.SimpleImmutableEntry<>("ic_deskclock_minute.png", minPng));
+                    if (secPng != null) {
+                        clkPayload.add(new AbstractMap.SimpleImmutableEntry<>("ic_deskclock_second.png", secPng));
                     }
                 } else {
-                    clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                            dir + "/ic_deskclock_hour.png", cropCenterStripPng(hourPng, HW_CLOCK_HAND_W)));
-                    clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                            dir + "/ic_deskclock_minute.png", cropCenterStripPng(minPng, HW_CLOCK_HAND_W)));
-                    if (renderer.hasDynamicAsset(CLOCK_SECOND)) {
-                        checkCancel(cancelled);
-                        byte[] secPng = render(renderer, CLOCK_SECOND, HW_SIZE, hwInset);
-                        clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                                dir + "/ic_deskclock_second.png", cropCenterStripPng(secPng, HW_CLOCK_HAND_W)));
+                    // Per smartisan173.hwt: EMUI uses 18x192 hand strips; fit horizontally without clipping silhouettes.
+                    clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
+                            "ic_deskclock_hour.png", fitClockHandStripPng(hourPng, HW_CLOCK_HAND_W)));
+                    clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
+                            "ic_deskclock_minute.png", fitClockHandStripPng(minPng, HW_CLOCK_HAND_W)));
+                    if (secPng != null) {
+                        clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
+                                "ic_deskclock_second.png", fitClockHandStripPng(secPng, HW_CLOCK_HAND_W)));
                     }
-                    clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                            "dynamic_icons/com.android.deskclock/deskclock_bg.png", bgPng != null ? bgPng : dialPng));
+                }
+                List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>(clkPayload.size() * 2);
+                for (String pkg : new String[]{clockPkg, clockFallbackPkg}) {
+                    for (Map.Entry<String, byte[]> entry : clkPayload) {
+                        clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
+                                "dynamic_icons/" + pkg + "/" + entry.getKey(), entry.getValue()));
+                    }
                 }
                 if (putAllOrStop(inner, clkFiles, cancelled)) groups++;
             }
@@ -816,12 +1131,13 @@ final class ThemeDynamicIcons {
             if (renderer.allowDynamicSlot("weather") && (hasWeatherBg || hasWeatherSunny)) {
                 String dir = "dynamic_icons/" + weatherPkg;
                 List<Map.Entry<String, byte[]>> wFiles = new ArrayList<>();
-                checkCancel(cancelled);
-                byte[] hwWeatherBg = (meta.weatherBgTransparent && hasWeatherSunny)
-                        ? ThemeFullPack.encodeTransparentPng(HW_SIZE, HW_SIZE)
-                        : render(renderer, hasWeatherBg ? WEATHER_BG : WEATHER_KEYS[0], HW_SIZE, hwInset);
-                wFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                        dir + "/ic_weather_background.png", hwWeatherBg));
+                // Omit ic_weather_background.png for weatherBgTransparent packs (matching smartisan173.hwt, never emit a blank stub).
+                if (!(meta.weatherBgTransparent && hasWeatherSunny)) {
+                    checkCancel(cancelled);
+                    byte[] hwWeatherBg = render(renderer, hasWeatherBg ? WEATHER_BG : WEATHER_KEYS[0], HW_SIZE, hwInset);
+                    wFiles.add(new AbstractMap.SimpleImmutableEntry<>(
+                            dir + "/ic_weather_background.png", hwWeatherBg));
+                }
                 if (hasWeatherSunny) {
                     Map<String, byte[]> renderedCache = new HashMap<>();
                     for (String[] pair : WEATHER_HW_MAP) {
@@ -835,7 +1151,7 @@ final class ThemeDynamicIcons {
                         wFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/" + pair[1], img));
                     }
                 }
-                if (putAllOrStop(inner, wFiles, cancelled)) groups++;
+                if (!wFiles.isEmpty() && putAllOrStop(inner, wFiles, cancelled)) groups++;
             }
             return new Outcome(groups, needsLauncher);
         }
@@ -891,24 +1207,58 @@ final class ThemeDynamicIcons {
     static int writeVivoDynamic(ThemeZip outer, ThemeArchive.Format format,
                                 ThemeArchive.Renderer renderer,
                                 BooleanSupplier cancelled) throws IOException {
+        return writeVivoDynamic(outer, format, renderer, cancelled, true);
+    }
+
+    static int writeVivoDynamic(ThemeZip outer, ThemeArchive.Format format,
+                                ThemeArchive.Renderer renderer,
+                                BooleanSupplier cancelled,
+                                boolean vivoLegacy1x1ClockHands) throws IOException {
         if (!format.vivo()) return 0;
-        int size = format.canvas();
-        int inset = format.inset();
+        return writeVivoDynamicToPrefix(outer, "icons/dynamic_icon/", format.canvas(), renderer, cancelled, vivoLegacy1x1ClockHands);
+    }
+
+    private static void appendVivoCalendarBgFiles(List<Map.Entry<String, byte[]>> out, String calDir,
+                                                  int size, int dynInset, ThemeArchive.Renderer renderer,
+                                                  BooleanSupplier cancelled) throws IOException {
+        checkCancel(cancelled);
+        byte[] light = render(renderer, CALENDAR_BG, size, dynInset);
+        byte[] dark = renderer.hasDynamicAsset(CALENDAR_BG_DARK)
+                ? render(renderer, CALENDAR_BG_DARK, size, dynInset) : light;
+        // Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg.png", light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_update.png", light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_0.png", light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1.png", light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_0.png", light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_1.png", light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_0.png", dark));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_1.png", dark));
+    }
+
+    private static int writeVivoDynamicToPrefix(ThemeZip outer, String basePrefix, int size,
+                                                ThemeArchive.Renderer renderer,
+                                                BooleanSupplier cancelled,
+                                                boolean vivoLegacy1x1ClockHands) throws IOException {
         // Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 240->3px, 192->2px).
         int dynInset = size >= 300 ? 4 : (size >= 240 ? 3 : 2);
-        // DynamicClockIcon scales manifest offsets by 4/3 (320/240) and draws full 320x320 hand bitmaps
-        // starting from the dial center, so shift left/top by -(size * 3 / 8) = -120 (-> -160 px).
+        // BBKLauncher2 n0/c.java (OS4) & n1/c.java (OS7) scale clock manifest offsets by screen-resolution
+        // factor (1.0 at 1080p, 1.1667 at 1260p, 1.3333 at 1440p), not icon canvas size; keep -120 for 240/320.
         int clockOffset = size >= 300 ? -(size * 3 / 8) : -(size / 2);
         ThemeArchive.DynamicMeta meta = parseMeta(renderer.readDynamicMeta());
         int groups = 0;
 
-        // 1. Live calendar: styled dynamic sprites or 31-day sprites take precedence over background mode.
-        String calDir = "icons/dynamic_icon/com.bbk.calendar/";
+        // 1. Live calendar: styled dynamic sprites or 31-day sprites take precedence for OS4 (<dateimage>true</dateimage>),
+        //    AND whenever CALENDAR_BG exists we always also emit blank OS7 calendar_bg_* + dark/ layers (OS7 ignores dateimage).
+        String calDir = basePrefix + "com.bbk.calendar/";
         boolean vivoCalDone = false;
         if (renderer.allowDynamicSlot("calendar") && useStyledCalendar(renderer, meta)) {
             List<Map.Entry<String, byte[]>> calFiles = renderStyledCalendarFiles(
                     calDir, ".png", size, dynInset, renderer, cancelled);
             if (calFiles != null) {
+                if (renderer.hasDynamicAsset(CALENDAR_BG)) {
+                    appendVivoCalendarBgFiles(calFiles, calDir, size, dynInset, renderer, cancelled);
+                }
                 String manifest = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                         + "<ICON Version=\"3\">\n"
                         + "  <calendar>false</calendar>\n"
@@ -935,6 +1285,9 @@ final class ThemeDynamicIcons {
                         calDir + day + ".png",
                         render(renderer, calendarSpriteKey(day), size, dynInset)));
             }
+            if (renderer.hasDynamicAsset(CALENDAR_BG)) {
+                appendVivoCalendarBgFiles(calFiles, calDir, size, dynInset, renderer, cancelled);
+            }
             String manifest = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                     + "<ICON Version=\"3\">\n"
                     + "  <calendar>false</calendar>\n"
@@ -949,10 +1302,6 @@ final class ThemeDynamicIcons {
                     calDir + "manifest.xml", manifest.getBytes(StandardCharsets.UTF_8)));
             if (putAllOrStop(outer, calFiles, cancelled)) groups++;
         } else if (renderer.allowDynamicSlot("calendar") && !vivoCalDone && renderer.hasDynamicAsset(CALENDAR_BG)) {
-            checkCancel(cancelled);
-            byte[] light = render(renderer, CALENDAR_BG, size, dynInset);
-            byte[] dark = renderer.hasDynamicAsset(CALENDAR_BG_DARK)
-                    ? render(renderer, CALENDAR_BG_DARK, size, dynInset) : light;
             int weekRgb = hexToRgbInt(meta.calendarWeekdayColor);
             int dateRgb = hexToRgbInt(meta.calendarDateColor);
             String manifest = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
@@ -965,39 +1314,66 @@ final class ThemeDynamicIcons {
                     + "  <calendardate>true</calendardate>\n"
                     + "  <datetextcolor>" + dateRgb + "</datetextcolor>\n"
                     + "</ICON>\n";
-            List<Map.Entry<String, byte[]>> calFiles = Arrays.asList(
-                    new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg.png", light),
-                    new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_0.png", light),
-                    new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_1.png", light),
-                    new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_0.png", dark),
-                    new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_1.png", dark),
-                    new AbstractMap.SimpleImmutableEntry<>(calDir + "manifest.xml", manifest.getBytes(StandardCharsets.UTF_8))
-            );
+            List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>();
+            appendVivoCalendarBgFiles(calFiles, calDir, size, dynInset, renderer, cancelled);
+            calFiles.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "manifest.xml", manifest.getBytes(StandardCharsets.UTF_8)));
             if (putAllOrStop(outer, calFiles, cancelled)) groups++;
         }
 
-        // 2. Live clock: OriginOS hands point to 6 o'clock, so rotate 12 o'clock hands by 180°.
+        // 2. Live clock: both OS4 & OS7 disable all clock paths when <enableClock> is false.
+        //    - OS7 framed styles (1,2,5,6,7 incl. Fold 6 default style/1) & morph load *_2x2*.png (+ dark/) at +180/0/0.
+        //    - 1x1 clock_{hour,minute,dial_center}.png conflict: OS4 non-explore uses +180/+180/+180 while OS7 open styles (3,4,8)
+        //      use +180/0/0 — controlled by vivoLegacy1x1ClockHands.
+        //    - OS7 q3/a.java:863 requires all 4 bitmaps incl. clock_dial_center*; emit transparent stub when !hasSecond.
         if (renderer.allowDynamicSlot("clock") && hasClockAssets(renderer)) {
-            String clkDir = "icons/dynamic_icon/com.android.BBKClock/";
+            String clkDir = basePrefix + "com.android.BBKClock/";
             boolean hasSecond = renderer.hasDynamicAsset(CLOCK_SECOND);
+            int hand1x1Angle = vivoLegacy1x1ClockHands ? 180 : 0;
             List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>();
             checkCancel(cancelled);
-            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                    clkDir + "clock_dial.png", render(renderer, CLOCK_DIAL, size, dynInset, 0)));
+            byte[] dialPng = render(renderer, CLOCK_DIAL, size, dynInset, 0);
+            if (renderer.hasDynamicAsset(CLOCK_BG)) {
+                checkCancel(cancelled);
+                dialPng = alphaCompositePngs(render(renderer, CLOCK_BG, size, dynInset, 0), dialPng);
+            }
             checkCancel(cancelled);
-            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                    clkDir + "clock_hour.png", render(renderer, CLOCK_HOUR, size, dynInset, 180)));
+            byte[] hour180 = render(renderer, CLOCK_HOUR, size, dynInset, 180);
             checkCancel(cancelled);
-            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                    clkDir + "clock_minute.png", render(renderer, CLOCK_MINUTE, size, dynInset, 180)));
+            byte[] min1x1 = render(renderer, CLOCK_MINUTE, size, dynInset, hand1x1Angle);
+            byte[] min0 = (hand1x1Angle == 0) ? min1x1 : render(renderer, CLOCK_MINUTE, size, dynInset, 0);
+            byte[] center1x1;
+            byte[] center0;
             if (hasSecond) {
                 checkCancel(cancelled);
-                clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                        clkDir + "clock_dial_center.png", render(renderer, CLOCK_SECOND, size, dynInset, 180)));
+                center1x1 = render(renderer, CLOCK_SECOND, size, dynInset, hand1x1Angle);
+                center0 = (hand1x1Angle == 0) ? center1x1 : render(renderer, CLOCK_SECOND, size, dynInset, 0);
+            } else {
+                byte[] stub = ThemeFullPack.encodeTransparentPng(size, size);
+                center1x1 = stub;
+                center0 = stub;
             }
+            // OS4 legacy + OS7 open styles (3,4,8) 1x1
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial_update.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial_0.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial_1.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_hour.png", hour180));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_minute.png", min1x1));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial_center.png", center1x1));
+            // OS7 framed styles (1,2,5,6,7) & morph (+ dark/) — always +180/0/0
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial_2x2_0.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial_2x2_1.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_hour_2x2.png", hour180));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_minute_2x2.png", min0));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "clock_dial_center_2x2.png", center0));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_dial_2x2_0.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_dial_2x2_1.png", dialPng));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_hour_2x2.png", hour180));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_minute_2x2.png", min0));
+            clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_dial_center_2x2.png", center0));
             String manifest = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                     + "<ICON Version=\"3\">\n"
-                    + "  <enableClock>false</enableClock>\n"
+                    + "  <enableClock>true</enableClock>\n"
                     + "  <enableSecond>" + (hasSecond ? "true" : "false") + "</enableSecond>\n"
                     + "  <hourleftoffset>" + clockOffset + "</hourleftoffset>\n"
                     + "  <hourtopoffset>" + clockOffset + "</hourtopoffset>\n"
@@ -1011,10 +1387,10 @@ final class ThemeDynamicIcons {
             if (putAllOrStop(outer, clkFiles, cancelled)) groups++;
         }
 
-        // 3. Live weather: Vivo OriginOS v3 spec aligned with BBKLauncher2 j0(3) defaults (white #FFFFFF, offset 0, size 48/44)
-        //    plus centered high-contrast capsule rendered by renderVivoWeatherSprite (dynamic_weather_bg.png stays clean).
+        // 3. Live weather: Vivo OriginOS v3 spec aligned with BBKLauncher2 j0(3) defaults (white #FFFFFF, offset 0, size 48/44).
+        //    Also emit CN OS7 framed-style filenames dynamic_weather_<state>_1x1.png + dark/dynamic_weather_<state>_1x1.png.
         if (renderer.allowDynamicSlot("weather") && renderer.hasDynamicAsset(WEATHER_KEYS[0])) {
-            String wDir = "icons/dynamic_icon/com.vivo.weather/";
+            String wDir = basePrefix + "com.vivo.weather/";
             List<Map.Entry<String, byte[]>> wFiles = new ArrayList<>();
             for (String[] pair : VIVO_WEATHER_MAP) {
                 if (!renderer.hasDynamicAsset(pair[0])) continue;
@@ -1023,7 +1399,10 @@ final class ThemeDynamicIcons {
                 byte[] spriteBytes = (renderer.renderVivoWeatherSprite(pair[0], size, dynInset, spriteBuf) && spriteBuf.size() > 0)
                         ? spriteBuf.toByteArray()
                         : render(renderer, pair[0], size, dynInset, 0);
+                String name1x1 = pair[1].replace(".png", "_1x1.png");
                 wFiles.add(new AbstractMap.SimpleImmutableEntry<>(wDir + pair[1], spriteBytes));
+                wFiles.add(new AbstractMap.SimpleImmutableEntry<>(wDir + name1x1, spriteBytes));
+                wFiles.add(new AbstractMap.SimpleImmutableEntry<>(wDir + "dark/" + name1x1, spriteBytes));
             }
             checkCancel(cancelled);
             String bgKey = renderer.hasDynamicAsset(WEATHER_BG) ? WEATHER_BG : WEATHER_KEYS[0];
