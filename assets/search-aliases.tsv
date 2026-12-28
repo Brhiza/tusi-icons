@@ -729,3 +729,21 @@ generic_app_smarthome	通用智能家居 智能家居 米家 全屋智能 物联
 generic_app_gamebox	通用游戏盒 游戏中心 游戏盒 手游 模拟器 游戏库
 generic_app_health	通用运动健康 运动 健康 计步 健身 跑步 睡眠
 app_toast_assistant	吐司主题助手 主题助手 吐司图标助手 图标助手
+generic_app_oa	通用企业办公 企业办公 OA 考勤 打卡 审批 工牌 内部办公
+generic_app_gov	通用政务民生 政务 医保 社保 公积金 税务 办事 政务服务
+generic_app_hospital	通用医院挂号 医院 挂号 问诊 就医 医疗 互联网医院 体检
+generic_app_campus	通用校园教务 校园 教务 校园卡 大学 高校 门禁 课表
+generic_app_course	通用网课刷题 网课 刷题 题库 考试 公考 驾考 背词 课程 学习
+generic_app_dining	通用餐饮点单 餐饮 点单 奶茶 排号 餐厅 会员 堂食
+generic_app_keyboard	通用输入法 输入法 键盘 打字 同文 Rime 搜狗 讯飞
+generic_app_wallpaper	通用壁纸美化 壁纸 主题 美化 小组件 图标包 换壁纸 桌面美化
+generic_app_launcher	通用桌面启动器 桌面 启动器 Launcher 侧边栏 手势 增强
+generic_app_transfer	通用互传投屏 互传 投屏 传文件 LocalSend 快传 跨屏
+generic_app_remote_pc	通用远程桌面 远程桌面 远控 向日葵 ToDesk RustDesk Moonlight 串流
+generic_app_screenrec	通用录屏截图 录屏 截图 长截图 带壳截图 屏幕录制
+generic_app_authenticator	通用验证码令牌 验证码 2FA OTP TOTP 令牌 动态口令 Aegis Authenticator
+generic_app_code	通用代码开发 代码 开发 编程 IDE Git SSH 调试 抓包 终端
+generic_app_nettool	通用网络测速 测速 WiFi 网络工具 Ping 抓包 诊断 信号
+generic_app_anime	通用追番二次元 追番 二次元 动漫 番剧 轻小说 B站 动画
+generic_app_emulator	通用游戏模拟器 模拟器 掌机 复古游戏 GBA PSP Switch 街机
+generic_app_earbuds	通用蓝牙外设 蓝牙耳机 耳机 TWS 键鼠 手柄 外设 驱动
