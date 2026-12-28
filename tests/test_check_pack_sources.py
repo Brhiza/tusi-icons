@@ -134,6 +134,24 @@ class CheckPackSourcesTest(unittest.TestCase):
             ok_series = run_check('--require-release')
             self.assertEqual(ok_series.returncode, 0, ok_series.stderr + ok_series.stdout)
 
+            # 5. 目录含 generic_* 通用图标时，缺失须拦截，补齐 PNG + original_concept 来源后放行
+            (root / 'assets/catalog.tsv').write_text(
+                'toast_self\t吐司\t系统\t\t\n'
+                'app_core\t核心\t工具\tcom.example.core\t\n'
+                'app_tail\t长尾\t工具\tcom.example.tail\t\n'
+                'generic_app_browser\t通用浏览器\t工具\t\t\n',
+                encoding='utf-8',
+            )
+            bad_gen = run_check('--require-release')
+            self.assertNotEqual(bad_gen.returncode, 0)
+            self.assertIn('通用图标', bad_gen.stderr + bad_gen.stdout)
+            (root / 'res/drawable-nodpi/generic_app_browser.png').write_bytes(img)
+            with (root / 'design/demo-sources.tsv').open('a', encoding='utf-8') as f:
+                f.write(f'generic_app_browser\t-\toriginal_concept\t-\t\t\t{digest}\t{digest}\n')
+            ok_gen = run_check('--require-release')
+            self.assertEqual(ok_gen.returncode, 0, ok_gen.stderr + ok_gen.stdout)
+            self.assertIn('通用 1/1', ok_gen.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()
