@@ -1,0 +1,118 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZipFile
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'framework'))
+import community
+
+
+def _png_bytes(size=256, color=(20, 120, 220, 255), transparent_corner=True):
+    im = Image.new('RGBA', (size, size), color)
+    if transparent_corner:
+        im.putpixel((0, 0), (0, 0, 0, 0))
+    buf = io.BytesIO()
+    im.save(buf, format='PNG')
+    return buf.getvalue()
+
+
+def _build_zip(path: Path, author_id='abc123def456', name='阿吐', style='toast', bad_entry=None, consent=True):
+    manifest = {
+        'schemaVersion': 1,
+        'type': 'community_submission',
+        'style': style,
+        'styleName': '吐司拟物',
+        'submittedAt': '2026-12-28T08:00:00Z',
+        'author': {'id': author_id, 'name': name, 'bio': '酷安 @atu', 'avatar': 'avatar.png'},
+        'items': [
+            {
+                'index': 1,
+                'appName': '示例一',
+                'packageName': 'com.example.one',
+                'component': 'com.example.one/.MainActivity',
+                'icon': 'icons/0001.png',
+            },
+            {
+                'index': 2,
+                'appName': '示例二',
+                'packageName': 'com.example.two',
+                'component': '',
+                'icon': 'icons/0002.png',
+            },
+        ],
+    }
+    if consent:
+        manifest['licenseConsent'] = {
+            'agreed': True,
+            'license': 'TOAST-COMMUNITY-ATTRIBUTION-v1',
+        }
+    with ZipFile(path, 'w') as zf:
+        zf.writestr('community-submission.json', json.dumps(manifest, ensure_ascii=False))
+        zf.writestr('avatar.png', _png_bytes(192, (220, 100, 40, 255)))
+        zf.writestr('icons/0001.png', _png_bytes(256, (10, 160, 90, 255)))
+        zf.writestr('icons/0002.png', _png_bytes(320, (80, 90, 240, 255)))
+        if bad_entry:
+            zf.writestr(bad_entry, b'evil')
+
+
+class CommunityToolTests(unittest.TestCase):
+    def test_inspect_approve_dedupe_and_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'repo'
+            site = Path(tmp) / 'site'
+            zip_path = Path(tmp) / 'sub.zip'
+            _build_zip(zip_path)
+
+            report = community.inspect_zip(zip_path, root=root)
+            self.assertEqual(report['author']['name'], '阿吐')
+            self.assertTrue(report['author']['hasAvatar'])
+            self.assertTrue(report['licenseConsent']['agreed'])
+            self.assertEqual(len(report['items']), 2)
+            self.assertTrue(all(it['ok'] and it['packageValid'] for it in report['items']))
+
+            res1 = community.approve_zip(root, zip_path, only_indices=[1], featured=True, popularity=5)
+            self.assertEqual(len(res1['approved']), 1)
+            self.assertEqual(res1['totalIcons'], 1)
+            self.assertTrue((root / 'assets/community/avatars/abc123def456.webp').is_file())
+
+            # Re-approve full pack; author row and icon 1 must deduplicate
+            res2 = community.approve_zip(root, zip_path, popularity=3)
+            self.assertEqual(len(res2['approved']), 2)
+            self.assertEqual(res2['totalIcons'], 2)
+
+            idx = json.loads((root / 'assets/community/index.json').read_text(encoding='utf-8'))
+            self.assertEqual(len(idx['authors']), 1)
+            self.assertEqual(idx['authors'][0]['iconCount'], 2)
+            self.assertEqual(idx['authors'][0]['popularityScore'], 6)
+
+            out = community.export_site(root, site)
+            self.assertTrue((out / 'index.json').is_file())
+            self.assertTrue((out / 'avatars/abc123def456.webp').is_file())
+            self.assertEqual(len(list((out / 'icons/toast').glob('*.webp'))), 2)
+
+    def test_rejects_zip_slip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / 'evil.zip'
+            _build_zip(zip_path, bad_entry='../escape.png')
+            with self.assertRaises(ValueError):
+                community.inspect_zip(zip_path)
+
+    def test_requires_license_consent_by_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'repo'
+            zip_path = Path(tmp) / 'noconsent.zip'
+            _build_zip(zip_path, consent=False)
+            report = community.inspect_zip(zip_path, root=root)
+            self.assertFalse(report['licenseConsent']['agreed'])
+            with self.assertRaises(ValueError):
+                community.approve_zip(root, zip_path)
+            res = community.approve_zip(root, zip_path, require_consent=False)
+            self.assertEqual(res['totalIcons'], 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -79,7 +79,7 @@ final class IconTone implements PackWriter.Transform {
         }
     }
 
-    static final int MIN_SCALE = 70, MAX_SCALE = 120, DEFAULT_SCALE = 100;
+    static final int MIN_SCALE = 70, MAX_SCALE = 120, USER_MAX_SCALE = 100, DEFAULT_SCALE = 100;
     static final int CUSTOM_PACK_SIZE = 192;
     static final int CUSTOM_WEBP_QUALITY = 90;
 
@@ -292,6 +292,17 @@ final class IconTone implements PackWriter.Transform {
         );
     }
 
+    IconTone withUserScaleLimit() {
+        if (scale <= USER_MAX_SCALE) return this;
+        return new IconTone(
+            brightness, warmth, saturation, contrast, USER_MAX_SCALE, official, local,
+            fgStyle, fgCustomColor, fgOpacity, fgTint,
+            fgEmboss, fgGlow, fgShadow, fgLightAngle,
+            fgSecondaryColor, colorHarmony, colorHarmonyStrength,
+            preShadows, effectMix, brandHint
+        );
+    }
+
     boolean needsDarkPreviewWithoutPlate() {
         if (fgGlow > 0) return true;
         if (fgStyle == FG_FROSTED_WHITE || fgStyle == FG_TINTED_GLASS || fgStyle == FG_MONO_WHITE
@@ -425,7 +436,7 @@ final class IconTone implements PackWriter.Transform {
                 Integer.parseInt(p[1].trim()),
                 Integer.parseInt(p[2].trim()),
                 Integer.parseInt(p[3].trim()),
-                Integer.parseInt(p[4].trim()),
+                limit(Integer.parseInt(p[4].trim()), MIN_SCALE, USER_MAX_SCALE),
                 false, false,
                 FG_AUTO, DEFAULT_FG_CUSTOM_COLOR, DEFAULT_FG_OPACITY, DEFAULT_FG_TINT,
                 0, 0, FG_SHADOW_AUTO, DEFAULT_FG_LIGHT_ANGLE,
@@ -527,7 +538,7 @@ final class IconTone implements PackWriter.Transform {
         int warmth = p.getInt("tone_temp", 0);
         int saturation = p.getInt("tone_sat", 100);
         int contrast = p.getInt("tone_contrast", 0);
-        int scale = p.getInt("tone_scale", DEFAULT_SCALE);
+        int scale = limit(p.getInt("tone_scale", DEFAULT_SCALE), MIN_SCALE, USER_MAX_SCALE);
         boolean official = p.getBoolean("tone_official", false);
         boolean local = p.getBoolean("tone_local", false);
         if (p.contains("tone_fg_style")) {
@@ -570,7 +581,7 @@ final class IconTone implements PackWriter.Transform {
             .putInt("tone_temp", warmth)
             .putInt("tone_sat", saturation)
             .putInt("tone_contrast", contrast)
-            .putInt("tone_scale", scale)
+            .putInt("tone_scale", limit(scale, MIN_SCALE, USER_MAX_SCALE))
             .putBoolean("tone_official", official)
             .putBoolean("tone_local", local)
             .putInt("tone_fg_style", fgStyle)
@@ -824,7 +835,10 @@ final class IconTone implements PackWriter.Transform {
                     String targetKey = k.substring(STYLE_OVERRIDE_PREFIX.length());
                     if (!Product.SMARTISAN && targetKey.startsWith("s/")) continue;
                     AppearanceRecipe.Entry decoded = AppearanceRecipe.decode((String) entry.getValue(), false, false, false, false);
-                    if (decoded != null) styleMap.put(targetKey, decoded);
+                    if (decoded != null) {
+                        IconTone clamped = decoded.tone.withUserScaleLimit();
+                        styleMap.put(targetKey, clamped == decoded.tone ? decoded : new AppearanceRecipe.Entry(decoded.backdrop, clamped));
+                    }
                 }
             }
             for (Map.Entry<String, ?> entry : all.entrySet()) {
@@ -844,8 +858,9 @@ final class IconTone implements PackWriter.Transform {
             if (key == null || key.isEmpty()) return;
             SharedPreferences.Editor ed = p.edit();
             ed.remove(STYLE_OVERRIDE_PREFIX + key);
-            if (t == null || t.isDefault()) ed.remove(OVERRIDE_PREFIX + key);
-            else ed.putString(OVERRIDE_PREFIX + key, t.encode());
+            IconTone clamped = t == null ? null : t.withUserScaleLimit();
+            if (clamped == null || clamped.isDefault()) ed.remove(OVERRIDE_PREFIX + key);
+            else ed.putString(OVERRIDE_PREFIX + key, clamped.encode());
             ed.apply();
         }
 
@@ -853,7 +868,7 @@ final class IconTone implements PackWriter.Transform {
             if (key == null || key.isEmpty()) return;
             SharedPreferences.Editor ed = p.edit();
             ed.remove(OVERRIDE_PREFIX + key);
-            ed.putString(STYLE_OVERRIDE_PREFIX + key, AppearanceRecipe.encode(b, t));
+            ed.putString(STYLE_OVERRIDE_PREFIX + key, AppearanceRecipe.encode(b, t == null ? null : t.withUserScaleLimit()));
             ed.apply();
         }
 

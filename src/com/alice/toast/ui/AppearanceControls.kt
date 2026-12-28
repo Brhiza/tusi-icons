@@ -367,11 +367,12 @@ internal fun ToneColorSliders(
     onChange: (IconTone) -> Unit,
 ) {
     if (includeScale) {
+        val sliderScale = tone.scale.coerceIn(IconTone.MIN_SCALE, IconTone.USER_MAX_SCALE)
         ToneSliderRow(
             "大小",
-            "${tone.scale}%",
-            tone.scale.toFloat(),
-            IconTone.MIN_SCALE.toFloat()..IconTone.MAX_SCALE.toFloat(),
+            "${sliderScale}%",
+            sliderScale.toFloat(),
+            IconTone.MIN_SCALE.toFloat()..IconTone.USER_MAX_SCALE.toFloat(),
             IconTone.DEFAULT_SCALE.toFloat(),
         ) { onChange(tone.copy(scale = it.roundToInt())) }
     }
