@@ -396,6 +396,9 @@ final class PackWriter {
         default boolean alwaysCompress() { return false; }
         default String progressLabel() { return "正在微调并打包"; }
         default void writeWebp(String key,InputStream in,OutputStream out) throws IOException { write(key,in,out); }
+        default boolean hasDynamicTransform() { return false; }
+        default byte[] transformDynamicDrawable(String entryName,byte[] rawBytes,byte[] clockDialBytes) throws IOException { return rawBytes; }
+        default byte[] transformDynamicXml(String rawXmlName,byte[] xmlBytes) throws IOException { return xmlBytes; }
     }
 
     void build(String apk,File unsigned,boolean useOriginals,Map<String,String> choices,
@@ -493,11 +496,23 @@ final class PackWriter {
                 entry(out,counter,"res/mipmap-xxhdpi-v4/ic_launcher.png",bytes(launcher));
             }
             // Mirror native ColorOS / OnePlus dynamic icon descriptors & sprites from the host APK when present.
+            boolean dynTransform=transform!=null && transform.hasDynamicTransform();
+            byte[] clockDialBytes=null;
+            if(dynTransform) {
+                ZipEntry dialEntry=source.getEntry("res/drawable-xxhdpi-v4/ic_dynamic_clock_background.png");
+                if(dialEntry!=null) {
+                    try(InputStream in=source.getInputStream(dialEntry)) { clockDialBytes=bytes(in); }
+                }
+            }
             out.setLevel(Deflater.DEFAULT_COMPRESSION);
             for(String rawName:new String[]{"res/raw/calendar.xml","res/raw/clock.xml","res/raw/weather.xml"}) {
                 ZipEntry rawEntry=source.getEntry(rawName);
                 if(rawEntry!=null) {
-                    try(InputStream in=source.getInputStream(rawEntry)) { entry(out,counter,rawName,bytes(in)); }
+                    try(InputStream in=source.getInputStream(rawEntry)) {
+                        byte[] rawData=bytes(in);
+                        if(dynTransform) rawData=transform.transformDynamicXml(rawName,rawData);
+                        entry(out,counter,rawName,rawData);
+                    }
                 }
             }
             out.setLevel(0);
@@ -507,7 +522,11 @@ final class PackWriter {
                 String sn=se.getName();
                 if(sn.startsWith("res/drawable-xxhdpi-v4/ic_dynamic_") && sn.endsWith(".png")
                         && sn.indexOf('/',"res/drawable-xxhdpi-v4/".length())<0) {
-                    try(InputStream in=source.getInputStream(se)) { entry(out,counter,sn,bytes(in)); }
+                    try(InputStream in=source.getInputStream(se)) {
+                        byte[] rawData=bytes(in);
+                        if(dynTransform) rawData=transform.transformDynamicDrawable(sn,rawData,clockDialBytes);
+                        entry(out,counter,sn,rawData);
+                    }
                 }
             }
             for(int i=0;i<placeholderCount[0];i++) {

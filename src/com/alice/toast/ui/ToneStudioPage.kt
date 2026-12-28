@@ -61,8 +61,7 @@ internal fun ToneStudioPage(
     state: ToastAppState,
     contentPadding: PaddingValues,
     onPickWallpaper: () -> Unit,
-    onCancel: () -> Unit,
-    onApply: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val layoutDir = LocalLayoutDirection.current
@@ -282,7 +281,7 @@ internal fun ToneStudioPage(
             compact = true,
             applyStatusBarsPadding = false,
             navigationIcon = {
-                OrangeIconButton(onClick = onCancel, size = 36.dp) {
+                OrangeIconButton(onClick = onBack, size = 36.dp) {
                     ToastBackIcon(size = 18.dp, tint = colors.textPrimary)
                 }
             },
@@ -352,8 +351,6 @@ internal fun ToneStudioPage(
                                 state.resetToneStudioDraft()
                             },
                             onToggleCompare = { state.comparingOriginalAppearance = !state.comparingOriginalAppearance },
-                            onCancel = onCancel,
-                            onApply = onApply,
                         )
                     }
                 },
@@ -410,8 +407,6 @@ internal fun ToneStudioPage(
                         state.resetToneStudioDraft()
                     },
                     onToggleCompare = { state.comparingOriginalAppearance = !state.comparingOriginalAppearance },
-                    onCancel = onCancel,
-                    onApply = onApply,
                 )
             }
         }
