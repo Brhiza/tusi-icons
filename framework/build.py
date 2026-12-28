@@ -593,7 +593,7 @@ def build(args, work):
     output = sign(product, work, release)
     print(f'[5/7] 逐图与安装校验（用时 {time.monotonic() - start_t:.1f}s）', flush=True)
     verify_cmd = [sys.executable, 'tests/verify.py', output]
-    if product.grade:
+    if product.grade or (work / 'graded').is_dir():
         verify_cmd.extend(['--graded-dir', work / 'graded'])
     if norm_state is not None and (work / 'smartisan_src').is_dir():
         verify_cmd.extend(['--smartisan-norm-dir', work / 'smartisan_src'])
