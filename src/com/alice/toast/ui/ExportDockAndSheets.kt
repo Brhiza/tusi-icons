@@ -75,12 +75,12 @@ private fun OsVersionChipRow(
     selected: String,
     enabled: Boolean,
     onSelect: (String) -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(start = 52.dp, end = 14.dp, top = 0.dp, bottom = 10.dp),
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -93,6 +93,7 @@ private fun OsVersionChipRow(
                 onClick = { onSelect(key) },
             )
         }
+        trailing?.invoke()
     }
 }
 
@@ -359,6 +360,33 @@ internal fun ExportSheet(
                 footer = "第三方主题包可能触发各厂商系统校验、试用限制或拦截，并非图标包本身问题，请自行搜索对应机型的第三方主题导入教程解决。",
             ) {
                 val isFull = state.fullThemeSupport.available && state.exportFullTheme
+                val ctx = LocalContext.current
+                var vivoOsTarget by remember { mutableStateOf(ThemeExport.getVivoOsTarget(ctx)) }
+                var miuiOsTarget by remember { mutableStateOf(ThemeExport.getMiuiOsTarget(ctx)) }
+                var colorOsTarget by remember { mutableStateOf(ThemeExport.getColorOsTarget(ctx)) }
+                var showThemeCompatOptions by remember { mutableStateOf(false) }
+                val vivoDetected = remember { ThemeExport.detectedVivoOsLabel() }
+                val miuiDetected = remember { ThemeExport.detectedMiuiOsLabel() }
+                val colorDetected = remember { ThemeExport.detectedColorOsLabel() }
+                val vivoTargetLabel = when (vivoOsTarget) {
+                    "legacy" -> "OriginOS 4–6"
+                    "os7" -> "OriginOS 7+"
+                    else -> vivoDetected
+                }
+                val miuiTargetLabel = when (miuiOsTarget) {
+                    "14" -> "MIUI 12–14"
+                    "15" -> "澎湃 1–2"
+                    "17" -> "澎湃 3"
+                    else -> miuiDetected
+                }
+                val colorTargetLabel = when (colorOsTarget) {
+                    "14000" -> "ColorOS 14"
+                    "15000" -> "ColorOS 15"
+                    "16000" -> "ColorOS 16"
+                    "17000" -> "ColorOS 17"
+                    else -> colorDetected
+                }
+                val isVivoOs7 = vivoOsTarget == "os7" || (vivoOsTarget == "auto" && vivoDetected.contains("7"))
                 if (state.fullThemeSupport.available) {
                     Column(
                         modifier = Modifier
@@ -432,57 +460,20 @@ internal fun ExportSheet(
                 OrangeNavigationPreference(
                     title = ExportDialog.VIVO.label,
                     summary = when {
-                        isFull -> "45 模块 · 含 3 模锁屏 / 充电动效 / 核心应用 · 热替换"
-                        compat192 -> "兼容 192 px（无额外留边）· ≤2000 图"
-                        else -> "默认 240 px · 自动控容 ≤2000 图"
+                        isFull -> "45 模块 · $vivoTargetLabel${if (compat192) " · 192 px" else ""} · 热替换"
+                        compat192 -> "$vivoTargetLabel · 192 px 兼容 · ≤2000 图"
+                        else -> "$vivoTargetLabel · 240 px${if (isVivoOs7 && state.exportDynamicIcons) " · 仅日历动态" else " · ≤2000 图"}"
                     },
                     value = if (state.preferredExportFormat == ExportDialog.VIVO) "当前" else null,
                     leading = { ToastExportIcon(size = 20.dp, tint = colors.primary) },
                     enabled = !state.exportBusy,
                     onClick = { triggerFile(ExportDialog.VIVO) },
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { state.setVivoCompat192Value(!compat192) }
-                        .padding(start = 52.dp, end = 14.dp, top = 2.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OrangeCheckbox(checked = compat192, onCheckedChange = { state.setVivoCompat192Value(it) })
-                    Spacer(Modifier.width(8.dp))
-                    OrangeText("vivo 192 px 兼容模式", fontSize = 12.sp, color = colors.textSecondary)
-                }
-                val ctx = LocalContext.current
-                var vivoOsTarget by remember { mutableStateOf(ThemeExport.getVivoOsTarget(ctx)) }
-                var miuiOsTarget by remember { mutableStateOf(ThemeExport.getMiuiOsTarget(ctx)) }
-                var colorOsTarget by remember { mutableStateOf(ThemeExport.getColorOsTarget(ctx)) }
-                val vivoDetected = remember { ThemeExport.detectedVivoOsLabel() }
-                val miuiDetected = remember { ThemeExport.detectedMiuiOsLabel() }
-                val colorDetected = remember { ThemeExport.detectedColorOsLabel() }
-                OsVersionChipRow(
-                    options = listOf("auto" to "自动（$vivoDetected）", "legacy" to "OriginOS 4–6", "os7" to "OriginOS 7+"),
-                    selected = vivoOsTarget,
-                    enabled = !state.exportBusy,
-                    onSelect = {
-                        vivoOsTarget = it
-                        ThemeExport.setVivoOsTarget(ctx, it)
-                    },
-                )
-                val isVivoOs7 = vivoOsTarget == "os7" || (vivoOsTarget == "auto" && vivoDetected.contains("7"))
-                if (isVivoOs7) {
-                    OrangeText(
-                        "OriginOS 7 系统限制：时钟与天气仅支持静态主题图标（需动态请用系统原版），日历支持动态日期",
-                        fontSize = 11.sp,
-                        color = colors.textSecondary,
-                    )
-                }
-                val xiaomiHint = remember { ThemeExport.xiaomiProfileHint() }
-                val xiaomiSuffix = if (xiaomiHint != null) " · $xiaomiHint" else ""
                 val restThemes = listOf(
-                    ExportDialog.HUAWEI to if (isFull) "9 模块 · 动态锁屏 / 电话录音 / 全局配色 · 放 Huawei/Themes" else "完整主题壳，混搭只选「图标」",
-                    ExportDialog.HONOR to if (isFull) "22 模块 · 日夜双色 / 紧凑状态栏 / 动态锁屏 / 系统应用 · ≤96 MB" else "完整主题壳，自动控容 ≤96 MB",
-                    ExportDialog.XIAOMI to (if (isFull) "22 模块 · 3 模锁屏 / 2×4 与 2×2 时钟 / 系统应用" else "完整主题壳，需设计师或工具导入") + xiaomiSuffix,
-                    ExportDialog.OPPO to if (isFull) "19 模块 · 多比例锁屏 / 核心应用（仍推荐 APK）" else "ColorOS 12+ 优先建议用 APK",
+                    ExportDialog.HUAWEI to if (isFull) "9 模块 · 动态锁屏 / 电话录音 / 全局配色" else "完整主题壳，混搭只选「图标」",
+                    ExportDialog.HONOR to if (isFull) "22 模块 · 日夜双色 / 动态锁屏 / 系统应用 · ≤96 MB" else "完整主题壳，自动控容 ≤96 MB",
+                    ExportDialog.XIAOMI to if (isFull) "22 模块 · $miuiTargetLabel · 3 模锁屏 / 时钟" else "$miuiTargetLabel · 需设计师或工具导入",
+                    ExportDialog.OPPO to if (isFull) "19 模块 · $colorTargetLabel · 多比例锁屏（仍推荐 APK）" else "$colorTargetLabel · 优先建议用 APK",
                 )
                 restThemes.forEach { (fmt, sub) ->
                     OrangePreferenceDivider()
@@ -494,26 +485,124 @@ internal fun ExportSheet(
                         enabled = !state.exportBusy,
                         onClick = { triggerFile(fmt) },
                     )
-                    if (fmt == ExportDialog.XIAOMI) {
-                        OsVersionChipRow(
-                            options = listOf("auto" to "自动（$miuiDetected）", "14" to "MIUI 12–14", "15" to "澎湃 1–2", "17" to "澎湃 3"),
-                            selected = miuiOsTarget,
-                            enabled = !state.exportBusy,
-                            onSelect = {
-                                miuiOsTarget = it
-                                ThemeExport.setMiuiOsTarget(ctx, it)
-                            },
+                }
+                val customParts = buildList {
+                    if (vivoOsTarget != "auto") add("vivo $vivoTargetLabel")
+                    if (compat192) add("192 px 兼容")
+                    if (miuiOsTarget != "auto") add("小米 $miuiTargetLabel")
+                    if (colorOsTarget != "auto") add(colorTargetLabel)
+                }
+                val compatSummary = if (customParts.isEmpty()) {
+                    "自动识别系统版本 · vivo 240 px"
+                } else {
+                    customParts.joinToString(" · ")
+                }
+                OrangePreferenceDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showThemeCompatOptions = !showThemeCompatOptions }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        OrangeText(
+                            text = "系统版本与兼容模式",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.textPrimary,
                         )
-                    } else if (fmt == ExportDialog.OPPO) {
-                        OsVersionChipRow(
-                            options = listOf("auto" to "自动（$colorDetected）", "14000" to "ColorOS 14", "15000" to "15", "16000" to "16", "17000" to "17"),
-                            selected = colorOsTarget,
-                            enabled = !state.exportBusy,
-                            onSelect = {
-                                colorOsTarget = it
-                                ThemeExport.setColorOsTarget(ctx, it)
-                            },
+                        OrangeText(
+                            text = compatSummary,
+                            fontSize = 12.sp,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    OrangeText(
+                        text = if (showThemeCompatOptions) "收起" else "展开",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.primary,
+                    )
+                }
+                if (showThemeCompatOptions) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OrangeText(
+                                text = "vivo / iQOO",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textSecondary,
+                            )
+                            OsVersionChipRow(
+                                options = listOf("auto" to "自动（$vivoDetected）", "legacy" to "OriginOS 4–6", "os7" to "OriginOS 7+"),
+                                selected = vivoOsTarget,
+                                enabled = !state.exportBusy,
+                                onSelect = {
+                                    vivoOsTarget = it
+                                    ThemeExport.setVivoOsTarget(ctx, it)
+                                },
+                                trailing = {
+                                    OrangeChip(
+                                        label = "192 px 兼容",
+                                        selected = compat192,
+                                        minHeight = 28.dp,
+                                        enabled = !state.exportBusy,
+                                        onClick = { state.setVivoCompat192Value(!compat192) },
+                                    )
+                                },
+                            )
+                            if (isVivoOs7) {
+                                OrangeText(
+                                    text = "OriginOS 7 仅支持动态日历，时钟与天气保持静态主题图标（需动态请用系统原版）",
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    color = colors.textTertiary,
+                                )
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OrangeText(
+                                text = "小米 MIUI / 澎湃",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textSecondary,
+                            )
+                            OsVersionChipRow(
+                                options = listOf("auto" to "自动（$miuiDetected）", "14" to "MIUI 12–14", "15" to "澎湃 1–2", "17" to "澎湃 3"),
+                                selected = miuiOsTarget,
+                                enabled = !state.exportBusy,
+                                onSelect = {
+                                    miuiOsTarget = it
+                                    ThemeExport.setMiuiOsTarget(ctx, it)
+                                },
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OrangeText(
+                                text = "OPPO / 一加",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textSecondary,
+                            )
+                            OsVersionChipRow(
+                                options = listOf("auto" to "自动（$colorDetected）", "14000" to "ColorOS 14", "15000" to "15", "16000" to "16", "17000" to "17"),
+                                selected = colorOsTarget,
+                                enabled = !state.exportBusy,
+                                onSelect = {
+                                    colorOsTarget = it
+                                    ThemeExport.setColorOsTarget(ctx, it)
+                                },
+                            )
+                        }
                     }
                 }
             }
