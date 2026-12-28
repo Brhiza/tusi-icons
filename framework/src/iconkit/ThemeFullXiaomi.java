@@ -27,6 +27,14 @@ final class ThemeFullXiaomi {
             "system_neutral1_900",
             "system_neutral2_700",
             "system_neutral2_500",
+            "system_neutral1_200",
+            "system_accent1_600",
+            "system_outline_light",
+            "system_surface_container_light",
+            "system_surface_container_highest_light",
+            "system_on_surface_variant_light",
+            "materialColorOnSurface",
+            "materialColorOnSurfaceVariant",
             "notification_time_color",
             "notification_progress_horizontal_bg_color",
             "notification_progress_horizontal_progress_color"
@@ -886,6 +894,9 @@ final class ThemeFullXiaomi {
         c.put("edit_mode_bottom_bar_bg_color", menuBg);
         c.put("recent_clear_button_bg_color", acc);
         c.put("recent_clear_button_tint_color", accFg);
+        c.put("grid_cell_activate", ThemeFullPack.withAlphaHex(textMain, dark ? "1A" : "0F"));
+        c.put("miuix_appcompat_dialog_default_checkbox_btn_on_background_color_light", acc);
+        c.put("miuix_appcompat_dialog_default_checkbox_btn_on_foreground_color_light", m.qsIconActive);
         return c;
     }
 
@@ -1366,7 +1377,7 @@ final class ThemeFullXiaomi {
         String aodTime = ThemeFullPack.blendHex("#FF8E95A0", m.accent, 0.18);
         String aodDim = ThemeFullPack.blendHex("#FF626872", m.accent, 0.12);
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<AOD version=\"2\" frameRate=\"1\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Minute\">\n"
+                + "<Aod version=\"2\" frameRate=\"1\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Minute\">\n"
                 + "  <Rectangle x=\"0\" y=\"0\" w=\"1080\" h=\"#screen_height\" fillColor=\"#FF000000\"/>\n"
                 + "  <Group y=\"(#minute%3-1)*8\">\n"
                 + "    <Image x=\"540\" y=\"520\" w=\"216\" h=\"216\" align=\"center\" alignV=\"center\" src=\"aod_emblem.png\"/>\n"
@@ -1374,7 +1385,7 @@ final class ThemeFullXiaomi {
                 + "    <DateTime x=\"540\" y=\"852\" align=\"center\" alignV=\"center\" size=\"34\" color=\"" + aodDim + "\" format=\"M月d日 EEEE\"/>\n"
                 + "    <Text x=\"540\" y=\"924\" align=\"center\" alignV=\"center\" size=\"26\" color=\"" + aodDim + "\" format=\"电量 %d%%\" paras=\"#battery_level\"/>\n"
                 + "  </Group>\n"
-                + "</AOD>\n";
+                + "</Aod>\n";
     }
 
     private static String xiaomiClock1x2Xml(ThemeArchive.FullThemeMeta m, boolean hasFont) {
@@ -1991,15 +2002,31 @@ final class ThemeFullXiaomi {
         });
         modules++;
 
-        // 8. framework-res
+        // 8. framework-res (includes HyperOS 3 v17 Material You keys)
         LinkedHashMap<String, String> fwL = new LinkedHashMap<>();
         fwL.put("system_neutral1_900", m.textPrimaryLight);
         fwL.put("system_neutral2_700", m.textSecondaryLight);
         fwL.put("system_neutral2_500", m.textSecondaryLight);
+        fwL.put("system_outline_light", m.textSecondaryLight);
+        fwL.put("system_surface_container_light", m.surfaceCardLight);
+        fwL.put("system_on_surface_variant_light", m.textSecondaryLight);
+        fwL.put("system_surface_container_highest_light", ThemeFullPack.blendHex(m.surfaceCardLight, m.textPrimaryLight, 0.08));
+        fwL.put("system_neutral1_200", ThemeFullPack.withAlphaHex(m.textPrimaryLight, "24"));
+        fwL.put("system_accent1_600", m.accent);
+        fwL.put("materialColorOnSurface", m.textPrimaryLight);
+        fwL.put("materialColorOnSurfaceVariant", m.textSecondaryLight);
         LinkedHashMap<String, String> fwD = new LinkedHashMap<>();
         fwD.put("system_neutral1_900", m.textPrimaryDark);
         fwD.put("system_neutral2_700", m.textSecondaryDark);
         fwD.put("system_neutral2_500", m.textSecondaryDark);
+        fwD.put("system_outline_light", m.textSecondaryDark);
+        fwD.put("system_surface_container_light", m.surfaceCardDark);
+        fwD.put("system_on_surface_variant_light", m.textSecondaryDark);
+        fwD.put("system_surface_container_highest_light", ThemeFullPack.blendHex(m.surfaceCardDark, m.textPrimaryDark, 0.12));
+        fwD.put("system_neutral1_200", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "33"));
+        fwD.put("system_accent1_600", m.accentDark);
+        fwD.put("materialColorOnSurface", m.textPrimaryDark);
+        fwD.put("materialColorOnSurfaceVariant", m.textSecondaryDark);
         LinkedHashMap<String, byte[]> fwFiles = new LinkedHashMap<>();
         fwFiles.put("theme_values.xml", miuiValuesXml(false, fwL, null, null));
         fwFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, fwD, null, null));
