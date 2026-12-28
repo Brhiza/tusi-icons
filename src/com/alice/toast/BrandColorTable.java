@@ -59,12 +59,13 @@ final class BrandColorTable {
         String iconId;
         if (key.startsWith("t/")) {
             iconId = key.substring(2);
-        } else if (key.startsWith("r/series_")) {
-            iconId = key.substring("r/series_".length());
         } else if (key.startsWith("r/")) {
             String rest = key.substring(2);
             int sep = rest.indexOf("__");
-            iconId = sep > 0 ? rest.substring(0, sep) : rest;
+            String trimmed = sep > 0 ? rest.substring(0, sep) : rest;
+            if (trimmed.startsWith("region_")) trimmed = trimmed.substring("region_".length());
+            if (trimmed.startsWith("series_")) trimmed = trimmed.substring("series_".length());
+            iconId = trimmed;
         } else if (key.indexOf('/') < 0) {
             iconId = key;
         } else {
