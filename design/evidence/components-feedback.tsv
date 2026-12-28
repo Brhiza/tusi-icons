@@ -5351,3 +5351,146 @@ app_macao_yihutong	mo.gov.safp.portal	com.alibaba.yihutong.SplashActivity	feedba
 app_macao_sport	mo.gov.sport.sportapp	com.sportapp.MainActivity	feedback
 app_full_drama	movie.free.hd.asia	b.B	feedback
 app_kahoot_quiz	no.mobitroll.kahoot.android	no.mobitroll.kahoot.android.Default	feedback
+app_csii_zijin	com.csii.zijin	com.yitong.mobile.biz.launcher.app.SplashActivity	6.2.1	紫金农商银行	maildec28c
+app_homerun_petsmart	com.homerun.petsmart	com.homerunpet.v2.WelcomeActivity	3.6.15	霍曼宠物	maildec28c
+app_hzjuzhi_clock	com.hzjuzhi.clock	com.hzjuzhi.clock.icon1	1.2.1	悬浮时钟FloatingClock	maildec28c
+app_ixingpan_xp	com.ixingpan.xp	com.ixingpan.xp.MainActivity	3.16.0	爱星盘	maildec28c
+app_shinyv_cnr	com.shinyv.cnr	com.shinyv.cnr.StartActivity_	7.12.5 / 7.8.0	云听	maildec28c
+app_sinyee_babybus_homeland	com.sinyee.babybus.homeland	com.sinyee.babybus.SplashAct	9.92.22.54	宝宝巴士汉字	maildec28c
+app_sinyee_babybus_mathiii	com.sinyee.babybus.mathIII	com.sinyee.babybus.SplashAct	2.32.01.25	宝宝巴士数学	maildec28c
+app_up_liberlive_c1	com.up.liberlive_c1	com.up.liberlive_c1.activity.SplashActivityV1	3.17.0	LiberLive	maildec28c
+app_ai_lightmeta_lumaq	ai.lightmeta.lumaq	ai.lightmeta.lumaq.LumaQStartupActivity	2.4.2	LumaQ 相机	maildec28c
+toast_mail_735db427fd	app.awavenue.c001apk.coui	app.awavenue.c001apk.MainActivity	2.1.1	c001apk	maildec28c:clone#10
+app_tracksideracing_mobile	app.tracksideracing.mobile	app.tracksideracing.mobile.MainActivity	1.0.0	Trackside	maildec28c
+app_com_people_watch	cn.com.people.watch	com.people.displayui.main.WelcomeActivity	1.5.4	视界	maildec28c
+app_eol_wen	cn.eol.wen	cn.eol.wen.MainActivity	4.1.8	掌上高考	maildec28c
+app_lnts_fc	cn.lnts.fc	cn.lnts.fc.ui.activity.SplashActivity	2.1.47	泰山FC	maildec28c
+app_artstamp_www_artstamp	com.ArtStamp.www.ArtStamp	com.ArtStamp.www.ArtStamp.MainActivity	1.0.11	ArtStamp	maildec28c
+app_netease_betafanclub	com.Netease.BetaFanClub	com.fansclubtaro.MainActivity	7.3.6	易球成名Club	maildec28c
+app_aigupiao_ui	com.aigupiao.ui	com.aigupiao.ui.MainTabActivity	13.3.0	爱股票	maildec28c
+icon051c2cc1	com.android.contactspicker	com.android.contactspicker.ContactsPickerActivity	17	联系人选择器	maildec28c:clone#18
+app_bestrie_aa	com.bestrie.aa	io.dcloud.PandoraEntry	3.11.85	百事AA记账	maildec28c
+app_biji_getnotes	com.biji.getnotes	com.biji.getnotes.MainActivity	4.4.1	得到大脑	maildec28c
+app_boktime_steamx	com.boktime.steamx	com.boktime.steamx.MainActivity	1.1.14	云挂卡	maildec28c
+app_brother_mfc_mobileconnect	com.brother.mfc.mobileconnect	com.brother.mfc.mobileconnect.view.EntryActivity	1.22.4	Mobile Connect	maildec28c
+app_butterfly_unicorn	com.butterfly.unicorn	com.butterfly.business.home.splash.SplashActivity	1.8.0	星绘	maildec28c
+app_caribdis_eternum	com.caribdis.eternum	org.renpy.android.PythonSDLActivity	0.9.5	永恒世界	maildec28c
+app_cerdillac_proccd	com.cerdillac.proccd	com.lightcone.ccdcamera.activity.SplashActivity	3.3.1	ProCCD	maildec28c:clone#25
+app_clover_imoney	com.clover.imoney	com.clover.imoney.ui.activity.MainActivity	0.2.11	iMoney	maildec28c
+app_cn21_cloudeyes_pro	com.cn21.cloudeyes.pro	com.cn21.yjpro.app.StartActivity	4.0.9	天翼视联	maildec28c
+app_comics_wowomanga	com.comics.wowomanga	dev.wowo.wowo_comics.MainActivity	2.0.2	喔喔漫画	maildec28c
+app_cris87_crios_carbon	com.cris87.crios_carbon	com.candybar.dev.activities.SplashActivity	5.3	CRiOS Carbon	maildec28c
+app_csly_greenchina	com.csly.greenchina	com.csly.greenchina.base.LaunchActivity	4.4.0	足球中国	maildec28c
+app_cyclotron_in	com.cyclotron.in	com.cyclotron.android.MainActivity	4.0.0.9	点点穿书	maildec28c
+app_dencreak_dlcalculator	com.dencreak.dlcalculator	com.dencreak.dlcalculator.DLCalculatorActivity	2.23.13	万能计算器	maildec28c
+app_dong_timecompanion	com.dong.timeCompanion	com.dong.timeCompanion.StartupGateActivity	5.10.3	时光伴侣	maildec28c
+app_dong_vpn	com.dong.vpn	com.dong.vpn.ui.MainActivity	1.3.4	dongVPN	maildec28c
+app_doubao_spwpt_workshop_v43	com.doubao.spwpt.workshop.v43	com.doubao.spwpt.workshop.IconClassic	8.196	音乐工坊	maildec28c
+app_dreame_movahome	com.dreame.movahome	com.dreame.movahome.ui.activity.SplashActivity	1.6.5.530	MOVAhome	maildec28c
+app_dsocial_eftools	com.dsocial.eftools	com.dsocial.eftools.MainActivity	1.2.6	大众评球	maildec28c
+icon4e2ee2ef	com.duokan.readMark	com.duokan.reader.DkReaderActivity	6.4.4.2	多看阅读	maildec28c:clone#39
+app_dylan_moment	com.dylan.moment	com.dylan.mimas.MainActivity	1.6.1	片羽集照片日记软件	maildec28c
+app_eatos_icpx	com.eatos.icpx	com.eatos.icpx.activities.MainActivity	7.3	iPlum Round	maildec28c
+app_eatos_ippx	com.eatos.ippx	com.eatos.ippx.activities.MainActivity	1.9.1	iPear Round	maildec28c
+app_eatos_oneglass	com.eatos.oneglass	com.eatos.oneglass.MainActivity	1.0.2	OneGlass	maildec28c
+app_ecut_campus	com.ecut.campus	com.ecut.campus.LauncherPear	1.4.4	烫梨	maildec28c
+app_ejiema_ec	com.ejiema.ec	com.ejiema.ec.MainActivity	5.0.0	易码	maildec28c
+app_elavatine_app	com.elavatine.app	com.elavatine.app.page.activity.main.MainActivity	2.2.8	Elavatine	maildec28c
+app_eway_intercitybus	com.eway.intercitybus	com.eway.intercitybus.WelcomeActivity	3.4.0	济宁城际公交	maildec28c
+app_f1_push_android	com.f1.push.android	com.f1.push.android.SplashActivity	1.1.9	发车格	maildec28c
+app_fjby_cardnfc	com.fjby.cardnfc	io.dcloud.PandoraEntry	2.3.0	榕城通	maildec28c
+app_funnygames_escape_wjmj	com.funnygames.escape.wjmj	simdoll.plugins.useragreement.UserAgreementActivity	3.9.2	无间梦境	maildec28c
+app_gbcom_gwifi_school	com.gbcom.gwifi.school	com.gbcom.gwifi.functions.loading.LaunchActivity	2.4.2.1	GiWiFi校园助手	maildec28c
+app_ghkjtj_kqw	com.ghkjtj.kqw	com.ghkjtj.kqw.m.ui.splash.SplashActivity	3.0.3	看球王	maildec28c
+toast_mail_00615b10d8	com.google.android.GoogleCameraEng	com.android.camera.CameraLauncher	9.2.113.585804376.14	9.2-V14	maildec28c:clone#54
+app_gridone_f1	com.gridone.f1	com.gridone.f1.MainActivity	1.9.0	GridOne	maildec28c
+app_gwdang_app	com.gwdang.app	com.gwdang.app.splash.SplashActivity	6.1.13	购物党	maildec28c
+app_gx_sw_qd_mi	com.gx.sw.qd.mi	cn.ewan.supersdk.activity.SplashActivity	1.14.1	疯狂水世界	maildec28c
+app_gzrcb_mobilebank	com.gzrcb.mobilebank	com.yitong.mobile.biz.launcher.app.SplashActivity	7.5.8	广州农商银行	maildec28c
+app_haowan_iconpack_hyper3	com.haowan.iconpack.hyper3	com.haowan.iconpack.hyper3.MainActivity	1.2	澎湃OS3图标包	maildec28c
+app_hexin_zhanghu	com.hexin.zhanghu	com.hexin.zhanghu.main.WelcomeActivity	4.46.0	同花顺投资账本	maildec28c
+app_hinnka_mgc	com.hinnka.MGC	com.android.camera.CameraLauncher	9.6.080.3	相机	maildec28c
+app_hxsd_chsdl_mi	com.hxsd.chsdl.mi	org.cocos2dx.cpp.xieyi.MyFirstActivity	9992.1	超神大陆	maildec28c
+app_hykb_yuanshenmap	com.hykb.yuanshenmap	com.hykb.yuanshenmap.cloudgame.guide.GuideActivity	5.1.9	快爆工具服务	maildec28c
+app_italiano_glassyround	com.italiano.glassyround	com.italiano.glassyround.activities.MainActivity	6.1	Glassy Round - Icon Pack	maildec28c
+app_iunis_tools_display	com.iunis.tools.display	com.iunis.tools.display.activity.NewMainActivity	1.3.6	屏幕一览	maildec28c
+app_iznet_thailandtong	com.iznet.thailandtong	com.sanmaoyou.project.ui.activity.LauncherActivityKotlin	8.4.1	三毛游	maildec28c
+app_jingshuge_app	com.jingshuge.app	com.jingshuge.app.MainActivity	1.7.2	净书阁	maildec28c
+app_jvziyaoyao_pretend_call	com.jvziyaoyao.pretend.call	com.jvziyaoyao.pretend.call.page.StartActivity	1.1.0	假装来电	maildec28c
+app_kgbs_ticket	com.kgbs.ticket	io.dcloud.PandoraEntry	2.7.5	看个比赛	maildec28c
+app_lemonpiggy_drinkwater	com.lemonpiggy.drinkwater	com.lemonpiggy.drinkwater.MainActivity	5.8.6	柠檬喝水	maildec28c
+app_lerist_autocmd	com.lerist.autocmd	com.lerist.autocmd.ui.activity.MainActivity	1.3.5	AutoCMD+	maildec28c
+app_lihkg_app	com.lihkg.app	com.lihkg.app.MasterActivity	19.1.4	LIHKG	maildec28c
+app_livescore	com.livescore	com.livescore.media.activity.MainActivity	10.7	LiveScore	maildec28c
+app_lrqibazc_apkexport	com.lrqibazc.apkexport	com.lrqibazc.apkexport.activities.MainActivity	2.0 RC2	APK导出工具	maildec28c
+app_mobilefootie_wc2010	com.mobilefootie.wc2010	com.fotmob.android.ui.MainActivityWrapper	246.18986.20261214	FotMob	maildec28c
+app_monkeyibrow_worldsoccercha	com.monkeyibrow.worldsoccerchamps	org.cocos2dx.cpp.AppActivity	2026.15	Soccer Champs	maildec28c
+app_mrz_packet	com.mrz.packet	com.mrz.packet.ui.custom.splash.SplashActivity	1.5.3.7	PacketVPN	maildec28c
+app_mtjqqy_mi	com.mtjqqy.mi	com.hnyl.core.fragment.AgreementSplashActivity	1.0.5	我叫MT：崛起	maildec28c
+app_mu_muclubapp	com.mu.muclubapp	com.mu.muclubapp.MainActivity	27.7.0	Man Utd	maildec28c
+app_nawang_bigbear	com.nawang.bigbear	com.nawang.bigbear.ui.MainActivity	3.62	BigBearFree	maildec28c
+app_nebula_karing	com.nebula.karing	com.nebula.karing.MainActivity	1.2.15	Karing	maildec28c
+iconb90e0b77	com.netease.pes.vivo	com.netease.pes.vivo.unisdk.switchlaunchicon.alias_default_clone	11.1.0	实况足球	maildec28c:clone#84
+app_now_newsapp	com.now.newsapp	com.nownews.revamp2022.view.ui.SplashActivity	6.4.16	Now 新聞	maildec28c
+app_picnote_bai	com.picnote.bai	com.picnote.bai.MainActivity	2.1.3	小白记账	maildec28c
+app_pl_premierleague	com.pl.premierleague	com.pulselive.premierleague25.main.MainActivity	5.12.0	PL	maildec28c
+app_pluto_yifen	com.pluto.yifen	com.pluto.demo.ui.SplashActivity	1.3.0.1	一分机场	maildec28c
+app_poesysoul_mahjong13tiles_a	com.poesysoul.mahjong13tiles_anzhuo	org.cocos2dx.cpp.AppActivity	5.1.2	国标麻将13张	maildec28c
+app_qingniu_plus	com.qingniu.plus	com.yolanda.health.qingniuplus.launcher.ui.LauncherActivity	5.3.0	轻牛健康	maildec28c
+app_rnzhy_powerview	com.rnzhy.powerview	com.rnzhy.powerview.MainActivity	2.3.7	功率计	maildec28c
+app_roche_music	com.roche.music	com.roche.music.rn_3608	7.2 (Devonian3)	洛希音乐	maildec28c
+app_romielf_mrsc	com.romielf.mrsc	com.romielf.mrsc.MainActivity	1.2.9	每日赛车	maildec28c
+icon2d21a838	com.samsung.agc.gcam96	com.android.camera.CameraLauncher	9.6.080.695519101.19	相机	maildec28c:clone#95
+app_sankuai_sailor_afooddelive	com.sankuai.sailor.afooddelivery	com.sankuai.sailor.shell.SplashActivity	3.8.413	Keeta	maildec28c
+app_scores365	com.scores365	com.scores365.AppIconAlias0	15.0.5	365Scores	maildec28c
+app_shiyue_sszg_mi	com.shiyue.sszg.mi	com.game.sdk.GameSdkActivity	4.5.3	闪烁之光	maildec28c
+app_shuge_fitness	com.shuge.fitness	com.shuge.smallcoup.business.MainActivity	4.6.32	7分钟健身	maildec28c
+app_sinyee_babybus_care	com.sinyee.babybus.care	com.sinyee.babybus.SplashAct	9.93.00.10	照顾小宝宝	maildec28c
+app_sinyee_babybus_cube	com.sinyee.babybus.cube	com.sinyee.babybus.SplashAct	9.94.37.40	奇妙创造园	maildec28c
+app_sinyee_babybus_downbound	com.sinyee.babybus.downbound	com.sinyee.babybus.SplashAct	9.93.00.10	宝宝迷宫历险记	maildec28c
+app_sinyee_babybus_drinks	com.sinyee.babybus.drinks	com.sinyee.babybus.SplashAct	9.92.59.40	宝宝甜品店	maildec28c
+app_sinyee_babybus_kindergarte	com.sinyee.babybus.kindergartenII	com.sinyee.babybus.SplashAct	9.94.00.00	宝宝幼儿园	maildec28c
+app_sinyee_babybus_math	com.sinyee.babybus.math	com.sinyee.babybus.SplashAct	9.93.00.10	宝宝数字世界	maildec28c
+app_sinyee_babybus_navigation	com.sinyee.babybus.navigation	com.sinyee.babybus.SplashAct	9.93.00.10	宝宝航海挑战	maildec28c
+rank_7d5e0af81e	com.sinyee.babybus.recommend.pad	com.sinyee.babybus.recommendapp.privacy.LaunchActivity	8.9.85	宝宝巴士大全	maildec28c:clone#108
+app_sinyee_babybus_restaurant	com.sinyee.babybus.restaurant	com.sinyee.babybus.SplashAct	9.93.00.10	奇妙料理餐厅	maildec28c
+app_sinyee_babybus_shopping	com.sinyee.babybus.shopping	com.sinyee.babybus.SplashAct	9.92.56.13	宝宝超市	maildec28c
+app_sinyee_babybus_talk2kiki	com.sinyee.babybus.talk2kiki	com.sinyee.babybus.SplashAct	9.94.37.20	宝宝巴士奇妙屋	maildec28c
+app_sinyee_babybus_taxi	com.sinyee.babybus.taxi	com.sinyee.babybus.SplashAct	9.94.17.00	宝宝神奇汽车	maildec28c
+app_sinyee_babybus_treasure	com.sinyee.babybus.treasure	com.sinyee.babybus.SplashAct	9.93.00.11	奇妙寻宝冒险	maildec28c
+app_sirandev_photocompare	com.sirandev.photocompare	com.sirandev.photocompare.MainActivity	1.1.0	照片比较	maildec28c
+app_sldv_okstuffx	com.sldv.okstuffx	com.lt.app.MainActivity	5.1.7	電視直播	maildec28c
+app_sxbs_book	com.sxbs.book	org.cocos2dx.javascript.AppActivity	3.3.37	书香博士	maildec28c
+app_tencent_tmgp_supercell_boo	com.tencent.tmgp.supercell.boombeach	com.supercell.titan.tencent.GameAppTencentMidas	74.3.1	海岛奇兵	maildec28c
+app_tencentmusic_venus	com.tencentmusic.venus	com.kugou.android.app.MediaActivity	1.5.6	Vemus未音	maildec28c
+app_theifab_lawsofthegame	com.theifab.lawsofthegame	com.ifab.features.splash.SplashActivity	2.6.5(1)	Laws of the Game	maildec28c
+app_tvb_mytvsuper	com.tvb.mytvsuper	com.quickplay.tvbmytv.activity.LandingActivity	8.3.1	myTV SUPER	maildec28c
+app_ultron_crimaster	com.ultron.crimaster	com.ultron.crimaster.MainActivity	1.9.9	侦探联盟	maildec28c
+app_whyykqb_app	com.whyykqb.app	com.bm.live.xmsport.ui.splash.SplashActivity	3.2.7	看球杯	maildec28c
+app_wosai_cashbar	com.wosai.cashbar	com.wosai.cashbar.ui.guide.WelcomeActivity	7.1.9	收钱吧	maildec28c
+app_xiaomi_aischedule	com.xiaomi.aischedule	com.xiaomi.aischedule.activity.MainActivity	1.1.0	小爱课程表	maildec28c
+app_xiaoshanchongdie_dada	com.xiaoshanchongdie.dada	com.xiaoshanchongdie.dada.ui.activity.SplashActivity	5.2.4	搭搭	maildec28c
+app_yimu_utils	com.yimu.utils	com.yimu.utils.activities.MainActivity	1.2.1	一木百宝箱	maildec28c
+app_yiqizhangda_parent	com.yiqizhangda.parent	com.kid17.parent.ui.splash.SplashActivity	3.11.31	一起长大	maildec28c
+app_zhibo_edu	com.zhibo.edu	com.zhibo.edu.MainActivity	2.9.15	智博在线	maildec28c
+app_zongheng_reader	com.zongheng.reader	com.zongheng.reader.ui.common.ActivitySplash	8.1.74.65	纵横小说	maildec28c
+app_zyt_progress	com.zyt.progress	com.zyt.progress.ui.common.SplashActivity.Icon1	3.1.1	点滴进度	maildec28c
+app_dev_xw_androidtoolkit	dev.xw.androidtoolkit	dev.xw.androidtoolkit.SplashActivity	1.30.9	AndroidToolKit	maildec28c
+app_eu_livesport_flashscore_co	eu.livesport.FlashScore_com	eu.livesport.LiveSport_cz.config.core.DefaultLauncher	26.12.2	Flashscore	maildec28c
+app_dcloud_maiyatian	io.dcloud.maiyatian	io.dcloud.PandoraEntry	6.9.1	麦芽田	maildec28c
+app_github_georgexie2333_usque	io.github.georgexie2333.usque	io.github.georgexie2333.usque.MainActivity	0.4.1	Usque	maildec28c
+app_jp_co_canon_ic_cameraconne	jp.co.canon.ic.cameraconnect	jp.co.canon.ic.cameraconnect.top.CCTopActivity	3.2.0.21	Camera Connect	maildec28c
+app_manguo_vpn	me.manguo.vpn	me.manguo.vpn.MainActivity	0.6.5	芒果 VPN	maildec28c
+app_yetone_alma	me.yetone.alma	me.yetone.alma.app.MainActivity	11.05	Alma	maildec28c
+app_moe_shiomi_hometint_iconpa	moe.shiomi.hometint.iconpack.pf3ddcdf2	moe.shiomi.hometint.iconpack.pf3ddcdf2.Launcher	1.0.0	作者	maildec28c
+app_s17s_s17ray	net.s17s.s17ray	net.s17s.s17ray.MainActivity	6.4.16_27592dd_1316	QuickQ	maildec28c
+app_networld_price_app	networld.price.app	networld.price.app.MainActivity	5.6.14	Price	maildec28c
+app_codeaurora_snapca	org.codeaurora.snapca	com.android.camera.CameraLauncher	9.2.113.585804376.14	相机	maildec28c
+app_iggymedia_periodtracker	org.iggymedia.periodtracker	org.iggymedia.periodtracker.activities.InitialActivitySale	10.13.0	Flo	maildec28c
+app_journey_p143	org.journey.p143	org.journey.p143.Launch	1.55.8	全世代旅途	maildec28c
+app_kuyo_game	org.kuyo.game	org.kuyo.game.LauncherProxyActivity	2.5.24.28744	Kuyo	maildec28c
+app_se_footballaddicts_livesco	se.footballaddicts.livescore	com.forzafootball.MainActivity	7.0.1	Forza	maildec28c
+app_synjones_commerce	synjones.commerce	synjones.commerce.views.SplashActivity	1.5.8	小灵龙	maildec28c
+app_w2a_app_iptv800_com	w2a.app.iptv800.com	io.dcloud.PandoraEntry	1.6.1	电视直播	maildec28c
+iconcfb51ebc	com.cctv.cctv5ultimate	com.cctv.cctv5ultimate.activity.splash.StartUpActivity1	4.0.63	央视体育	maildec28c:fill
+app_xzakota_oshape_fd95ca	com.xzakota.oshape	android.app.AppDetailsActivity	0.1.5-API101	OShape	maildec28c:fill
