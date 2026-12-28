@@ -372,6 +372,11 @@
           "always": false
         },
         {
+          "target": "com.android.camera",
+          "drawable": "iconf7872952",
+          "always": false
+        },
+        {
           "target": "com.miui.compass",
           "drawable": "icon8bc45f6f",
           "always": false
@@ -997,12 +1002,17 @@
       "fallbacks": [
         {
           "target": "com.android.camera.packet.CameraPacketActivity",
-          "drawable": "toast_vivo_camera_unlock",
+          "drawable": "app_vivo_camera_packet",
           "always": false
         },
         {
           "target": "com.android.camera.packet.CameraPacketShortcutActivity",
-          "drawable": "toast_vivo_camera_unlock",
+          "drawable": "app_vivo_camera_packet",
+          "always": false
+        },
+        {
+          "target": "com.android.camera",
+          "drawable": "iconf7872952",
           "always": false
         },
         {
@@ -1497,6 +1507,11 @@
         },
         {
           "target": "com.oplus.camera",
+          "drawable": "iconf7872952",
+          "always": false
+        },
+        {
+          "target": "com.android.camera",
           "drawable": "iconf7872952",
           "always": false
         },

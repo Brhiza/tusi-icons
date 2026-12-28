@@ -2888,7 +2888,7 @@ app_cmccwm_mobilemusic_1c34d7	cmccwm.mobilemusic	com.bubble.water.AliasIce	反�
 icon5454b65d	ai.zuoye.app	com.homework.app.ui.activity.WelcomeActivity	反馈 5.1（maildec24d 可补入口），按反馈核对复用；未独立核验 APK 或设备
 iconc6f570c1	cn.etouch.ecalendar	cn.etouch.ecalendar.ECalendar.LauncherThree	反馈 9.9.8（maildec24d 可补入口），按反馈核对复用；未独立核验 APK 或设备
 toast_mail_54a7b09678	com.abjlvcha.main	com.lvcha.main.girl	反馈 3.1.3（maildec24d 可补入口），按反馈核对复用；未独立核验 APK 或设备
-iconf7872952	com.android.camera	com.android.camera.packet.CameraPacketShortcutActivity	反馈 13.0.54.20 / 16.2.1.316 / 16.3.2.50（maildec24d 可补入口），按反馈核对复用；未独立核验 APK 或设备
+app_vivo_camera_packet	com.android.camera	com.android.camera.packet.CameraPacketShortcutActivity	反馈 13.0.54.20 / 16.2.1.316 / 16.3.2.50（镜头包独立专绘，原标暖琥珀三棱镜 LENS），图像 SHA-256 5564f1a88d716c34109542fd53670d9603b94c80e384c8fa6dfeb8d2c0fbad92；未独立核验 APK 或设备
 toast_aiqicha	com.baidu.xin.aiqicha	com.baidu.newbridge.alias.LauncherDefault	反馈 3.15.0（maildec24d 可补入口），按反馈核对复用；未独立核验 APK 或设备
 iconb5100562	com.bet007.mobile.score.d	com.huaying.mobile.score.splash.SplashScreenActivity	反馈 13.2（maildec24d 可补入口），按反馈核对复用；未独立核验 APK 或设备
 icon4381da16	com.cjtec.uncompress	com.cjtec.uncompress.ui.activity.FileListActivity2	反馈 5.1.0（maildec24d 可补入口），按反馈核对复用；未独立核验 APK 或设备
