@@ -50,6 +50,7 @@ public final class ThemeArchive {
             + "  <folderpreviewpadding>0</folderpreviewpadding>\n"
             + "  <version>1</version>\n"
             + "  <supporticonraduischange>1</supporticonraduischange>\n"
+            + "  <iconsneedredraw>0</iconsneedredraw>\n"
             + "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
             + "  <defaultvariableiconradius>48</defaultvariableiconradius>\n"
             + "  <variableiconminradius>12</variableiconminradius>\n"
@@ -72,12 +73,13 @@ public final class ThemeArchive {
             + "  <folderpreviewpadding>0</folderpreviewpadding>\n"
             + "  <version>1</version>\n"
             + "  <supporticonraduischange>1</supporticonraduischange>\n"
+            + "  <iconsneedredraw>0</iconsneedredraw>\n"
             + "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
             + "  <defaultvariableiconradius>66</defaultvariableiconradius>\n"
             + "  <variableiconminradius>12</variableiconminradius>\n"
             + "  <variableiconmaxradius>132</variableiconmaxradius>\n"
             + "  <roundiconradius>132</roundiconradius>\n"
-            + "  <shape>1</shape>\n"
+            + "  <shape>0</shape>\n"
             + "  <folder_color>#80f7f7f7</folder_color>\n"
             + "  <originostheme>1</originostheme>\n"
             + "</ICONSIZE>\n";
@@ -710,7 +712,7 @@ public final class ThemeArchive {
             if (clean.isEmpty()) clean = "toast";
             return clean + "_custom." + format.suffix;
         }
-        String suffixTag = format == Format.ITZ ? "-320."
+        String suffixTag = format == Format.ITZ ? "-240."
                 : format == Format.ITZ_COMPAT ? "-192."
                 : format.magisk() ? "-magisk."
                 : "-custom.";
@@ -1114,7 +1116,47 @@ public final class ThemeArchive {
         outer.setCancelled(cancelled);
         try {
             outer.setLimits(Integer.MAX_VALUE, format.maxBytes());
-            if (useFullTheme) {
+            Map<String, String> effectiveIcons = expandAliases(format, icons);
+            int[] stats = null;
+            int dynamicWritten = 0;
+            if (format.vivo()) {
+                // BBKTheme y3.java sniffs ZIP entries in order and stops at the first matching prefix;
+                // emit description.xml and icons/ BEFORE lockscreen/system modules so type is always 1.
+                requirePutBytes(outer, "description.xml",
+                        metadata(format, name, safeAscii, author, version, colorEditorVersion, useFullTheme, legacyMiuiTransform).getBytes(StandardCharsets.UTF_8), true);
+                long iconReserve = useFullTheme ? 24L * MIB : 4L * MIB;
+                long iconCap = format.maxBytes() == Long.MAX_VALUE
+                        ? Long.MAX_VALUE
+                        : Math.max(0L, format.maxBytes() - iconReserve);
+                if (includeDynamicIcons) {
+                    dynamicWritten = ThemeDynamicIcons.writeVivoDynamic(outer, format, renderer, cancelled);
+                }
+                stats = writeIcons(outer, format, effectiveIcons, renderer, iconCap, cancelled, false, legacyMiuiTransform);
+                if (stats[0] == 0) {
+                    throw new IOException("没有可导出的图标，请手选图标或切换到仅本机应用");
+                }
+                if (useFullTheme) {
+                    FullThemeMeta meta = FullThemeMeta.parse(renderer.readFullThemeMeta());
+                    fullModules = ThemeFullPack.writeFullShell(
+                            outer, format, meta, renderer, includeDynamicIcons, tempDir, cancelled, legacySw360NpTc);
+                } else {
+                    byte[] lockWall = renderWallpaper(renderer, 1080, 2376, true, false);
+                    requirePutBytes(outer, "wallpaper/default_wallpaper.jpg",
+                            renderWallpaper(renderer, 1080, 2376, false, false), false);
+                    requirePutBytes(outer, "wallpaper/default_lock_wallpaper.jpg", lockWall, false);
+                    requirePutBytes(outer, "launcher/iconsize.xml",
+                            VIVO_ICONSIZE.getBytes(StandardCharsets.UTF_8), true);
+                    requirePutBytes(outer, "launcher/xxxhdpi/iconsize.xml",
+                            VIVO_ICONSIZE_XXXHDPI.getBytes(StandardCharsets.UTF_8), true);
+                    requirePutBytes(outer, "preview/preview_launcher_0.jpg",
+                            renderPreview(renderer, 0, 4, 8, 1080, 2376, false), false);
+                    requirePutBytes(outer, "preview/preview_lockscreen_0.jpg", lockWall, false);
+                    byte[] fullPng = renderPreview(renderer, 0, 4, 8, 360, 792, true);
+                    requirePutBytes(outer, "preview/preview_launcher_1.png", fullPng, false);
+                    requirePutBytes(outer, "thumb/thumb_0.png", fullPng, false);
+                    requirePutBytes(outer, "thumbnail.png", renderPreview(renderer, 0, 3, 4, 300, 400, true), false);
+                }
+            } else if (useFullTheme) {
                 FullThemeMeta meta = FullThemeMeta.parse(renderer.readFullThemeMeta());
                 if (format == Format.COLOR) {
                     requirePutBytes(outer, "themeInfo.xml",
@@ -1191,24 +1233,6 @@ public final class ThemeArchive {
                 requirePutBytes(outer, "preview/en_US_launcher_0.jpg", preview0, false);
                 requirePutBytes(outer, "preview/preview_lockscreen_0.jpg", lockWall, false);
                 requirePutBytes(outer, "com.miui.home", EMPTY_ZIP, false);
-            } else if (format.vivo()) {
-                byte[] lockWall = renderWallpaper(renderer, 1080, 2376, true, false);
-                requirePutBytes(outer, "description.xml",
-                        metadata(format, name, safeAscii, author, version, colorEditorVersion).getBytes(StandardCharsets.UTF_8), true);
-                requirePutBytes(outer, "wallpaper/default_wallpaper.jpg",
-                        renderWallpaper(renderer, 1080, 2376, false, false), false);
-                requirePutBytes(outer, "wallpaper/default_lock_wallpaper.jpg", lockWall, false);
-                requirePutBytes(outer, "launcher/iconsize.xml",
-                        VIVO_ICONSIZE.getBytes(StandardCharsets.UTF_8), true);
-                requirePutBytes(outer, "launcher/xxxhdpi/iconsize.xml",
-                        VIVO_ICONSIZE_XXXHDPI.getBytes(StandardCharsets.UTF_8), true);
-                requirePutBytes(outer, "preview/preview_launcher_0.jpg",
-                        renderPreview(renderer, 0, 4, 8, 1080, 2376, false), false);
-                requirePutBytes(outer, "preview/preview_lockscreen_0.jpg", lockWall, false);
-                byte[] fullPng = renderPreview(renderer, 0, 4, 8, 1080, 2376, true);
-                requirePutBytes(outer, "preview/preview_launcher_1.png", fullPng, false);
-                requirePutBytes(outer, "thumb/thumb_0.png", fullPng, false);
-                requirePutBytes(outer, "thumbnail.png", renderPreview(renderer, 0, 3, 4, 540, 720, true), false);
             } else if (format.magisk()) {
                 requirePutBytes(outer, "META-INF/com/google/android/updater-script",
                         MAGISK_UPDATER_SCRIPT.getBytes(StandardCharsets.UTF_8), true);
@@ -1226,10 +1250,9 @@ public final class ThemeArchive {
                         MAGISK_UNINSTALL.getBytes(StandardCharsets.UTF_8), true);
             }
 
-            Map<String, String> effectiveIcons = expandAliases(format, icons);
-            int[] stats;
-            int dynamicWritten = 0;
-            if (format.nested()) {
+            if (stats != null) {
+                // Already written above for format.vivo()
+            } else if (format.nested()) {
                 boolean launcherWritten = false;
                 if (!useFullTheme && includeDynamicIcons && (format == Format.HWT || format == Format.HNT)) {
                     launcherWritten = ThemeDynamicIcons.writeOuterLauncherModule(outer, format, renderer, tempDir, cancelled);
@@ -1271,9 +1294,6 @@ public final class ThemeArchive {
                     throw new IOException("导出主题包超过厂商单包容量上限，请选择「仅本机应用」重试");
                 }
             } else {
-                if (includeDynamicIcons && format.vivo()) {
-                    dynamicWritten = ThemeDynamicIcons.writeVivoDynamic(outer, format, renderer, cancelled);
-                }
                 stats = writeIcons(outer, format, effectiveIcons, renderer, format.maxBytes(), cancelled, false, legacyMiuiTransform);
                 if (stats[0] == 0) {
                     throw new IOException("没有可导出的图标，请手选图标或切换到仅本机应用");

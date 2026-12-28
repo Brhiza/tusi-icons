@@ -153,6 +153,12 @@ internal val UNIVERSAL_TONE_PRESETS = listOf(
     ToneLookPreset("tone_split_teal_amber", "影调青橙", ToneLookCategory.FILTER, universalTone(fgCustomColor = 0xFF1F4B5C.toInt(), fgSecondaryColor = 0xFFFFC98B.toInt(), colorHarmony = IconTone.HARMONY_SPLIT_TONE, colorHarmonyStrength = 82), darkCardStage = false),
     ToneLookPreset("tone_gloss_arc", "经典高光弧", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_ORIGINAL, fgEmboss = 20), darkCardStage = false, overlay = IconBackdrop.OVERLAY_GLOSS_ARC, overlayStrength = 68),
     ToneLookPreset("tone_glass_rim", "细玻描边", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_ORIGINAL), darkCardStage = true, overlay = IconBackdrop.OVERLAY_GLASS_RIM, overlayStrength = 76),
+    ToneLookPreset("tone_water_droplet", "露珠穹顶", ToneLookCategory.CRAFT, universalTone(brightness = 2, contrast = 4, fgStyle = IconTone.FG_ORIGINAL, fgEmboss = 16), darkCardStage = true, overlay = IconBackdrop.OVERLAY_WATER_DROPLET, overlayStrength = 92),
+    ToneLookPreset("tone_prism_crystal", "棱镜色散", ToneLookCategory.CRAFT, universalTone(brightness = 2, saturation = 104, fgStyle = IconTone.FG_ORIGINAL, fgEmboss = 12), darkCardStage = true, overlay = IconBackdrop.OVERLAY_PRISM_CRYSTAL, overlayStrength = 92),
+    ToneLookPreset("tone_sun_window", "暖阳窗棂", ToneLookCategory.CRAFT, universalTone(brightness = 2, warmth = 6, fgStyle = IconTone.FG_ORIGINAL, colorHarmony = IconTone.HARMONY_FILM, colorHarmonyStrength = 34), darkCardStage = false, overlay = IconBackdrop.OVERLAY_SUN_WINDOW, overlayStrength = 88),
+    ToneLookPreset("tone_liquid_chrome", "液银流框", ToneLookCategory.CRAFT, universalTone(contrast = 6, fgStyle = IconTone.FG_ORIGINAL, fgEmboss = 22), darkCardStage = true, overlay = IconBackdrop.OVERLAY_LIQUID_CHROME, overlayStrength = 94),
+    ToneLookPreset("tone_opal_pearl", "贝母流光", ToneLookCategory.CRAFT, universalTone(brightness = 2, fgStyle = IconTone.FG_ORIGINAL, colorHarmony = IconTone.HARMONY_MORANDI, colorHarmonyStrength = 22), darkCardStage = false, overlay = IconBackdrop.OVERLAY_OPAL_PEARL, overlayStrength = 90),
+    ToneLookPreset("tone_amber_caustic", "琥珀流金", ToneLookCategory.CRAFT, universalTone(warmth = 8, contrast = 4, fgStyle = IconTone.FG_ORIGINAL, fgEmboss = 18), darkCardStage = true, overlay = IconBackdrop.OVERLAY_AMBER_CAUSTIC, overlayStrength = 94),
     ToneLookPreset("tone_soft_warm", "护眼柔光", ToneLookCategory.FILTER, universalTone(brightness = -6, warmth = 12, saturation = 84, contrast = -6), darkCardStage = false),
     ToneLookPreset("tone_bw", "高反差黑白", ToneLookCategory.FILTER, universalTone(brightness = 2, saturation = 0, contrast = 12), darkCardStage = false),
     // 质感 (6)
@@ -483,6 +489,8 @@ internal fun colorFromHueShiftDegrees(deg: Int): Int {
 }
 
 internal val IOS6_TONE_PRESETS = listOf(
+    ToneLookPreset("ios6_dew_dome", "露珠釉面", ToneLookCategory.SIGNATURE, universalTone(brightness = 4, contrast = 6, fgEmboss = 18), darkCardStage = true, overlay = IconBackdrop.OVERLAY_WATER_DROPLET, overlayStrength = 90),
+    ToneLookPreset("ios6_amber_caustic", "琥珀釉光", ToneLookCategory.SIGNATURE, universalTone(warmth = 8, contrast = 6, fgEmboss = 18), darkCardStage = true, overlay = IconBackdrop.OVERLAY_AMBER_CAUSTIC, overlayStrength = 92),
     ToneLookPreset("ios6_gloss", "经典镜面", ToneLookCategory.SIGNATURE, universalTone(brightness = 4, contrast = 6, fgEmboss = 18), darkCardStage = false, overlay = IconBackdrop.OVERLAY_GLOSS_ARC, overlayStrength = 78),
     ToneLookPreset("ios6_gloss_rim", "水晶高光", ToneLookCategory.SIGNATURE, universalTone(brightness = 6, saturation = 108, fgEmboss = 24), darkCardStage = true, overlay = IconBackdrop.OVERLAY_GLASS_RIM, overlayStrength = 72),
     ToneLookPreset("ios6_warm_gloss", "暖釉复古", ToneLookCategory.SIGNATURE, universalTone(warmth = 10, contrast = 8, colorHarmony = IconTone.HARMONY_KODAK_GOLD, colorHarmonyStrength = 58), darkCardStage = false, overlay = IconBackdrop.OVERLAY_GLOSS_ARC, overlayStrength = 64),
@@ -496,6 +504,8 @@ internal val IOS6_TONE_PRESETS = listOf(
 )
 
 internal val LIULI_TONE_PRESETS = listOf(
+    ToneLookPreset("ll_dew_dome", "露珠琉璃", ToneLookCategory.SIGNATURE, universalTone(brightness = 4, saturation = 104, fgEmboss = 18), darkCardStage = true, overlay = IconBackdrop.OVERLAY_WATER_DROPLET, overlayStrength = 92),
+    ToneLookPreset("ll_prism", "棱镜琉璃", ToneLookCategory.SIGNATURE, universalTone(brightness = 4, saturation = 108, fgEmboss = 16), darkCardStage = true, overlay = IconBackdrop.OVERLAY_PRISM_CRYSTAL, overlayStrength = 92),
     ToneLookPreset("ll_rim", "琉璃细边", ToneLookCategory.SIGNATURE, universalTone(brightness = 6, fgEmboss = 24), darkCardStage = true, overlay = IconBackdrop.OVERLAY_GLASS_RIM, overlayStrength = 82),
     ToneLookPreset("ll_holo", "幻彩琉璃", ToneLookCategory.SIGNATURE, universalTone(brightness = 4, saturation = 112), darkCardStage = true, overlay = IconBackdrop.OVERLAY_HOLO_FOIL, overlayStrength = 58),
     ToneLookPreset("ll_resin", "通透滴胶", ToneLookCategory.SIGNATURE, universalTone(brightness = 8, contrast = 4, fgEmboss = 30), darkCardStage = true, overlay = IconBackdrop.OVERLAY_RESIN_DOME, overlayStrength = 72),
@@ -509,6 +519,8 @@ internal val LIULI_TONE_PRESETS = listOf(
 )
 
 internal val SPATIAL_TONE_PRESETS = listOf(
+    ToneLookPreset("sp_dew_dome", "空间露珠", ToneLookCategory.SIGNATURE, universalTone(brightness = 4, fgEmboss = 22, fgShadow = 24), darkCardStage = true, overlay = IconBackdrop.OVERLAY_WATER_DROPLET, overlayStrength = 92),
+    ToneLookPreset("sp_liquid_chrome", "液银空间", ToneLookCategory.SIGNATURE, universalTone(contrast = 6, fgEmboss = 24, fgShadow = 26), darkCardStage = true, overlay = IconBackdrop.OVERLAY_LIQUID_CHROME, overlayStrength = 92),
     ToneLookPreset("sp_glass_rim", "空间玻边", ToneLookCategory.SIGNATURE, universalTone(brightness = 6, fgEmboss = 30, fgShadow = 28), darkCardStage = true, overlay = IconBackdrop.OVERLAY_GLASS_RIM, overlayStrength = 86),
     ToneLookPreset("sp_gloss", "悬浮镜光", ToneLookCategory.SIGNATURE, universalTone(brightness = 8, contrast = 6, fgEmboss = 24), darkCardStage = true, overlay = IconBackdrop.OVERLAY_GLOSS_ARC, overlayStrength = 60),
     ToneLookPreset("sp_vignette", "景深暗角", ToneLookCategory.SIGNATURE, universalTone(contrast = 8, fgEmboss = 28, fgShadow = 36), darkCardStage = true, overlay = IconBackdrop.OVERLAY_VIGNETTE_GLOW, overlayStrength = 74),
@@ -522,6 +534,8 @@ internal val SPATIAL_TONE_PRESETS = listOf(
 )
 
 internal val KCUTE_TONE_PRESETS = listOf(
+    ToneLookPreset("kc_opal_pearl", "贝母奶珠", ToneLookCategory.SIGNATURE, universalTone(brightness = 4, colorHarmony = IconTone.HARMONY_MORANDI, colorHarmonyStrength = 24), darkCardStage = false, overlay = IconBackdrop.OVERLAY_OPAL_PEARL, overlayStrength = 90),
+    ToneLookPreset("kc_sun_window", "暖阳窗光", ToneLookCategory.SIGNATURE, universalTone(brightness = 2, warmth = 6, colorHarmony = IconTone.HARMONY_FILM, colorHarmonyStrength = 34), darkCardStage = false, overlay = IconBackdrop.OVERLAY_SUN_WINDOW, overlayStrength = 88),
     ToneLookPreset("kc_matcha", "奶油抹茶", ToneLookCategory.SIGNATURE, universalTone(colorHarmony = IconTone.HARMONY_MATCHA_MILK, colorHarmonyStrength = 82), darkCardStage = false),
     ToneLookPreset("kc_sakura", "樱花海盐", ToneLookCategory.SIGNATURE, universalTone(fgCustomColor = 0xFF476C8A.toInt(), fgSecondaryColor = 0xFFFFC8DD.toInt(), colorHarmony = IconTone.HARMONY_SPLIT_TONE, colorHarmonyStrength = 74), darkCardStage = false),
     ToneLookPreset("kc_dome", "果冻糖衣", ToneLookCategory.SIGNATURE, universalTone(brightness = 6, saturation = 108, fgEmboss = 22), darkCardStage = false, overlay = IconBackdrop.OVERLAY_RESIN_DOME, overlayStrength = 68),
@@ -731,6 +745,12 @@ internal val PLATE_OVERLAY_OPTIONS = listOf(
     "经典高光弧" to IconBackdrop.OVERLAY_GLOSS_ARC,
     "细玻描边" to IconBackdrop.OVERLAY_GLASS_RIM,
     "柔焦暗角" to IconBackdrop.OVERLAY_VIGNETTE_GLOW,
+    "露珠穹顶" to IconBackdrop.OVERLAY_WATER_DROPLET,
+    "棱镜色散" to IconBackdrop.OVERLAY_PRISM_CRYSTAL,
+    "暖阳窗棂" to IconBackdrop.OVERLAY_SUN_WINDOW,
+    "液银流框" to IconBackdrop.OVERLAY_LIQUID_CHROME,
+    "贝母流光" to IconBackdrop.OVERLAY_OPAL_PEARL,
+    "琥珀流金" to IconBackdrop.OVERLAY_AMBER_CAUSTIC,
 )
 
 internal val IMAGE_PLATE_TINT_MODES = listOf(
@@ -1166,7 +1186,15 @@ internal val GLASS_LOOK_PRESETS = listOf(
     GlassLookPreset("polaroid_frame", "胶片画框", GlassLookCategory.CRAFT, IconBackdrop.POLAROID_FRAME, glassTone(IconTone.FG_ORIGINAL, fgShadow = 28, colorHarmony = IconTone.HARMONY_FILM, colorHarmonyStrength = 72), darkCardStage = false),
     GlassLookPreset("postage_stamp", "齿孔邮票", GlassLookCategory.CRAFT, IconBackdrop.POSTAGE_STAMP, glassTone(IconTone.FG_ORIGINAL, fgShadow = 28, colorHarmony = IconTone.HARMONY_FILM, colorHarmonyStrength = 64), darkCardStage = false),
     GlassLookPreset("soft_sculpt", "陶瓷软雕", GlassLookCategory.CRAFT, IconBackdrop.SOFT_SCULPT, glassTone(IconTone.FG_DEBOSSED, fgTint = 56, fgShadow = 32), darkCardStage = false),
-    // 通透 (13)
+    // 通透 (15)
+    GlassLookPreset("glass_dew_dome", "露珠穹顶", GlassLookCategory.GLASS, IconBackdrop.DEW_DROP_GLASS, glassTone(IconTone.FG_ORIGINAL, fgEmboss = 14, fgShadow = 34), darkCardStage = true),
+    GlassLookPreset("glass_dew_clear", "晨霜露珠", GlassLookCategory.GLASS, IconBackdrop.DEW_DROP_GLASS, glassTone(IconTone.FG_FROSTED_WHITE, fgEmboss = 30, fgShadow = 36), darkCardStage = true),
+    GlassLookPreset("glass_prism_crystal", "棱镜色散", GlassLookCategory.GLASS, IconBackdrop.PRISM_CRYSTAL_GLASS, glassTone(IconTone.FG_ORIGINAL, fgEmboss = 12, fgShadow = 30), darkCardStage = true),
+    GlassLookPreset("glass_prism_frost", "冰棱霜雕", GlassLookCategory.GLASS, IconBackdrop.PRISM_CRYSTAL_GLASS, glassTone(IconTone.FG_FROSTED_WHITE, fgEmboss = 36, fgShadow = 36), darkCardStage = true),
+    GlassLookPreset("glass_sun_window", "暖阳窗棂", GlassLookCategory.GLASS, IconBackdrop.SUN_WINDOW_PLATE, glassTone(IconTone.FG_ORIGINAL, fgShadow = 22, colorHarmony = IconTone.HARMONY_FILM, colorHarmonyStrength = 36), darkCardStage = false),
+    GlassLookPreset("glass_opal_pearl", "贝母流光", GlassLookCategory.GLASS, IconBackdrop.OPAL_PEARL_GLASS, glassTone(IconTone.FG_ORIGINAL, fgShadow = 20, colorHarmony = IconTone.HARMONY_MORANDI, colorHarmonyStrength = 24), darkCardStage = false),
+    GlassLookPreset("glass_amber_caustic", "琥珀流金", GlassLookCategory.GLASS, IconBackdrop.AMBER_CAUSTIC_GLASS, glassTone(IconTone.FG_ORIGINAL, fgEmboss = 14, fgShadow = 32), darkCardStage = true),
+    GlassLookPreset("glass_amber_gold", "蜜珀鎏金", GlassLookCategory.GLASS, IconBackdrop.AMBER_CAUSTIC_GLASS, glassTone(IconTone.FG_METAL_RELIEF, fgTint = 56, fgCustomColor = 0xFFFFE59E.toInt(), fgSecondaryColor = 0xFF9A6218.toInt(), fgEmboss = 36, fgShadow = 42), darkCardStage = true),
     GlassLookPreset("acrylic_neon", "导光灯牌", GlassLookCategory.GLASS, IconBackdrop.ACRYLIC_NEON, glassTone(IconTone.FG_ORIGINAL, fgGlow = 32, fgShadow = 46), darkCardStage = true),
     GlassLookPreset("acrylic_full_rim", "霓虹灯框", GlassLookCategory.GLASS, IconBackdrop.ACRYLIC_FULL_RIM, glassTone(IconTone.FG_ORIGINAL, fgGlow = 36, fgShadow = 44), darkCardStage = true),
     GlassLookPreset("ice_prism", "棱镜冰砖", GlassLookCategory.GLASS, IconBackdrop.ICE_PRISM, glassTone(IconTone.FG_ORIGINAL, fgShadow = 48), darkCardStage = true),
@@ -1180,7 +1208,9 @@ internal val GLASS_LOOK_PRESETS = listOf(
     GlassLookPreset("clear_original", "清透原彩", GlassLookCategory.GLASS, IconBackdrop.CLEAR_GLASS, glassTone(IconTone.FG_ORIGINAL), darkCardStage = true),
     GlassLookPreset("frost_glass", "乳霜磨砂", GlassLookCategory.GLASS, IconBackdrop.FROST_GLASS, glassTone(IconTone.FG_ORIGINAL, fgShadow = 22), darkCardStage = false),
     GlassLookPreset("film_frost", "日系胶片", GlassLookCategory.GLASS, IconBackdrop.FILM_FROST_GLASS, glassTone(IconTone.FG_ORIGINAL, fgShadow = 22, colorHarmony = IconTone.HARMONY_FILM, colorHarmonyStrength = 78), darkCardStage = false),
-    // 暗夜 (9)
+    // 暗夜 (11)
+    GlassLookPreset("glass_liquid_chrome", "液银流框", GlassLookCategory.DARK, IconBackdrop.LIQUID_CHROME_PLATE, glassTone(IconTone.FG_ORIGINAL, fgEmboss = 20, fgShadow = 44), darkCardStage = true),
+    GlassLookPreset("glass_liquid_silver", "液银浮雕", GlassLookCategory.DARK, IconBackdrop.LIQUID_CHROME_PLATE, glassTone(IconTone.FG_METAL_RELIEF, fgTint = 58, fgCustomColor = 0xFFF8FAFC.toInt(), fgSecondaryColor = 0xFF4E5B70.toInt(), fgEmboss = 46, fgShadow = 44), darkCardStage = true),
     GlassLookPreset("smoke_glass", "烟熏暗玻", GlassLookCategory.DARK, IconBackdrop.SMOKE_GLASS, glassTone(IconTone.FG_FROSTED_WHITE), darkCardStage = true),
     GlassLookPreset("obsidian_glow", "黑曜流光", GlassLookCategory.DARK, IconBackdrop.OBSIDIAN_SQUIRCLE, glassTone(IconTone.FG_ORIGINAL, fgShadow = 58), darkCardStage = true),
     GlassLookPreset("obsidian_gold", "黑曜鎏金", GlassLookCategory.DARK, IconBackdrop.OBSIDIAN_GOLD, glassTone(IconTone.FG_MONO_CUSTOM, fgTint = 68, fgCustomColor = 0xFFE9C46A.toInt(), fgEmboss = 42, fgGlow = 24, fgShadow = 44), darkCardStage = true),
@@ -1523,13 +1553,13 @@ private fun rollHarmonyIntoTone(base: IconTone, avoidHarmony: Int = -1): IconTon
 
 private fun rollOverlayId(avoidOverlay: Int = -1, packStyle: String = Product.STYLE): Int {
     val pool = when (packStyle) {
-        "line" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_HOLO_FOIL, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_GLASS_RIM)
+        "line" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_HOLO_FOIL, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_LIQUID_CHROME)
         "mac84", "win95" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_VINTAGE_FILM, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_VIGNETTE_GLOW)
-        "sketch", "origami", "plush" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_VINTAGE_FILM, IconBackdrop.OVERLAY_POSTMARK, IconBackdrop.OVERLAY_GOLD_FRAME)
-        "dotmatrix" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_GLOSS_ARC)
-        "ios6" -> listOf(IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_RESIN_DOME, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_RAINDROPS)
-        "liuli", "spatial" -> listOf(IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_RESIN_DOME, IconBackdrop.OVERLAY_HOLO_FOIL, IconBackdrop.OVERLAY_FROST_RIM, IconBackdrop.OVERLAY_GLOSS_ARC)
-        "kcute" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_RESIN_DOME, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_HOLO_FOIL, IconBackdrop.OVERLAY_GLOSS_ARC)
+        "sketch", "origami", "plush" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_VINTAGE_FILM, IconBackdrop.OVERLAY_POSTMARK, IconBackdrop.OVERLAY_GOLD_FRAME, IconBackdrop.OVERLAY_SUN_WINDOW)
+        "dotmatrix" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_LIQUID_CHROME)
+        "ios6" -> listOf(IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_RESIN_DOME, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_RAINDROPS, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_AMBER_CAUSTIC)
+        "liuli", "spatial" -> listOf(IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_RESIN_DOME, IconBackdrop.OVERLAY_HOLO_FOIL, IconBackdrop.OVERLAY_FROST_RIM, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_OPAL_PEARL, IconBackdrop.OVERLAY_AMBER_CAUSTIC, IconBackdrop.OVERLAY_LIQUID_CHROME)
+        "kcute" -> listOf(IconBackdrop.OVERLAY_NONE, IconBackdrop.OVERLAY_RESIN_DOME, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_HOLO_FOIL, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_OPAL_PEARL)
         else -> listOf(
             IconBackdrop.OVERLAY_NONE,
             IconBackdrop.OVERLAY_RAINDROPS,
@@ -1545,6 +1575,12 @@ private fun rollOverlayId(avoidOverlay: Int = -1, packStyle: String = Product.ST
             IconBackdrop.OVERLAY_GLOSS_ARC,
             IconBackdrop.OVERLAY_GLASS_RIM,
             IconBackdrop.OVERLAY_VIGNETTE_GLOW,
+            IconBackdrop.OVERLAY_WATER_DROPLET,
+            IconBackdrop.OVERLAY_PRISM_CRYSTAL,
+            IconBackdrop.OVERLAY_SUN_WINDOW,
+            IconBackdrop.OVERLAY_LIQUID_CHROME,
+            IconBackdrop.OVERLAY_OPAL_PEARL,
+            IconBackdrop.OVERLAY_AMBER_CAUSTIC,
         )
     }
     val nonCurrent = pool.filter { it != avoidOverlay }.ifEmpty { pool }
