@@ -493,8 +493,6 @@ com.gli.cn.me	com.gli.cn.me.MEAndroid	apk
 com.guokr.pregnant	com.guokr.pregnant.views.activitys.WelcomeActivity	apk
 com.guokr.zhixing	com.guokr.zhixing.view.activity.SplashActivity	apk,xml_9bf1e5f454
 com.gypsii.activity	com.gypsii.activity.TudingActivity	apk
-com.gzrcb.mobilebank	com.gzrcb.mobilebank.activity.guild.FirstActivity	xml_20966b3a9c
-com.gzrcb.mobilebank	com.hundsun.mobile.hsbrowser.HSBrowser	apk
 com.haobao.wardrobe	com.haobao.wardrobe.activity.SplashActivity	apk,xml_06ae5a1b4e,xml_1933c56c6c
 com.haomee.kandongman	com.haomee.kandongman.WelcomeActivity	apk
 com.happyjuzi.apps.juzi	com.happyjuzi.apps.juzi.MainActivity	apk
