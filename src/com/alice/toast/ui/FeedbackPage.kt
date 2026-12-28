@@ -114,7 +114,14 @@ internal fun FeedbackPage(
         filter = when {
             session.redrawOnly -> 2
             session.extraApps.isNotEmpty() -> 3
-            preselected.isNotEmpty() -> 3
+            preselected.isNotEmpty() -> {
+                val preselectedEntries = allApps.filter { it.id in preselected }
+                when {
+                    preselectedEntries.isNotEmpty() && preselectedEntries.all { it.toast == null } -> 0
+                    preselectedEntries.isNotEmpty() && preselectedEntries.all { it.auto } -> 1
+                    else -> 3
+                }
+            }
             focusedApp != null -> when {
                 focusedApp.toast == null -> 0
                 focusedApp.auto -> 1
@@ -353,9 +360,9 @@ internal fun FeedbackPage(
                     modifier = Modifier.weight(1f),
                 )
                 OrangeChip(
-                    label = "系统包",
+                    label = "系统包/启动类",
                     minHeight = 28.dp,
-                    onClick = { state.openSystemPackages() },
+                    onClick = { state.openSystemPackages(query) },
                 )
                 OrangeChip(
                     label = if (allVisibleSelected) "清空本页" else "全选本页",
