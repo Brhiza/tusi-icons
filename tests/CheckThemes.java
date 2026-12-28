@@ -1044,6 +1044,31 @@ class CheckThemes {
         double darkDateLum = 0.2126 * ((ddRgb >> 16) & 0xFF) + 0.7152 * ((ddRgb >> 8) & 0xFF) + 0.0722 * (ddRgb & 0xFF);
         check(darkWeekLum <= 95.0 && darkDateLum <= 95.0,
                 "OS7 深色日历适配异常：weekLum=" + darkWeekLum + ", dateLum=" + darkDateLum);
+        // Verify explicit vendor-specific calendar_bg_vivo / calendar_bg_vivo_dark bypass adaptOs7CalendarBgPng verbatim.
+        byte[] vivoCalLight = new byte[]{0x11, 0x22, 0x33, 0x44};
+        byte[] vivoCalDark = new byte[]{0x55, 0x66, 0x77, 0x08};
+        Set<String> vivoCalSet = new HashSet<>(Arrays.asList(
+                "dynamic/calendar_bg.png", "dynamic/calendar_bg_vivo.png", "dynamic/calendar_bg_vivo_dark.png"));
+        ThemeArchive.Renderer vivoCalRenderer = new ThemeArchive.Renderer() {
+            public void icon(String key, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4}); }
+            public void preview(int i, int c, int r, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{5, 6}); }
+            public boolean hasDynamicAsset(String relPath) { return vivoCalSet.contains(relPath); }
+            public void dynamicAsset(String relPath, int size, int inset, OutputStream out) throws IOException {
+                if ("dynamic/calendar_bg_vivo.png".equals(relPath)) out.write(vivoCalLight);
+                else if ("dynamic/calendar_bg_vivo_dark.png".equals(relPath)) out.write(vivoCalDark);
+                else out.write(calTestPng);
+            }
+        };
+        ByteArrayOutputStream vivoCalOut = new ByteArrayOutputStream();
+        ThemeArchive.write(vivoCalOut, ThemeArchive.Format.ITZ, "VivoCal", "VivoCal",
+                "Brhiza", "1.0", "16000", sampleIcons, vivoCalRenderer, null, null, true);
+        Map<String, byte[]> vivoCalMap = entries(vivoCalOut.toByteArray(), "ITZ-VIVO-CAL");
+        check(Arrays.equals(vivoCalMap.get("icons/dynamic_icon/com.bbk.calendar/calendar_bg.png"), calTestPng)
+                && Arrays.equals(vivoCalMap.get("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png"), vivoCalLight)
+                && Arrays.equals(vivoCalMap.get("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_1.png"), vivoCalLight)
+                && Arrays.equals(vivoCalMap.get("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png"), vivoCalDark)
+                && Arrays.equals(vivoCalMap.get("icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_1.png"), vivoCalDark),
+                "calendar_bg_vivo/_dark 存在时 OS7 须原样使用且不串台 OS4 calendar_bg.png");
         // Verify !hasSecond still emits valid transparent PNG stubs for clock_dial_center*.
         Set<String> noSecSet = new HashSet<>(fullDynSet);
         noSecSet.remove("dynamic/clock_second.png");

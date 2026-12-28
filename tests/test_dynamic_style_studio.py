@@ -36,6 +36,10 @@ public class CheckDynamicStyleStudio {
                 DynamicIconStyle.Role.BASE_CALENDAR, "calendar_bg role");
         eq(DynamicIconStyle.classifyThemeAsset("dynamic/calendar_bg_dark.png", false),
                 DynamicIconStyle.Role.BASE_CALENDAR, "calendar_bg_dark role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/calendar_bg_vivo.png", false),
+                DynamicIconStyle.Role.BASE_CALENDAR, "calendar_bg_vivo role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/calendar_bg_vivo_dark.png", false),
+                DynamicIconStyle.Role.BASE_CALENDAR, "calendar_bg_vivo_dark role");
         eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_bg.png", true),
                 DynamicIconStyle.Role.BASE_CLOCK, "clock_bg role");
         eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_dial.png", false),
