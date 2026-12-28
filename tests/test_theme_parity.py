@@ -542,7 +542,12 @@ public class JavaStyledParity {
                     try (InputStream is = z.getInputStream(z.getEntry("assets/dynamic/digits.ttf"))) { return is.readAllBytes(); }
                 }
                 @Override public boolean renderStyledCalendarDay(int day, int size, int inset, OutputStream os) throws IOException {
-                    ImageIO.write(new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB), "png", os);
+                    BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+                    java.awt.Graphics2D g = img.createGraphics();
+                    g.setColor(new java.awt.Color(220, 120, 60, 255));
+                    g.fillRect(inset, inset, size - 2 * inset, size - 2 * inset);
+                    g.dispose();
+                    ImageIO.write(img, "png", os);
                     return true;
                 }
                 @Override public boolean renderVivoWeatherSprite(String relPath, int targetSize, int targetInset, OutputStream os) throws IOException {
@@ -550,7 +555,12 @@ public class JavaStyledParity {
                     return true;
                 }
                 @Override public void dynamicAsset(String relPath, int size, int inset, OutputStream os) throws IOException {
-                    ImageIO.write(new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB), "png", os);
+                    BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+                    java.awt.Graphics2D g = img.createGraphics();
+                    g.setColor(new java.awt.Color(220, 120, 60, 255));
+                    g.fillRect(inset, inset, size - 2 * inset, size - 2 * inset);
+                    g.dispose();
+                    ImageIO.write(img, "png", os);
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
@@ -601,6 +611,15 @@ public class JavaStyledParity {
                     with ZipFile(py_out) as pz, ZipFile(java_out) as jz:
                         self.assertNotIn(launcher, pz.namelist())
                         self.assertNotIn(launcher, jz.namelist())
+                elif py_fmt == "itz":
+                    with ZipFile(py_out) as pz, ZipFile(java_out) as jz:
+                        py_dyn = {n for n in pz.namelist() if n.startswith("icons/dynamic_icon/")}
+                        java_dyn = {n for n in jz.namelist() if n.startswith("icons/dynamic_icon/")}
+                        self.assertEqual(py_dyn, java_dyn, "ITZ OS4/OS7 dynamic_icon entry mismatch between Python and Java")
+                        self.assertIn("icons/dynamic_icon/com.android.BBKClock/clock_dial_2x2_0.png", py_dyn)
+                        self.assertIn("icons/dynamic_icon/com.android.BBKClock/dark/clock_dial_center_2x2.png", py_dyn)
+                        self.assertIn("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png", py_dyn)
+                        self.assertIn("icons/dynamic_icon/com.vivo.weather/dark/dynamic_weather_sun_1x1.png", py_dyn)
 
     def test_python_java_full_theme_parity_and_audit(self):
         theme_meta = (

@@ -143,6 +143,7 @@ final class IconTone implements PackWriter.Transform {
 
     final int brightness, warmth, saturation, contrast, scale;
     final int fgStyle, fgCustomColor, fgSecondaryColor, fgOpacity, fgTint, fgEmboss, fgGlow, fgShadow, fgLightAngle;
+    final boolean hasFgCustomColor;
     final int colorHarmony, colorHarmonyStrength;
     final int preShadows, effectMix;
     final int brandHint; // Transient per-icon brand tint (not persisted in recipes/prefs).
@@ -199,7 +200,9 @@ final class IconTone implements PackWriter.Transform {
         this.contrast = limit(contrast, -30, 30);
         this.scale = limit(scale, MIN_SCALE, MAX_SCALE);
         this.fgStyle = limit(fgStyle, FG_AUTO, MAX_FG_STYLE);
-        this.fgCustomColor = (fgCustomColor & 0x00FFFFFF) | 0xFF000000;
+        int normCustom = fgCustomColor == 0 ? 0 : ((fgCustomColor & 0x00FFFFFF) | 0xFF000000);
+        this.hasFgCustomColor = normCustom != 0 && normCustom != DEFAULT_FG_CUSTOM_COLOR;
+        this.fgCustomColor = normCustom == 0 ? DEFAULT_FG_CUSTOM_COLOR : normCustom;
         this.fgSecondaryColor = (fgSecondaryColor & 0x00FFFFFF) | 0xFF000000;
         this.fgOpacity = limit(fgOpacity, MIN_FG_OPACITY, MAX_FG_OPACITY);
         this.fgTint = limit(fgTint, 0, 100);
@@ -1029,6 +1032,12 @@ final class IconTone implements PackWriter.Transform {
 
         @Override public byte[] transformDynamicDrawable(String entryName, byte[] rawBytes,
                                                          byte[] clockDialBytes) throws IOException {
+            return transformDynamicDrawable(entryName, rawBytes, clockDialBytes, null, null);
+        }
+
+        @Override public byte[] transformDynamicDrawable(String entryName, byte[] rawBytes,
+                                                         byte[] clockDialBytes, byte[] cleanWeatherBytes,
+                                                         byte[] dynamicMetaBytes) throws IOException {
             if (rawBytes == null || rawBytes.length == 0) return rawBytes;
             DynamicIconStyle.Role role = DynamicIconStyle.classifyApkDrawable(entryName);
             if (role == DynamicIconStyle.Role.NONE) return rawBytes;
@@ -1036,7 +1045,10 @@ final class IconTone implements PackWriter.Transform {
             IconTone active = resolve(key);
             IconBackdrop bg = resolveBackdrop(key);
             if (active == null && bg == null) return rawBytes;
-            Bitmap raw = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length);
+            byte[] srcBytes = (role == DynamicIconStyle.Role.BASE_WEATHER
+                    && cleanWeatherBytes != null && cleanWeatherBytes.length > 0)
+                    ? cleanWeatherBytes : rawBytes;
+            Bitmap raw = BitmapFactory.decodeByteArray(srcBytes, 0, srcBytes.length);
             if (raw == null) return rawBytes;
             int w = raw.getWidth(), h = raw.getHeight();
             Bitmap refBase = null;
@@ -1048,24 +1060,40 @@ final class IconTone implements PackWriter.Transform {
                 Canvas c = new Canvas(dst);
                 Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
                 float f = active == null ? 1f : active.scaleFactor();
-                float hw = w * f / 2f, hh = h * f / 2f;
+                int targetSize = Math.max(w, h);
+                float fill = role == DynamicIconStyle.Role.OVERLAY_CLOCK && refBase != null
+                        ? DynamicIconStyle.measureOpaqueFill(refBase)
+                        : DynamicIconStyle.measureOpaqueFill(raw);
+                float scaledSide = f <= 1f ? Math.max(1f, targetSize * f)
+                        : DynamicIconStyle.clampScaledSide(targetSize, targetSize, fill, f);
+                float hw = scaledSide * (w / (float) targetSize) / 2f;
+                float hh = scaledSide * (h / (float) targetSize) / 2f;
                 float cx = w / 2f, cy = h / 2f;
                 RectF unplatedDst = new RectF(cx - hw, cy - hh, cx + hw, cy + hh);
                 if (role == DynamicIconStyle.Role.OVERLAY_CLOCK) {
                     float surfLum = Float.NaN;
                     if (refBase != null && ((bg != null && bg.hasPlate()) || (active != null && (active.hasPixelEffect() || active.hasPreGrade())))) {
-                        float rw = refBase.getWidth() * f / 2f, rh = refBase.getHeight() * f / 2f;
+                        float rw = scaledSide * (refBase.getWidth() / (float) targetSize) / 2f;
+                        float rh = scaledSide * (refBase.getHeight() / (float) targetSize) / 2f;
                         RectF dialDst = new RectF(refBase.getWidth() / 2f - rw, refBase.getHeight() / 2f - rh,
                                 refBase.getWidth() / 2f + rw, refBase.getHeight() / 2f + rh);
                         surfLum = DynamicIconStyle.measureRenderedClockLum(
-                                Math.max(w, h), 0, null, refBase, dialDst, active, bg, null);
+                                targetSize, 0, null, refBase, dialDst, active, bg, null);
                     }
-                    DynamicIconStyle.drawOverlayLayer(c, Math.max(w, h), 0, null, raw, refBase,
+                    DynamicIconStyle.drawOverlayLayer(c, targetSize, 0, null, raw, refBase,
                             unplatedDst, active, bg, p, true, surfLum, null);
                 } else {
                     boolean lockCenter = role == DynamicIconStyle.Role.BASE_CLOCK;
-                    DynamicIconStyle.drawBaseLayer(c, Math.max(w, h), 0, null, raw,
+                    DynamicIconStyle.drawBaseLayer(c, targetSize, 0, null, raw,
                             unplatedDst, active, bg, p, lockCenter, null);
+                    if (role == DynamicIconStyle.Role.BASE_WEATHER
+                            && cleanWeatherBytes != null && cleanWeatherBytes.length > 0) {
+                        // Re-composite high-contrast dark capsule on top so foreground filters never wash out temp text.
+                        iconkit.ThemeArchive.DynamicMeta meta = iconkit.ThemeArchive.DynamicMeta.parse(dynamicMetaBytes);
+                        float cyRatio = Math.min(0.86f, Math.max(0.14f, meta.weatherPillY));
+                        RectF pillArea = DynamicIconStyle.weatherPillContentBounds(null, targetSize, 0, unplatedDst, bg);
+                        DynamicIconStyle.compositeWeatherPill(c, pillArea, targetSize, meta, cyRatio);
+                    }
                 }
                 java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream(rawBytes.length);
                 return dst.compress(Bitmap.CompressFormat.PNG, 100, buf) ? buf.toByteArray() : rawBytes;
@@ -1077,12 +1105,19 @@ final class IconTone implements PackWriter.Transform {
         }
 
         @Override public byte[] transformDynamicXml(String rawXmlName, byte[] xmlBytes) {
+            return transformDynamicXml(rawXmlName, xmlBytes, false);
+        }
+
+        @Override public byte[] transformDynamicXml(String rawXmlName, byte[] xmlBytes, boolean weatherProtectedPill) {
             if (rawXmlName == null || xmlBytes == null) return xmlBytes;
             DynamicIconStyle.Role role = rawXmlName.endsWith("calendar.xml")
                     ? DynamicIconStyle.Role.BASE_CALENDAR
                     : (rawXmlName.endsWith("weather.xml") ? DynamicIconStyle.Role.BASE_WEATHER
                     : DynamicIconStyle.Role.NONE);
             if (role == DynamicIconStyle.Role.NONE) return xmlBytes;
+            if (role == DynamicIconStyle.Role.BASE_WEATHER && weatherProtectedPill) {
+                return DynamicIconStyle.forceXmlTextColor(xmlBytes, 0xFFFFFFFF);
+            }
             String key = DynamicIconStyle.kindKey(role, dynamicCalendarKey, dynamicClockKey, dynamicWeatherKey);
             return DynamicIconStyle.adaptColorOsDynamicXml(rawXmlName, xmlBytes, resolveBackdrop(key), resolve(key));
         }

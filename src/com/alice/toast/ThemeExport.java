@@ -461,13 +461,15 @@ final class ThemeExport implements ThemeArchive.Renderer {
                     : ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION;
             boolean legacyMiui = (format == ThemeArchive.Format.MTZ || format == ThemeArchive.Format.MAGISK)
                     && isLegacyMiuiDevice();
+            boolean vivoLegacy1x1ClockHands = android.os.Build.VERSION.SDK_INT <= 34;
             progress.accept("正在生成 "+format.suffix.toUpperCase(Locale.ROOT));
             try(OutputStream rawOut=app.getContentResolver().openOutputStream(uri,"wt")) {
                 if(rawOut==null) throw new IOException("无法写入，请重新选择保存位置");
                 try(OutputStream buffered=new BufferedOutputStream(rawOut,131072)) {
                     stats=ThemeArchive.write(buffered,format,title,asciiTitle,"Brhiza",version,
                             editorVersion,icons,export,tmpDir,
-                            ()->cancelled!=null && cancelled.get(),includeDynamicIcons,fullTheme,false,legacyMiui);
+                            ()->cancelled!=null && cancelled.get(),includeDynamicIcons,fullTheme,false,legacyMiui,
+                            vivoLegacy1x1ClockHands);
                 }
             }
             checkCancel(cancelled);
@@ -883,7 +885,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 "com.coloros.alarmclock"
         };
         String[] wthPkgs = new String[]{
-                "com.vivo.weather", "com.miui.weather2", "com.huawei.android.totemweather",
+                "com.vivo.weather", "com.miui.weather2", "com.miui.weather", "com.huawei.android.totemweather",
                 "com.hihonor.android.totemweather", "com.coloros.weather2"
         };
         calendarSelKey = pickDynamicSelKey(icons, calPkgs);
@@ -1062,45 +1064,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
             DynamicIconStyle.drawBaseLayer(c,targetSize,targetInset,format,raw,dst,active,bd,imgPaint,false,
                     ()->cancelled!=null && cancelled.get());
             RectF pillArea=DynamicIconStyle.weatherPillContentBounds(format,targetSize,targetInset,dst,bd);
-
-            float side=Math.min(pillArea.width(),pillArea.height());
-            float cx=pillArea.centerX();
-            float cy=pillArea.top+pillArea.height()*0.475f;
-            float pillW=Math.max(side*0.56f,targetSize*0.44f);
-            float pillH=Math.max(side*0.23f,targetSize*0.19f);
-            float x0=cx-pillW/2f, y0=cy-pillH/2f, x1=cx+pillW/2f, y1=cy+pillH/2f;
-            float radius=Math.min(pillH/2f,Math.max(0f,m.weatherPillRadius*(side/182f)));
-
-            int fillRaw=parseColorInt(m.weatherPillFill,0xDC1E293B);
-            double lum=0.2126*Color.red(fillRaw)+0.7152*Color.green(fillRaw)+0.0722*Color.blue(fillRaw);
-            int pillFill, pillBorder;
-            if(lum>115.0) {
-                int txtCol=parseColorInt(m.weatherTextColor,0xFF2C2623);
-                pillFill=Color.argb(232,Color.red(txtCol),Color.green(txtCol),Color.blue(txtCol));
-                pillBorder=Color.argb(204,Color.red(fillRaw),Color.green(fillRaw),Color.blue(fillRaw));
-            } else {
-                pillFill=Color.argb(Math.max(220,Color.alpha(fillRaw)),Color.red(fillRaw),Color.green(fillRaw),Color.blue(fillRaw));
-                pillBorder=parseColorInt(m.weatherPillBorder,0);
-            }
-
-            float dy=Math.max(2f,Math.round(side*0.01f));
-            Paint pp=new Paint(Paint.ANTI_ALIAS_FLAG);
-            pp.setStyle(Paint.Style.FILL);
-            pp.setColor(Color.argb(72,0,0,0));
-            c.drawRoundRect(new RectF(x0,y0+dy,x1,y1+dy),radius,radius,pp);
-
-            pp.setColor(pillFill);
-            c.drawRoundRect(new RectF(x0,y0,x1,y1),radius,radius,pp);
-
-            if(Color.alpha(pillBorder)>0) {
-                float strokeW=Math.max(1.5f,m.weatherPillBorderWidth*(side/182f));
-                float halfStroke=strokeW/2f;
-                float strokeRad=Math.max(0f,radius-halfStroke);
-                pp.setStyle(Paint.Style.STROKE);
-                pp.setStrokeWidth(strokeW);
-                pp.setColor(pillBorder);
-                c.drawRoundRect(new RectF(x0+halfStroke,y0+halfStroke,x1-halfStroke,y1-halfStroke),strokeRad,strokeRad,pp);
-            }
+            DynamicIconStyle.compositeWeatherPill(c,pillArea,targetSize,m,0.475f);
             return canvasBmp.compress(Bitmap.CompressFormat.PNG,100,out);
         } finally {
             raw.recycle();
