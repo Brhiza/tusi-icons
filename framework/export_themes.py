@@ -1561,6 +1561,7 @@ def main():
                     else:
                         outer.put_bytes("launcher/iconsize.xml", VIVO_ICONSIZE, deflate=True)
                         outer.put_bytes("launcher/xxxhdpi/iconsize.xml", VIVO_ICONSIZE_XXXHDPI, deflate=True)
+                    outer.put_bytes("launcher/icon_mask.png", _theme_full._encode_mask_168())
                     outer.put_bytes("preview/preview_launcher_0.jpg", render_grid(samples, 0, 4, 8, 1080, 2376))
                     outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_wall)
                     full_png = render_grid(samples, 0, 4, 8, 360, 792, "PNG")

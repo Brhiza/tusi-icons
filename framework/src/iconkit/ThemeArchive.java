@@ -1346,6 +1346,7 @@ public final class ThemeArchive {
                     }
                     requirePutBytes(outer, "launcher/iconsize.xml", iconSizeXml, true);
                     requirePutBytes(outer, "launcher/xxxhdpi/iconsize.xml", iconSizeXxxhdpiXml, true);
+                    requirePutBytes(outer, "launcher/icon_mask.png", ThemeFullPack.fallbackMask168(), false);
                     requirePutBytes(outer, "preview/preview_launcher_0.jpg",
                             renderPreview(renderer, 0, 4, 8, 1080, 2376, false), false);
                     requirePutBytes(outer, "preview/preview_lockscreen_0.jpg", lockWall, false);
