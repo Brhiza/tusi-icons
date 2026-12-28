@@ -22,6 +22,17 @@ final class ThemeDynamicIcons {
 
     static final String CALENDAR_BG = "dynamic/calendar_bg.png";
     static final String CALENDAR_BG_DARK = "dynamic/calendar_bg_dark.png";
+    static final String CALENDAR_BG_VIVO = "dynamic/calendar_bg_vivo.png";
+    static final String CALENDAR_BG_VIVO_DARK = "dynamic/calendar_bg_vivo_dark.png";
+    static final String CALENDAR_BG_VIVO_AGENDA = "dynamic/calendar_bg_vivo_1.png";
+    static final String CALENDAR_BG_VIVO_DARK_AGENDA = "dynamic/calendar_bg_vivo_dark_1.png";
+    static final String CALENDAR_BG_MIUI = "dynamic/calendar_bg_miui.png";
+    static final String CALENDAR_BG_HUAWEI = "dynamic/calendar_bg_huawei.png";
+    static final String CALENDAR_BG_COLOROS = "dynamic/calendar_bg_coloros.png";
+
+    private static String resolveCalendarBgKey(ThemeArchive.Renderer renderer, String vendorKey) {
+        return (vendorKey != null && renderer.hasDynamicAsset(vendorKey)) ? vendorKey : CALENDAR_BG;
+    }
     static final String DIGITS_FONT = "dynamic/digits.ttf";
     static final String CLOCK_BG = "dynamic/clock_bg.png";
     static final String CLOCK_DIAL = "dynamic/clock_dial.png";
@@ -882,8 +893,9 @@ final class ThemeDynamicIcons {
         }
         if (renderer.hasDynamicAsset(CALENDAR_BG)) {
             checkCancel(cancelled);
+            String bgKey = resolveCalendarBgKey(renderer, isColorOs ? CALENDAR_BG_COLOROS : CALENDAR_BG_MIUI);
             files.add(new AbstractMap.SimpleImmutableEntry<>(
-                    imgSubdir + "icon_bg.png", render(renderer, CALENDAR_BG, size, inset)));
+                    imgSubdir + "icon_bg.png", render(renderer, bgKey, size, inset)));
             boolean hasDigits = hasAllCalendarDigits(renderer);
             if (hasDigits) {
                 for (int d = 0; d <= 9; d++) {
@@ -1098,7 +1110,7 @@ final class ThemeDynamicIcons {
                     spriteCalendarMode = true;
                 } else if (calPayload == null && renderer.hasDynamicAsset(CALENDAR_BG)) {
                     checkCancel(cancelled);
-                    byte[] bg = render(renderer, CALENDAR_BG, HW_SIZE, hwInset);
+                    byte[] bg = render(renderer, resolveCalendarBgKey(renderer, CALENDAR_BG_HUAWEI), HW_SIZE, hwInset);
                     calPayload = Arrays.asList(
                             new AbstractMap.SimpleImmutableEntry<>("ic_calendar_background.png", bg),
                             new AbstractMap.SimpleImmutableEntry<>("calendar_background.png", bg)
@@ -1524,17 +1536,35 @@ final class ThemeDynamicIcons {
         byte[] light = render(renderer, CALENDAR_BG, size, dynInset);
         byte[] dark = renderer.hasDynamicAsset(CALENDAR_BG_DARK)
                 ? render(renderer, CALENDAR_BG_DARK, size, dynInset) : light;
-        byte[] os7Light = adaptOs7CalendarBgPng(light, false);
-        byte[] os7Dark = adaptOs7CalendarBgPng(dark, true);
+        byte[] os7Light0;
+        byte[] os7Light1;
+        if (renderer.hasDynamicAsset(CALENDAR_BG_VIVO)) {
+            os7Light0 = render(renderer, CALENDAR_BG_VIVO, size, dynInset);
+            os7Light1 = renderer.hasDynamicAsset(CALENDAR_BG_VIVO_AGENDA)
+                    ? render(renderer, CALENDAR_BG_VIVO_AGENDA, size, dynInset) : os7Light0;
+        } else {
+            os7Light0 = adaptOs7CalendarBgPng(light, false);
+            os7Light1 = os7Light0;
+        }
+        byte[] os7Dark0;
+        byte[] os7Dark1;
+        if (renderer.hasDynamicAsset(CALENDAR_BG_VIVO_DARK)) {
+            os7Dark0 = render(renderer, CALENDAR_BG_VIVO_DARK, size, dynInset);
+            os7Dark1 = renderer.hasDynamicAsset(CALENDAR_BG_VIVO_DARK_AGENDA)
+                    ? render(renderer, CALENDAR_BG_VIVO_DARK_AGENDA, size, dynInset) : os7Dark0;
+        } else {
+            os7Dark0 = adaptOs7CalendarBgPng(dark, true);
+            os7Dark1 = os7Dark0;
+        }
         // Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg.png", light));
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_update.png", light));
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_0.png", light));
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1.png", light));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_0.png", os7Light));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_1.png", os7Light));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_0.png", os7Dark));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_1.png", os7Dark));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_0.png", os7Light0));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_1.png", os7Light1));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_0.png", os7Dark0));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_1.png", os7Dark1));
     }
 
     private static int writeVivoDynamicToPrefix(ThemeZip outer, String basePrefix, int size,
