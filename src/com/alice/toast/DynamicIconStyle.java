@@ -106,6 +106,10 @@ final class DynamicIconStyle {
                 return IconTone.FG_MONO_CUSTOM;
             case IconTone.FG_OUTLINE_BRAND:
                 return IconTone.FG_TINTED_GLASS;
+            case IconTone.FG_PHOSPHOR:
+                return isLightPlate ? IconTone.FG_MONO_CHARCOAL : IconTone.FG_PHOSPHOR;
+            case IconTone.FG_INK_OUTLINE:
+            case IconTone.FG_LINE_NEON:
             case IconTone.FG_DOT_MATRIX:
             case IconTone.FG_HALFTONE_DITHER:
             case IconTone.FG_RISOGRAPH:
@@ -114,8 +118,90 @@ final class DynamicIconStyle {
             case IconTone.FG_VOXEL_Y2K:
                 return isDarkPlate ? IconTone.FG_MONO_WHITE
                         : (isLightPlate ? IconTone.FG_MONO_CHARCOAL : IconTone.FG_ORIGINAL);
+            case IconTone.FG_METAL_RELIEF:
+            case IconTone.FG_DEBOSSED:
+            case IconTone.FG_DUOTONE_REMAP:
+            case IconTone.FG_METAL_REMAP:
+            case IconTone.FG_ACCENT_REMAP:
+            case IconTone.FG_MINIMAL_IOS18:
+            case IconTone.FG_SDF_RELIGHT:
+            case IconTone.FG_CEL_GOUACHE:
+            case IconTone.FG_GRADIENT_MAP:
+                return isDarkPlate ? IconTone.FG_MONO_WHITE
+                        : (isLightPlate ? IconTone.FG_MONO_CHARCOAL : fgStyle);
             default:
                 return fgStyle;
+        }
+    }
+
+    static float clampScaledSide(int targetSize, float baseSide, float fill, float userScale) {
+        if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale);
+        float desired = baseSide * userScale;
+        float canvasSafe = Math.max(1f, targetSize - 4f);
+        float maxNoClip = canvasSafe / Math.max(0.1f, fill);
+        return Math.min(desired, Math.max(baseSide, maxNoClip));
+    }
+
+    static float measureOpaqueFill(Bitmap raw) {
+        if (raw == null || raw.isRecycled()) return 1f;
+        int w = raw.getWidth(), h = raw.getHeight();
+        int step = Math.max(1, Math.min(w, h) / 72);
+        int minX = w, minY = h, maxX = -1, maxY = -1;
+        for (int y = 0; y < h; y += step) {
+            for (int x = 0; x < w; x += step) {
+                if (((raw.getPixel(x, y) >>> 24) & 0xFF) > 12) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return 1f;
+        return Math.max((maxX - minX + 1f) / w, (maxY - minY + 1f) / h);
+    }
+
+    static void compositeWeatherPill(Canvas c, RectF pillArea, int targetSize,
+                                     ThemeArchive.DynamicMeta m, float cyRatio) {
+        float side = Math.min(pillArea.width(), pillArea.height());
+        float cx = pillArea.centerX();
+        float cy = pillArea.top + pillArea.height() * cyRatio;
+        float pillW = Math.max(side * 0.56f, targetSize * 0.44f);
+        float pillH = Math.max(side * 0.23f, targetSize * 0.19f);
+        float x0 = cx - pillW / 2f, y0 = cy - pillH / 2f, x1 = cx + pillW / 2f, y1 = cy + pillH / 2f;
+        float radius = Math.min(pillH / 2f, Math.max(0f, m.weatherPillRadius * (side / 182f)));
+
+        int fillRaw = parseColorSafe(m.weatherPillFill, 0xDC1E293B);
+        double lum = 0.2126 * Color.red(fillRaw) + 0.7152 * Color.green(fillRaw) + 0.0722 * Color.blue(fillRaw);
+        int pillFill, pillBorder;
+        if (lum > 115.0) {
+            int txtCol = parseColorSafe(m.weatherTextColor, 0xFF2C2623);
+            pillFill = Color.argb(232, Color.red(txtCol), Color.green(txtCol), Color.blue(txtCol));
+            pillBorder = Color.argb(204, Color.red(fillRaw), Color.green(fillRaw), Color.blue(fillRaw));
+        } else {
+            pillFill = Color.argb(Math.max(220, Color.alpha(fillRaw)),
+                    Color.red(fillRaw), Color.green(fillRaw), Color.blue(fillRaw));
+            pillBorder = parseColorSafe(m.weatherPillBorder, 0);
+        }
+
+        float dy = Math.max(2f, Math.round(side * 0.01f));
+        Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        pp.setStyle(Paint.Style.FILL);
+        pp.setColor(Color.argb(72, 0, 0, 0));
+        c.drawRoundRect(new RectF(x0, y0 + dy, x1, y1 + dy), radius, radius, pp);
+
+        pp.setColor(pillFill);
+        c.drawRoundRect(new RectF(x0, y0, x1, y1), radius, radius, pp);
+
+        if (Color.alpha(pillBorder) > 0) {
+            float strokeW = Math.max(1.5f, m.weatherPillBorderWidth * (side / 182f));
+            float halfStroke = strokeW / 2f;
+            float strokeRad = Math.max(0f, radius - halfStroke);
+            pp.setStyle(Paint.Style.STROKE);
+            pp.setStrokeWidth(strokeW);
+            pp.setColor(pillBorder);
+            c.drawRoundRect(new RectF(x0 + halfStroke, y0 + halfStroke, x1 - halfStroke, y1 - halfStroke),
+                    strokeRad, strokeRad, pp);
         }
     }
 
@@ -446,22 +532,34 @@ final class DynamicIconStyle {
 
     static Integer resolveAdaptedTextColor(IconBackdrop bg, IconTone tone) {
         if (tone != null) {
-            if (tone.fgStyle == IconTone.FG_MONO_CUSTOM) return tone.fgCustomColor;
+            if (tone.fgStyle == IconTone.FG_MONO_CUSTOM || tone.fgStyle == IconTone.FG_OUTLINE_CUSTOM) {
+                return tone.fgCustomColor;
+            }
             if (tone.fgStyle == IconTone.FG_MONO_WHITE || tone.fgStyle == IconTone.FG_FROSTED_WHITE
                     || tone.fgStyle == IconTone.FG_OUTLINE_WHITE) {
                 return 0xFFFFFFFF;
             }
             if (tone.fgStyle == IconTone.FG_MONO_CHARCOAL) return 0xFF1E293B;
             if (tone.fgStyle == IconTone.FG_PHOSPHOR) {
-                return tone.fgCustomColor != 0 ? tone.fgCustomColor : 0xFF6EE7B7;
+                return tone.hasFgCustomColor ? tone.fgCustomColor : 0xFF6EE7B7;
             }
-            if (tone.fgStyle == IconTone.FG_LINE_NEON || tone.fgStyle == IconTone.FG_DUOTONE) {
-                if (tone.fgCustomColor != 0) return tone.fgCustomColor;
+            if (tone.fgStyle == IconTone.FG_LINE_NEON || tone.fgStyle == IconTone.FG_DUOTONE
+                    || tone.fgStyle == IconTone.FG_DUOTONE_REMAP || tone.fgStyle == IconTone.FG_METAL_REMAP
+                    || tone.fgStyle == IconTone.FG_ACCENT_REMAP || tone.fgStyle == IconTone.FG_GRADIENT_MAP) {
+                if (tone.hasFgCustomColor) return tone.fgCustomColor;
                 if (bg != null && bg.hasPlate() && !isDarkPlateSafe(bg, tone)) return 0xFF1E293B;
                 return 0xFFFFFFFF;
             }
-            if (tone.fgStyle == IconTone.FG_DOT_MATRIX && tone.fgCustomColor != 0) {
+            if (tone.fgStyle == IconTone.FG_DOT_MATRIX && tone.hasFgCustomColor) {
                 return tone.fgCustomColor;
+            }
+            if (tone.fgStyle == IconTone.FG_MINIMAL_IOS18 || tone.fgStyle == IconTone.FG_RISOGRAPH
+                    || tone.fgStyle == IconTone.FG_HALFTONE_DITHER || tone.fgStyle == IconTone.FG_SDF_RELIGHT
+                    || tone.fgStyle == IconTone.FG_CEL_GOUACHE) {
+                if (bg != null && bg.hasPlate()) {
+                    return isDarkPlateSafe(bg, tone) ? 0xFFFFFFFF : 0xFF1E293B;
+                }
+                return 0xFFFFFFFF;
             }
         }
         if (bg != null && bg.hasPlate()) {
@@ -493,10 +591,20 @@ final class DynamicIconStyle {
                 || weatherTone.fgStyle == IconTone.FG_MONO_CHARCOAL
                 || weatherTone.fgStyle == IconTone.FG_MONO_CUSTOM
                 || weatherTone.fgStyle == IconTone.FG_OUTLINE_WHITE
+                || weatherTone.fgStyle == IconTone.FG_OUTLINE_CUSTOM
                 || weatherTone.fgStyle == IconTone.FG_PHOSPHOR
                 || weatherTone.fgStyle == IconTone.FG_LINE_NEON
                 || weatherTone.fgStyle == IconTone.FG_DUOTONE
-                || (weatherTone.fgStyle == IconTone.FG_DOT_MATRIX && weatherTone.fgCustomColor != 0)));
+                || weatherTone.fgStyle == IconTone.FG_DUOTONE_REMAP
+                || weatherTone.fgStyle == IconTone.FG_METAL_REMAP
+                || weatherTone.fgStyle == IconTone.FG_ACCENT_REMAP
+                || weatherTone.fgStyle == IconTone.FG_MINIMAL_IOS18
+                || weatherTone.fgStyle == IconTone.FG_SDF_RELIGHT
+                || weatherTone.fgStyle == IconTone.FG_CEL_GOUACHE
+                || weatherTone.fgStyle == IconTone.FG_RISOGRAPH
+                || weatherTone.fgStyle == IconTone.FG_HALFTONE_DITHER
+                || weatherTone.fgStyle == IconTone.FG_GRADIENT_MAP
+                || (weatherTone.fgStyle == IconTone.FG_DOT_MATRIX && weatherTone.hasFgCustomColor)));
         if (calText == null && !adaptWeather) return rawJson;
 
         String json = new String(rawJson, StandardCharsets.UTF_8);
@@ -517,6 +625,16 @@ final class DynamicIconStyle {
         return json.getBytes(StandardCharsets.UTF_8);
     }
 
+    static byte[] forceXmlTextColor(byte[] xmlBytes, int color) {
+        if (xmlBytes == null || xmlBytes.length == 0) return xmlBytes;
+        String xml = new String(xmlBytes, StandardCharsets.UTF_8);
+        String targetHex = hexArgb(color);
+        Pattern p = Pattern.compile("(<item\\b[^>]*type=\"text\"[^>]*color=\")#[0-9A-Fa-f]{6,8}(\")");
+        Matcher m = p.matcher(xml);
+        if (!m.find()) return xmlBytes;
+        return m.replaceAll(Matcher.quoteReplacement(m.group(1) + targetHex + m.group(2))).getBytes(StandardCharsets.UTF_8);
+    }
+
     static byte[] adaptColorOsDynamicXml(String rawXmlName, byte[] xmlBytes, IconBackdrop bg, IconTone tone) {
         if (xmlBytes == null || xmlBytes.length == 0 || rawXmlName == null) return xmlBytes;
         boolean isCal = rawXmlName.endsWith("calendar.xml");
@@ -524,13 +642,7 @@ final class DynamicIconStyle {
         if (!isCal && !isWeather) return xmlBytes;
         Integer textCol = resolveAdaptedTextColor(bg, tone);
         if (textCol == null) return xmlBytes;
-        String xml = new String(xmlBytes, StandardCharsets.UTF_8);
-        String targetHex = hexArgb(textCol);
-        Pattern p = Pattern.compile("(<item\\b[^>]*type=\"text\"[^>]*color=\")#[0-9A-Fa-f]{6,8}(\")");
-        Matcher m = p.matcher(xml);
-        if (!m.find()) return xmlBytes;
-        String updated = m.replaceAll(Matcher.quoteReplacement(m.group(1) + targetHex + m.group(2)));
-        return updated.getBytes(StandardCharsets.UTF_8);
+        return forceXmlTextColor(xmlBytes, textCol);
     }
 
     private static byte[] encodePng(Bitmap bmp) throws IOException {
