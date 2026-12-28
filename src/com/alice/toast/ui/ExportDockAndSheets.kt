@@ -468,6 +468,14 @@ internal fun ExportSheet(
                         ThemeExport.setVivoOsTarget(ctx, it)
                     },
                 )
+                val isVivoOs7 = vivoOsTarget == "os7" || (vivoOsTarget == "auto" && vivoDetected.contains("7"))
+                if (isVivoOs7) {
+                    OrangeText(
+                        "OriginOS 7 系统限制：时钟与天气仅支持静态主题图标（需动态请用系统原版），日历支持动态日期",
+                        fontSize = 11.sp,
+                        color = colors.textSecondary,
+                    )
+                }
                 val xiaomiHint = remember { ThemeExport.xiaomiProfileHint() }
                 val xiaomiSuffix = if (xiaomiHint != null) " · $xiaomiHint" else ""
                 val restThemes = listOf(
