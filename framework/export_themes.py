@@ -1439,8 +1439,13 @@ def main():
                     lock_wall = render_wallpaper(1080, 2376, True)
                     outer.put_bytes("wallpaper/default_wallpaper.jpg", render_wallpaper(1080, 2376, False))
                     outer.put_bytes("wallpaper/default_lock_wallpaper.jpg", lock_wall)
-                    outer.put_bytes("launcher/iconsize.xml", VIVO_ICONSIZE, deflate=True)
-                    outer.put_bytes("launcher/xxxhdpi/iconsize.xml", VIVO_ICONSIZE_XXXHDPI, deflate=True)
+                    if _theme_full.has_full_theme(apk):
+                        ft_meta = _theme_full.load_meta(apk)
+                        outer.put_bytes("launcher/iconsize.xml", _theme_full._vivo_iconsize_xml(ft_meta, False), deflate=True)
+                        outer.put_bytes("launcher/xxxhdpi/iconsize.xml", _theme_full._vivo_iconsize_xml(ft_meta, True), deflate=True)
+                    else:
+                        outer.put_bytes("launcher/iconsize.xml", VIVO_ICONSIZE, deflate=True)
+                        outer.put_bytes("launcher/xxxhdpi/iconsize.xml", VIVO_ICONSIZE_XXXHDPI, deflate=True)
                     outer.put_bytes("preview/preview_launcher_0.jpg", render_grid(samples, 0, 4, 8, 1080, 2376))
                     outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_wall)
                     full_png = render_grid(samples, 0, 4, 8, 360, 792, "PNG")
