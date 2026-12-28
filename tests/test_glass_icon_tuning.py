@@ -268,6 +268,7 @@ class GlassIconTuningTests(unittest.TestCase):
                 str(ROOT / 'src/com/alice/toast/DesignerStylizeEngine.java'),
                 str(ROOT / 'src/com/alice/toast/IconForegroundPipeline.java'),
                 str(ROOT / 'src/com/alice/toast/BackdropImageStore.java'),
+                str(ROOT / 'src/com/alice/toast/DynamicIconStyle.java'),
                 str(ROOT / 'src/com/alice/toast/BackdropRenderer.java'),
                 str(ROOT / 'src/com/alice/toast/StylizedPlateRenderer.java'),
                 str(ROOT / 'src/com/alice/toast/IconBackdrop.java'),

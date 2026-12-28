@@ -1,0 +1,317 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "framework"))
+from common import sdk_tools
+
+_, _, ANDROID_JAR = sdk_tools()
+
+JAVA_HARNESS = r"""
+package com.alice.toast;
+
+import iconkit.ThemeArchive;
+import iconkit.ThemeVendorRules;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Objects;
+
+public class CheckDynamicStyleStudio {
+    static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+    }
+
+    static void eq(Object a, Object b, String msg) {
+        if (!Objects.equals(a, b)) {
+            throw new AssertionError(msg + ": got=" + a + " expected=" + b);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        // 1. Role classification: theme assets
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/calendar_bg.png", false),
+                DynamicIconStyle.Role.BASE_CALENDAR, "calendar_bg role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/calendar_bg_dark.png", false),
+                DynamicIconStyle.Role.BASE_CALENDAR, "calendar_bg_dark role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_bg.png", true),
+                DynamicIconStyle.Role.BASE_CLOCK, "clock_bg role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_dial.png", false),
+                DynamicIconStyle.Role.BASE_CLOCK, "clock_dial without bg role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_dial.png", true),
+                DynamicIconStyle.Role.OVERLAY_CLOCK, "clock_dial with bg role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_hour.png", false),
+                DynamicIconStyle.Role.OVERLAY_CLOCK, "clock_hour role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_minute.png", false),
+                DynamicIconStyle.Role.OVERLAY_CLOCK, "clock_minute role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/clock_second.png", false),
+                DynamicIconStyle.Role.OVERLAY_CLOCK, "clock_second role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/calendar_digit_5.png", false),
+                DynamicIconStyle.Role.OVERLAY_CALENDAR_DIGIT, "calendar_digit role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/weather_sunny.png", false),
+                DynamicIconStyle.Role.BASE_WEATHER, "weather_sunny role");
+        eq(DynamicIconStyle.classifyThemeAsset("dynamic/weather_bg.png", false),
+                DynamicIconStyle.Role.BASE_WEATHER, "weather_bg role");
+
+        // 2. Role classification: personalized APK ColorOS/OnePlus drawables
+        eq(DynamicIconStyle.classifyApkDrawable("res/drawable-xxhdpi-v4/ic_dynamic_calendar.png"),
+                DynamicIconStyle.Role.BASE_CALENDAR, "ic_dynamic_calendar role");
+        eq(DynamicIconStyle.classifyApkDrawable("res/drawable-xxhdpi-v4/ic_dynamic_clock_background.png"),
+                DynamicIconStyle.Role.BASE_CLOCK, "ic_dynamic_clock_background role");
+        eq(DynamicIconStyle.classifyApkDrawable("res/drawable-xxhdpi-v4/ic_dynamic_clock_hour_hand.png"),
+                DynamicIconStyle.Role.OVERLAY_CLOCK, "ic_dynamic_clock_hour_hand role");
+        eq(DynamicIconStyle.classifyApkDrawable("res/drawable-xxhdpi-v4/ic_dynamic_clock_minute_hand.png"),
+                DynamicIconStyle.Role.OVERLAY_CLOCK, "ic_dynamic_clock_minute_hand role");
+        eq(DynamicIconStyle.classifyApkDrawable("res/drawable-xxhdpi-v4/ic_dynamic_weather_rain.png"),
+                DynamicIconStyle.Role.BASE_WEATHER, "ic_dynamic_weather_rain role");
+        eq(DynamicIconStyle.classifyApkDrawable("res/drawable-xxhdpi-v4/other.png"),
+                DynamicIconStyle.Role.NONE, "other role");
+
+        // 3. Kind key priority: per-icon override key wins, otherwise stable fallback key
+        eq(DynamicIconStyle.kindKey(DynamicIconStyle.Role.OVERLAY_CLOCK, "t/cal", "t/clk", "t/w"),
+                "t/clk", "clock selKey");
+        eq(DynamicIconStyle.kindKey(DynamicIconStyle.Role.OVERLAY_CLOCK, null, null, null),
+                "t/dynamic_clock", "clock fallback key");
+        eq(DynamicIconStyle.kindKey(DynamicIconStyle.Role.BASE_CALENDAR, "r/series_cal", null, null),
+                "r/series_cal", "calendar selKey");
+
+        // 4. handSafeFgStyle preserves readable styles and replaces destructive thin-stroke styles
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_FROSTED_WHITE, true, false),
+                IconTone.FG_FROSTED_WHITE, "preserve frosted white");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_OUTLINE_WHITE, true, false),
+                IconTone.FG_MONO_WHITE, "outline white -> mono white");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_OUTLINE_CUSTOM, true, false),
+                IconTone.FG_MONO_CUSTOM, "outline custom -> mono custom");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_OUTLINE_BRAND, true, false),
+                IconTone.FG_TINTED_GLASS, "outline brand -> tinted glass");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_DOT_MATRIX, true, false),
+                IconTone.FG_MONO_WHITE, "dot matrix on dark -> mono white");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_HALFTONE_DITHER, false, true),
+                IconTone.FG_MONO_CHARCOAL, "halftone on light -> mono charcoal");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_RISOGRAPH, false, false),
+                IconTone.FG_ORIGINAL, "risograph neutral -> original");
+
+        // 5. dynamicPlateRect parity with ThemeVendorRules.plateInset
+        check(ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 8, "ITZ plateInset should be 8");
+
+        // 6. adaptDynamicMetaJson contrast adaptation
+        String rawMeta = "{"
+                + "\"calendarDateColor\":\"#FF262320\","
+                + "\"calendarWeekdayColor\":\"#FFD93829\","
+                + "\"weatherTextColor\":\"#FFFFF8EC\","
+                + "\"weatherPillFill\":\"#E82C231D\","
+                + "\"weatherPillBorder\":\"#99E6DCCF\""
+                + "}";
+        byte[] rawBytes = rawMeta.getBytes(StandardCharsets.UTF_8);
+
+        // No backdrop & default tone -> byte-identical passthrough
+        String same = new String(DynamicIconStyle.adaptDynamicMetaJson(
+                rawBytes, null, null, null, null), StandardCharsets.UTF_8);
+        eq(same, rawMeta, "passthrough when no style override");
+
+        // Dark glass plate -> white calendar text, dark weather pill
+        IconBackdrop glass = IconBackdrop.HYPER_GLASS;
+        String darkGlass = new String(DynamicIconStyle.adaptDynamicMetaJson(
+                rawBytes, glass, IconTone.DEFAULT, glass, IconTone.DEFAULT), StandardCharsets.UTF_8);
+        check(darkGlass.contains("\"calendarDateColor\":\"#FFFFFFFF\""), "dark glass cal white: " + darkGlass);
+        check(darkGlass.contains("\"weatherPillFill\":\"#E6111827\""), "dark glass weather pill: " + darkGlass);
+
+        // Light custom brand plate -> dark charcoal calendar text
+        IconBackdrop lightBrand = new IconBackdrop(
+                IconBackdrop.STYLE_BRAND, 24, 72, 6, false, false,
+                60, true, 0, 100, 0, IconBackdrop.BRAND_MODE_CUSTOM, 0xFFF5F2EC,
+                95, 20, 0, 20, 315, 100, 0, 0, 0,
+                IconBackdrop.TEXTURE_NONE, 0, 0xFFF5F2EC, false, 0, 0, 50);
+        String lightJson = new String(DynamicIconStyle.adaptDynamicMetaJson(
+                rawBytes, lightBrand, IconTone.DEFAULT, lightBrand, IconTone.DEFAULT), StandardCharsets.UTF_8);
+        check(lightJson.contains("\"calendarDateColor\":\"#FF1E293B\""), "light brand cal charcoal: " + lightJson);
+        check(lightJson.contains("\"weatherPillFill\":\"#DC1E293B\""), "light brand weather pill: " + lightJson);
+
+        // Explicit custom mono tone overrides plate polarity
+        IconTone monoCustom = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_MONO_CUSTOM, 0xFFFFAA00, 100, 50, 0, 0, 0, 315);
+        String customJson = new String(DynamicIconStyle.adaptDynamicMetaJson(
+                rawBytes, glass, monoCustom, null, null), StandardCharsets.UTF_8);
+        check(customJson.contains("\"calendarDateColor\":\"#FFFFAA00\""), "custom mono cal color: " + customJson);
+
+        // 7. adaptColorOsDynamicXml updates text colors for calendar.xml & weather.xml
+        String calXml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<resources>\n"
+                + "  <item type=\"text\" key=\"day\" color=\"#FF262320\"/>\n"
+                + "</resources>\n";
+        String calDark = new String(DynamicIconStyle.adaptColorOsDynamicXml(
+                "res/raw/calendar.xml", calXml.getBytes(StandardCharsets.UTF_8), glass, null), StandardCharsets.UTF_8);
+        check(calDark.contains("color=\"#FFFFFFFF\""), "ColorOS cal dark -> white: " + calDark);
+        String calLight = new String(DynamicIconStyle.adaptColorOsDynamicXml(
+                "res/raw/calendar.xml", calXml.getBytes(StandardCharsets.UTF_8), lightBrand, null), StandardCharsets.UTF_8);
+        check(calLight.contains("color=\"#FF1E293B\""), "ColorOS cal light -> charcoal: " + calLight);
+
+        String weatherXml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<resources>\n"
+                + "  <item type=\"text\" key=\"temp\" color=\"#FFFFF8EC\"/>\n"
+                + "</resources>\n";
+        String weatherLight = new String(DynamicIconStyle.adaptColorOsDynamicXml(
+                "res/raw/weather.xml", weatherXml.getBytes(StandardCharsets.UTF_8), lightBrand, null), StandardCharsets.UTF_8);
+        check(weatherLight.contains("color=\"#FF1E293B\""), "ColorOS weather light -> charcoal: " + weatherLight);
+
+        // 8. PackWriter.Transform / IconTone.Profile dynamic hook flags
+        IconTone.Profile idle = new IconTone.Profile(
+                IconTone.DEFAULT, IconBackdrop.NONE, Collections.emptyMap());
+        check(!idle.hasDynamicTransform(), "idle profile should not enable dynamic transform");
+        IconTone.Profile active = new IconTone.Profile(
+                IconTone.DEFAULT, glass, Collections.emptyMap());
+        check(active.hasDynamicTransform(), "styled profile must enable dynamic transform");
+        byte[] xmlOut = active.transformDynamicXml("res/raw/calendar.xml", calXml.getBytes(StandardCharsets.UTF_8));
+        String xmlOutStr = new String(xmlOut, StandardCharsets.UTF_8);
+        if (Product.BACKDROP) {
+            check(xmlOutStr.contains("color=\"#FFFFFFFF\""),
+                    "Profile.transformDynamicXml must adapt calendar.xml when BACKDROP=true");
+        } else {
+            check(xmlOutStr.contains("color=\"#FF262320\""),
+                    "Profile.transformDynamicXml must keep calendar.xml when BACKDROP=false and tone is default");
+            IconTone.Profile toneOnly = new IconTone.Profile(monoCustom, IconBackdrop.NONE, Collections.emptyMap());
+            check(toneOnly.hasDynamicTransform(), "tone-only profile must enable dynamic transform");
+            String monoOut = new String(toneOnly.transformDynamicXml(
+                    "res/raw/calendar.xml", calXml.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
+            check(monoOut.contains("color=\"#FFFFAA00\""),
+                    "tone-only Profile.transformDynamicXml must adapt calendar.xml: " + monoOut);
+        }
+
+        System.out.println("DynamicStyleStudio checks OK (" + Product.STYLE + ")");
+    }
+}
+"""
+
+STUBS = {
+    "Color.java": """package android.graphics;
+public class Color {
+    public static final int BLACK = 0xFF000000;
+    public static final int WHITE = 0xFFFFFFFF;
+    public static int alpha(int c) { return (c >>> 24) & 0xFF; }
+    public static int red(int c) { return (c >>> 16) & 0xFF; }
+    public static int green(int c) { return (c >>> 8) & 0xFF; }
+    public static int blue(int c) { return c & 0xFF; }
+    public static int rgb(int r, int g, int b) { return (0xFF << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF); }
+    public static int argb(int a, int r, int g, int b) { return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF); }
+    public static void colorToHSV(int c, float[] hsv) {
+        float r = red(c)/255f, g = green(c)/255f, b = blue(c)/255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), d = max - min;
+        float h = 0f;
+        if (d > 0f) {
+            if (max == r) h = ((g - b) / d) % 6f;
+            else if (max == g) h = (b - r) / d + 2f;
+            else h = (r - g) / d + 4f;
+            h *= 60f; if (h < 0f) h += 360f;
+        }
+        hsv[0] = h; hsv[1] = max == 0f ? 0f : d / max; hsv[2] = max;
+    }
+    public static int HSVToColor(float[] hsv) { return HSVToColor(255, hsv); }
+    public static int HSVToColor(int alpha, float[] hsv) {
+        float h = ((hsv[0] % 360f) + 360f) % 360f, s = hsv[1], v = hsv[2];
+        float c = v * s, x = c * (1f - Math.abs(((h / 60f) % 2f) - 1f)), m = v - c;
+        float r=0, g=0, b=0;
+        if (h < 60) { r=c; g=x; } else if (h < 120) { r=x; g=c; }
+        else if (h < 180) { g=c; b=x; } else if (h < 240) { g=x; b=c; }
+        else if (h < 300) { r=x; b=c; } else { r=c; b=x; }
+        return argb(alpha, Math.round((r+m)*255f), Math.round((g+m)*255f), Math.round((b+m)*255f));
+    }
+}""",
+    "ColorFilter.java": "package android.graphics;\npublic class ColorFilter {}",
+    "ColorMatrix.java": """package android.graphics;
+public class ColorMatrix {
+    private final float[] m = new float[20];
+    public ColorMatrix() { reset(); }
+    public ColorMatrix(float[] src) { set(src); }
+    public void reset() { m[0]=m[6]=m[12]=m[18]=1f; }
+    public float[] getArray() { return m; }
+    public void set(float[] src) { System.arraycopy(src, 0, m, 0, 20); }
+    public void setSaturation(float sat) {}
+    public void postConcat(ColorMatrix post) {}
+}""",
+    "ColorMatrixColorFilter.java": """package android.graphics;
+public class ColorMatrixColorFilter extends ColorFilter {
+    public ColorMatrixColorFilter(ColorMatrix cm) {}
+}""",
+}
+
+
+class DynamicStyleStudioTests(unittest.TestCase):
+    def _compile_and_run(self, style: str, smartisan: bool, backdrop: bool):
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            prod = td / "Product.java"
+            prod.write_text(
+                f"package com.alice.toast;\n"
+                f"final class Product {{\n"
+                f'    static final String STYLE = "{style}";\n'
+                f'    static final String PREFIX = "toast";\n'
+                f'    static final String NAME = "吐司";\n'
+                f'    static final String CUSTOM = "吐司 · 自选";\n'
+                f'    static final String PACKAGE = "com.alice.toast.{style}";\n'
+                f'    static final String UPDATES = "toast-{style}";\n'
+                f"    static final boolean DEVELOPMENT = false;\n"
+                f"    static final boolean SMARTISAN = {str(smartisan).lower()};\n"
+                f"    static final boolean GRADE = true;\n"
+                f"    static final boolean SERIES = true;\n"
+                f"    static final boolean BACKDROP = {str(backdrop).lower()};\n"
+                f"}}\n",
+                encoding="utf-8",
+            )
+            r_stub = td / "R.java"
+            r_stub.write_text(
+                "package com.alice.toast;\n"
+                "final class R { static final class drawable {} }\n",
+                encoding="utf-8",
+            )
+            harness = td / "CheckDynamicStyleStudio.java"
+            harness.write_text(JAVA_HARNESS, encoding="utf-8")
+
+            # Compile ALL src/com/alice/toast/*.java + framework/src/iconkit/*.java against ANDROID_JAR
+            all_java = [
+                str(prod),
+                str(r_stub),
+                *map(str, sorted((ROOT / "src/com/alice/toast").glob("*.java"))),
+                *map(str, sorted((ROOT / "framework/src/iconkit").glob("*.java"))),
+                str(harness),
+            ]
+            out_dir = td / "classes"
+            out_dir.mkdir()
+            comp = subprocess.run(
+                ["javac", "--release", "11", "-encoding", "UTF-8", "-cp", str(ANDROID_JAR), "-d", str(out_dir), *all_java],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(comp.returncode, 0, f"javac failed for {style}:\n{comp.stderr}")
+
+            # Build minimal host-JVM graphics stubs so pure logic assertions execute
+            stubs_dir = td / "stubs/android/graphics"
+            stubs_dir.mkdir(parents=True)
+            for fname, src in STUBS.items():
+                (stubs_dir / fname).write_text(src, encoding="utf-8")
+            rt_dir = td / "rt"
+            rt_dir.mkdir()
+            subprocess.run(
+                ["javac", "--release", "11", "-encoding", "UTF-8", "-cp", str(ANDROID_JAR), "-d", str(rt_dir),
+                 *[str(stubs_dir / f) for f in STUBS]],
+                check=True,
+            )
+
+            res = subprocess.run(
+                ["java", "-cp", f"{rt_dir}:{out_dir}:{ANDROID_JAR}", "com.alice.toast.CheckDynamicStyleStudio"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(res.returncode, 0, f"stdout={res.stdout}\nstderr={res.stderr}")
+            self.assertIn(f"DynamicStyleStudio checks OK ({style})", res.stdout)
+
+    @unittest.skipUnless(ANDROID_JAR.is_file(), "Android SDK jar missing")
+    def test_compile_all_and_verify_glass_backdrop_pack(self):
+        self._compile_and_run("glass", False, True)
+
+    @unittest.skipUnless(ANDROID_JAR.is_file(), "Android SDK jar missing")
+    def test_compile_all_and_verify_toast_universal_pack(self):
+        self._compile_and_run("toast", True, False)
+
+
+if __name__ == "__main__":
+    unittest.main()
