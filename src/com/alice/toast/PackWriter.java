@@ -351,6 +351,19 @@ final class PackWriter {
         if(cancelled!=null && cancelled.get()) throw new InterruptedIOException("已取消导出");
     }
 
+    private String pickDynamicSelKey(Map<String,String> icons,Transform transform,String... pkgs) {
+        String first=null;
+        for(String pkg:pkgs) {
+            String drawableId=icons.get(pkg);
+            if(drawableId==null) continue;
+            String sel=selectionKey(drawableId);
+            if(sel==null) continue;
+            if(transform!=null && transform.hasDynamicOverride(sel)) return sel;
+            if(first==null) first=sel;
+        }
+        return first;
+    }
+
     private static void copyTemplateEntries(InputStream raw,ZipOutputStream out,CountingOutputStream counter,
             byte[][] placeholderOut,int[] placeholderCountOut) throws IOException {
         byte[] magic=new byte[TEMPLATE_MAGIC.length];
@@ -397,6 +410,8 @@ final class PackWriter {
         default String progressLabel() { return "正在微调并打包"; }
         default void writeWebp(String key,InputStream in,OutputStream out) throws IOException { write(key,in,out); }
         default boolean hasDynamicTransform() { return false; }
+        default boolean hasDynamicOverride(String key) { return false; }
+        default Transform withDynamicKeys(String calKey,String clkKey,String wthKey) { return this; }
         default byte[] transformDynamicDrawable(String entryName,byte[] rawBytes,byte[] clockDialBytes) throws IOException { return rawBytes; }
         default byte[] transformDynamicXml(String rawXmlName,byte[] xmlBytes) throws IOException { return xmlBytes; }
     }
@@ -497,8 +512,20 @@ final class PackWriter {
             }
             // Mirror native ColorOS / OnePlus dynamic icon descriptors & sprites from the host APK when present.
             boolean dynTransform=transform!=null && transform.hasDynamicTransform();
+            Transform dynProfile=transform;
             byte[] clockDialBytes=null;
             if(dynTransform) {
+                Map<String,String> fullIcons=mapping.themeEntries(null,false,new java.util.HashSet<>());
+                String calSel=pickDynamicSelKey(fullIcons,transform,
+                        "com.coloros.calendar","com.android.calendar","com.bbk.calendar",
+                        "com.xiaomi.calendar","com.huawei.calendar","com.hihonor.calendar");
+                String clkSel=pickDynamicSelKey(fullIcons,transform,
+                        "com.coloros.alarmclock","com.android.deskclock","com.android.BBKClock",
+                        "com.android.bbkclock","com.miui.deskclock","com.huawei.deskclock","com.hihonor.deskclock");
+                String wthSel=pickDynamicSelKey(fullIcons,transform,
+                        "com.coloros.weather2","com.vivo.weather","com.miui.weather2",
+                        "com.huawei.android.totemweather","com.hihonor.android.totemweather");
+                dynProfile=transform.withDynamicKeys(calSel,clkSel,wthSel);
                 ZipEntry dialEntry=source.getEntry("res/drawable-xxhdpi-v4/ic_dynamic_clock_background.png");
                 if(dialEntry!=null) {
                     try(InputStream in=source.getInputStream(dialEntry)) { clockDialBytes=bytes(in); }
@@ -510,7 +537,7 @@ final class PackWriter {
                 if(rawEntry!=null) {
                     try(InputStream in=source.getInputStream(rawEntry)) {
                         byte[] rawData=bytes(in);
-                        if(dynTransform) rawData=transform.transformDynamicXml(rawName,rawData);
+                        if(dynTransform) rawData=dynProfile.transformDynamicXml(rawName,rawData);
                         entry(out,counter,rawName,rawData);
                     }
                 }
@@ -524,7 +551,7 @@ final class PackWriter {
                         && sn.indexOf('/',"res/drawable-xxhdpi-v4/".length())<0) {
                     try(InputStream in=source.getInputStream(se)) {
                         byte[] rawData=bytes(in);
-                        if(dynTransform) rawData=transform.transformDynamicDrawable(sn,rawData,clockDialBytes);
+                        if(dynTransform) rawData=dynProfile.transformDynamicDrawable(sn,rawData,clockDialBytes);
                         entry(out,counter,sn,rawData);
                     }
                 }

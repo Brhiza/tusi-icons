@@ -584,6 +584,30 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 br, bg, bb, _ = bg_im.getpixel((bg_im.width // 2, int(bg_im.height * 0.475)))
                 self.assertGreater(0.2126 * br + 0.7152 * bg + 0.0722 * bb, 200.0, "dynamic_weather_bg.png 应保持纯底图不叠胶囊")
 
+        # Verify weatherBgTransparent=true writes transparent dynamic_weather_bg.png and icon-only ITZ honors folderCornerRadius.
+        trans_apk = self.root / "trans_weather_radius.apk"
+        with ZipFile(self.apk, "r") as src, ZipFile(trans_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            for name in (
+                "weather_bg.png", "weather_sunny.png", "weather_cloudy.png", "weather_overcast.png",
+                "weather_fog.png", "weather_rain.png", "weather_thunder.png", "weather_snow.png",
+            ):
+                dst.writestr(f"assets/dynamic/{name}", _make_png((240, 200, 120, 255)))
+            dst.writestr("assets/dynamic/meta.json", b'{"weatherBgTransparent":true,"weatherTextColor":"#FFFFFFFF"}')
+            dst.writestr("assets/theme/theme.json", b'{"launcher":{"folderCornerRadius":4}}')
+        trans_out = self.root / "trans_weather_radius.itz"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(trans_apk), str(trans_out),
+             "--title", "TransWeather", "--author", "Brhiza", "--version", "1.0.0", "--dynamic-icons"],
+            check=True, capture_output=True, text=True,
+        )
+        with ZipFile(trans_out) as zf:
+            self.assertIn(b"<defaultvariableiconradius>14</defaultvariableiconradius>", zf.read("launcher/iconsize.xml"))
+            self.assertIn(b"<defaultvariableiconradius>20</defaultvariableiconradius>", zf.read("launcher/xxxhdpi/iconsize.xml"))
+            with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.vivo.weather/dynamic_weather_bg.png"))) as bg_im:
+                self.assertEqual(bg_im.convert("RGBA").getchannel("A").getextrema(), (0, 0), "weatherBgTransparent=true 应输出全透明底图")
+
         # 3. Audit negative cases for dynamic icons
         # 3a. Empty dynamic_icons/ directory in HNT
         bad_empty = self.root / "bad_empty_dyn.hnt"
@@ -942,7 +966,13 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                         True,
                     )
                     self.assertIn(b"<iconsneedredraw>0</iconsneedredraw>", fw_xml)
-                    self.assertIn(b"<shape>1</shape>", fw_xml)
+                    self.assertIn(b"<shape>0</shape>", fw_xml)
+                    ios6_xml = _vivo_iconsize_xml(
+                        {"style": "ios6", "folderCornerRadius": 20, "folderBgLight": "#D9E1E9F4", "folderTextLight": "#FF152236"},
+                        True,
+                    )
+                    self.assertIn(b"<iconsneedredraw>0</iconsneedredraw>", ios6_xml)
+                    self.assertIn(b"<shape>0</shape>", ios6_xml)
                     for req in ("lockscreen", "vivo", "com.android.systemui", "com.vivo.systemuiplugin", "com.bbk.launcher2",
                                 "com.android.settings", "com.android.dialer", "com.android.contacts",
                                 "com.android.incallui", "com.android.mms", "com.android.filemanager",
