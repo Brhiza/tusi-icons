@@ -509,6 +509,38 @@ def _cmd_adapt(args):
         return
 
 
+def _cmd_community(args):
+    import community
+    root = Path(args.root).resolve() if getattr(args, 'root', None) else ROOT
+    if args.action == 'inspect':
+        report = community.inspect_zip(Path(args.zip_path), root=root)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    if args.action == 'approve':
+        only = None
+        if args.only:
+            only = [int(tok.strip()) for tok in args.only.split(',') if tok.strip()]
+        res = community.approve_zip(
+            root,
+            Path(args.zip_path),
+            only_indices=only,
+            style_override=args.style,
+            featured=args.featured,
+            popularity=args.popularity,
+            require_consent=not args.skip_consent_check,
+        )
+        print(f'已收录 {len(res["approved"])} 枚（作者 {res["authorId"]}，累计 {res["totalIcons"]} 枚）')
+        return
+    if args.action == 'rebuild':
+        doc = community.rebuild_index(root)
+        print(f'已重建社区索引：{len(doc["authors"])} 位作者，{len(doc["icons"])} 枚图标')
+        return
+    if args.action == 'export-site':
+        out = community.export_site(root, Path(args.site_dir).resolve())
+        print(f'已导出社区静态资源到 {out}')
+        return
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog='tusi', description='吐司图标包统一命令行入口')
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -603,6 +635,28 @@ def build_parser():
     c_nl.add_argument('--kind', required=True)
 
     pad.set_defaults(func=_cmd_adapt)
+
+    pcm = sub.add_parser('community', help='审核、收录并导出用户投稿社区图标')
+    pcm.add_argument('--root', help='可选指定仓库根目录（默认当前主库）')
+    csub = pcm.add_subparsers(dest='action', required=True)
+
+    ci = csub.add_parser('inspect', help='检查投稿压缩包结构、分辨率与重复项')
+    ci.add_argument('zip_path')
+
+    ca = csub.add_parser('approve', help='收录投稿压缩包（可局部通过）')
+    ca.add_argument('zip_path')
+    ca.add_argument('--only', help='仅通过的条目编号，逗号分隔，如 1,3')
+    ca.add_argument('--style', help='覆盖风格键，如 glass')
+    ca.add_argument('--featured', action='store_true', help='标记为精选')
+    ca.add_argument('--popularity', type=int, default=1, help='初始热度分（默认 1）')
+    ca.add_argument('--skip-consent-check', action='store_true', help='跳过 licenseConsent.agreed 校验（仅限人工确认授权后）')
+
+    csub.add_parser('rebuild', help='从 TSV 重建 assets/community/index.json')
+
+    ce = csub.add_parser('export-site', help='导出静态资源到官网 public/community/')
+    ce.add_argument('site_dir', nargs='?', default=str(ROOT.parent / 'tusi-site'))
+
+    pcm.set_defaults(func=_cmd_community)
     return p
 
 

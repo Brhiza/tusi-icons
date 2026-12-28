@@ -96,7 +96,7 @@ final class IconBackdrop {
 
     static final int MIN_CORNER = 0, MAX_CORNER = 50, DEFAULT_CORNER = 26;
     static final int MIN_ICON_SCALE = 42, MAX_ICON_SCALE = 86, DEFAULT_ICON_SCALE = 68;
-    static final int MIN_INSET = 0, MAX_INSET = 14, DEFAULT_INSET = 6;
+    static final int MIN_INSET = 0, MAX_INSET = 14, DEFAULT_INSET = 2;
 
     static final IconBackdrop NONE = new IconBackdrop(STYLE_NONE, DEFAULT_CORNER, DEFAULT_ICON_SCALE, DEFAULT_INSET, false, false);
     static final IconBackdrop OBSIDIAN_ROUND = new IconBackdrop(STYLE_DARK, 50, DEFAULT_ICON_SCALE, DEFAULT_INSET,

@@ -14,11 +14,15 @@ Android 图标包框架，客户端界面基于 Kotlin + Jetpack Compose + [橘�
 
 渠道别名通过 `res/values/alias_icons.xml` 声明单跳资源引用，避免在主包与自选包重复存放相同图像。自选模板（`TPL1`）仅保留差异资源表、清单与 `classes.dex`，启动图标与 `res/xml/drawable.xml` 导出时直接复用主包字节以保持校色一致。
 
-公共工具函数（TSV 读取、`appfilter.xml` 解析、SDK 定位、按需写盘与硬链接）收口在 `framework/common.py`，各产品来源完整性统一使用 `tools/check_pack_sources.py <style>` 核验。日常调度入口收口在 `./tusi`（`status` / `check` / `audit` / `sync` / `verify` / `build` / `bump` / `clean` / `new-pack` / `adapt`），所有测试统一放在 `tests/`，适配证据统一收口到 `design/evidence/`（`components-historical.tsv`、`components-oem.tsv`、`components-feedback.tsv`、`manifests.tsv`、`vivo-review.tsv`）。新图标 ID 须为 `app_<slug>` 或 `generic_<slug>`（小写字母、数字与下划线，历史 ID 保持不变）。
+公共工具函数（TSV 读取、`appfilter.xml` 解析、SDK 定位、按需写盘与硬链接）收口在 `framework/common.py`，各产品来源完整性统一使用 `tools/check_pack_sources.py <style>` 核验。日常调度入口收口在 `./tusi`（`status` / `check` / `audit` / `sync` / `verify` / `build` / `bump` / `clean` / `new-pack` / `adapt` / `community`），所有测试统一放在 `tests/`，适配证据统一收口到 `design/evidence/`（`components-historical.tsv`、`components-oem.tsv`、`components-feedback.tsv`、`manifests.tsv`、`vivo-review.tsv`）。新图标 ID 须为 `app_<slug>` 或 `generic_<slug>`（小写字母、数字与下划线，历史 ID 保持不变）。
 
 新增风格直接运行 `./tusi new-pack <风格键> --name <吐司名称>`（可加 `--grade`、`--smartisan`、`--register-studio`、`--dry-run`），自动从 `main` 创建稀疏产品分支与 worktree，无需再整份复制占位图或拟物历史表。公共适配数据（`assets/catalog.tsv`、`assets/appfilter.xml`、`assets/aliases.tsv`、`assets/launcher-labels.tsv`、`assets/no-launcher.tsv`、`assets/search-aliases.tsv`、`assets/series-icons.tsv`、`design/oem-packages.tsv`、`design/evidence/*.tsv`）统一在 `main` 维护一份，衍生 XML 与 `toast_self` 自身包名在构建时通过 `framework/pack_data.py` 动态生成，不提交进分支。根目录 `pack.json` 配置风格键、更新服务标识、是否校色和可选字段 `smartisan`（默认仅 `toast`、`light` 为 `true`，其余风格为 `false` 且自动剥离 `assets/smartisan/`、`official-*.tsv`、相关界面与原图列）、`release_mode`（`full` 或 `on_demand`，缺省为 `full`，`new-pack` 默认写入 `on_demand`）。共享常用应用分级表为 `design/core-apps.tsv`（T1 160 + T2 140 = 300 枚）。`on_demand`（邮件按需适配模式）正式构建要求全部现存 PNG 均通过来源核验且全部 **T1** 常用图标定稿就绪，其余应用按用户邮件反馈持续增补；`full` 模式与 `toast` 主包仍强制全目录定稿。拟物保留历史包名和文件名。
 
 公共修改通过 `./tusi sync [all|release|developing|<风格键>]` 从 `main` 合入各产品分支，运行 `./tusi audit` 检查全部产品代码一致性及身份冲突。在产品目录运行 `python3 tools/compare_packs.py 另一产品目录` 核对适配范围。
+
+## 社区投稿与开源授权
+
+客户端内置「用户上传」广场、贡献榜 / 热门榜与「适配上传」（支持相册选图、导入已自选图、导入/导出 `.zip` 压缩包并邮件投稿至 `tusiicon@163.com`）。投稿须勾选同意开源共创与公开分发声明（`TOAST-COMMUNITY-ATTRIBUTION-v1`）；维护者通过 `./tusi community inspect|approve|rebuild|export-site` 审核、收录并导出静态索引（`approve` 默认校验授权声明）。完整许可边界与撤稿通道见 [assets/community/README.md](../assets/community/README.md)。
 
 ## 电脑端导出
 
