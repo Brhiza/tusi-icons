@@ -26,7 +26,9 @@ final class ThemeFullPack {
             "com.android.incallui", "com.android.mms", "com.coloros.alarmclock",
             "com.coloros.calculator", "com.coloros.calendar", "com.coloros.filemanager",
             "com.coloros.note", "com.coloros.weather2", "com.coloros.phonemanager",
-            "com.coloros.gallery3d", "com.oplus.battery", "com.oplus.notificationmanager"
+            "com.coloros.gallery3d", "com.oplus.battery", "com.oplus.notificationmanager",
+            "com.coloros.soundrecorder", "com.heytap.music", "com.heytap.browser",
+            "com.coloros.compass2"
     };
 
     private static final String[] VIVO_BACKDROP_SLOTS = new String[]{
@@ -953,15 +955,27 @@ final class ThemeFullPack {
         }
     }
 
+    private static byte[] rawOrRenderPng(ThemeArchive.Renderer r, String relPath, int w, int h) throws IOException {
+        byte[] raw = readRawIfPresent(r, relPath);
+        if (raw != null && raw.length >= 24
+                && (raw[0] & 0xFF) == 0x89 && raw[1] == 'P' && raw[2] == 'N' && raw[3] == 'G') {
+            int rw = ((raw[16] & 0xFF) << 24) | ((raw[17] & 0xFF) << 16) | ((raw[18] & 0xFF) << 8) | (raw[19] & 0xFF);
+            int rh = ((raw[20] & 0xFF) << 24) | ((raw[21] & 0xFF) << 16) | ((raw[22] & 0xFF) << 8) | (raw[23] & 0xFF);
+            if (rw == w && rh == h) return raw;
+        }
+        return renderAsset(r, relPath, w, h, true);
+    }
+
     private static void putIfPresent(LinkedHashMap<String, byte[]> dst, ThemeArchive.Renderer r,
                                      String srcRel, String dstPath, int w, int h, boolean png) throws IOException {
         if (r.hasFullThemeAsset(srcRel)) {
-            dst.put(dstPath, renderAsset(r, srcRel, w, h, png));
+            dst.put(dstPath, png ? rawOrRenderPng(r, srcRel, w, h) : renderAsset(r, srcRel, w, h, false));
         }
     }
 
     static String vivoIconSizeXml(ThemeArchive.FullThemeMeta m, boolean xxxhdpi) {
         int rad = m.folderCornerRadius <= 8 ? 14 : (m.folderCornerRadius >= 28 ? 66 : 48);
+        boolean fixedSquare = "fangwu".equals(m.style) || "ios6".equals(m.style);
         String folderHex = m.folderBgLight.length() == 9 ? "#" + m.folderBgLight.substring(1).toLowerCase(Locale.ROOT) : "#80f7f7f7";
         String titleHex = m.folderTextLight.length() == 9 ? "#e6" + m.folderTextLight.substring(3).toLowerCase(Locale.ROOT) : "#e6261e18";
         if (xxxhdpi) {
@@ -979,12 +993,13 @@ final class ThemeFullPack {
                     + "  <folderpreviewpadding>0</folderpreviewpadding>\n"
                     + "  <version>1</version>\n"
                     + "  <supporticonraduischange>1</supporticonraduischange>\n"
+                    + "  <iconsneedredraw>0</iconsneedredraw>\n"
                     + "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
                     + "  <defaultvariableiconradius>" + r3 + "</defaultvariableiconradius>\n"
                     + "  <variableiconminradius>12</variableiconminradius>\n"
                     + "  <variableiconmaxradius>132</variableiconmaxradius>\n"
                     + "  <roundiconradius>132</roundiconradius>\n"
-                    + "  <shape>1</shape>\n"
+                    + "  <shape>" + (fixedSquare ? "1" : "0") + "</shape>\n"
                     + "  <folder_color>" + folderHex + "</folder_color>\n"
                     + "  <folder_title_color>" + titleHex + "</folder_title_color>\n"
                     + "  <originostheme>1</originostheme>\n"
@@ -1003,6 +1018,7 @@ final class ThemeFullPack {
                 + "  <folderpreviewpadding>0</folderpreviewpadding>\n"
                 + "  <version>1</version>\n"
                 + "  <supporticonraduischange>1</supporticonraduischange>\n"
+                + "  <iconsneedredraw>0</iconsneedredraw>\n"
                 + "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
                 + "  <defaultvariableiconradius>" + rad + "</defaultvariableiconradius>\n"
                 + "  <variableiconminradius>12</variableiconminradius>\n"
@@ -1044,7 +1060,7 @@ final class ThemeFullPack {
         return sb.toString();
     }
 
-    private static String vivoLockscreenXml(ThemeArchive.FullThemeMeta m) {
+    private static String vivoLockscreenXml(ThemeArchive.FullThemeMeta m, boolean hasFpIcon, boolean hasFpRing) {
         int clockY = Math.round(2340 * m.clockYRatio);
         int midY = clockY - 24;
         int dateY = clockY + 84;
@@ -1056,6 +1072,19 @@ final class ThemeFullPack {
         String modeDots = mamlModeDots(dotY, m.accent, m.hintColor);
         int pillRad = Math.max(0, Math.min(44, m.pillRadius));
         String trackCol = withAlphaHex(m.hintColor, "40");
+        StringBuilder fpBlock = new StringBuilder();
+        if (hasFpRing) {
+            fpBlock.append("  <Image x=\"540\" y=\"2002\" w=\"112\" h=\"112\" align=\"center\" alignV=\"center\" src=\"fp_ring.png\">\n")
+                    .append("    <AlphaAnimation>\n")
+                    .append("      <Alpha a=\"84\" time=\"0\"/>\n")
+                    .append("      <Alpha a=\"184\" time=\"1600\"/>\n")
+                    .append("      <Alpha a=\"84\" time=\"3200\"/>\n")
+                    .append("    </AlphaAnimation>\n")
+                    .append("  </Image>\n");
+        }
+        if (hasFpIcon) {
+            fpBlock.append("  <Image x=\"540\" y=\"2002\" w=\"76\" h=\"76\" align=\"center\" alignV=\"center\" alpha=\"210\" src=\"fp_icon.png\"/>\n");
+        }
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Lockscreen version=\"1\" frameRate=\"60\" screenWidth=\"1080\" vibrate=\"false\">\n"
                 + "  <Var name=\"clock_mode\" expression=\"0\"/>\n"
@@ -1097,11 +1126,25 @@ final class ThemeFullPack {
                 + "  <Var name=\"displayName\" expression=\"'" + xmlEsc(m.displayName) + "'\" type=\"string\"/>\n"
                 + "  <Group visibility=\"eq(#battery_state,1)+eq(#battery_state,3)\">\n"
                 + "    <Rectangle x=\"540\" y=\"1848\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
-                + "    <Image x=\"312\" y=\"1834\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" src=\"lock_charge_icon.png\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"1848\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"#00000000\" strokeColor=\"" + m.accent + "\" weight=\"3\">\n"
+                + "      <AlphaAnimation>\n"
+                + "        <Alpha a=\"56\" time=\"0\"/>\n"
+                + "        <Alpha a=\"190\" time=\"1400\"/>\n"
+                + "        <Alpha a=\"56\" time=\"2800\"/>\n"
+                + "      </AlphaAnimation>\n"
+                + "    </Rectangle>\n"
+                + "    <Image x=\"312\" y=\"1834\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" src=\"lock_charge_icon.png\">\n"
+                + "      <AlphaAnimation>\n"
+                + "        <Alpha a=\"168\" time=\"0\"/>\n"
+                + "        <Alpha a=\"255\" time=\"1400\"/>\n"
+                + "        <Alpha a=\"168\" time=\"2800\"/>\n"
+                + "      </AlphaAnimation>\n"
+                + "    </Image>\n"
                 + "    <Text x=\"352\" y=\"1834\" align=\"left\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n"
                 + "    <Rectangle x=\"300\" y=\"1876\" w=\"480\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + trackCol + "\"/>\n"
                 + "    <Rectangle x=\"300\" y=\"1876\" w=\"min(max(#battery_level,0),100)*4.8\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + m.accent + "\"/>\n"
                 + "  </Group>\n"
+                + fpBlock
                 + "  <Text x=\"540\" y=\"2120\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.hintColor + "\" text=\"" + xmlEsc(m.unlockHint) + "\"/>\n"
                 + "  <Unlocker name=\"unlocker\" bounceInitSpeed=\"2000\">\n"
                 + "    <StartPoint x=\"140\" y=\"1960\" w=\"800\" h=\"340\"/>\n"
@@ -1224,18 +1267,20 @@ final class ThemeFullPack {
                 requirePut(outer, "launcher/page_indicator_normal.png", renderAsset(r, "theme/indicator_inactive.png", 48, 48, true), false);
             }
 
-            // Previews & thumbnails
-            byte[] homePng = renderFullPreviewBytes(r, "home", 1080, 2376, true);
+            // Previews & thumbnails (compact sizes cut ~7 MiB without blurring iTheme list)
+            byte[] homePng = renderFullPreviewBytes(r, "home", 360, 792, true);
             requirePut(outer, "preview/preview_launcher_0.jpg", homePreview, false);
             requirePut(outer, "preview/preview_lockscreen_0.jpg", lockPreview, false);
             requirePut(outer, "preview/preview_launcher_1.png", homePng, false);
             requirePut(outer, "thumb/thumb_0.png", homePng, false);
-            requirePut(outer, "thumbnail.png", renderFullPreviewBytes(r, "home", 540, 720, true), false);
+            requirePut(outer, "thumbnail.png", renderFullPreviewBytes(r, "home", 300, 400, true), false);
 
             // Real nested lockscreen -> lockscreen.itz -> lockscreen/1720772889149.zip
+            boolean hasFpIcon = r.hasFullThemeAsset("theme/fp_icon.png");
+            boolean hasFpRing = r.hasFullThemeAsset("theme/fp_ring.png");
             LinkedHashMap<String, byte[]> lsInner = new LinkedHashMap<>();
             lsInner.put("lockInfo.xml", "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Ibimuyu><LockName>ToastLock</LockName></Ibimuyu>".getBytes(StandardCharsets.UTF_8));
-            lsInner.put("manifest.xml", vivoLockscreenXml(m).getBytes(StandardCharsets.UTF_8));
+            lsInner.put("manifest.xml", vivoLockscreenXml(m, hasFpIcon, hasFpRing).getBytes(StandardCharsets.UTF_8));
             lsInner.put("lock_bg.jpg", lockBg);
             putIfPresent(lsInner, r, "theme/lock_clock_frame.png", "lock_clock_frame.png", 640, 260, true);
             putIfPresent(lsInner, r, "theme/lock_badge.png", "lock_badge.png", 160, 160, true);
@@ -1244,6 +1289,8 @@ final class ThemeFullPack {
             putIfPresent(lsInner, r, "theme/clock_hand_minute.png", "clock_hand_minute.png", 420, 420, true);
             putIfPresent(lsInner, r, "theme/clock_hand_second.png", "clock_hand_second.png", 420, 420, true);
             putIfPresent(lsInner, r, "theme/lock_charge_icon.png", "lock_charge_icon.png", 80, 80, true);
+            if (hasFpIcon) lsInner.put("fp_icon.png", rawOrRenderPng(r, "theme/fp_icon.png", 144, 144));
+            if (hasFpRing) lsInner.put("fp_ring.png", rawOrRenderPng(r, "theme/fp_ring.png", 216, 216));
             byte[] lsInnerZip = buildNestedZipBytes(tempDir, lsInner, cancelled);
 
             LinkedHashMap<String, byte[]> lsItz = new LinkedHashMap<>();
@@ -1355,6 +1402,21 @@ final class ThemeFullPack {
             if (rawMusicBg != null) pluginExtra.put("control_center_music_qs_tile_bg.png", rawMusicBg);
             byte[] rawFooterVol = readRawIfPresent(r, "theme/footer_volume_bg.png");
             if (rawFooterVol != null) pluginExtra.put("vivo_footer_volume_bg.png", rawFooterVol);
+            // Media player & volume panel backgrounds (plain RGBA PNGs; never touch QS vector switches)
+            if (r.hasFullThemeAsset("theme/media_player_bg.png")) {
+                byte[] mediaPlayerBg = rawOrRenderPng(r, "theme/media_player_bg.png", 540, 240);
+                sysui.put("media_player_bg.png", mediaPlayerBg);
+                pluginExtra.put("media_player_bg.png", mediaPlayerBg);
+            }
+            if (r.hasFullThemeAsset("theme/volume_panel_bg.png")) {
+                byte[] volumePanelBg = rawOrRenderPng(r, "theme/volume_panel_bg.png", 200, 420);
+                sysui.put("volume_panel_bg.png", volumePanelBg);
+                pluginExtra.put("volume_panel_bg.png", volumePanelBg);
+            }
+            // Optional fingerprint & AOD emblems (plain RGBA PNGs; SystemUI only, never touch QS vector switches)
+            putIfPresent(sysui, r, "theme/fp_icon.png", "fp_icon.png", 144, 144, true);
+            putIfPresent(sysui, r, "theme/fp_ring.png", "fp_ring.png", 216, 216, true);
+            putIfPresent(sysui, r, "theme/aod_emblem.png", "aod_emblem.png", 240, 240, true);
 
             // Power Menu 4 icons (OS 4-7)
             for (String[] pm : POWER_MENU_MAP) {
@@ -1611,14 +1673,14 @@ final class ThemeFullPack {
 
             LinkedHashMap<String, byte[]> vivoFw = new LinkedHashMap<>();
             vivoFw.put("theme_values.xml", vivoThemeValuesXml(vColors, vDrawables, vDimens, null).getBytes(StandardCharsets.UTF_8));
-            byte[] winL1600 = renderImageNinePatch(r, UI_BG_LIGHT, 720, 1600, m.surfaceLight);
-            byte[] winL1600C = renderImageCompiledNinePatch(r, UI_BG_LIGHT, 720, 1600, m.surfaceLight);
-            byte[] winD1600 = renderImageNinePatch(r, UI_BG_DARK, 720, 1600, m.surfaceDark);
-            byte[] winD1600C = renderImageCompiledNinePatch(r, UI_BG_DARK, 720, 1600, m.surfaceDark);
-            byte[] winL19x5 = renderImageNinePatch(r, UI_BG_LIGHT, 720, 1560, m.surfaceLight);
-            byte[] winL20x5 = renderImageNinePatch(r, UI_BG_LIGHT, 720, 1640, m.surfaceLight);
-            byte[] uiBgLPng = r.hasFullThemeAsset(UI_BG_LIGHT) ? renderAsset(r, UI_BG_LIGHT, 1080, 2400, true) : null;
-            byte[] uiBgDPng = r.hasFullThemeAsset(UI_BG_DARK) ? renderAsset(r, UI_BG_DARK, 1080, 2400, true) : null;
+            byte[] winL1600 = renderImageNinePatch(r, UI_BG_LIGHT, 128, 128, m.surfaceLight);
+            byte[] winL1600C = renderImageCompiledNinePatch(r, UI_BG_LIGHT, 128, 128, m.surfaceLight);
+            byte[] winD1600 = renderImageNinePatch(r, UI_BG_DARK, 128, 128, m.surfaceDark);
+            byte[] winD1600C = renderImageCompiledNinePatch(r, UI_BG_DARK, 128, 128, m.surfaceDark);
+            byte[] winL19x5 = renderImageNinePatch(r, UI_BG_LIGHT, 128, 128, m.surfaceLight);
+            byte[] winL20x5 = renderImageNinePatch(r, UI_BG_LIGHT, 128, 128, m.surfaceLight);
+            byte[] uiBgLPng = r.hasFullThemeAsset(UI_BG_LIGHT) ? renderAsset(r, UI_BG_LIGHT, 540, 1200, true) : null;
+            byte[] uiBgDPng = r.hasFullThemeAsset(UI_BG_DARK) ? renderAsset(r, UI_BG_DARK, 540, 1200, true) : null;
             if (uiBgLPng != null) {
                 vivoFw.put("vigour_window_bg_light.png", uiBgLPng);
                 vivoFw.put("vigour_window_settting_background_light.png", uiBgLPng);
@@ -1865,11 +1927,15 @@ final class ThemeFullPack {
                 for (String nm : aboutGlowNames) settings.put(nm + ".webp", abGlowWebp);
             }
             if (r.hasFullThemeAsset("theme/about_banner_os.png")) {
-                byte[] abPng = renderAsset(r, "theme/about_banner_os.png", 1248, 824, true);
-                for (String nm : aboutOsNames) settings.put(nm + ".png", abPng);
+                byte[] abPng = rawOrRenderPng(r, "theme/about_banner_os.png", 1248, 824);
+                if (legacySw360NpTc) {
+                    for (String nm : aboutOsNames) settings.put(nm + ".png", abPng);
+                } else {
+                    settings.put("about_phone_origin_os_rom16.png", abPng);
+                }
             }
-            if (r.hasFullThemeAsset("theme/about_banner_glow.png")) {
-                byte[] agPng = renderAsset(r, "theme/about_banner_glow.png", 1440, 995, true);
+            if (r.hasFullThemeAsset("theme/about_banner_glow.png") && legacySw360NpTc) {
+                byte[] agPng = rawOrRenderPng(r, "theme/about_banner_glow.png", 1440, 995);
                 for (String nm : aboutGlowNames) settings.put(nm + ".png", agPng);
             }
             putNestedZip(outer, "com.android.settings", tempDir, settings, cancelled);
@@ -1878,7 +1944,7 @@ final class ThemeFullPack {
             // Shared full-size Dialpad & Tab art for both Dialer & Contacts
             LinkedHashMap<String, byte[]> sharedDialImgs = new LinkedHashMap<>();
             if (r.hasFullThemeAsset("theme/dialpad_bg.png")) {
-                byte[] dpFull = renderAsset(r, "theme/dialpad_bg.png", 1080, 612, true);
+                byte[] dpFull = rawOrRenderPng(r, "theme/dialpad_bg.png", 1080, 612);
                 sharedDialImgs.put("bbk_dialpad_background.png", dpFull);
                 sharedDialImgs.put("bbk_dialpad_background_small.png", dpFull);
                 sharedDialImgs.put("bbk_dialpad_background_small_down.png", dpFull);
@@ -1929,6 +1995,22 @@ final class ThemeFullPack {
             for (String tabName : new String[]{"dialer", "contact", "collect"}) {
                 putIfPresent(sharedDialImgs, r, "theme/dial_tab_" + tabName + "_nor.png", "theme_bottom_" + tabName + "_default.png", 72, 72, true);
                 putIfPresent(sharedDialImgs, r, "theme/dial_tab_" + tabName + "_sel.png", "theme_bottom_" + tabName + "_sel.png", 72, 72, true);
+            }
+            // Optional stylized dial digits (all-or-none per polarity; keep dialer FAB background transparent/omitted)
+            String[] dialKeys = new String[]{"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound"};
+            for (String prefix : new String[]{"dial_num_", "dial_num_dark_"}) {
+                boolean allPresent = true;
+                for (String k : dialKeys) {
+                    if (!r.hasFullThemeAsset("theme/" + prefix + k + ".png")) {
+                        allPresent = false;
+                        break;
+                    }
+                }
+                if (allPresent) {
+                    for (String k : dialKeys) {
+                        sharedDialImgs.put(prefix + k + ".png", rawOrRenderPng(r, "theme/" + prefix + k + ".png", 120, 120));
+                    }
+                }
             }
             // Clean uniform Dialer bottom & edit bars (matched to dialer key surface for seamless transition)
             byte[] bottomBarBg = encodeSolidRgbaPng(1080, 168, m.dialerKeyBgLight);
@@ -2001,7 +2083,7 @@ final class ThemeFullPack {
             contacts.putAll(sharedDialImgs);
             if (uiBgLPng != null) contacts.put("contact_bg.png", uiBgLPng);
             if (r.hasFullThemeAsset("theme/dialpad_bg.png")) {
-                contacts.put("dialpad_bg.png", renderAsset(r, "theme/dialpad_bg.png", 1080, 612, true));
+                contacts.put("dialpad_bg.png", rawOrRenderPng(r, "theme/dialpad_bg.png", 1080, 612));
             }
             putNestedZip(outer, "com.android.contacts", tempDir, contacts, cancelled);
             modules++;
@@ -2017,6 +2099,9 @@ final class ThemeFullPack {
             LinkedHashMap<String, byte[]> incall = new LinkedHashMap<>();
             incall.put("theme_values.xml", vivoThemeValuesXml(icColors, null, null, null).getBytes(StandardCharsets.UTF_8));
             if (uiBgDPng != null) incall.put("incall_bg.png", uiBgDPng);
+            putIfPresent(incall, r, "theme/incall_avatar_bg.png", "incall_avatar_bg.png", 240, 240, true);
+            putIfPresent(incall, r, "theme/incall_answer.png", "incall_answer.png", 144, 144, true);
+            putIfPresent(incall, r, "theme/incall_decline.png", "incall_decline.png", 144, 144, true);
             putNestedZip(outer, "com.android.incallui", tempDir, incall, cancelled);
             modules++;
 
@@ -2233,7 +2318,9 @@ final class ThemeFullPack {
             putIfPresent(clk, r, "theme/clock_btn_start.png", "start_button.png", 252, 252, true);
             putIfPresent(clk, r, "theme/clock_btn_end.png", "end_button.png", 252, 252, true);
             putIfPresent(clk, r, "theme/clock_btn_reset.png", "reset_button.png", 252, 252, true);
-            putIfPresent(clk, r, UI_BG_LIGHT, "world_clock_bg.png", 1080, 1920, true);
+            if (uiBgLPng != null) {
+                clk.put("world_clock_bg.png", uiBgLPng);
+            }
             putNestedZip(outer, "com.android.BBKClock", tempDir, clk, cancelled);
             modules++;
 
@@ -2341,6 +2428,11 @@ final class ThemeFullPack {
             for (Map.Entry<String, LinkedHashMap<String, String>> we : widgetMods.entrySet()) {
                 LinkedHashMap<String, byte[]> wm = new LinkedHashMap<>();
                 wm.put("theme_values.xml", vivoThemeValuesXml(we.getValue(), null, null, null).getBytes(StandardCharsets.UTF_8));
+                if ("com.vivo.widget.calendar".equals(we.getKey())) {
+                    putIfPresent(wm, r, "theme/widget_calendar_card.png", "widget_calendar_card.png", 480, 240, true);
+                } else if ("com.vivo.dream.music".equals(we.getKey())) {
+                    putIfPresent(wm, r, "theme/music_disc.png", "music_disc.png", 256, 256, true);
+                }
                 putNestedZip(outer, we.getKey(), tempDir, wm, cancelled);
                 modules++;
             }
@@ -2360,20 +2452,20 @@ final class ThemeFullPack {
                 gal.put("sample_1_os_2_5.webp", rawCover);
                 gal.put("res/raw/sample_1_os_2_5.webp", rawCover);
                 gal.put("res/mipmap-hdpi/icon_preview_os_2_5_bg.webp", rawCover);
-                gal.put("icon_preview.png", renderAsset(r, galCoverKey, 512, 512, true));
+                gal.put("icon_preview.png", renderAsset(r, galCoverKey, 256, 256, true));
             }
             if (r.hasFullThemeAsset(WALL_HOME_LIGHT)) {
                 byte[] rawHome = r.readFullThemeAssetBytes(WALL_HOME_LIGHT);
-                if (rawHome == null) rawHome = renderAsset(r, WALL_HOME_LIGHT, 512, 512, true);
+                if (rawHome == null) rawHome = renderAsset(r, WALL_HOME_LIGHT, 256, 384, true);
                 gal.put("sample_2.webp", rawHome);
                 gal.put("res/raw/sample_2.webp", rawHome);
-                gal.put("icon_preview_2x3.png", renderAsset(r, WALL_HOME_LIGHT, 512, 512, true));
+                gal.put("icon_preview_2x3.png", renderAsset(r, WALL_HOME_LIGHT, 256, 384, true));
             }
             if (r.hasFullThemeAsset(WALL_LAND)) {
                 byte[] rawLand = r.readFullThemeAssetBytes(WALL_LAND);
-                if (rawLand == null) rawLand = renderAsset(r, WALL_LAND, 512, 512, true);
+                if (rawLand == null) rawLand = renderAsset(r, WALL_LAND, 384, 256, true);
                 gal.put("sample_3.webp", rawLand);
-                gal.put("icon_preview_3x2.png", renderAsset(r, WALL_LAND, 512, 512, true));
+                gal.put("icon_preview_3x2.png", renderAsset(r, WALL_LAND, 384, 256, true));
             }
             putNestedZip(outer, "com.vivo.widget.gallery", tempDir, gal, cancelled);
             modules++;
@@ -2431,31 +2523,49 @@ final class ThemeFullPack {
             if (stg864P == null) stg864P = payPng;
             LinkedHashMap<String, byte[]> cardFiles = new LinkedHashMap<>();
             if (camPng != null) {
-                for (int i = 1; i <= 9; i++) cardFiles.put("bg_camera_card0" + i + ".png", camPng);
-                cardFiles.put("bg_camera_card04_iqoo.png", camPng);
-                cardFiles.put("bg_camera_card06_iqoo.png", camPng);
+                if (legacySw360NpTc) {
+                    for (int i = 1; i <= 9; i++) cardFiles.put("bg_camera_card0" + i + ".png", camPng);
+                    cardFiles.put("bg_camera_card04_iqoo.png", camPng);
+                    cardFiles.put("bg_camera_card06_iqoo.png", camPng);
+                } else {
+                    cardFiles.put("bg_camera_card01.png", camPng);
+                }
             }
             if (camSmPng != null) {
-                for (int i = 1; i <= 7; i++) cardFiles.put("bg_camera_small_0" + i + ".png", camSmPng);
-                cardFiles.put("bg_camera_small_04_iqoo.png", camSmPng);
-                cardFiles.put("bg_camera_small_06_iqoo.png", camSmPng);
+                if (legacySw360NpTc) {
+                    for (int i = 1; i <= 7; i++) cardFiles.put("bg_camera_small_0" + i + ".png", camSmPng);
+                    cardFiles.put("bg_camera_small_04_iqoo.png", camSmPng);
+                    cardFiles.put("bg_camera_small_06_iqoo.png", camSmPng);
+                } else {
+                    cardFiles.put("bg_camera_small_01.png", camSmPng);
+                }
             }
             if (payPng != null) {
-                for (int i = 0; i <= 15; i++) cardFiles.put(String.format(Locale.ROOT, "bg_paycard%02d.png", i), payPng);
-                cardFiles.put("bg_paycard01_iqoo.png", payPng);
-                cardFiles.put("bg_paycard06_iqoo.png", payPng);
+                if (legacySw360NpTc) {
+                    for (int i = 0; i <= 15; i++) cardFiles.put(String.format(Locale.ROOT, "bg_paycard%02d.png", i), payPng);
+                    cardFiles.put("bg_paycard01_iqoo.png", payPng);
+                    cardFiles.put("bg_paycard06_iqoo.png", payPng);
+                } else {
+                    cardFiles.put("bg_paycard00.png", payPng);
+                }
             }
             if (paySm108P != null) {
-                for (int i = 0; i <= 15; i++) cardFiles.put(String.format(Locale.ROOT, "bg_paycard_small_%02d.png", i), paySm108P);
-                cardFiles.put("bg_paycard_small_01_iqoo.png", paySm108P);
-                cardFiles.put("bg_paycard_small_06_iqoo.png", paySm108P);
+                if (legacySw360NpTc) {
+                    for (int i = 0; i <= 15; i++) cardFiles.put(String.format(Locale.ROOT, "bg_paycard_small_%02d.png", i), paySm108P);
+                    cardFiles.put("bg_paycard_small_01_iqoo.png", paySm108P);
+                    cardFiles.put("bg_paycard_small_06_iqoo.png", paySm108P);
+                } else {
+                    cardFiles.put("bg_paycard_small_00.png", paySm108P);
+                }
                 for (String fn : SUPERCARD_OBF_PAY_SM_108_PNG) cardFiles.put(fn, paySm108P);
                 for (String fn : SUPERCARD_OBF_PAY_SM_162_PNG) cardFiles.put(fn, paySm162P);
                 for (String fn : SUPERCARD_OBF_PAY_SM_216_PNG) cardFiles.put(fn, paySm216P);
             }
             if (mem576P != null) {
                 cardFiles.put("bg_memory_card_holder_cn.png", mem576P);
-                cardFiles.put("bg_memory_card_holder_en.png", mem576P);
+                if (legacySw360NpTc) {
+                    cardFiles.put("bg_memory_card_holder_en.png", mem576P);
+                }
             }
             if (stg864P != null) cardFiles.put("bg_staging_card_holder.png", stg864P);
             putObfBucket(cardFiles, SUPERCARD_OBF_CAM_LG_576, cam576W);
@@ -2536,6 +2646,9 @@ final class ThemeFullPack {
             LinkedHashMap<String, byte[]> calcFiles = new LinkedHashMap<>();
             calcFiles.put("theme_values.xml", vivoThemeValuesXml(calcColors, null, null, null).getBytes(StandardCharsets.UTF_8));
             if (uiBgLPng != null) calcFiles.put("calculator_bg.png", uiBgLPng);
+            putIfPresent(calcFiles, r, "theme/calc_key_num.png", "calc_key_num.png", 144, 144, true);
+            putIfPresent(calcFiles, r, "theme/calc_key_op.png", "calc_key_op.png", 144, 144, true);
+            putIfPresent(calcFiles, r, "theme/calc_key_eq.png", "calc_key_eq.png", 144, 144, true);
             putNestedZip(outer, "com.android.bbkcalculator", tempDir, calcFiles, cancelled);
             modules++;
 
@@ -2624,8 +2737,9 @@ final class ThemeFullPack {
                 String appMod = (String) spec[0];
                 boolean useWinBg = Boolean.TRUE.equals(spec[1]);
                 boolean useSearchBg = Boolean.TRUE.equals(spec[2]);
+                boolean isRecorder = "com.vivo.soundrecorder".equals(appMod) || "com.android.bbksoundrecorder".equals(appMod);
                 LinkedHashMap<String, byte[]> appFiles = new LinkedHashMap<>();
-                appFiles.put("theme_values.xml", "com.android.bbksoundrecorder".equals(appMod) ? recorderXml : appBaseXml);
+                appFiles.put("theme_values.xml", isRecorder ? recorderXml : appBaseXml);
                 appFiles.put("vigour_activity_title_bar_bg_light.9.png", titleLPair[0]);
                 appFiles.put("vigour_activity_title_bar_bg_dark.9.png", titleDPair[0]);
                 appFiles.put("vigour_bottom_bar_bg_light.9.png", bottomLPair[0]);
@@ -2642,28 +2756,52 @@ final class ThemeFullPack {
                     appFiles.put("vigour_list_search_bg_normal_light.9.png", searchLPair[0]);
                     appFiles.put("vigour_list_search_bg_normal_dark.9.png", searchDPair[0]);
                 }
+                if ("com.vivo.notes".equals(appMod) || "com.android.notes".equals(appMod)) {
+                    putIfPresent(appFiles, r, "theme/notes_paper_bg.png", "notes_paper_bg.png", 360, 360, true);
+                    putIfPresent(appFiles, r, "theme/notes_fab_add.png", "notes_fab_add.png", 128, 128, true);
+                } else if ("com.bbk.calendar".equals(appMod)) {
+                    putIfPresent(appFiles, r, "theme/widget_calendar_card.png", "widget_calendar_card.png", 480, 240, true);
+                } else if (isRecorder) {
+                    putIfPresent(appFiles, r, "theme/recorder_disc.png", "recorder_disc.png", 256, 256, true);
+                    putIfPresent(appFiles, r, "theme/recorder_btn_rec.png", "recorder_btn_rec.png", 144, 144, true);
+                } else if ("com.android.bbkmusic".equals(appMod)) {
+                    putIfPresent(appFiles, r, "theme/music_disc.png", "music_disc.png", 256, 256, true);
+                } else if ("com.vivo.browser".equals(appMod)) {
+                    putIfPresent(appFiles, r, "theme/browser_bar_bg.png", "browser_bar_bg.png", 480, 96, true);
+                }
                 putNestedZip(outer, appMod, tempDir, appFiles, cancelled);
                 modules++;
             }
 
-            // Remaining BBKTheme NO_RESTORE_BY_THEME_PACKAGE_LIST atomic widget modules (v12.0, palette tokens only)
+            // Remaining BBKTheme NO_RESTORE_BY_THEME_PACKAGE_LIST atomic widget modules (v12.0, palette tokens + guarded cards)
             LinkedHashMap<String, String> widgetAccentColors = new LinkedHashMap<>();
             widgetAccentColors.put("theme_color", m.accent);
             widgetAccentColors.put("color_accent", m.accent);
             widgetAccentColors.put("text_primary", m.textPrimaryLight);
             widgetAccentColors.put("text_secondary", m.textSecondaryLight);
             byte[] widgetAccentXml = vivoThemeValuesXml(widgetAccentColors, null, null, null).getBytes(StandardCharsets.UTF_8);
-            for (String extraWMod : new String[]{
-                "com.vivo.musicwidgetmix",
-                "com.vivo.widgetweather",
-                "com.vivo.doubletimezoneclock",
-                "com.vivo.widget.timemanager",
+            for (String[] extraSpec : new String[][]{
+                {"com.vivo.musicwidgetmix", "theme/widget_music_card.png", "widget_music_card.png"},
+                {"com.vivo.widgetweather", "theme/widget_weather_card.png", "widget_weather_card.png"},
+                {"com.vivo.doubletimezoneclock", null, null},
+                {"com.vivo.widget.timemanager", "theme/widget_calendar_card.png", "widget_calendar_card.png"},
             }) {
                 LinkedHashMap<String, byte[]> wm = new LinkedHashMap<>();
                 wm.put("theme_values.xml", widgetAccentXml);
-                putNestedZip(outer, extraWMod, tempDir, wm, cancelled);
+                if (extraSpec[1] != null) {
+                    putIfPresent(wm, r, extraSpec[1], extraSpec[2], 480, 240, true);
+                }
+                putNestedZip(outer, extraSpec[0], tempDir, wm, cancelled);
                 modules++;
             }
+
+            // Compass (com.vivo.compass, 0-npTc plain PNGs + base tokens)
+            LinkedHashMap<String, byte[]> compassFiles = new LinkedHashMap<>();
+            compassFiles.put("theme_values.xml", appBaseXml);
+            putIfPresent(compassFiles, r, "theme/compass_dial.png", "compass_dial.png", 360, 360, true);
+            putIfPresent(compassFiles, r, "theme/compass_needle.png", "compass_needle.png", 360, 360, true);
+            putNestedZip(outer, "com.vivo.compass", tempDir, compassFiles, cancelled);
+            modules++;
 
             // framework-res
             LinkedHashMap<String, String> fColors = new LinkedHashMap<>();

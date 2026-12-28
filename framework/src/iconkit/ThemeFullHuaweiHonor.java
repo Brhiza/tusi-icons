@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -52,6 +53,48 @@ final class ThemeFullHuaweiHonor {
             "magic_color_text_primary",
             "magic_color_text_secondary",
     };
+    private static final String[] FM_CATEGORIES = {
+            "backup", "doc", "download", "folder", "local", "pdf",
+            "qq", "recorder", "screenshot", "txt", "wechat", "xls",
+    };
+    private static final String[] DIAL_TABS = {
+            "collect_nor", "collect_sel", "contact_nor",
+            "contact_sel", "dialer_nor", "dialer_sel",
+    };
+    private static final String[][] VOL_ICON_MAP = {
+            {"media", "ic_volume_media.png"},
+            {"media_mute", "ic_volume_media_mute.png"},
+            {"ring", "ic_volume_ringer.png"},
+            {"clock", "ic_volume_alarm.png"},
+            {"noti", "ic_volume_notification.png"},
+    };
+    private static final String[] POWER_ICON_KEYS = {"reboot", "shutdown", "sos", "update"};
+    private static final String[] DIAL_NUM_KEYS = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound"};
+
+    private static void putImgIfPresent(LinkedHashMap<String, byte[]> files, ThemeArchive.Renderer r,
+                                        String srcRel, String dstPath, int w, int h) throws IOException {
+        if (ThemeFullPack.hasAsset(r, srcRel)) {
+            files.put(dstPath, ThemeFullPack.renderAsset(r, srcRel, w, h, true));
+        }
+    }
+
+    private static void putDayNightImg(LinkedHashMap<String, byte[]> files, ThemeArchive.Renderer r,
+                                       String srcRel, String name, int w, int h) throws IOException {
+        if (ThemeFullPack.hasAsset(r, srcRel)) {
+            byte[] data = ThemeFullPack.renderAsset(r, srcRel, w, h, true);
+            files.put("res/drawable-xxhdpi/" + name, data);
+            files.put("res/drawable-night-xxhdpi/" + name, data);
+        }
+    }
+
+    private static void putCard9Pair(LinkedHashMap<String, byte[]> files, String name, int w, int h,
+                                     String cardL, String borderL, String cardD, String borderD,
+                                     int radius, String var, int padX, int padY) {
+        files.put("res/drawable-xxhdpi/" + name,
+                ThemeFullPack.renderCardNinePatchPair(w, h, cardL, borderL, radius, var, 2, padX, padY)[1]);
+        files.put("res/drawable-night-xxhdpi/" + name,
+                ThemeFullPack.renderCardNinePatchPair(w, h, cardD, borderD, radius, var, 2, padX, padY)[1]);
+    }
 
     private ThemeFullHuaweiHonor() {}
 
@@ -102,6 +145,7 @@ final class ThemeFullHuaweiHonor {
         String colon = ThemeFullPack.mamlColonNodes(540, midY, cSize, m.clockColor, m.styleVariant);
         int dialY = 310;
         int pillRad = Math.max(14, Math.min(54, m.pillRadius));
+        int haloRad = Math.max(18, Math.min(62, pillRad + 8));
         String hint66 = ThemeFullPack.withAlphaHex(m.hintColor, "66");
         String hint40 = ThemeFullPack.withAlphaHex(m.hintColor, "40");
         String frameNode = hasFrame
@@ -175,10 +219,23 @@ final class ThemeFullHuaweiHonor {
                 + "    <Text x=\"540\" y=\"" + (clockY + 464) + "\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"电量 %d%%  ·  %s\" paras=\"#battery_level,@displayName\"/>\n"
                 + "  </Group>\n"
                 + "  <Group visibility=\"eq(#battery_state,1)+eq(#battery_state,3)\">\n"
+                + "    <Rectangle x=\"540\" y=\"#screen_height-340\" w=\"576\" h=\"124\" cornerRadius=\"" + haloRad + "," + haloRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\">\n"
+                + "      <AlphaAnimation>\n"
+                + "        <Alpha a=\"20\" time=\"0\"/>\n"
+                + "        <Alpha a=\"64\" time=\"1200\"/>\n"
+                + "        <Alpha a=\"20\" time=\"2400\"/>\n"
+                + "      </AlphaAnimation>\n"
+                + "    </Rectangle>\n"
                 + "    <Rectangle x=\"540\" y=\"#screen_height-340\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
                 + chargeHead
                 + "    <Rectangle x=\"300\" y=\"#screen_height-312\" w=\"480\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + hint40 + "\"/>\n"
-                + "    <Rectangle x=\"300\" y=\"#screen_height-312\" w=\"min(max(#battery_level,0),100)*4.8\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Rectangle x=\"300\" y=\"#screen_height-312\" w=\"min(max(#battery_level,0),100)*4.8\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + m.accent + "\">\n"
+                + "      <AlphaAnimation>\n"
+                + "        <Alpha a=\"198\" time=\"0\"/>\n"
+                + "        <Alpha a=\"255\" time=\"1200\"/>\n"
+                + "        <Alpha a=\"198\" time=\"2400\"/>\n"
+                + "      </AlphaAnimation>\n"
+                + "    </Rectangle>\n"
                 + "  </Group>\n"
                 + "  <Text x=\"540\" y=\"#screen_height-180\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.hintColor + "\" text=\"" + ThemeFullPack.xmlEsc(m.unlockHint) + "\"/>\n"
                 + "  <Unlocker name=\"unlocker\" bounceInitSpeed=\"2000\">\n"
@@ -479,6 +536,21 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
+    private static LinkedHashMap<String, String> hwAppColors(ThemeArchive.FullThemeMeta m) {
+        String pri = m.textPrimaryLight;
+        String card = m.surfaceCardLight;
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("emui_primary", card);
+        c.put("emui_accent", m.accent);
+        c.put("emui_background", m.surfaceLight);
+        c.put("emui_card_bg", card);
+        c.put("emui_toolbar_bg", ThemeFullPack.withAlphaHex(card, "F2"));
+        c.put("emui_text_primary", pri);
+        c.put("emui_text_secondary", ThemeFullPack.withAlphaHex(pri, "99"));
+        c.put("emui_color_divider_horizontal", ThemeFullPack.withAlphaHex(pri, "26"));
+        return c;
+    }
+
     private static LinkedHashMap<String, byte[]> hwHwextBundle(
             byte[] fwXml, byte[] bgEmui9, byte[] edit9, byte[] spinner9,
             byte[] spinnerMenu9, byte[] sbV9, byte[] sbH9, byte[] thumb120, String prefix) {
@@ -546,6 +618,17 @@ final class ThemeFullHuaweiHonor {
 
         // 1. framework-res-hwext
         LinkedHashMap<String, byte[]> fw = hwHwextBundle(fwXml, bgEmui9, edit9, spinner9, spinnerMenu9, sbV9, sbH9, thumb120, "");
+        fw.put("res/drawable-xxhdpi/dialog_full_emui.9.png", ThemeFullPack.renderCardNinePatchPair(180, 140, card, border, 28, var, 2, 18, 16)[1]);
+        fw.put("res/drawable-xxhdpi/popup_bg_emui.9.png", ThemeFullPack.renderCardNinePatchPair(160, 120, card, border, 24, var, 2, 16, 14)[1]);
+        putImgIfPresent(fw, r, "theme/switch_track_on.png", "res/drawable-xxhdpi/switch_track_on_emui.png", 150, 90);
+        putImgIfPresent(fw, r, "theme/switch_track_off.png", "res/drawable-xxhdpi/switch_track_off_emui.png", 150, 90);
+        putImgIfPresent(fw, r, "theme/switch_thumb_normal.png", "res/drawable-xxhdpi/switch_thumb_normal_emui.png", 60, 60);
+        putImgIfPresent(fw, r, "theme/switch_thumb_disabled.png", "res/drawable-xxhdpi/switch_thumb_disabled_emui.png", 60, 60);
+        putImgIfPresent(fw, r, "theme/check_on.png", "res/drawable-xxhdpi/btn_check_on_emui.png", 72, 72);
+        putImgIfPresent(fw, r, "theme/check_off.png", "res/drawable-xxhdpi/btn_check_off_emui.png", 72, 72);
+        putImgIfPresent(fw, r, "theme/radio_on.png", "res/drawable-xxhdpi/btn_radio_on_emui.png", 72, 72);
+        putImgIfPresent(fw, r, "theme/radio_off.png", "res/drawable-xxhdpi/btn_radio_off_emui.png", 72, 72);
+        putImgIfPresent(fw, r, "theme/dialog_close_light.png", "res/drawable-xxhdpi/ic_close_emui.png", 72, 72);
         ThemeFullPack.putNestedZip(outer, "framework-res-hwext", tempDir, fw, cancelled);
         modules++;
 
@@ -553,12 +636,29 @@ final class ThemeFullHuaweiHonor {
         LinkedHashMap<String, byte[]> sysui = new LinkedHashMap<>();
         sysui.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hwSysuiColors(m))));
         sysui.put("framework-res-hwext/theme.xml", fwXml);
+        sysui.put("res/drawable-xxhdpi/volume_popup.9.png", ThemeFullPack.renderCardNinePatchPair(234, 134, card, border, 28, var, 2, 18, 16)[1]);
+        sysui.put("res/drawable-xxhdpi/volume_panel_card.9.png", ThemeFullPack.renderCardNinePatchPair(180, 240, card, border, 32, var, 2, 18, 18)[1]);
+        sysui.put("res/drawable-xxhdpi/notification_material_bg.9.png", ThemeFullPack.renderCardNinePatchPair(160, 120, card, border, 26, var, 2, 16, 14)[1]);
+        for (Map.Entry<String, byte[]> e : ThemeStatusBar.renderGenericStatusBarIcons(m).entrySet()) {
+            sysui.put("res/drawable-xxhdpi/" + e.getKey(), e.getValue());
+        }
         if (thumb120 != null) {
             sysui.put("res/drawable-xxhdpi/hwseekbar_slider_thumb_normal_emui.png", thumb120);
             sysui.put("res/drawable-xxhdpi/hwseekbar_slider_thumb_pressed_emui.png", thumb120);
             sysui.put("res/drawable-xxhdpi/hwseekbar_slider_thumb_disable_emui.png", thumb120);
             sysui.put("res/drawable-xxhdpi/ic_seekbar_thumb.png", ThemeFullPack.renderAsset(r, "theme/seek_thumb.png", 96, 96, true));
         }
+        for (String[] vol : VOL_ICON_MAP) {
+            putImgIfPresent(sysui, r, "theme/vol/vol_" + vol[0] + "_light.png", "res/drawable-xxhdpi/" + vol[1], 84, 84);
+        }
+        putImgIfPresent(sysui, r, "theme/media_player_bg.png", "res/drawable-xxhdpi/media_player_bg.png", 540, 240);
+        putImgIfPresent(sysui, r, "theme/volume_panel_bg.png", "res/drawable-xxhdpi/volume_panel_bg.png", 200, 420);
+        putImgIfPresent(sysui, r, "theme/lock_pin_key_bg.png", "res/drawable-xxhdpi/keyguard_pin_key_bg.png", 144, 144);
+        putImgIfPresent(sysui, r, "theme/lock_pin_dot_empty.png", "res/drawable-xxhdpi/keyguard_pin_dot_empty.png", 44, 44);
+        putImgIfPresent(sysui, r, "theme/lock_pin_dot_filled.png", "res/drawable-xxhdpi/keyguard_pin_dot_filled.png", 44, 44);
+        putImgIfPresent(sysui, r, "theme/fp_icon.png", "res/drawable-xxhdpi/fp_icon.png", 144, 144);
+        putImgIfPresent(sysui, r, "theme/fp_ring.png", "res/drawable-xxhdpi/fp_ring.png", 216, 216);
+        putImgIfPresent(sysui, r, "theme/aod_emblem.png", "res/drawable-xxhdpi/aod_emblem.png", 240, 240);
         ThemeFullPack.putNestedZip(outer, "com.android.systemui", tempDir, sysui, cancelled);
         modules++;
 
@@ -569,6 +669,11 @@ final class ThemeFullHuaweiHonor {
         launcher.put("res/drawable-xxhdpi/ic_mark.9.png", ThemeFullPack.renderCardNinePatchPair(54, 54, acc, card, 20, var, 2, 6, 6)[1]);
         launcher.put("res/drawable-xxhdpi/ic_edit_delete.9.png", ThemeFullPack.renderCardNinePatchPair(102, 102, ThemeFullPack.blendHex(card, HW_RED, 0.14), ThemeFullPack.withAlphaHex(HW_RED, "55"), 28, var, 2, 12, 12)[1]);
         launcher.put("res/drawable-xxhdpi/ic_edit_share.9.png", ThemeFullPack.renderCardNinePatchPair(102, 102, ThemeFullPack.blendHex(card, acc, 0.14), ThemeFullPack.withAlphaHex(acc, "55"), 28, var, 2, 12, 12)[1]);
+        putImgIfPresent(launcher, r, "theme/folder_bg.png", "res/drawable-xxhdpi/folder_bg.png", 256, 256);
+        putImgIfPresent(launcher, r, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/folder_icon_cover.png", 204, 204);
+        putImgIfPresent(launcher, r, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/dock_bar_bg.png", 540, 120);
+        putImgIfPresent(launcher, r, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 48, 48);
+        putImgIfPresent(launcher, r, "theme/indicator_inactive.png", "res/drawable-xxhdpi/page_indicator_inactive.png", 48, 48);
         ThemeFullPack.putNestedZip(outer, "com.huawei.android.launcher", tempDir, launcher, cancelled);
         modules++;
 
@@ -581,6 +686,26 @@ final class ThemeFullHuaweiHonor {
         contacts.put("res/drawable-xxhdpi/company_pop_background.9.png", ThemeFullPack.renderCardNinePatchPair(120, 120, card, border, 20, var, 2, 14, 14)[1]);
         contacts.put("res/drawable-xxhdpi/fastscroll_familyname_normal.9.png", ThemeFullPack.renderCardNinePatchPair(180, 180, card, border, 32, var, 2, 18, 18)[1]);
         contacts.put("res/drawable-xxhdpi/profile_simple_card_background.9.png", ThemeFullPack.renderCardNinePatchPair(256, 256, card, border, 28, var, 2, 20, 20)[1]);
+        putImgIfPresent(contacts, r, "theme/dial_btn.png", "res/drawable-xxhdpi/dial_btn_normal.png", 168, 168);
+        putImgIfPresent(contacts, r, "theme/dial_key_sel.png", "res/drawable-xxhdpi/dial_key_pressed.png", 240, 102);
+        putImgIfPresent(contacts, r, "theme/dial_call_fab.png", "res/drawable-xxhdpi/dial_call_fab.png", 192, 192);
+        putImgIfPresent(contacts, r, "theme/dial_del.png", "res/drawable-xxhdpi/dial_btn_del.png", 96, 96);
+        for (String tab : DIAL_TABS) {
+            putImgIfPresent(contacts, r, "theme/dial_tab_" + tab + ".png", "res/drawable-xxhdpi/dial_tab_" + tab + ".png", 72, 72);
+        }
+        boolean hasAllDialLight = true;
+        for (String k : DIAL_NUM_KEYS) {
+            if (!ThemeFullPack.hasAsset(r, "theme/dial_num_" + k + ".png")) {
+                hasAllDialLight = false;
+                break;
+            }
+        }
+        if (hasAllDialLight) {
+            for (String k : DIAL_NUM_KEYS) {
+                contacts.put("res/drawable-xxhdpi/dial_num_" + k + ".png",
+                        ThemeFullPack.renderAsset(r, "theme/dial_num_" + k + ".png", 120, 120, true));
+            }
+        }
         ThemeFullPack.putNestedZip(outer, "com.android.contacts", tempDir, contacts, cancelled);
         modules++;
 
@@ -615,6 +740,8 @@ final class ThemeFullHuaweiHonor {
         mms.put("res/drawable-xxhdpi/message_attachment_preview_bg.9.png", attach9);
         mms.put("res/drawable-xxhdpi/a2p_card_pop_bg_long_press.9.png", card127Press9);
         mms.put("res/drawable-xxhdpi/v_bg_3.9.png", card1279);
+        putImgIfPresent(mms, r, "theme/mms_empty.png", "res/drawable-xxhdpi/mms_empty_illustration.png", 285, 198);
+        putImgIfPresent(mms, r, "theme/sms_verify_icon.png", "res/drawable-xxhdpi/sms_verify_icon.png", 96, 96);
         ThemeFullPack.putNestedZip(outer, "com.android.mms", tempDir, mms, cancelled);
         modules++;
 
@@ -622,15 +749,87 @@ final class ThemeFullHuaweiHonor {
         LinkedHashMap<String, byte[]> incall = new LinkedHashMap<>();
         incall.put("theme.xml", utf8(ThemeFullPack.colorXml("resources", hwIncalluiColors(m))));
         incall.put("framework-res-hwext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hwIncalluiHwextColors(m))));
+        incall.put("res/drawable-xxhdpi/incall_card_bg.9.png", ThemeFullPack.renderCardNinePatchPair(200, 160, card, border, 32, var, 2, 20, 18)[1]);
+        incall.put("res/drawable-xxhdpi/incall_panel_bg.9.png", ThemeFullPack.renderCardNinePatchPair(180, 140, card, border, 28, var, 2, 18, 16)[1]);
+        putImgIfPresent(incall, r, "theme/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_avatar_bg.png", 240, 240);
+        putImgIfPresent(incall, r, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_answer_btn.png", 144, 144);
+        putImgIfPresent(incall, r, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_decline_btn.png", 144, 144);
         ThemeFullPack.putNestedZip(outer, "com.android.incallui", tempDir, incall, cancelled);
         modules++;
 
-        // 7–9. Official Theme Studio 11.0.20.310 dialer-settings modules (embedded hwext only)
+        // 7–9. Official Theme Studio 11.0.20.310 dialer-settings modules (+ recorder disc/button)
         LinkedHashMap<String, byte[]> hwextEmbedded = hwHwextBundle(
                 fwXml, bgEmui9, edit9, spinner9, spinnerMenu9, sbV9, sbH9, thumb120,
                 "framework-res-hwext/");
         for (String mod : new String[]{"com.android.phone", "com.android.server.telecom", "com.huawei.phone.recorder"}) {
-            ThemeFullPack.putNestedZip(outer, mod, tempDir, new LinkedHashMap<>(hwextEmbedded), cancelled);
+            LinkedHashMap<String, byte[]> modFiles = new LinkedHashMap<>(hwextEmbedded);
+            if ("com.huawei.phone.recorder".equals(mod)) {
+                putImgIfPresent(modFiles, r, "theme/recorder_disc.png", "res/drawable-xxhdpi/recorder_disc.png", 256, 256);
+                putImgIfPresent(modFiles, r, "theme/recorder_btn_rec.png", "res/drawable-xxhdpi/recorder_btn_rec.png", 144, 144);
+            }
+            ThemeFullPack.putNestedZip(outer, mod, tempDir, modFiles, cancelled);
+            modules++;
+        }
+
+        // 10–15. v12.6 Huawei HarmonyOS/EMUI app modules (no night/, compiled npTc .9.png)
+        byte[] hwAppXml = utf8(ThemeFullPack.colorXml("resources", hwAppColors(m)));
+        byte[] hwCard9 = ThemeFullPack.renderCardNinePatchPair(180, 140, card, border, 28, var, 2, 18, 16)[1];
+        String[][] hwAppMods = {
+                {"com.huawei.deskclock", "deskclock_card_bg.9.png"},
+                {"com.huawei.calendar", "calendar_card_bg.9.png"},
+                {"com.huawei.notepad", "notes_card_bg.9.png"},
+                {"com.huawei.filemanager", "fm_card_bg.9.png"},
+                {"com.huawei.calculator", "calc_card_bg.9.png"},
+                {"com.huawei.photos", "gallery_card_bg.9.png"},
+        };
+        for (String[] pair : hwAppMods) {
+            String mod = pair[0];
+            LinkedHashMap<String, byte[]> appFiles = new LinkedHashMap<>();
+            appFiles.put("theme.xml", hwAppXml);
+            appFiles.put("framework-res-hwext/theme.xml", fwXml);
+            appFiles.put("res/drawable-xxhdpi/" + pair[1], hwCard9);
+            switch (mod) {
+                case "com.huawei.deskclock":
+                    if (ThemeFullPack.hasAsset(r, "theme/clock_dial_day.png")) {
+                        byte[] dialL = ThemeFullPack.renderAsset(r, "theme/clock_dial_day.png", 360, 360, true);
+                        appFiles.put("res/drawable-xxhdpi/img_widget_white.png", dialL);
+                        appFiles.put("res/drawable-xxhdpi/img_widget_preview.png", dialL);
+                    }
+                    for (String hand : new String[]{"hour", "minute", "second"}) {
+                        putImgIfPresent(appFiles, r, "theme/clock_hand_" + hand + ".png", "res/drawable-xxhdpi/widget_" + hand + ".png", 360, 360);
+                    }
+                    for (String btnNm : new String[]{"clock_btn_start.png", "clock_btn_end.png", "clock_btn_reset.png"}) {
+                        putImgIfPresent(appFiles, r, "theme/" + btnNm, "res/drawable-xxhdpi/" + btnNm, 144, 144);
+                    }
+                    break;
+                case "com.huawei.calendar":
+                    putImgIfPresent(appFiles, r, "theme/widget_calendar_card.png", "res/drawable-xxhdpi/widget_calendar_card.png", 480, 240);
+                    putImgIfPresent(appFiles, r, "theme/indicator_active.png", "res/drawable-xxhdpi/calendar_indicator_active.png", 48, 48);
+                    putImgIfPresent(appFiles, r, "theme/indicator_inactive.png", "res/drawable-xxhdpi/calendar_indicator_inactive.png", 48, 48);
+                    break;
+                case "com.huawei.notepad":
+                    putImgIfPresent(appFiles, r, "theme/notes_paper_bg.png", "res/drawable-xxhdpi/notes_paper_bg.png", 360, 360);
+                    putImgIfPresent(appFiles, r, "theme/notes_fab_add.png", "res/drawable-xxhdpi/notes_fab_add.png", 128, 128);
+                    putImgIfPresent(appFiles, r, "theme/check_on.png", "res/drawable-xxhdpi/notes_check_on.png", 64, 64);
+                    putImgIfPresent(appFiles, r, "theme/check_off.png", "res/drawable-xxhdpi/notes_check_off.png", 64, 64);
+                    break;
+                case "com.huawei.filemanager":
+                    for (String cat : FM_CATEGORIES) {
+                        putImgIfPresent(appFiles, r, "theme/fm/" + cat + ".png", "res/drawable-xxhdpi/fm_category_" + cat + ".png", 90, 90);
+                    }
+                    break;
+                case "com.huawei.calculator":
+                    for (String ck : new String[]{"num", "op", "eq"}) {
+                        putImgIfPresent(appFiles, r, "theme/calc_key_" + ck + ".png", "res/drawable-xxhdpi/calc_key_" + ck + ".png", 144, 144);
+                    }
+                    break;
+                default:
+                    putImgIfPresent(appFiles, r, "theme/gallery_card_art.webp", "res/drawable-xxhdpi/gallery_card_art.png", 360, 792);
+                    putImgIfPresent(appFiles, r, "theme/check_on.png", "res/drawable-xxhdpi/gallery_check_on.png", 64, 64);
+                    putImgIfPresent(appFiles, r, "theme/check_off.png", "res/drawable-xxhdpi/gallery_check_off.png", 64, 64);
+                    break;
+            }
+            ThemeFullPack.putNestedZip(outer, mod, tempDir, appFiles, cancelled);
             modules++;
         }
         return modules;
@@ -1407,6 +1606,23 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
+    private static LinkedHashMap<String, String> hnAppColors(ThemeArchive.FullThemeMeta m, boolean night) {
+        String acc = night ? m.accentDark : m.accent;
+        String bg = night ? m.surfaceDark : m.surfaceLight;
+        String card = night ? m.surfaceCardDark : m.surfaceCardLight;
+        String pri = night ? m.textPrimaryDark : m.textPrimaryLight;
+        LinkedHashMap<String, String> c = new LinkedHashMap<>();
+        c.put("magic_color_bg", bg);
+        c.put("magic_card_bg", card);
+        c.put("magic_listcard_bg_translucent", card);
+        c.put("magic_toolbar_bg", ThemeFullPack.withAlphaHex(card, "F2"));
+        c.put("magic_accent", acc);
+        c.put("magic_color_text_primary", pri);
+        c.put("magic_color_text_secondary", ThemeFullPack.withAlphaHex(pri, "99"));
+        c.put("magic_color_divider_horizontal", ThemeFullPack.withAlphaHex(pri, "26"));
+        return c;
+    }
+
     private static void hnPairXml(LinkedHashMap<String, byte[]> files,
                                   LinkedHashMap<String, String> dayColors,
                                   LinkedHashMap<String, String> nightColors) {
@@ -1490,12 +1706,21 @@ final class ThemeFullHuaweiHonor {
         fw.put("res/drawable-night-xxhdpi/button_big_bg_stroked_pressed.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, ThemeFullPack.blendHex(cardD, priD, 0.12), borderD, 54, var, 2, 20, 12)[1]);
         fw.put("res/drawable-xxhdpi/button_big_bg_stroked_disable.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, ThemeFullPack.withAlphaHex(cardL, "99"), ThemeFullPack.withAlphaHex(borderL, "66"), 54, var, 2, 20, 12)[1]);
         fw.put("res/drawable-night-xxhdpi/button_big_bg_stroked_disable.9.png", ThemeFullPack.renderCardNinePatchPair(144, 108, ThemeFullPack.withAlphaHex(cardD, "99"), ThemeFullPack.withAlphaHex(borderD, "66"), 54, var, 2, 20, 12)[1]);
+        putCard9Pair(fw, "dialog_full_magic.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
         if (thumb120 != null) {
             for (String nm : new String[]{"scrubber_control_normal_magic.png", "scrubber_control_pressed_magic.png", "scrubber_control_disabled_magic.png"}) {
                 fw.put("res/drawable-xxhdpi/" + nm, thumb120);
                 fw.put("res/drawable-night-xxhdpi/" + nm, thumb120);
             }
         }
+        putDayNightImg(fw, r, "theme/switch_track_on.png", "switch_track_on_magic.png", 150, 90);
+        putDayNightImg(fw, r, "theme/switch_track_off.png", "switch_track_off_magic.png", 150, 90);
+        putDayNightImg(fw, r, "theme/switch_thumb_normal.png", "switch_thumb_normal_magic.png", 60, 60);
+        putDayNightImg(fw, r, "theme/switch_thumb_disabled.png", "switch_thumb_disabled_magic.png", 60, 60);
+        putDayNightImg(fw, r, "theme/check_on.png", "btn_check_on_magic.png", 72, 72);
+        putDayNightImg(fw, r, "theme/check_off.png", "btn_check_off_magic.png", 72, 72);
+        putDayNightImg(fw, r, "theme/radio_on.png", "btn_radio_on_magic.png", 72, 72);
+        putDayNightImg(fw, r, "theme/radio_off.png", "btn_radio_off_magic.png", 72, 72);
         ThemeFullPack.putNestedZip(outer, "framework-res-hnext", tempDir, fw, cancelled);
         modules++;
 
@@ -1507,10 +1732,24 @@ final class ThemeFullHuaweiHonor {
         sysui.put("framework-res-hnext/night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, true, HN_SYSUI_HNEXT_EXTRAS))));
         sysui.put("res/drawable-xxhdpi/volume_popup.9.png", ThemeFullPack.renderCardNinePatchPair(234, 134, cardL, borderL, 28, var, 2, 18, 16)[1]);
         sysui.put("res/drawable-night-xxhdpi/volume_popup.9.png", ThemeFullPack.renderCardNinePatchPair(234, 134, cardD, borderD, 28, var, 2, 18, 16)[1]);
+        putCard9Pair(sysui, "volume_panel_card.9.png", 180, 240, cardL, borderL, cardD, borderD, 32, var, 18, 18);
+        putCard9Pair(sysui, "media_card_bg.9.png", 200, 120, cardL, borderL, cardD, borderD, 28, var, 18, 14);
         if (thumb96 != null) {
             sysui.put("res/drawable-xxhdpi/ic_seekbar_thumb.png", thumb96);
             sysui.put("res/drawable-night-xxhdpi/ic_seekbar_thumb.png", thumb96);
         }
+        for (String[] vol : VOL_ICON_MAP) {
+            putImgIfPresent(sysui, r, "theme/vol/vol_" + vol[0] + "_light.png", "res/drawable-xxhdpi/" + vol[1], 84, 84);
+            putImgIfPresent(sysui, r, "theme/vol/vol_" + vol[0] + "_dark.png", "res/drawable-night-xxhdpi/" + vol[1], 84, 84);
+        }
+        putImgIfPresent(sysui, r, "theme/volume_panel_bg.png", "res/drawable-xxhdpi/volume_panel_bg.png", 200, 420);
+        putImgIfPresent(sysui, r, "theme/media_player_bg.png", "res/drawable-xxhdpi/media_player_bg.png", 540, 240);
+        putDayNightImg(sysui, r, "theme/lock_pin_key_bg.png", "keyguard_pin_key_bg.png", 144, 144);
+        putDayNightImg(sysui, r, "theme/lock_pin_dot_empty.png", "keyguard_pin_dot_empty.png", 44, 44);
+        putDayNightImg(sysui, r, "theme/lock_pin_dot_filled.png", "keyguard_pin_dot_filled.png", 44, 44);
+        putDayNightImg(sysui, r, "theme/fp_icon.png", "fp_icon.png", 144, 144);
+        putDayNightImg(sysui, r, "theme/fp_ring.png", "fp_ring.png", 216, 216);
+        putDayNightImg(sysui, r, "theme/aod_emblem.png", "aod_emblem.png", 240, 240);
         ThemeFullPack.putNestedZip(outer, "com.android.systemui", tempDir, sysui, cancelled);
         modules++;
 
@@ -1520,6 +1759,13 @@ final class ThemeFullHuaweiHonor {
         launcher.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnLauncherColors(m, dynMeta, true))));
         launcher.put("framework-res-hnext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, false, HN_LAUNCHER_HNEXT_EXTRAS))));
         launcher.put("framework-res-hnext/night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnFrameworkColors(m, true, HN_LAUNCHER_HNEXT_EXTRAS))));
+        putCard9Pair(launcher, "popup_menu_bg.9.png", 160, 120, cardL, borderL, cardD, borderD, 24, var, 16, 14);
+        putImgIfPresent(launcher, r, "theme/folder_bg.png", "res/drawable-xxhdpi/folder_bg.png", 256, 256);
+        putImgIfPresent(launcher, r, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/folder_bg.png", 256, 256);
+        putImgIfPresent(launcher, r, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/folder_icon_cover.png", 204, 204);
+        putImgIfPresent(launcher, r, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/dock_bar_bg.png", 540, 120);
+        putImgIfPresent(launcher, r, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 48, 48);
+        putImgIfPresent(launcher, r, "theme/indicator_inactive.png", "res/drawable-xxhdpi/page_indicator_inactive.png", 48, 48);
         ThemeFullPack.putNestedZip(outer, "com.hihonor.android.launcher", tempDir, launcher, cancelled);
         modules++;
 
@@ -1543,6 +1789,32 @@ final class ThemeFullHuaweiHonor {
         contacts.put("res/drawable-night-xxhdpi/hwspinner_menu_bg.9.png", ThemeFullPack.renderCardNinePatchPair(260, 118, cardD, borderD, 22, var, 2, 18, 12)[1]);
         contacts.put("res/drawable-xxhdpi/profile_simple_card_background.9.png", ThemeFullPack.renderCardNinePatchPair(256, 256, cardL, borderL, 28, var, 2, 20, 20)[1]);
         contacts.put("res/drawable-night-xxhdpi/profile_simple_card_background.9.png", ThemeFullPack.renderCardNinePatchPair(256, 256, cardD, borderD, 28, var, 2, 20, 20)[1]);
+        putImgIfPresent(contacts, r, "theme/dial_btn.png", "res/drawable-xxhdpi/dial_btn_normal.png", 168, 168);
+        putImgIfPresent(contacts, r, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/dial_btn_normal.png", 168, 168);
+        putImgIfPresent(contacts, r, "theme/dial_key_sel.png", "res/drawable-xxhdpi/dial_key_pressed.png", 240, 102);
+        putImgIfPresent(contacts, r, "theme/dial_call_fab.png", "res/drawable-xxhdpi/dial_call_fab.png", 192, 192);
+        putImgIfPresent(contacts, r, "theme/dial_del.png", "res/drawable-xxhdpi/dial_btn_del.png", 96, 96);
+        for (String tab : DIAL_TABS) {
+            putImgIfPresent(contacts, r, "theme/dial_tab_" + tab + ".png", "res/drawable-xxhdpi/dial_tab_" + tab + ".png", 72, 72);
+        }
+        boolean hasAllHnDialLight = true;
+        boolean hasAllHnDialDark = true;
+        for (String k : DIAL_NUM_KEYS) {
+            if (!ThemeFullPack.hasAsset(r, "theme/dial_num_" + k + ".png")) hasAllHnDialLight = false;
+            if (!ThemeFullPack.hasAsset(r, "theme/dial_num_dark_" + k + ".png")) hasAllHnDialDark = false;
+        }
+        if (hasAllHnDialLight) {
+            for (String k : DIAL_NUM_KEYS) {
+                contacts.put("res/drawable-xxhdpi/dial_num_" + k + ".png",
+                        ThemeFullPack.renderAsset(r, "theme/dial_num_" + k + ".png", 120, 120, true));
+            }
+        }
+        if (hasAllHnDialDark) {
+            for (String k : DIAL_NUM_KEYS) {
+                contacts.put("res/drawable-night-xxhdpi/dial_num_" + k + ".png",
+                        ThemeFullPack.renderAsset(r, "theme/dial_num_dark_" + k + ".png", 120, 120, true));
+            }
+        }
         ThemeFullPack.putNestedZip(outer, "com.hihonor.contacts", tempDir, contacts, cancelled);
         modules++;
 
@@ -1594,6 +1866,8 @@ final class ThemeFullHuaweiHonor {
         mms.put("res/drawable-night-xxhdpi/duoqu_menu_bg.9.png", menuD);
         mms.put("res/drawable-xxhdpi/v_bg_3.9.png", attachL);
         mms.put("res/drawable-night-xxhdpi/v_bg_3.9.png", attachD);
+        putImgIfPresent(mms, r, "theme/mms_empty.png", "res/drawable-xxhdpi/mms_empty_illustration.png", 285, 198);
+        putImgIfPresent(mms, r, "theme/sms_verify_icon.png", "res/drawable-xxhdpi/sms_verify_icon.png", 96, 96);
         ThemeFullPack.putNestedZip(outer, "com.hihonor.mms", tempDir, mms, cancelled);
         modules++;
 
@@ -1603,6 +1877,10 @@ final class ThemeFullHuaweiHonor {
         incall.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiColors(m, true))));
         incall.put("framework-res-hnext/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiHnextColors(m, false))));
         incall.put("framework-res-hnext/night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnIncalluiHnextColors(m, true))));
+        putCard9Pair(incall, "incall_card_bg.9.png", 200, 160, cardL, borderL, cardD, borderD, 32, var, 20, 18);
+        putImgIfPresent(incall, r, "theme/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_avatar_bg.png", 240, 240);
+        putImgIfPresent(incall, r, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_answer_btn.png", 144, 144);
+        putImgIfPresent(incall, r, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_decline_btn.png", 144, 144);
         ThemeFullPack.putNestedZip(outer, "com.android.incallui", tempDir, incall, cancelled);
         modules++;
 
@@ -1612,6 +1890,7 @@ final class ThemeFullHuaweiHonor {
         phone.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnPhoneColors(m, true))));
         phone.put("framework-res-hnext/theme.xml", hnextSubL);
         phone.put("framework-res-hnext/night/theme.xml", hnextSubD);
+        putCard9Pair(phone, "phone_card_bg.9.png", 160, 120, cardL, borderL, cardD, borderD, 24, var, 16, 14);
         ThemeFullPack.putNestedZip(outer, "com.android.phone", tempDir, phone, cancelled);
         modules++;
 
@@ -1621,6 +1900,7 @@ final class ThemeFullHuaweiHonor {
         telecom.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnTelecomColors(m, true))));
         telecom.put("framework-res-hnext/theme.xml", hnextSubL);
         telecom.put("framework-res-hnext/night/theme.xml", hnextSubD);
+        putCard9Pair(telecom, "telecom_card_bg.9.png", 160, 120, cardL, borderL, cardD, borderD, 24, var, 16, 14);
         ThemeFullPack.putNestedZip(outer, "com.android.server.telecom", tempDir, telecom, cancelled);
         modules++;
 
@@ -1630,12 +1910,19 @@ final class ThemeFullHuaweiHonor {
         recorder.put("night/theme.xml", utf8(ThemeFullPack.colorXml("resources", hnRecorderColors(m, true))));
         recorder.put("framework-res-hnext/theme.xml", hnextSubL);
         recorder.put("framework-res-hnext/night/theme.xml", hnextSubD);
+        putCard9Pair(recorder, "recorder_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+        putImgIfPresent(recorder, r, "theme/recorder_disc.png", "res/drawable-xxhdpi/recorder_disc.png", 256, 256);
+        putImgIfPresent(recorder, r, "theme/recorder_btn_rec.png", "res/drawable-xxhdpi/recorder_btn_rec.png", 144, 144);
         ThemeFullPack.putNestedZip(outer, "com.hihonor.phone.recorder", tempDir, recorder, cancelled);
         modules++;
 
         // 10. com.hihonor.filemanager
         LinkedHashMap<String, byte[]> fm = new LinkedHashMap<>();
         hnPairXml(fm, hnFilemanagerColors(m, false), hnFilemanagerColors(m, true));
+        putCard9Pair(fm, "fm_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+        for (String cat : FM_CATEGORIES) {
+            putImgIfPresent(fm, r, "theme/fm/" + cat + ".png", "res/drawable-xxhdpi/fm_category_" + cat + ".png", 90, 90);
+        }
         ThemeFullPack.putNestedZip(outer, "com.hihonor.filemanager", tempDir, fm, cancelled);
         modules++;
 
@@ -1657,6 +1944,20 @@ final class ThemeFullHuaweiHonor {
             dc.put("res/drawable-xxhdpi/img_widget_black.png", dialD);
             dc.put("res/drawable-xxhdpi/img_worldclock_black_dark.png", dialD);
         }
+        if (ThemeFullPack.hasAsset(r, "theme/clock_hand_hour.png")) {
+            byte[] hour360 = ThemeFullPack.renderAsset(r, "theme/clock_hand_hour.png", 360, 360, true);
+            String[] hourNames = {"widget_hour.png", "widget_hour_dark.png", "card_hour.png", "card_hour_dark.png"};
+            for (String nm : hourNames) {
+                dc.put("res/drawable-xxhdpi/" + nm, hour360);
+            }
+        }
+        if (ThemeFullPack.hasAsset(r, "theme/clock_hand_minute.png")) {
+            byte[] min360 = ThemeFullPack.renderAsset(r, "theme/clock_hand_minute.png", 360, 360, true);
+            String[] minNames = {"widget_minute.png", "widget_minute_dark.png", "card_minute.png", "card_minute_dark.png"};
+            for (String nm : minNames) {
+                dc.put("res/drawable-xxhdpi/" + nm, min360);
+            }
+        }
         if (ThemeFullPack.hasAsset(r, "theme/clock_hand_second.png")) {
             byte[] sec360 = ThemeFullPack.renderAsset(r, "theme/clock_hand_second.png", 360, 360, true);
             String[] secNames = {"widget_second.png", "widget_second_dark.png", "card_second.png", "card_second_dark.png"};
@@ -1664,10 +1965,13 @@ final class ThemeFullHuaweiHonor {
                 dc.put("res/drawable-xxhdpi/" + nm, sec360);
             }
         }
+        for (String btnNm : new String[]{"clock_btn_start.png", "clock_btn_end.png", "clock_btn_reset.png"}) {
+            putImgIfPresent(dc, r, "theme/" + btnNm, "res/drawable-xxhdpi/" + btnNm, 144, 144);
+        }
         ThemeFullPack.putNestedZip(outer, "com.hihonor.deskclock", tempDir, dc, cancelled);
         modules++;
 
-        // 12–21. Official MagicOS 8.1 card/system modules (all with theme.xml + night/theme.xml)
+        // 12–21. Official MagicOS 8.1 card/system modules (all with theme.xml + night/theme.xml + day/night cards + assets)
         String[] extraMods = {
                 "com.hihonor.calendar",
                 "com.hihonor.notepad",
@@ -1727,6 +2031,68 @@ final class ThemeFullHuaweiHonor {
                     break;
             }
             hnPairXml(modFiles, dayCols, nightCols);
+            switch (mod) {
+                case "com.hihonor.calendar":
+                    putCard9Pair(modFiles, "calendar_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/widget_calendar_card.png", "res/drawable-xxhdpi/widget_calendar_card.png", 480, 240);
+                    putImgIfPresent(modFiles, r, "theme/indicator_active.png", "res/drawable-xxhdpi/calendar_indicator_active.png", 48, 48);
+                    putImgIfPresent(modFiles, r, "theme/indicator_inactive.png", "res/drawable-xxhdpi/calendar_indicator_inactive.png", 48, 48);
+                    break;
+                case "com.hihonor.notepad":
+                    putCard9Pair(modFiles, "notes_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/notes_paper_bg.png", "res/drawable-xxhdpi/notes_paper_bg.png", 360, 360);
+                    putImgIfPresent(modFiles, r, "theme/notes_fab_add.png", "res/drawable-xxhdpi/notes_fab_add.png", 128, 128);
+                    putImgIfPresent(modFiles, r, "theme/check_on.png", "res/drawable-xxhdpi/notes_check_on.png", 64, 64);
+                    putImgIfPresent(modFiles, r, "theme/check_off.png", "res/drawable-xxhdpi/notes_check_off.png", 64, 64);
+                    break;
+                case "com.android.systemui.notification":
+                    putCard9Pair(modFiles, "notification_card_bg.9.png", 180, 120, cardL, borderL, cardD, borderD, 28, var, 18, 14);
+                    putCard9Pair(modFiles, "notification_card_bg_pressed.9.png", 180, 120,
+                            ThemeFullPack.blendHex(cardL, priL, 0.08), borderL,
+                            ThemeFullPack.blendHex(cardD, priD, 0.12), borderD,
+                            28, var, 18, 14);
+                    break;
+                case "com.hihonor.photos":
+                    putCard9Pair(modFiles, "gallery_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/gallery_card_art.webp", "res/drawable-xxhdpi/gallery_card_art.png", 360, 792);
+                    putImgIfPresent(modFiles, r, "theme/check_on.png", "res/drawable-xxhdpi/gallery_check_on.png", 64, 64);
+                    putImgIfPresent(modFiles, r, "theme/check_off.png", "res/drawable-xxhdpi/gallery_check_off.png", 64, 64);
+                    break;
+                case "com.hihonor.systemmanager":
+                    putCard9Pair(modFiles, "manager_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    for (String sKey : new String[]{"security", "storage", "battery"}) {
+                        putImgIfPresent(modFiles, r, "theme/settings/" + sKey + ".png", "res/drawable-xxhdpi/ic_manager_" + sKey + ".png", 96, 96);
+                    }
+                    for (String pKey : POWER_ICON_KEYS) {
+                        putImgIfPresent(modFiles, r, "theme/power/" + pKey + ".png", "res/drawable-xxhdpi/ic_power_" + pKey + ".png", 96, 96);
+                    }
+                    break;
+                case "com.hihonor.phoneservice":
+                    putCard9Pair(modFiles, "service_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/settings/about.png", "res/drawable-xxhdpi/ic_service_about.png", 96, 96);
+                    putImgIfPresent(modFiles, r, "theme/settings/accounts.png", "res/drawable-xxhdpi/ic_service_account.png", 96, 96);
+                    break;
+                case "com.hihonor.health":
+                    putCard9Pair(modFiles, "health_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/settings/battery.png", "res/drawable-xxhdpi/ic_health_energy.png", 96, 96);
+                    putImgIfPresent(modFiles, r, "theme/indicator_active.png", "res/drawable-xxhdpi/health_indicator_active.png", 48, 48);
+                    break;
+                case "com.hihonor.magichome":
+                    putCard9Pair(modFiles, "magichome_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/settings/wifi.png", "res/drawable-xxhdpi/ic_home_wifi.png", 96, 96);
+                    putImgIfPresent(modFiles, r, "theme/settings/bt.png", "res/drawable-xxhdpi/ic_home_bt.png", 96, 96);
+                    break;
+                case "com.hihonor.parentcontrol":
+                    putCard9Pair(modFiles, "parentcontrol_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/settings/security.png", "res/drawable-xxhdpi/ic_guard_security.png", 96, 96);
+                    break;
+                default:
+                    putCard9Pair(modFiles, "assistant_card_bg.9.png", 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+                    putImgIfPresent(modFiles, r, "theme/widget_weather_card.png", "res/drawable-xxhdpi/widget_weather_card.png", 480, 240);
+                    putImgIfPresent(modFiles, r, "theme/widget_music_card.png", "res/drawable-xxhdpi/widget_music_card.png", 480, 240);
+                    putImgIfPresent(modFiles, r, "theme/widget_calendar_card.png", "res/drawable-xxhdpi/widget_calendar_card.png", 480, 240);
+                    break;
+            }
             ThemeFullPack.putNestedZip(outer, mod, tempDir, modFiles, cancelled);
             modules++;
         }
@@ -1743,6 +2109,41 @@ final class ThemeFullHuaweiHonor {
         stFiles.putAll(ThemeStatusBar.renderHonorStatusBarIcons(m));
         ThemeFullPack.putNestedZip(outer, "com.android.systemui.status", tempDir, stFiles, cancelled);
         modules++;
+
+        // 23–26. v12.6 Honor MagicOS app modules (day/night color parity + compiled npTc .9.png)
+        LinkedHashMap<String, String> hnAppDay = hnAppColors(m, false);
+        LinkedHashMap<String, String> hnAppNight = hnAppColors(m, true);
+        String[][] hnAppMods = {
+                {"com.hihonor.calculator", "calc_card_bg.9.png"},
+                {"com.hihonor.weather", "weather_card_bg.9.png"},
+                {"com.hihonor.browser", "browser_card_bg.9.png"},
+                {"com.hihonor.music", "music_card_bg.9.png"},
+        };
+        for (String[] pair : hnAppMods) {
+            String mod = pair[0];
+            LinkedHashMap<String, byte[]> appFiles = new LinkedHashMap<>();
+            hnPairXml(appFiles, hnAppDay, hnAppNight);
+            putCard9Pair(appFiles, pair[1], 180, 140, cardL, borderL, cardD, borderD, 28, var, 18, 16);
+            switch (mod) {
+                case "com.hihonor.calculator":
+                    for (String ck : new String[]{"num", "op", "eq"}) {
+                        putImgIfPresent(appFiles, r, "theme/calc_key_" + ck + ".png", "res/drawable-xxhdpi/calc_key_" + ck + ".png", 144, 144);
+                    }
+                    break;
+                case "com.hihonor.weather":
+                    putImgIfPresent(appFiles, r, "theme/widget_weather_card.png", "res/drawable-xxhdpi/widget_weather_card.png", 480, 240);
+                    break;
+                case "com.hihonor.browser":
+                    putImgIfPresent(appFiles, r, "theme/browser_bar_bg.png", "res/drawable-xxhdpi/browser_bar_bg.png", 480, 96);
+                    break;
+                default:
+                    putImgIfPresent(appFiles, r, "theme/music_disc.png", "res/drawable-xxhdpi/music_disc.png", 256, 256);
+                    putImgIfPresent(appFiles, r, "theme/widget_music_card.png", "res/drawable-xxhdpi/widget_music_card.png", 480, 240);
+                    break;
+            }
+            ThemeFullPack.putNestedZip(outer, mod, tempDir, appFiles, cancelled);
+            modules++;
+        }
         return modules;
     }
 }
