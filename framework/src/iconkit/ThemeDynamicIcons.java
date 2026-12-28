@@ -16,6 +16,7 @@ final class ThemeDynamicIcons {
     static final int HW_SIZE = 192;
     static final int HW_CLOCK_HAND_W = 18;
     static final int COLOR_SIZE = 192;
+    static final int COLOR_CALENDAR_SIZE = 190;
     static final int COLOR_CLOCK_SIZE = 190;
     static final int COLOR_INSET = 2;
 
@@ -301,8 +302,16 @@ final class ThemeDynamicIcons {
         return 0x222222;
     }
 
-    private static String calendarSpriteManifest(int size, boolean includeMiuiExtra) {
+    private static String calendarSpriteManifest(int size, boolean includeMiuiExtra, boolean isColorOs) {
         int half = size / 2;
+        if (isColorOs) {
+            return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                    + "<Icon version=\"1\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
+                    + "\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Hour\">\n"
+                    + "  <Image x=\"" + half + "\" y=\"" + half
+                    + "\" align=\"center\" alignV=\"center\" src=\"calendar_d.png\" srcid=\"#date\"/>\n"
+                    + "</Icon>\n";
+        }
         String extra = includeMiuiExtra ? " " + MIUI_EXTRA_RES : "";
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Icon version=\"1\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
@@ -316,15 +325,24 @@ final class ThemeDynamicIcons {
                 + "</Icon>\n";
     }
 
-    private static String calendarBgManifest(int size, boolean includeMiuiExtra, boolean hasDigits, ThemeArchive.DynamicMeta meta) {
+    private static String calendarBgManifest(int size, boolean includeMiuiExtra, boolean hasDigits,
+                                             ThemeArchive.DynamicMeta meta, boolean isColorOs) {
         int half = size / 2;
-        String extra = includeMiuiExtra ? " " + MIUI_EXTRA_RES : "";
         String numNode = hasDigits
                 ? "  <ImageNumber x=\"" + half + "\" y=\"" + (half + (size >= 192 ? 6 : 5))
                 + "\" align=\"center\" alignV=\"center\" src=\"date.png\" number=\"#date\"/>\n"
                 : "  <DateTime x=\"" + half + "\" y=\"" + (half + (size >= 192 ? 12 : 11))
                 + "\" align=\"center\" alignV=\"center\" size=\"" + (size >= 192 ? 82 : 78)
                 + "\" color=\"" + meta.calendarDateColor + "\" format=\"d\"/>\n";
+        if (isColorOs) {
+            return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                    + "<Icon version=\"1\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
+                    + "\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Hour\">\n"
+                    + "  <Image x=\"" + half + "\" y=\"" + half + "\" align=\"center\" alignV=\"center\" src=\"icon_bg.png\"/>\n"
+                    + numNode
+                    + "</Icon>\n";
+        }
+        String extra = includeMiuiExtra ? " " + MIUI_EXTRA_RES : "";
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Icon version=\"1\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
                 + "\" useVariableUpdater=\"DateTime.Day\" resDensity=\"480\"" + extra + ">\n"
@@ -805,17 +823,47 @@ final class ThemeDynamicIcons {
         return files;
     }
 
+    private static byte[] buildHwWeatherBackingCard(byte[] sunnyPng) {
+        RgbaImage im = decodeRgbaPng(sunnyPng);
+        if (im == null) return null;
+        double lumSum = 0.0;
+        int count = 0;
+        byte[] px = im.pixels;
+        for (int i = 0; i < px.length; i += 4) {
+            int a = px[i + 3] & 0xFF;
+            if (a > 32) {
+                int r = px[i] & 0xFF, g = px[i + 1] & 0xFF, b = px[i + 2] & 0xFF;
+                lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                count++;
+            }
+        }
+        if (count == 0) return null;
+        double avgLum = lumSum / count;
+        // Restrained rounded squircle (bbox 10,10,182,182; official ~0.77 coverage) so frameless glyphs stay crisp.
+        String fillHex = avgLum >= 140.0 ? "#EB252A34" : "#F2F5F2ED";
+        String borderHex = avgLum >= 140.0 ? "#24FFFFFF" : "#1C1F2937";
+        return ThemeFullHuaweiHonor.renderRoundedCardPng(HW_SIZE, 10, 38.0, fillHex, borderHex);
+    }
+
     private static List<Map.Entry<String, byte[]>> renderFancyCalendarFiles(
             int size, int inset, boolean includeMiuiExtra,
             ThemeArchive.Renderer renderer, ThemeArchive.DynamicMeta meta,
             BooleanSupplier cancelled) throws IOException {
+        return renderFancyCalendarFiles(size, inset, includeMiuiExtra, false, renderer, meta, cancelled);
+    }
+
+    private static List<Map.Entry<String, byte[]>> renderFancyCalendarFiles(
+            int size, int inset, boolean includeMiuiExtra, boolean isColorOs,
+            ThemeArchive.Renderer renderer, ThemeArchive.DynamicMeta meta,
+            BooleanSupplier cancelled) throws IOException {
+        String imgSubdir = isColorOs ? "images/drawable-xxhdpi/" : "";
         if (useStyledCalendar(renderer, meta)) {
             List<Map.Entry<String, byte[]>> styled = renderStyledCalendarFiles(
-                    "calendar_d_", ".png", size, inset, renderer, cancelled);
+                    imgSubdir + "calendar_d_", ".png", size, inset, renderer, cancelled);
             if (styled != null) {
                 styled.add(new AbstractMap.SimpleImmutableEntry<>(
                         "manifest.xml",
-                        calendarSpriteManifest(size, includeMiuiExtra).getBytes(StandardCharsets.UTF_8)));
+                        calendarSpriteManifest(size, includeMiuiExtra, isColorOs).getBytes(StandardCharsets.UTF_8)));
                 return styled;
             }
         }
@@ -824,30 +872,30 @@ final class ThemeDynamicIcons {
             for (int day = 1; day <= 31; day++) {
                 checkCancel(cancelled);
                 files.add(new AbstractMap.SimpleImmutableEntry<>(
-                        "calendar_d_" + day + ".png",
+                        imgSubdir + "calendar_d_" + day + ".png",
                         render(renderer, calendarSpriteKey(day), size, inset)));
             }
             files.add(new AbstractMap.SimpleImmutableEntry<>(
                     "manifest.xml",
-                    calendarSpriteManifest(size, includeMiuiExtra).getBytes(StandardCharsets.UTF_8)));
+                    calendarSpriteManifest(size, includeMiuiExtra, isColorOs).getBytes(StandardCharsets.UTF_8)));
             return files;
         }
         if (renderer.hasDynamicAsset(CALENDAR_BG)) {
             checkCancel(cancelled);
             files.add(new AbstractMap.SimpleImmutableEntry<>(
-                    "icon_bg.png", render(renderer, CALENDAR_BG, size, inset)));
+                    imgSubdir + "icon_bg.png", render(renderer, CALENDAR_BG, size, inset)));
             boolean hasDigits = hasAllCalendarDigits(renderer);
             if (hasDigits) {
                 for (int d = 0; d <= 9; d++) {
                     checkCancel(cancelled);
                     files.add(new AbstractMap.SimpleImmutableEntry<>(
-                            "date_" + d + ".png",
+                            imgSubdir + "date_" + d + ".png",
                             render(renderer, calendarDigitKey(d), size, inset)));
                 }
             }
             files.add(new AbstractMap.SimpleImmutableEntry<>(
                     "manifest.xml",
-                    calendarBgManifest(size, includeMiuiExtra, hasDigits, meta).getBytes(StandardCharsets.UTF_8)));
+                    calendarBgManifest(size, includeMiuiExtra, hasDigits, meta, isColorOs).getBytes(StandardCharsets.UTF_8)));
             return files;
         }
         return null;
@@ -1002,14 +1050,14 @@ final class ThemeDynamicIcons {
 
         if (format == ThemeArchive.Format.COLOR) {
             if (renderer.allowDynamicSlot("calendar")) {
-                List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(COLOR_SIZE, COLOR_INSET, false, renderer, meta, cancelled);
+                List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(
+                        COLOR_CALENDAR_SIZE, COLOR_INSET, false, true, renderer, meta, cancelled);
                 if (calPayload != null) {
-                    List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
-                    for (String calDir : new String[]{"ic_launcher_calender", "ic_launcher_calendar"}) {
-                        for (Map.Entry<String, byte[]> entry : calPayload) {
-                            calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                                    "fancy_icons/" + calDir + "/" + entry.getKey(), entry.getValue()));
-                        }
+                    // HeyTap 6.3.5 only scans fancy_icons/ic_launcher_calender/images/drawable-xxhdpi/.
+                    List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size());
+                    for (Map.Entry<String, byte[]> entry : calPayload) {
+                        calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
+                                "fancy_icons/ic_launcher_calender/" + entry.getKey(), entry.getValue()));
                     }
                     if (putAllOrStop(inner, calFiles, cancelled)) groups++;
                 }
@@ -1023,10 +1071,12 @@ final class ThemeDynamicIcons {
 
         if (format == ThemeArchive.Format.HWT || format == ThemeArchive.Format.HNT) {
             boolean isHonor = format == ThemeArchive.Format.HNT;
-            int hwInset = isHonor ? 10 : 2;
+            int hwInset = 2;
             String calPkg = isHonor ? "com.hihonor.calendar" : "com.huawei.calendar";
             String clockPkg = isHonor ? "com.hihonor.deskclock" : "com.huawei.deskclock";
-            String clockFallbackPkg = isHonor ? "com.huawei.deskclock" : "com.android.deskclock";
+            String[] clockPkgs = isHonor
+                    ? new String[]{clockPkg, "com.huawei.deskclock"}
+                    : new String[]{clockPkg};
             String weatherPkg = isHonor
                     ? "com.hihonor.android.totemweather" : "com.huawei.android.totemweather";
 
@@ -1080,14 +1130,13 @@ final class ThemeDynamicIcons {
             if (renderer.allowDynamicSlot("clock") && hasClockAssets(renderer)) {
                 List<Map.Entry<String, byte[]>> clkPayload = new ArrayList<>();
                 boolean hasClkBg = renderer.hasDynamicAsset(CLOCK_BG);
+                checkCancel(cancelled);
+                byte[] dialPng = render(renderer, CLOCK_DIAL, HW_SIZE, hwInset);
                 if (hasClkBg) {
                     checkCancel(cancelled);
-                    clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
-                            "ic_deskclock_background.png", render(renderer, CLOCK_BG, HW_SIZE, hwInset)));
+                    dialPng = alphaCompositePngs(render(renderer, CLOCK_BG, HW_SIZE, hwInset), dialPng);
                 }
-                checkCancel(cancelled);
-                clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
-                        "ic_deskclock_dial.png", render(renderer, CLOCK_DIAL, HW_SIZE, hwInset)));
+                clkPayload.add(new AbstractMap.SimpleImmutableEntry<>("ic_deskclock_dial.png", dialPng));
                 checkCancel(cancelled);
                 byte[] hourPng = render(renderer, CLOCK_HOUR, HW_SIZE, hwInset);
                 checkCancel(cancelled);
@@ -1106,7 +1155,7 @@ final class ThemeDynamicIcons {
                         clkPayload.add(new AbstractMap.SimpleImmutableEntry<>("ic_deskclock_second.png", secPng));
                     }
                 } else {
-                    // Per smartisan173.hwt: EMUI uses 18x192 hand strips; fit horizontally without clipping silhouettes.
+                    // Per Theme Studio 10-12 spec: EMUI uses 18x192 hand strips; fit horizontally without clipping silhouettes.
                     clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
                             "ic_deskclock_hour.png", fitClockHandStripPng(hourPng, HW_CLOCK_HAND_W)));
                     clkPayload.add(new AbstractMap.SimpleImmutableEntry<>(
@@ -1116,8 +1165,9 @@ final class ThemeDynamicIcons {
                                 "ic_deskclock_second.png", fitClockHandStripPng(secPng, HW_CLOCK_HAND_W)));
                     }
                 }
-                List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>(clkPayload.size() * 2);
-                for (String pkg : new String[]{clockPkg, clockFallbackPkg}) {
+                // HWT emits analog clock only in com.huawei.deskclock/ (com.android.deskclock/ is digital-only).
+                List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>(clkPayload.size() * clockPkgs.length);
+                for (String pkg : clockPkgs) {
                     for (Map.Entry<String, byte[]> entry : clkPayload) {
                         clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(
                                 "dynamic_icons/" + pkg + "/" + entry.getKey(), entry.getValue()));
@@ -1131,24 +1181,45 @@ final class ThemeDynamicIcons {
             if (renderer.allowDynamicSlot("weather") && (hasWeatherBg || hasWeatherSunny)) {
                 String dir = "dynamic_icons/" + weatherPkg;
                 List<Map.Entry<String, byte[]>> wFiles = new ArrayList<>();
-                // Omit ic_weather_background.png for weatherBgTransparent packs (matching smartisan173.hwt, never emit a blank stub).
-                if (!(meta.weatherBgTransparent && hasWeatherSunny)) {
+                // Official HWT 10-12 never ships ic_weather_background.png; keep HNT only when opaque bg is used.
+                if (isHonor && !(meta.weatherBgTransparent && hasWeatherSunny)) {
                     checkCancel(cancelled);
                     byte[] hwWeatherBg = render(renderer, hasWeatherBg ? WEATHER_BG : WEATHER_KEYS[0], HW_SIZE, hwInset);
                     wFiles.add(new AbstractMap.SimpleImmutableEntry<>(
                             dir + "/ic_weather_background.png", hwWeatherBg));
                 }
                 if (hasWeatherSunny) {
-                    Map<String, byte[]> renderedCache = new HashMap<>();
-                    for (String[] pair : WEATHER_HW_MAP) {
-                        String chosen = renderer.hasDynamicAsset(pair[0]) ? pair[0] : WEATHER_KEYS[0];
-                        byte[] img = renderedCache.get(chosen);
-                        if (img == null) {
-                            checkCancel(cancelled);
-                            img = render(renderer, chosen, HW_SIZE, hwInset);
-                            renderedCache.put(chosen, img);
+                    byte[] backingCard = null;
+                    if (meta.weatherBgTransparent) {
+                        checkCancel(cancelled);
+                        byte[] sunnyProbe = render(renderer, WEATHER_KEYS[0], HW_SIZE, hwInset);
+                        backingCard = buildHwWeatherBackingCard(sunnyProbe);
+                        Map<String, byte[]> renderedCache = new HashMap<>();
+                        renderedCache.put(WEATHER_KEYS[0],
+                                backingCard != null ? alphaCompositePngs(backingCard, sunnyProbe) : sunnyProbe);
+                        for (String[] pair : WEATHER_HW_MAP) {
+                            String chosen = renderer.hasDynamicAsset(pair[0]) ? pair[0] : WEATHER_KEYS[0];
+                            byte[] img = renderedCache.get(chosen);
+                            if (img == null) {
+                                checkCancel(cancelled);
+                                byte[] raw = render(renderer, chosen, HW_SIZE, hwInset);
+                                img = backingCard != null ? alphaCompositePngs(backingCard, raw) : raw;
+                                renderedCache.put(chosen, img);
+                            }
+                            wFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/" + pair[1], img));
                         }
-                        wFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/" + pair[1], img));
+                    } else {
+                        Map<String, byte[]> renderedCache = new HashMap<>();
+                        for (String[] pair : WEATHER_HW_MAP) {
+                            String chosen = renderer.hasDynamicAsset(pair[0]) ? pair[0] : WEATHER_KEYS[0];
+                            byte[] img = renderedCache.get(chosen);
+                            if (img == null) {
+                                checkCancel(cancelled);
+                                img = render(renderer, chosen, HW_SIZE, hwInset);
+                                renderedCache.put(chosen, img);
+                            }
+                            wFiles.add(new AbstractMap.SimpleImmutableEntry<>(dir + "/" + pair[1], img));
+                        }
                     }
                 }
                 if (!wFiles.isEmpty() && putAllOrStop(inner, wFiles, cancelled)) groups++;
@@ -1218,6 +1289,226 @@ final class ThemeDynamicIcons {
         return writeVivoDynamicToPrefix(outer, "icons/dynamic_icon/", format.canvas(), renderer, cancelled, vivoLegacy1x1ClockHands);
     }
 
+    private static double rgbLum(int r, int g, int b) {
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    /**
+     * Adapt OS7 framed calendar_bg_1x1_*.png against BBKLauncher2 V() hardcoded text colors
+     * (#000000 in light mode, near-white in dark mode) while preserving silhouette alpha and outer border.
+     */
+    static byte[] adaptOs7CalendarBgPng(byte[] pngBytes, boolean darkMode) {
+        RgbaImage img = decodeRgbaPng(pngBytes);
+        if (img == null || img.w < 32 || img.h < 32) return pngBytes;
+        int w = img.w, h = img.h;
+        byte[] px = img.pixels;
+
+        int xStart = (int) Math.floor(w * 0.22), xEnd = (int) Math.floor(w * 0.78);
+        int wyStart = (int) Math.floor(h * 0.14), wyEnd = (int) Math.floor(h * 0.30);
+        int dyStart = (int) Math.floor(h * 0.38), dyEnd = (int) Math.floor(h * 0.74);
+
+        double weekLumSum = 0.0;
+        int weekCount = 0;
+        for (int y = wyStart; y < wyEnd; y++) {
+            int row = y * w * 4;
+            for (int x = xStart; x < xEnd; x++) {
+                int o = row + x * 4;
+                if ((px[o + 3] & 0xFF) >= 200) {
+                    weekLumSum += rgbLum(px[o] & 0xFF, px[o + 1] & 0xFF, px[o + 2] & 0xFF);
+                    weekCount++;
+                }
+            }
+        }
+        double dateLumSum = 0.0, dateRSum = 0.0, dateGSum = 0.0, dateBSum = 0.0;
+        int dateCount = 0;
+        for (int y = dyStart; y < dyEnd; y++) {
+            int row = y * w * 4;
+            for (int x = xStart; x < xEnd; x++) {
+                int o = row + x * 4;
+                if ((px[o + 3] & 0xFF) >= 200) {
+                    int r = px[o] & 0xFF, g = px[o + 1] & 0xFF, b = px[o + 2] & 0xFF;
+                    dateLumSum += rgbLum(r, g, b);
+                    dateRSum += r;
+                    dateGSum += g;
+                    dateBSum += b;
+                    dateCount++;
+                }
+            }
+        }
+        if (weekCount == 0 || dateCount == 0) return pngBytes;
+        double weekLum = weekLumSum / weekCount;
+        double dateLum = dateLumSum / dateCount;
+        if (!darkMode && weekLum >= 175.0 && dateLum >= 175.0) return pngBytes;
+        if (darkMode && weekLum <= 95.0 && dateLum <= 95.0) return pngBytes;
+
+        int[] rowMinX = new int[h];
+        int[] rowMaxX = new int[h];
+        int[] colMinY = new int[w];
+        int[] colMaxY = new int[w];
+        java.util.Arrays.fill(rowMinX, w);
+        java.util.Arrays.fill(rowMaxX, -1);
+        java.util.Arrays.fill(colMinY, h);
+        java.util.Arrays.fill(colMaxY, -1);
+        int minY = h, maxY = -1;
+        for (int y = 0; y < h; y++) {
+            int row = y * w * 4;
+            for (int x = 0; x < w; x++) {
+                if ((px[row + x * 4 + 3] & 0xFF) >= 180) {
+                    if (x < rowMinX[y]) rowMinX[y] = x;
+                    if (x > rowMaxX[y]) rowMaxX[y] = x;
+                    if (y < colMinY[x]) colMinY[x] = y;
+                    if (y > colMaxY[x]) colMaxY[x] = y;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        int cardH = maxY >= minY ? (maxY - minY + 1) : h;
+
+        boolean headerOnlyLight = !darkMode && dateLum >= 175.0 && weekLum < 175.0;
+        byte[] out = px.clone();
+        if (headerOnlyLight && maxY >= minY) {
+            int scanStart = Math.min(maxY, minY + Math.round(cardH * 0.16f));
+            int scanEnd = Math.min(maxY, minY + Math.round(cardH * 0.44f));
+            int mx0 = (int) Math.floor(w * 0.25), mx1 = (int) Math.floor(w * 0.75);
+            double lightThresh = Math.min(205.0, dateLum - 22.0);
+            int firstLightY = -1;
+            for (int y = scanStart; y <= scanEnd; y++) {
+                int row = y * w * 4;
+                double sum = 0.0;
+                int cnt = 0;
+                for (int x = mx0; x < mx1; x++) {
+                    int o = row + x * 4;
+                    if ((px[o + 3] & 0xFF) >= 200) {
+                        sum += rgbLum(px[o] & 0xFF, px[o + 1] & 0xFF, px[o + 2] & 0xFF);
+                        cnt++;
+                    }
+                }
+                if (cnt > 0 && (sum / cnt) >= lightThresh) {
+                    firstLightY = y;
+                    break;
+                }
+            }
+            int headerEndY = firstLightY > 0
+                    ? Math.min(maxY, firstLightY + 2)
+                    : Math.min(maxY, minY + Math.round(cardH * 0.36f));
+            int stripEnd = Math.min(minY + Math.max(3, Math.round(cardH * 0.085f)), Math.round(h * 0.115f));
+            int refY = Math.min(maxY - 2, headerEndY + Math.max(3, Math.round(cardH * 0.03f)));
+            if (refY < 0) refY = 0;
+            while (refY < maxY && rowMaxX[refY] < rowMinX[refY]) refY++;
+            if (rowMaxX[refY] < rowMinX[refY]) refY = Math.min(h - 1, headerEndY);
+            int refRowMin = rowMinX[refY];
+            int refRowMax = rowMaxX[refY];
+            if (refRowMax >= refRowMin) {
+                for (int y = stripEnd; y < headerEndY; y++) {
+                    if (rowMaxX[y] < rowMinX[y]) continue;
+                    int row = y * w * 4;
+                    int refRow = refY * w * 4;
+                    boolean isSeam = (y == stripEnd);
+                    for (int x = rowMinX[y]; x <= rowMaxX[y]; x++) {
+                        int o = row + x * 4;
+                        if ((px[o + 3] & 0xFF) < 16) continue;
+                        int refX = Math.max(refRowMin, Math.min(refRowMax, x));
+                        int ro = refRow + refX * 4;
+                        int rr = px[ro] & 0xFF, rg = px[ro + 1] & 0xFF, rb = px[ro + 2] & 0xFF;
+                        if (isSeam) {
+                            int r = px[o] & 0xFF, g = px[o + 1] & 0xFF, b = px[o + 2] & 0xFF;
+                            out[o] = (byte) Math.min(255, Math.max(0, Math.round(rr * 0.80 + r * 0.20)));
+                            out[o + 1] = (byte) Math.min(255, Math.max(0, Math.round(rg * 0.80 + g * 0.20)));
+                            out[o + 2] = (byte) Math.min(255, Math.max(0, Math.round(rb * 0.80 + b * 0.20)));
+                        } else {
+                            out[o] = (byte) rr;
+                            out[o + 1] = (byte) rg;
+                            out[o + 2] = (byte) rb;
+                        }
+                    }
+                }
+            }
+            return encodeRgbaPixels(w, h, out);
+        }
+
+        int border = Math.max(2, Math.round(w * 0.055f));
+        int stripEnd = (int) Math.round(h * 0.10);
+        for (int y = 0; y < h; y++) {
+            if (rowMaxX[y] < rowMinX[y]) continue;
+            int row = y * w * 4;
+            for (int x = 0; x < w; x++) {
+                int o = row + x * 4;
+                int a = px[o + 3] & 0xFF;
+                if (a < 16) continue;
+                if (x - rowMinX[y] < border || rowMaxX[y] - x < border
+                        || y - colMinY[x] < border || colMaxY[x] - y < border) {
+                    continue;
+                }
+                int r = px[o] & 0xFF, g = px[o + 1] & 0xFF, b = px[o + 2] & 0xFF;
+                double t;
+                int tr, tg, tb;
+                if (!darkMode) {
+                    t = 0.88;
+                    tr = 246;
+                    tg = 246;
+                    tb = 248;
+                } else {
+                    int sat = Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
+                    t = (y < stripEnd && sat >= 45) ? 0.45 : 0.88;
+                    tr = 30;
+                    tg = 32;
+                    tb = 38;
+                }
+                out[o] = (byte) Math.min(255, Math.max(0, Math.round(r * (1.0 - t) + tr * t)));
+                out[o + 1] = (byte) Math.min(255, Math.max(0, Math.round(g * (1.0 - t) + tg * t)));
+                out[o + 2] = (byte) Math.min(255, Math.max(0, Math.round(b * (1.0 - t) + tb * t)));
+            }
+        }
+        return encodeRgbaPixels(w, h, out);
+    }
+
+    /**
+     * Add an invisible feathered radial scrim at the top-left of bright Vivo weather sprites
+     * so white temperature text stays legible without any box/capsule or altering the icon center.
+     */
+    static byte[] adaptVivoWeatherTopLeftScrim(byte[] pngBytes) {
+        RgbaImage img = decodeRgbaPng(pngBytes);
+        if (img == null || img.w < 32 || img.h < 32) return pngBytes;
+        int w = img.w, h = img.h;
+        byte[] px = img.pixels;
+        int x0 = (int) Math.floor(w * 0.10), x1 = (int) Math.floor(w * 0.52);
+        int y0 = (int) Math.floor(h * 0.10), y1 = (int) Math.floor(h * 0.38);
+        double lumSum = 0.0;
+        int cnt = 0;
+        for (int y = y0; y < y1; y++) {
+            int row = y * w * 4;
+            for (int x = x0; x < x1; x++) {
+                int o = row + x * 4;
+                if ((px[o + 3] & 0xFF) >= 200) {
+                    lumSum += rgbLum(px[o] & 0xFF, px[o + 1] & 0xFF, px[o + 2] & 0xFF);
+                    cnt++;
+                }
+            }
+        }
+        if (cnt == 0 || (lumSum / cnt) <= 155.0) return pngBytes;
+        double cx = w * 0.14, cy = h * 0.14, rad = w * 0.48;
+        byte[] out = px.clone();
+        for (int y = 0; y < h; y++) {
+            int row = y * w * 4;
+            double dy = y - cy;
+            if (Math.abs(dy) >= rad) continue;
+            for (int x = 0; x < w; x++) {
+                int o = row + x * 4;
+                if ((px[o + 3] & 0xFF) < 16) continue;
+                double d = Math.hypot(x - cx, dy) / rad;
+                if (d >= 1.0) continue;
+                double falloff = 0.5 * (1.0 + Math.cos(Math.PI * d));
+                double a = 0.34 * falloff * falloff;
+                int r = px[o] & 0xFF, g = px[o + 1] & 0xFF, b = px[o + 2] & 0xFF;
+                out[o] = (byte) Math.min(255, Math.max(0, Math.round(r * (1.0 - a) + 18.0 * a)));
+                out[o + 1] = (byte) Math.min(255, Math.max(0, Math.round(g * (1.0 - a) + 34.0 * a)));
+                out[o + 2] = (byte) Math.min(255, Math.max(0, Math.round(b * (1.0 - a) + 62.0 * a)));
+            }
+        }
+        return encodeRgbaPixels(w, h, out);
+    }
+
     private static void appendVivoCalendarBgFiles(List<Map.Entry<String, byte[]>> out, String calDir,
                                                   int size, int dynInset, ThemeArchive.Renderer renderer,
                                                   BooleanSupplier cancelled) throws IOException {
@@ -1225,15 +1516,17 @@ final class ThemeDynamicIcons {
         byte[] light = render(renderer, CALENDAR_BG, size, dynInset);
         byte[] dark = renderer.hasDynamicAsset(CALENDAR_BG_DARK)
                 ? render(renderer, CALENDAR_BG_DARK, size, dynInset) : light;
+        byte[] os7Light = adaptOs7CalendarBgPng(light, false);
+        byte[] os7Dark = adaptOs7CalendarBgPng(dark, true);
         // Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg.png", light));
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_update.png", light));
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_0.png", light));
         out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1.png", light));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_0.png", light));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_1.png", light));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_0.png", dark));
-        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_1.png", dark));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_0.png", os7Light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "calendar_bg_1x1_1.png", os7Light));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_0.png", os7Dark));
+        out.add(new AbstractMap.SimpleImmutableEntry<>(calDir + "dark/calendar_bg_1x1_1.png", os7Dark));
     }
 
     private static int writeVivoDynamicToPrefix(ThemeZip outer, String basePrefix, int size,
@@ -1267,7 +1560,7 @@ final class ThemeDynamicIcons {
                         + "  <calendartweek>false</calendartweek>\n"
                         + "  <weektextsize>0</weektextsize>\n"
                         + "  <weektopoffset>-300</weektopoffset>\n"
-                        + "  <calendardate>false</calendardate>\n"
+                        + "  <calendardate>true</calendardate>\n"
                         + "</ICON>\n";
                 calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
                         calDir + "manifest.xml", manifest.getBytes(StandardCharsets.UTF_8)));
@@ -1296,7 +1589,7 @@ final class ThemeDynamicIcons {
                     + "  <calendartweek>false</calendartweek>\n"
                     + "  <weektextsize>0</weektextsize>\n"
                     + "  <weektopoffset>-300</weektopoffset>\n"
-                    + "  <calendardate>false</calendardate>\n"
+                    + "  <calendardate>true</calendardate>\n"
                     + "</ICON>\n";
             calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
                     calDir + "manifest.xml", manifest.getBytes(StandardCharsets.UTF_8)));
@@ -1371,9 +1664,12 @@ final class ThemeDynamicIcons {
             clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_hour_2x2.png", hour180));
             clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_minute_2x2.png", min0));
             clkFiles.add(new AbstractMap.SimpleImmutableEntry<>(clkDir + "dark/clock_dial_center_2x2.png", center0));
+            // OS4–6 (SDK<=36) loads custom clock hands from /data/bbkcore/theme/ and ticks;
+            // OS7+ (SDK>=37) hardcodes /system/etc/theme/style/1/ and freezes hands on third-party themes,
+            // so emit enableClock=false to avoid overlaying misaligned static stock hands on our clock icon.
             String manifest = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                     + "<ICON Version=\"3\">\n"
-                    + "  <enableClock>true</enableClock>\n"
+                    + "  <enableClock>" + (vivoLegacy1x1ClockHands ? "true" : "false") + "</enableClock>\n"
                     + "  <enableSecond>" + (hasSecond ? "true" : "false") + "</enableSecond>\n"
                     + "  <hourleftoffset>" + clockOffset + "</hourleftoffset>\n"
                     + "  <hourtopoffset>" + clockOffset + "</hourtopoffset>\n"
@@ -1399,6 +1695,7 @@ final class ThemeDynamicIcons {
                 byte[] spriteBytes = (renderer.renderVivoWeatherSprite(pair[0], size, dynInset, spriteBuf) && spriteBuf.size() > 0)
                         ? spriteBuf.toByteArray()
                         : render(renderer, pair[0], size, dynInset, 0);
+                spriteBytes = adaptVivoWeatherTopLeftScrim(spriteBytes);
                 String name1x1 = pair[1].replace(".png", "_1x1.png");
                 wFiles.add(new AbstractMap.SimpleImmutableEntry<>(wDir + pair[1], spriteBytes));
                 wFiles.add(new AbstractMap.SimpleImmutableEntry<>(wDir + name1x1, spriteBytes));
@@ -1433,21 +1730,21 @@ final class ThemeDynamicIcons {
                     + "  <weathertopoffset>0</weathertopoffset>\n"
                     + "  <degreeleftoffset>4</degreeleftoffset>\n"
                     + "  <degreetopoffset>2</degreetopoffset>\n"
-                    + "  <temperatureleftoffset>0</temperatureleftoffset>\n"
-                    + "  <temperaturetopoffset>0</temperaturetopoffset>\n"
-                    + "  <tempnumtextsize>48</tempnumtextsize>\n"
-                    + "  <tempoctextsize>44</tempoctextsize>\n"
+                    + "  <temperatureleftoffset>-23</temperatureleftoffset>\n"
+                    + "  <temperaturetopoffset>-48</temperaturetopoffset>\n"
+                    + "  <tempnumtextsize>54</tempnumtextsize>\n"
+                    + "  <tempoctextsize>30</tempoctextsize>\n"
                     + "  <tempnumfontweight>60</tempnumfontweight>\n"
-                    + "  <tempocfontweight>50</tempocfontweight>\n"
+                    + "  <tempocfontweight>280</tempocfontweight>\n"
                     + "  <tempnumandcoffset>2</tempnumandcoffset>\n"
-                    + "  <tempctopoffset>4</tempctopoffset>\n"
+                    + "  <tempctopoffset>0</tempctopoffset>\n"
                     + "  <tempoctopdelta>0</tempoctopdelta>\n"
-                    + "  <temperatureleftoffset_46>0</temperatureleftoffset_46>\n"
-                    + "  <temperaturetopoffset_46>0</temperaturetopoffset_46>\n"
-                    + "  <tempnumtextsize_46>48</tempnumtextsize_46>\n"
-                    + "  <tempoctextsize_46>44</tempoctextsize_46>\n"
-                    + "  <tempctopoffset_46>4</tempctopoffset_46>\n"
-                    + "  <tempoctopdelta_46>0</tempoctopdelta_46>\n"
+                    + "  <temperatureleftoffset_46>-21</temperatureleftoffset_46>\n"
+                    + "  <temperaturetopoffset_46>-50</temperaturetopoffset_46>\n"
+                    + "  <tempnumtextsize_46>55</tempnumtextsize_46>\n"
+                    + "  <tempoctextsize_46>33</tempoctextsize_46>\n"
+                    + "  <tempctopoffset_46>2</tempctopoffset_46>\n"
+                    + "  <tempoctopdelta_46>2</tempoctopdelta_46>\n"
                     + "  <tempnumandcoffset_46>2</tempnumandcoffset_46>\n"
                     + "  <background>dynamic_weather_bg.png</background>\n"
                     + "</ICON>\n";
