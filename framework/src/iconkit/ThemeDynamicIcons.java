@@ -881,8 +881,8 @@ final class ThemeDynamicIcons {
         if (!format.vivo()) return 0;
         int size = format.canvas();
         int inset = format.inset();
-        // Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 192->2px).
-        int dynInset = size >= 300 ? 4 : 2;
+        // Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 240->3px, 192->2px).
+        int dynInset = size >= 300 ? 4 : (size >= 240 ? 3 : 2);
         // DynamicClockIcon scales manifest offsets by 4/3 (320/240) and draws full 320x320 hand bitmaps
         // starting from the dial center, so shift left/top by -(size * 3 / 8) = -120 (-> -160 px).
         int clockOffset = size >= 300 ? -(size * 3 / 8) : -(size / 2);
