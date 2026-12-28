@@ -20,9 +20,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "framework"))
 from theme_vendors import REQUIRED_FILES, VENDORS, format_max_bytes
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageDraw, ImageFont
 except ImportError:  # pragma: no cover
     Image = None
+    ImageDraw = None
+    ImageFont = None
+
+HW_WEATHER_FILES = (
+    "sunny.png", "cloudy.png", "mostlycloudy.png", "most-cloudy-night.png",
+    "rain.png", "showers.png", "snow.png", "fog.png", "haze.png",
+    "thundershowers.png", "windy.png", "cold.png", "hot.png", "duststorm.png", "unknown.png",
+)
 
 MIB = 1024 * 1024
 EDITOR_VERSION_RE = re.compile(r"[0-9]{4,6}")
@@ -212,7 +220,7 @@ def _color_base_name(name: str) -> str:
     return m.group(1) if m else name
 
 
-def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str]) -> int:
+def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: bool = False) -> int:
     inames = zf.namelist()
     dirs = [n for n in inames if n.startswith("fancy_icons/") and n.endswith("/")]
     files = [n for n in inames if n.startswith("fancy_icons/") and not n.endswith("/")]
@@ -237,12 +245,56 @@ def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str]) -> int:
             root = _parse_xml(zf, manifest, label, errors)
             if root is not None and root.tag != "Icon":
                 errors.append(f"[{label}] 动态图标 manifest.xml 根节点须为 <Icon>：{manifest} -> <{root.tag}>")
+            elif root is not None and grp in ("com.miui.weather2", "com.miui.weather"):
+                raw_xml = zf.read(manifest).decode("utf-8", errors="ignore")
+                temp_var = next((el for el in root.findall(".//Variable") if el.get("name") == "weather_temp"), None)
+                if temp_var is not None and "#weather_temp" in raw_xml and temp_var.get("type") != "int":
+                    errors.append(f"[{label}] weather_temp 用 #weather_temp 数值读取时须为 type=\"int\"：{manifest}")
+                w_pic = next((el for el in root.findall("./Var") if el.get("name") == "weather_pic"), None)
+                if w_pic is not None:
+                    expr = w_pic.get("expression") or ""
+                    if "eq(#weather_type,9),5" not in expr:
+                        errors.append(f"[{label}] weather_type=9（大雨）须映射为 5：{manifest}")
+                    if "eq(#weather_type,25),4" not in expr:
+                        errors.append(f"[{label}] weather_type=25（冻雨）须映射为 4：{manifest}")
+                pill_rect = root.find("./Rectangle")
+                temp_text = root.find("./Text")
+                font_entry = prefix + "digits.ttf"
+                if (pill_rect is not None and temp_text is not None and font_entry in grp_files
+                        and ImageFont is not None and ImageDraw is not None and Image is not None):
+                    try:
+                        ts = int(float(temp_text.get("size") or "0"))
+                        pw = int(float(pill_rect.get("w") or "0"))
+                        font = ImageFont.truetype(BytesIO(zf.read(font_entry)), ts)
+                        dr = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+                        max_w = max(
+                            max(float(dr.textbbox((0, 0), s, font=font)[2] - dr.textbbox((0, 0), s, font=font)[0]),
+                                float(font.getlength(s)))
+                            for s in ("-28°", "100°", "-10°")
+                        )
+                        if pw > 0 and max_w > pw:
+                            errors.append(f"[{label}] 天气温度胶囊宽 {pw}px 小于最宽字形 {max_w:.1f}px：{manifest}")
+                    except (OSError, ValueError):
+                        pass
+        if grp in ("com.android.calendar", "com.xiaomi.calendar") and (prefix + "calendar_d_1.png") in grp_files:
+            missing_days = [f"calendar_d_{d}.png" for d in range(1, 32) if (prefix + f"calendar_d_{d}.png") not in grp_files]
+            if missing_days:
+                errors.append(f"[{label}] 动态日历缺少切片（前 5 项）：{prefix} -> {', '.join(missing_days[:5])}")
+        if grp in ("com.android.deskclock", "com.miui.deskclock"):
+            for req_hand in ("clock_hour.png", "clock_minute.png"):
+                if (prefix + req_hand) not in grp_files:
+                    errors.append(f"[{label}] 动态时钟缺少指针：{prefix}{req_hand}")
+    if is_miui:
+        if "com.android.deskclock" in groups and "com.miui.deskclock" not in groups:
+            errors.append(f"[{label}] 含 com.android.deskclock 动态时钟但缺少别名 fancy_icons/com.miui.deskclock/")
+        if "com.miui.weather2" in groups and "com.miui.weather" not in groups:
+            errors.append(f"[{label}] 含 com.miui.weather2 动态天气但缺少别名 fancy_icons/com.miui.weather/")
     return len(groups)
 
 
 def _audit_miui_dynamic_flag(icons: ZipFile, tc: ET.Element | None, label: str,
-                             errors: list[str], metrics: dict):
-    groups = _audit_fancy_icons(icons, label, errors)
+                             errors: list[str], metrics: dict, *, is_miui: bool = False):
+    groups = _audit_fancy_icons(icons, label, errors, is_miui=is_miui)
     metrics["dynamic_icons"] = groups
     if tc is None:
         return
@@ -267,17 +319,62 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
             errors.append(f"[{label}:icons] 禁止包含空的动态图标目录：{d}")
     groups = sorted({n.split("/")[1] for n in files if len(n.split("/")) >= 3})
     metrics["dynamic_icons"] = len(groups)
+    allowed_pkgs = {
+        "com.android.calendar",
+        "com.hihonor.calendar" if fmt == "hnt" else "com.huawei.calendar",
+        "com.hihonor.deskclock",
+        "com.huawei.deskclock",
+        "com.android.deskclock",
+        "com.hihonor.android.totemweather" if fmt == "hnt" else "com.huawei.android.totemweather",
+    }
+    for grp in groups:
+        if grp not in allowed_pkgs:
+            errors.append(f"[{label}:icons] 非预期动态图标包目录：dynamic_icons/{grp}/")
+        prefix = f"dynamic_icons/{grp}/"
+        grp_files = {f[len(prefix):] for f in files if f.startswith(prefix)}
+        if grp in ("com.android.calendar", "com.huawei.calendar", "com.hihonor.calendar"):
+            if "calendar1.png" in grp_files:
+                missing_days = [f"calendar{d}.png" for d in range(1, 32) if f"calendar{d}.png" not in grp_files]
+                if missing_days:
+                    errors.append(f"[{label}:icons] 动态日历缺少切片（前 5 项）：{prefix} -> {', '.join(missing_days[:5])}")
+                missing_masks = [f"day{wd}_{lang}.png" for lang in ("ch", "en") for wd in range(1, 8)
+                                 if f"day{wd}_{lang}.png" not in grp_files]
+                if missing_masks:
+                    errors.append(f"[{label}:icons] 动态日历缺少透明星期遮罩（前 5 项）：{prefix} -> {', '.join(missing_masks[:5])}")
+            elif "ic_calendar_background.png" not in grp_files:
+                errors.append(f"[{label}:icons] 动态日历缺少 ic_calendar_background.png 或 calendar1..31.png：{prefix}")
+        elif grp in ("com.huawei.deskclock", "com.hihonor.deskclock", "com.android.deskclock"):
+            for req in ("ic_deskclock_dial.png", "ic_deskclock_hour.png", "ic_deskclock_minute.png"):
+                if req not in grp_files:
+                    errors.append(f"[{label}:icons] 动态时钟图层不完整，缺少：{prefix}{req}")
+        elif grp in ("com.huawei.android.totemweather", "com.hihonor.android.totemweather"):
+            state_pngs = {fn for fn in grp_files if fn.endswith(".png") and fn != "ic_weather_background.png"}
+            if state_pngs:
+                missing_w = [fn for fn in HW_WEATHER_FILES if fn not in grp_files]
+                if missing_w:
+                    errors.append(f"[{label}:icons] 动态天气缺少状态图（前 5 项）：{prefix} -> {', '.join(missing_w[:5])}")
+            if "ic_weather_background.png" in grp_files and Image is not None:
+                with Image.open(BytesIO(icons.read(prefix + "ic_weather_background.png"))) as im:
+                    if im.convert("RGBA").split()[3].getbbox() is None:
+                        errors.append(f"[{label}:icons] 动态天气禁止输出全透明 ic_weather_background.png：{prefix}")
     for f in files:
         if f.endswith(".png"):
             raw = icons.read(f)
             sz = _png_size(raw)
-            if fmt == "hwt" and f in (
-                "dynamic_icons/com.huawei.deskclock/ic_deskclock_hour.png",
-                "dynamic_icons/com.huawei.deskclock/ic_deskclock_minute.png",
-                "dynamic_icons/com.huawei.deskclock/ic_deskclock_second.png",
-            ):
-                if sz != (18, 192):
-                    errors.append(f"[{label}:icons] 华为动态时钟指针尺寸须为 18×192：{f} -> {sz}")
+            is_hw_hand = fmt == "hwt" and f.endswith((
+                "/ic_deskclock_hour.png", "/ic_deskclock_minute.png", "/ic_deskclock_second.png",
+            ))
+            if is_hw_hand:
+                if sz not in ((18, 192), (192, 192)):
+                    errors.append(f"[{label}:icons] 华为动态时钟指针尺寸须为 18×192 或 192×192：{f} -> {sz}")
+                elif Image is not None and sz[0] < 192:
+                    with Image.open(BytesIO(raw)) as im:
+                        alpha = im.convert("RGBA").split()[3]
+                        w_im, h_im = im.size
+                        left_hit = any(alpha.getpixel((0, y)) > 8 for y in range(h_im))
+                        right_hit = any(alpha.getpixel((w_im - 1, y)) > 8 for y in range(h_im))
+                        if left_hit or right_hit:
+                            errors.append(f"[{label}:icons] 华为动态时钟指针边缘存在裁切像素：{f} (left={left_hit}, right={right_hit})")
             elif sz != (192, 192):
                 errors.append(f"[{label}:icons] 动态图标 PNG 尺寸须为 192×192：{f} -> {sz}")
             elif fmt == "hnt" and Image is not None:
@@ -291,8 +388,16 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
         if lz is not None:
             with lz:
                 root = _parse_xml(lz, "theme.xml", f"{label}:{launcher_name}", errors)
-                if root is not None and root.tag != "resources":
-                    errors.append(f"[{label}:{launcher_name}] theme.xml 根节点须为 <resources>，实际为 <{root.tag}>")
+                if root is not None:
+                    if root.tag != "resources":
+                        errors.append(f"[{label}:{launcher_name}] theme.xml 根节点须为 <resources>，实际为 <{root.tag}>")
+                    color_names = {el.get("name") for el in root.findall("color")}
+                    for ck in ("calendar_dynamic", "calendar_dynamic_date", "calendar_dynamic_shadow"):
+                        if ck not in color_names:
+                            errors.append(f"[{label}:{launcher_name}] theme.xml 缺少 {ck}")
+                is_icon_only = "com.android.systemui" not in outer.namelist()
+                if fmt == "hwt" and is_icon_only and "night/theme.xml" in lz.namelist():
+                    errors.append(f"[{label}:{launcher_name}] 纯图标 HWT 桌面模块禁止包含 night/theme.xml")
                 if fmt == "hnt" and "night/theme.xml" in lz.namelist():
                     night = _parse_xml(lz, "night/theme.xml", f"{label}:{launcher_name}", errors)
                     if night is not None and night.tag != "resources":
@@ -896,14 +1001,135 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
                 if "fancy_icons/ic_launcher_calender/manifest.xml" not in inames:
                     errors.append(f"[{label}:icons] ColorOS 动态日历须同时包含官方目录 fancy_icons/ic_launcher_calender/")
             if any(n.startswith("fancy_icons/ic_launcher_clock/") and not n.endswith("/") for n in inames):
+                ck_manifest = "fancy_icons/ic_launcher_clock/manifest.xml"
+                if ck_manifest in inames:
+                    c_xml = icons.read(ck_manifest).decode("utf-8", errors="ignore")
+                    for token in ('angle=', 'centerX=', 'centerY=', 'frameRate="0"', 'DateTime.Minute'):
+                        if token not in c_xml:
+                            errors.append(f"[{label}:icons] ColorOS 动态时钟 manifest.xml 缺少 {token}")
                 for ck in ("clock_day_bg.png", "clock_day_hour.png", "clock_day_minute.png"):
-                    ck_path = f"fancy_icons/ic_launcher_clock/{ck}"
+                    ck_path = f"fancy_icons/ic_launcher_clock/images/drawable-xxhdpi/{ck}"
                     if ck_path not in inames:
-                        errors.append(f"[{label}:icons] ColorOS 动态时钟缺少官方文件：{ck_path}")
+                        errors.append(f"[{label}:icons] ColorOS 动态时钟缺少官方路径文件：{ck_path}")
                     else:
                         sz = _png_size(icons.read(ck_path))
                         if sz != (190, 190):
                             errors.append(f"[{label}:icons] ColorOS 动态时钟尺寸须为 190×190：{ck_path} -> {sz}")
+
+
+def _check_alpha_half(zf: ZipFile, path: str) -> tuple[int, int]:
+    with Image.open(BytesIO(zf.read(path))) as im:
+        rgba = im.convert("RGBA")
+        a_band = rgba.split()[3]
+        w_h, h_h = rgba.size
+        top_a = sum(1 for y in range(h_h // 2) for x in range(w_h) if a_band.getpixel((x, y)) > 32)
+        bot_a = sum(1 for y in range(h_h // 2, h_h) for x in range(w_h) if a_band.getpixel((x, y)) > 32)
+        return top_a, bot_a
+
+
+def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[str], name_set: set[str],
+                               expected_sz: tuple[int, int] | None, label: str, errors: list[str]):
+    vivo_weather_states = (
+        "dynamic_weather_sun.png",
+        "dynamic_weather_cloudy.png",
+        "dynamic_weather_overcast.png",
+        "dynamic_weather_fog.png",
+        "dynamic_weather_haze.png",
+        "dynamic_weather_rain.png",
+        "dynamic_weather_thunder.png",
+        "dynamic_weather_snow.png",
+    )
+    vivo_weather_required = (
+        *vivo_weather_states,
+        "dynamic_weather_bg.png",
+        "dynamic_weather_degree.png",
+        "dynamic_weather_minus.png",
+        *(fn.replace(".png", "_1x1.png") for fn in vivo_weather_states),
+        *("dark/" + fn.replace(".png", "_1x1.png") for fn in vivo_weather_states),
+    )
+    vivo_clock_required = (
+        "clock_dial.png",
+        "clock_dial_update.png",
+        "clock_dial_0.png",
+        "clock_dial_1.png",
+        "clock_hour.png",
+        "clock_minute.png",
+        "clock_dial_center.png",
+        "clock_dial_2x2_0.png",
+        "clock_dial_2x2_1.png",
+        "clock_hour_2x2.png",
+        "clock_minute_2x2.png",
+        "clock_dial_center_2x2.png",
+        "dark/clock_dial_2x2_0.png",
+        "dark/clock_dial_2x2_1.png",
+        "dark/clock_hour_2x2.png",
+        "dark/clock_minute_2x2.png",
+        "dark/clock_dial_center_2x2.png",
+    )
+    vivo_cal_bg_required = (
+        "calendar_bg.png",
+        "calendar_bg_update.png",
+        "calendar_bg_0.png",
+        "calendar_bg_1.png",
+        "calendar_bg_1x1_0.png",
+        "calendar_bg_1x1_1.png",
+        "dark/calendar_bg_1x1_0.png",
+        "dark/calendar_bg_1x1_1.png",
+    )
+    for grp in dyn_groups:
+        grp_prefix = f"{base_prefix}{grp}/"
+        manifest_path = f"{grp_prefix}manifest.xml"
+        if manifest_path not in name_set:
+            errors.append(f"[{label}] vivo 动态图标目录缺少 manifest.xml：{grp_prefix}")
+            continue
+        c_root = _parse_xml(zf, manifest_path, label, errors)
+        if grp == "com.android.BBKClock":
+            c_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
+            if "<enableClock>true</enableClock>" not in c_xml:
+                errors.append(f"[{label}] com.android.BBKClock/manifest.xml 须包含 <enableClock>true</enableClock>")
+            missing_clk = [fn for fn in vivo_clock_required if f"{grp_prefix}{fn}" not in name_set]
+            if missing_clk:
+                errors.append(f"[{label}] com.android.BBKClock 缺少 OS4/OS7 动态时钟素材：{', '.join(missing_clk[:6])}")
+            if c_root is not None:
+                max_off = expected_sz[0] if expected_sz else 320
+                for tag in ("hourleftoffset", "minleftoffset", "centerleftoffset"):
+                    txt = (c_root.findtext(tag) or "").strip()
+                    if txt:
+                        try:
+                            ov = int(txt)
+                            if ov >= 0 or abs(ov) > max_off:
+                                errors.append(f"[{label}] com.android.BBKClock {tag}={ov} 越界（须在 -{max_off}..-1）")
+                        except ValueError:
+                            errors.append(f"[{label}] com.android.BBKClock {tag} 非整数：{txt}")
+            if Image is not None:
+                for hp in ("clock_hour.png", "clock_hour_2x2.png"):
+                    full_hp = f"{grp_prefix}{hp}"
+                    if full_hp in name_set:
+                        top_a, bot_a = _check_alpha_half(zf, full_hp)
+                        if top_a + bot_a > 0 and top_a > bot_a * 2:
+                            errors.append(f"[{label}] com.android.BBKClock {hp} 未旋转至 6 点钟方向（top={top_a}, bot={bot_a}）")
+                min_2x2 = f"{grp_prefix}clock_minute_2x2.png"
+                if min_2x2 in name_set:
+                    top_a, bot_a = _check_alpha_half(zf, min_2x2)
+                    if top_a + bot_a > 0 and bot_a > top_a * 2:
+                        errors.append(f"[{label}] com.android.BBKClock clock_minute_2x2.png 须朝上 12 点钟方向（top={top_a}, bot={bot_a}）")
+        elif grp == "com.bbk.calendar":
+            cal_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
+            if "<dateimage>false</dateimage>" in cal_xml or f"{grp_prefix}calendar_bg.png" in name_set:
+                missing_cal = [fn for fn in vivo_cal_bg_required if f"{grp_prefix}{fn}" not in name_set]
+                if missing_cal:
+                    errors.append(f"[{label}] com.bbk.calendar 缺少 OS4/OS7 动态日历背景素材：{', '.join(missing_cal[:6])}")
+        elif grp == "com.vivo.weather":
+            w_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
+            if "<weatherEnabled>true</weatherEnabled>" not in w_xml:
+                errors.append(f"[{label}] com.vivo.weather/manifest.xml 缺少 <weatherEnabled>true</weatherEnabled>")
+            if "<version>3</version>" not in w_xml:
+                errors.append(f"[{label}] com.vivo.weather/manifest.xml 缺少 <version>3</version>")
+            if "<enableWeather>" in w_xml:
+                errors.append(f"[{label}] com.vivo.weather/manifest.xml 含已废弃标签 <enableWeather>")
+            missing_w = [fn for fn in vivo_weather_required if f"{grp_prefix}{fn}" not in name_set]
+            if missing_w:
+                errors.append(f"[{label}] com.vivo.weather 缺少 OS4/OS7 动态天气素材：{', '.join(missing_w[:6])}")
 
 
 def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict):
@@ -947,45 +1173,13 @@ def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
             errors.append(f"[{label}] 禁止包含空的动态图标目录：{d}")
     dyn_groups = sorted({n.split("/")[2] for n in dyn_files if len(n.split("/")) >= 4})
     metrics["dynamic_icons"] = len(dyn_groups)
-    vivo_weather_required = (
-        "dynamic_weather_sun.png",
-        "dynamic_weather_cloudy.png",
-        "dynamic_weather_overcast.png",
-        "dynamic_weather_fog.png",
-        "dynamic_weather_haze.png",
-        "dynamic_weather_rain.png",
-        "dynamic_weather_thunder.png",
-        "dynamic_weather_snow.png",
-        "dynamic_weather_bg.png",
-        "dynamic_weather_degree.png",
-        "dynamic_weather_minus.png",
-    )
     vivo_weather_small_pngs = {
         "icons/dynamic_icon/com.vivo.weather/dynamic_weather_degree.png",
         "icons/dynamic_icon/com.vivo.weather/dynamic_weather_minus.png",
     }
-    for grp in dyn_groups:
-        manifest_path = f"icons/dynamic_icon/{grp}/manifest.xml"
-        if manifest_path not in name_set:
-            errors.append(f"[{label}] vivo 动态图标目录缺少 manifest.xml：icons/dynamic_icon/{grp}/")
-        else:
-            _parse_xml(outer, manifest_path, label, errors)
-            if grp == "com.vivo.weather":
-                w_xml = outer.read(manifest_path).decode("utf-8", errors="ignore")
-                if "<weatherEnabled>true</weatherEnabled>" not in w_xml:
-                    errors.append(f"[{label}] com.vivo.weather/manifest.xml 缺少 <weatherEnabled>true</weatherEnabled>")
-                if "<version>3</version>" not in w_xml:
-                    errors.append(f"[{label}] com.vivo.weather/manifest.xml 缺少 <version>3</version>")
-                if "<enableWeather>" in w_xml:
-                    errors.append(f"[{label}] com.vivo.weather/manifest.xml 含已废弃标签 <enableWeather>")
-                missing_w = [
-                    fn for fn in vivo_weather_required
-                    if f"icons/dynamic_icon/com.vivo.weather/{fn}" not in name_set
-                ]
-                if missing_w:
-                    errors.append(f"[{label}] com.vivo.weather 缺少动态天气素材：{', '.join(missing_w)}")
+    expected_sz = _png_size(outer.read(pngs[0])) if pngs else None
+    _audit_vivo_dynamic_groups(outer, "icons/dynamic_icon/", dyn_groups, name_set, expected_sz, label, errors)
     if dyn_files and pngs:
-        expected_sz = _png_size(outer.read(pngs[0]))
         for f in dyn_files:
             if not f.endswith(".png"):
                 continue
@@ -1088,7 +1282,7 @@ def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
                 errors.append(f"[{label}:icons] 未找到 {prefix}*.png 图标")
             else:
                 _check_hyperos_aliases(pngs, f"{label}:icons", warnings)
-            _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics)
+            _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics, is_miui=True)
             if (any(n.startswith("fancy_icons/com.android.calendar/") and not n.endswith("/") for n in inames)
                     and "fancy_icons/com.xiaomi.calendar/manifest.xml" not in inames):
                 errors.append(f"[{label}:icons] MTZ 含动态日历但缺少 fancy_icons/com.xiaomi.calendar/")
@@ -1193,7 +1387,7 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
             else:
                 tc = _parse_xml(icons, "transform_config.xml", f"{label}:icons", errors)
                 if tc is not None:
-                    _audit_transform_config(tc, label, errors, check_hyperos_clean=False)
+                    _audit_transform_config(tc, label, errors, check_hyperos_clean=True)
             if not pngs:
                 errors.append(f"[{label}:icons] 未找到 {prefix}*.png 图标")
             else:
@@ -1201,7 +1395,13 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
                     _check_vendor_aliases(_png_stems_lower(pngs), VIVO_ALIASES, "vivo", f"{label}:icons", warnings)
                 else:
                     _check_hyperos_aliases(pngs, f"{label}:icons", warnings)
-            _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics)
+            if size in ((240, 240), (320, 320)):
+                vdyn_files = [n for n in inames if n.startswith("dynamic_icon/") and not n.endswith("/")]
+                vdyn_groups = sorted({n.split("/")[1] for n in vdyn_files if len(n.split("/")) >= 3})
+                metrics["dynamic_icons"] = len(vdyn_groups)
+                _audit_vivo_dynamic_groups(icons, "dynamic_icon/", vdyn_groups, set(inames), size, f"{label}:icons", errors)
+            else:
+                _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics, is_miui=True)
 
 
 def audit_theme(path: Path, fmt: str | None = None, device_color_editor: str | None = None) -> dict:
