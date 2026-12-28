@@ -15,7 +15,7 @@ import java.util.zip.Deflater;
  * archive/directory external attributes (0x20 / 0x10), explicit STORED folder
  * entries, optional entry/byte limits, and case-insensitive duplicate checks.
  */
-final class ThemeZip implements Closeable {
+public final class ThemeZip implements Closeable {
     private static final int LOCAL_SIG = 0x04034b50;
     private static final int CENTRAL_SIG = 0x02014b50;
     private static final int END_SIG = 0x06054b50;
@@ -28,6 +28,7 @@ final class ThemeZip implements Closeable {
     private static final int ATTR_FILE = 0x20;
     private static final long MAX_ZIP32 = 0xFFFFFFFFL;
     private static final int BUFFER_SIZE = 65536;
+    private static final int STREAM_MEM_LIMIT = 2 * 1024 * 1024;
     private static final int END_SIZE = 22;
     private static final int LOCAL_FIXED = 30;
     private static final int CENTRAL_FIXED = 46;
@@ -46,11 +47,11 @@ final class ThemeZip implements Closeable {
     private boolean aborted;
     private BooleanSupplier cancelled;
 
-    ThemeZip(OutputStream out) {
+    public ThemeZip(OutputStream out) {
         this(out, System.currentTimeMillis());
     }
 
-    ThemeZip(OutputStream out, long timestampMillis) {
+    public ThemeZip(OutputStream out, long timestampMillis) {
         this.out = out instanceof BufferedOutputStream ? out : new BufferedOutputStream(out, BUFFER_SIZE);
         Calendar cal = Calendar.getInstance(TimeZone.getDefault(), Locale.ROOT);
         cal.setTimeInMillis(timestampMillis);
@@ -66,16 +67,16 @@ final class ThemeZip implements Closeable {
         this.dosTime = (hour << 11) | (minute << 5) | second;
     }
 
-    void setLimits(int maxEntries, long maxBytes) {
+    public void setLimits(int maxEntries, long maxBytes) {
         this.maxEntries = maxEntries;
         this.maxBytes = maxBytes;
     }
 
-    void setCancelled(BooleanSupplier cancelled) {
+    public void setCancelled(BooleanSupplier cancelled) {
         this.cancelled = cancelled;
     }
 
-    void setCaseSensitive(boolean caseSensitive) {
+    public void setCaseSensitive(boolean caseSensitive) {
         this.caseSensitive = caseSensitive;
     }
 
@@ -89,20 +90,54 @@ final class ThemeZip implements Closeable {
         }
     }
 
-    int count() {
+    public int count() {
         return entries;
     }
 
-    long size() {
+    public long size() {
         return offset + central.size() + END_SIZE;
     }
 
-    boolean hasLower(String name) {
+    public boolean hasLower(String name) {
         return lowerNames.contains(key(name));
     }
 
-    void abort() {
+    public void abort() {
         aborted = true;
+    }
+
+    /**
+     * Deflate only known text/config payloads. Images, archives, and extensionless or
+     * reverse-DNS nested module ZIP entries (vivo, lockscreen, com.*) stay STORED.
+     */
+    public static boolean shouldDeflate(String entryName) {
+        if (entryName == null || entryName.isEmpty()) return false;
+        String clean = entryName.replace('\\', '/');
+        String base = clean.substring(clean.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+        int dot = base.lastIndexOf('.');
+        if (dot < 0 || dot == base.length() - 1) return false;
+        String ext = base.substring(dot + 1);
+        switch (ext) {
+            case "xml":
+            case "json":
+            case "txt":
+            case "prop":
+            case "sh":
+            case "cfg":
+            case "css":
+            case "js":
+            case "html":
+            case "tsv":
+            case "csv":
+            case "yml":
+            case "yaml":
+            case "ini":
+            case "mf":
+            case "sf":
+                return true;
+            default:
+                return false;
+        }
     }
 
     private static void validatePath(String name, boolean dir) throws IOException {
@@ -163,7 +198,7 @@ final class ThemeZip implements Closeable {
         return true;
     }
 
-    boolean folder(String rawName) throws IOException {
+    public boolean folder(String rawName) throws IOException {
         ensureOpen();
         String name = rawName.endsWith("/") ? rawName : rawName + "/";
         validatePath(name, true);
@@ -195,7 +230,7 @@ final class ThemeZip implements Closeable {
         entries++;
     }
 
-    boolean putBytes(String name, byte[] data, boolean deflate) throws IOException {
+    public boolean putBytes(String name, byte[] data, boolean deflate) throws IOException {
         ensureOpen();
         validatePath(name, false);
         if (hasLower(name)) return false;
@@ -223,7 +258,7 @@ final class ThemeZip implements Closeable {
         return true;
     }
 
-    boolean putFile(String name, File file, boolean deflate) throws IOException {
+    public boolean putFile(String name, File file, boolean deflate) throws IOException {
         ensureOpen();
         validatePath(name, false);
         if (hasLower(name)) return false;
@@ -232,7 +267,7 @@ final class ThemeZip implements Closeable {
         return putFileWithCrc(name, file, crc, rawSize, deflate);
     }
 
-    boolean putFileWithCrc(String name, File file, long crc, long rawSize, boolean deflate) throws IOException {
+    public boolean putFileWithCrc(String name, File file, long crc, long rawSize, boolean deflate) throws IOException {
         ensureOpen();
         validatePath(name, false);
         if (hasLower(name)) return false;
@@ -326,7 +361,66 @@ final class ThemeZip implements Closeable {
         central.write(nameBytes, 0, nameBytes.length);
     }
 
-    void finish() throws IOException {
+    public boolean putInputStream(String name, InputStream input, long maxBytes,
+                                  File tempDir, boolean deflate) throws IOException {
+        ensureOpen();
+        validatePath(name, false);
+        if (hasLower(name)) return false;
+        byte[] buf = new byte[BUFFER_SIZE];
+        ByteArrayOutputStream mem = new ByteArrayOutputStream(32768);
+        long total = 0L;
+        File spilled = null;
+        OutputStream spillOut = null;
+        CRC32 crc = null;
+        try {
+            int n;
+            while ((n = input.read(buf)) > 0) {
+                checkCancel();
+                total += n;
+                if (maxBytes > 0 && total > maxBytes) {
+                    throw new IllegalArgumentException("单个资源体积超限：" + name);
+                }
+                if (spillOut == null) {
+                    if (total <= STREAM_MEM_LIMIT) {
+                        mem.write(buf, 0, n);
+                    } else {
+                        spilled = (tempDir != null && tempDir.isDirectory())
+                                ? File.createTempFile("toast-stream-", ".tmp", tempDir)
+                                : File.createTempFile("toast-stream-", ".tmp");
+                        crc = new CRC32();
+                        byte[] head = mem.toByteArray();
+                        mem = null;
+                        spillOut = new BufferedOutputStream(new FileOutputStream(spilled), BUFFER_SIZE);
+                        if (head.length > 0) {
+                            spillOut.write(head);
+                            crc.update(head);
+                        }
+                        spillOut.write(buf, 0, n);
+                        crc.update(buf, 0, n);
+                    }
+                } else {
+                    spillOut.write(buf, 0, n);
+                    crc.update(buf, 0, n);
+                }
+            }
+            if (spillOut != null) {
+                spillOut.flush();
+                spillOut.close();
+                spillOut = null;
+                return putFileWithCrc(name, spilled, crc.getValue(), total, deflate);
+            }
+            return putBytes(name, mem.toByteArray(), deflate);
+        } finally {
+            if (spillOut != null) {
+                try { spillOut.close(); } catch (IOException ignored) {}
+            }
+            if (spilled != null) {
+                spilled.delete();
+            }
+        }
+    }
+
+    public void finish() throws IOException {
         if (finished || aborted) return;
         finished = true;
         byte[] cd = central.toByteArray();

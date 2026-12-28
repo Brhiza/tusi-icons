@@ -1,10 +1,17 @@
 package iconkit;
 
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.zip.CRC32;
+import java.util.zip.CheckedOutputStream;
+import java.util.zip.Deflater;
+import java.util.zip.Inflater;
 
 /** Official Xiaomi MIUI / HyperOS (.mtz) full-theme module writer matching theme_full_xiaomi.py. */
 final class ThemeFullXiaomi {
@@ -86,6 +93,14 @@ final class ThemeFullXiaomi {
             {"clock", "ic_volume_alarm.png"},
     };
 
+    private static final String[] DIAL_NUM_KEYS = new String[]{
+            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound"
+    };
+    private static final byte[] BOOT_DESC_TXT = "240 240 24\np 1 0 part0\np 0 0 part1\n".getBytes(StandardCharsets.UTF_8);
+    private static final int BOOT_CANVAS = 240;
+    private static final int BOOT_EMBLEM_SIZE = 184;
+    private static final int BOOT_PART_FRAMES = 8;
+
     @FunctionalInterface
     private interface ColorBuilder {
         LinkedHashMap<String, String> build(ThemeArchive.FullThemeMeta m, boolean dark);
@@ -157,6 +172,464 @@ final class ThemeFullXiaomi {
             dst.put(DAY_DIR + dstName, img);
             dst.put(NIGHT_DIR + dstName, img);
         }
+    }
+
+    private static int[] parseArgbHex(String hexStr) {
+        String h = hexStr.startsWith("#") ? hexStr.substring(1) : hexStr;
+        if (h.length() == 6) {
+            return new int[]{
+                    Integer.parseInt(h.substring(0, 2), 16),
+                    Integer.parseInt(h.substring(2, 4), 16),
+                    Integer.parseInt(h.substring(4, 6), 16),
+                    255
+            };
+        }
+        if (h.length() == 8) {
+            return new int[]{
+                    Integer.parseInt(h.substring(2, 4), 16),
+                    Integer.parseInt(h.substring(4, 6), 16),
+                    Integer.parseInt(h.substring(6, 8), 16),
+                    Integer.parseInt(h.substring(0, 2), 16)
+            };
+        }
+        return new int[]{36, 36, 36, 255};
+    }
+
+    private static boolean isDarkHex(String hexStr) {
+        int[] c = parseArgbHex(hexStr);
+        return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) < 110.0;
+    }
+
+    private static String cardContrastText(ThemeArchive.FullThemeMeta m) {
+        return isDarkHex(m.surfaceCardLight) ? m.textPrimaryDark : m.textPrimaryLight;
+    }
+
+    private static String cardContrastSub(ThemeArchive.FullThemeMeta m) {
+        return isDarkHex(m.surfaceCardLight) ? m.textSecondaryDark : m.textSecondaryLight;
+    }
+
+    private static int rrAlpha(double px, double py, double x0, double y0, double x1, double y1, double r) {
+        if (px < x0 || px > x1 || py < y0 || py > y1) return 0;
+        if (r <= 0.0) return 255;
+        double ix0 = x0 + r, iy0 = y0 + r, ix1 = x1 - r, iy1 = y1 - r;
+        double cx = px < ix0 ? ix0 : (px > ix1 ? ix1 : -1.0);
+        double cy = py < iy0 ? iy0 : (py > iy1 ? iy1 : -1.0);
+        if (cx < 0.0 || cy < 0.0) return 255;
+        double dx = px - cx, dy = py - cy;
+        return (dx * dx + dy * dy <= r * r) ? 255 : 0;
+    }
+
+    private static byte[] renderRoundedCardPng(int w, int h, String fillHex, String borderHex,
+                                               int radius, String variant, int borderW) {
+        int[] fill = parseArgbHex(fillHex);
+        int[] border = parseArgbHex(borderHex);
+        int[] hi = new int[]{
+                Math.min(255, (int) (fill[0] + (255 - fill[0]) * 0.22)),
+                Math.min(255, (int) (fill[1] + (255 - fill[1]) * 0.22)),
+                Math.min(255, (int) (fill[2] + (255 - fill[2]) * 0.22)),
+                fill[3]
+        };
+        int[] sh = new int[]{
+                Math.max(0, (int) (fill[0] * 0.88)),
+                Math.max(0, (int) (fill[1] * 0.88)),
+                Math.max(0, (int) (fill[2] * 0.88)),
+                fill[3]
+        };
+        boolean isVoxel = "voxel".equals(variant);
+        double r = isVoxel ? 0.0 : Math.min(radius, Math.min(w, h) / 2.0);
+        byte[] raw = new byte[h * (1 + w * 4)];
+        for (int y = 0; y < h; y++) {
+            int row = y * (1 + w * 4) + 1;
+            double py = y + 0.5;
+            for (int x = 0; x < w; x++) {
+                int a;
+                boolean onBorder;
+                boolean onSh;
+                boolean onHi;
+                if (isVoxel && radius >= 4) {
+                    int step = Math.min(4, Math.max(2, radius));
+                    boolean inCorner = (x < step || x >= w - step) && (y < step || y >= h - step);
+                    a = inCorner ? 0 : 255;
+                    onBorder = a > 0 && (
+                            x < borderW || x >= w - borderW || y < borderW || y >= h - borderW
+                                    || ((x < step + borderW || x >= w - step - borderW)
+                                    && (y < step + borderW || y >= h - step - borderW))
+                    );
+                    onSh = a > 0 && !onBorder && y >= h - borderW - 4;
+                    onHi = a > 0 && !onBorder && y < borderW + 2;
+                } else {
+                    double px = x + 0.5;
+                    a = rrAlpha(px, py, 0.0, 0.0, w, h, r);
+                    int innerA = borderW > 0
+                            ? rrAlpha(px, py, borderW, borderW, w - borderW, h - borderW, Math.max(0.0, r - borderW))
+                            : a;
+                    onBorder = a > 0 && innerA == 0;
+                    onSh = a > 0 && !onBorder && y >= h - borderW - 2;
+                    onHi = a > 0 && !onBorder && y < borderW + 2;
+                }
+                if (a == 0) continue;
+                int[] col = onBorder ? border : (onSh ? sh : (onHi ? hi : fill));
+                int off = row + x * 4;
+                raw[off] = (byte) col[0];
+                raw[off + 1] = (byte) col[1];
+                raw[off + 2] = (byte) col[2];
+                raw[off + 3] = (byte) col[3];
+            }
+        }
+        return ThemeFullPack.encodeRgbaPng(w, h, raw);
+    }
+
+    private static byte[] renderNotesPaperDarkPng(int w, int h, String bgHex, String lineHex) {
+        int[] bg = parseArgbHex(bgHex);
+        int[] ln = parseArgbHex(lineHex);
+        byte[] raw = new byte[h * (1 + w * 4)];
+        for (int y = 0; y < h; y++) {
+            int row = y * (1 + w * 4) + 1;
+            int[] col = (y > 0 && y % 36 == 0) ? ln : bg;
+            for (int x = 0; x < w; x++) {
+                int off = row + x * 4;
+                raw[off] = (byte) col[0];
+                raw[off + 1] = (byte) col[1];
+                raw[off + 2] = (byte) col[2];
+                raw[off + 3] = (byte) 255;
+            }
+        }
+        return ThemeFullPack.encodeRgbaPng(w, h, raw);
+    }
+
+    private static void putSurfaceDayNightImg(LinkedHashMap<String, byte[]> dst, ThemeArchive.Renderer r,
+                                              String daySrc, String nightSrc, String dstName, int w, int h,
+                                              ThemeArchive.FullThemeMeta m, String fillD, String borderD,
+                                              int rad, String variant) throws IOException {
+        if (!ThemeFullPack.hasAsset(r, daySrc)) return;
+        byte[] dayImg = ThemeFullPack.renderAsset(r, daySrc, w, h, true);
+        dst.put(DAY_DIR + dstName, dayImg);
+        if (ThemeFullPack.hasAsset(r, nightSrc)) {
+            dst.put(NIGHT_DIR + dstName, ThemeFullPack.renderAsset(r, nightSrc, w, h, true));
+        } else if (isDarkHex(m.surfaceCardLight)) {
+            dst.put(NIGHT_DIR + dstName, dayImg);
+        } else {
+            dst.put(NIGHT_DIR + dstName, renderRoundedCardPng(w, h, fillD, borderD, rad, variant, 2));
+        }
+    }
+
+    private static void putNotesPaperDayNightImg(LinkedHashMap<String, byte[]> dst, ThemeArchive.Renderer r,
+                                                 String dstName, int w, int h,
+                                                 ThemeArchive.FullThemeMeta m) throws IOException {
+        String daySrc = "theme/notes_paper_bg.png";
+        String nightSrc = "theme/notes_paper_bg_dark.png";
+        if (!ThemeFullPack.hasAsset(r, daySrc)) return;
+        byte[] dayImg = ThemeFullPack.renderAsset(r, daySrc, w, h, true);
+        dst.put(DAY_DIR + dstName, dayImg);
+        if (ThemeFullPack.hasAsset(r, nightSrc)) {
+            dst.put(NIGHT_DIR + dstName, ThemeFullPack.renderAsset(r, nightSrc, w, h, true));
+        } else if (isDarkHex(m.surfaceCardLight)) {
+            dst.put(NIGHT_DIR + dstName, dayImg);
+        } else {
+            String lineHex = ThemeFullPack.blendHex(m.surfaceCardDark, m.textPrimaryDark, 0.12);
+            dst.put(NIGHT_DIR + dstName, renderNotesPaperDarkPng(w, h, m.surfaceCardDark, lineHex));
+        }
+    }
+
+    private static int readIntBe(byte[] b, int off) {
+        return ((b[off] & 0xFF) << 24)
+                | ((b[off + 1] & 0xFF) << 16)
+                | ((b[off + 2] & 0xFF) << 8)
+                | (b[off + 3] & 0xFF);
+    }
+
+    private static void writeIntBe(byte[] b, int off, int v) {
+        b[off] = (byte) ((v >>> 24) & 0xFF);
+        b[off + 1] = (byte) ((v >>> 16) & 0xFF);
+        b[off + 2] = (byte) ((v >>> 8) & 0xFF);
+        b[off + 3] = (byte) (v & 0xFF);
+    }
+
+    private static void writePngChunk(ByteArrayOutputStream out, String type, byte[] data) throws IOException {
+        byte[] tb = type.getBytes(StandardCharsets.US_ASCII);
+        byte[] len = new byte[4];
+        writeIntBe(len, 0, data.length);
+        out.write(len);
+        out.write(tb);
+        out.write(data);
+        CRC32 crc = new CRC32();
+        crc.update(tb);
+        crc.update(data);
+        writeIntBe(len, 0, (int) crc.getValue());
+        out.write(len);
+    }
+
+    private static byte[] encodeRgbPngSub(int w, int h, byte[] rgb) throws IOException {
+        int rowBytes = w * 3;
+        byte[] raw = new byte[h * (1 + rowBytes)];
+        for (int y = 0; y < h; y++) {
+            int src = y * rowBytes;
+            int dst = y * (1 + rowBytes);
+            raw[dst] = 1;
+            for (int x = 0; x < rowBytes; x++) {
+                int left = x >= 3 ? (rgb[src + x - 3] & 0xFF) : 0;
+                raw[dst + 1 + x] = (byte) (((rgb[src + x] & 0xFF) - left) & 0xFF);
+            }
+        }
+        Deflater def = new Deflater(Deflater.BEST_COMPRESSION);
+        def.setInput(raw);
+        def.finish();
+        ByteArrayOutputStream idat = new ByteArrayOutputStream(2048);
+        byte[] buf = new byte[4096];
+        while (!def.finished()) {
+            int n = def.deflate(buf);
+            if (n > 0) idat.write(buf, 0, n);
+        }
+        def.end();
+        ByteArrayOutputStream png = new ByteArrayOutputStream(idat.size() + 128);
+        png.write(new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
+        byte[] ihdr = new byte[13];
+        writeIntBe(ihdr, 0, w);
+        writeIntBe(ihdr, 4, h);
+        ihdr[8] = 8;
+        ihdr[9] = 2;
+        writePngChunk(png, "IHDR", ihdr);
+        writePngChunk(png, "IDAT", idat.toByteArray());
+        writePngChunk(png, "IEND", new byte[0]);
+        return png.toByteArray();
+    }
+
+    private static int paeth(int a, int b, int c) {
+        int p = a + b - c;
+        int pa = Math.abs(p - a);
+        int pb = Math.abs(p - b);
+        int pc = Math.abs(p - c);
+        if (pa <= pb && pa <= pc) return a;
+        return pb <= pc ? b : c;
+    }
+
+    private static final class DecodedRgba {
+        final int w;
+        final int h;
+        final byte[] rgba;
+        DecodedRgba(int w, int h, byte[] rgba) {
+            this.w = w;
+            this.h = h;
+            this.rgba = rgba;
+        }
+    }
+
+    private static DecodedRgba decodePngRgba(byte[] data) {
+        if (data == null || data.length < 8
+                || (data[0] & 0xFF) != 0x89 || data[1] != 0x50 || data[2] != 0x4E || data[3] != 0x47
+                || data[4] != 0x0D || data[5] != 0x0A || data[6] != 0x1A || data[7] != 0x0A) {
+            return null;
+        }
+        int pos = 8;
+        int w = 0, h = 0, colorType = -1;
+        ByteArrayOutputStream idat = new ByteArrayOutputStream();
+        while (pos + 8 <= data.length) {
+            int length = readIntBe(data, pos);
+            if (length < 0 || pos + 12L + length > data.length) return null;
+            String tag = new String(data, pos + 4, 4, StandardCharsets.US_ASCII);
+            int cOff = pos + 8;
+            pos = cOff + length + 4;
+            if ("IHDR".equals(tag)) {
+                if (length != 13) return null;
+                w = readIntBe(data, cOff);
+                h = readIntBe(data, cOff + 4);
+                int bitDepth = data[cOff + 8] & 0xFF;
+                colorType = data[cOff + 9] & 0xFF;
+                int comp = data[cOff + 10] & 0xFF;
+                int flt = data[cOff + 11] & 0xFF;
+                int interlace = data[cOff + 12] & 0xFF;
+                if (bitDepth != 8 || comp != 0 || flt != 0 || interlace != 0
+                        || (colorType != 0 && colorType != 2 && colorType != 4 && colorType != 6)) {
+                    return null;
+                }
+            } else if ("IDAT".equals(tag)) {
+                idat.write(data, cOff, length);
+            } else if ("IEND".equals(tag)) {
+                break;
+            }
+        }
+        if (w <= 0 || h <= 0 || idat.size() == 0) return null;
+        int bpp = colorType == 6 ? 4 : (colorType == 2 ? 3 : (colorType == 4 ? 2 : 1));
+        int rowBytes = w * bpp;
+        int need = h * (1 + rowBytes);
+        Inflater inf = new Inflater();
+        inf.setInput(idat.toByteArray());
+        ByteArrayOutputStream rawOut = new ByteArrayOutputStream(need);
+        byte[] buf = new byte[4096];
+        try {
+            while (!inf.finished()) {
+                int n = inf.inflate(buf);
+                if (n > 0) {
+                    rawOut.write(buf, 0, n);
+                } else if (inf.needsInput() || inf.needsDictionary()) {
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            inf.end();
+        }
+        byte[] raw = rawOut.toByteArray();
+        if (raw.length < need) return null;
+        byte[] cur = new byte[rowBytes];
+        byte[] prev = new byte[rowBytes];
+        byte[] rgba = new byte[w * h * 4];
+        for (int y = 0; y < h; y++) {
+            int base = y * (1 + rowBytes);
+            int ft = raw[base] & 0xFF;
+            for (int i = 0; i < rowBytes; i++) {
+                int val = raw[base + 1 + i] & 0xFF;
+                int a = i >= bpp ? (cur[i - bpp] & 0xFF) : 0;
+                int b = prev[i] & 0xFF;
+                int c = i >= bpp ? (prev[i - bpp] & 0xFF) : 0;
+                int outVal;
+                if (ft == 0) outVal = val;
+                else if (ft == 1) outVal = val + a;
+                else if (ft == 2) outVal = val + b;
+                else if (ft == 3) outVal = val + ((a + b) >> 1);
+                else if (ft == 4) outVal = val + paeth(a, b, c);
+                else return null;
+                cur[i] = (byte) (outVal & 0xFF);
+            }
+            int outRow = y * w * 4;
+            if (colorType == 6) {
+                System.arraycopy(cur, 0, rgba, outRow, rowBytes);
+            } else if (colorType == 2) {
+                for (int x = 0; x < w; x++) {
+                    int si = x * 3, di = outRow + x * 4;
+                    rgba[di] = cur[si];
+                    rgba[di + 1] = cur[si + 1];
+                    rgba[di + 2] = cur[si + 2];
+                    rgba[di + 3] = (byte) 255;
+                }
+            } else if (colorType == 4) {
+                for (int x = 0; x < w; x++) {
+                    int si = x * 2, di = outRow + x * 4;
+                    byte g = cur[si];
+                    rgba[di] = g;
+                    rgba[di + 1] = g;
+                    rgba[di + 2] = g;
+                    rgba[di + 3] = cur[si + 1];
+                }
+            } else {
+                for (int x = 0; x < w; x++) {
+                    int di = outRow + x * 4;
+                    byte g = cur[x];
+                    rgba[di] = g;
+                    rgba[di + 1] = g;
+                    rgba[di + 2] = g;
+                    rgba[di + 3] = (byte) 255;
+                }
+            }
+            System.arraycopy(cur, 0, prev, 0, rowBytes);
+        }
+        return new DecodedRgba(w, h, rgba);
+    }
+
+    private static byte[] renderBootFramePng(DecodedRgba src, double alphaMul, double scale) throws IOException {
+        double dstSide = BOOT_EMBLEM_SIZE * scale;
+        double invScaleX = src.w / dstSide;
+        double invScaleY = src.h / dstSide;
+        double half = BOOT_CANVAS * 0.5;
+        double halfSw = src.w * 0.5;
+        double halfSh = src.h * 0.5;
+        byte[] rgb = new byte[BOOT_CANVAS * BOOT_CANVAS * 3];
+        for (int cy = 0; cy < BOOT_CANVAS; cy++) {
+            double sy = ((cy + 0.5) - half) * invScaleY + halfSh - 0.5;
+            if (sy < -0.5 || sy > src.h - 0.5) continue;
+            int y0 = Math.max(0, Math.min(src.h - 1, (int) Math.floor(sy)));
+            int y1 = Math.min(src.h - 1, y0 + 1);
+            double fy = Math.max(0.0, Math.min(1.0, sy - y0));
+            int rowOut = cy * BOOT_CANVAS * 3;
+            for (int cx = 0; cx < BOOT_CANVAS; cx++) {
+                double sx = ((cx + 0.5) - half) * invScaleX + halfSw - 0.5;
+                if (sx < -0.5 || sx > src.w - 0.5) continue;
+                int x0 = Math.max(0, Math.min(src.w - 1, (int) Math.floor(sx)));
+                int x1 = Math.min(src.w - 1, x0 + 1);
+                double fx = Math.max(0.0, Math.min(1.0, sx - x0));
+                int i00 = (y0 * src.w + x0) * 4;
+                int i10 = (y0 * src.w + x1) * 4;
+                int i01 = (y1 * src.w + x0) * 4;
+                int i11 = (y1 * src.w + x1) * 4;
+                double w00 = (1.0 - fx) * (1.0 - fy);
+                double w10 = fx * (1.0 - fy);
+                double w01 = (1.0 - fx) * fy;
+                double w11 = fx * fy;
+                double a00 = (src.rgba[i00 + 3] & 0xFF) / 255.0;
+                double a10 = (src.rgba[i10 + 3] & 0xFF) / 255.0;
+                double a01 = (src.rgba[i01 + 3] & 0xFF) / 255.0;
+                double a11 = (src.rgba[i11 + 3] & 0xFF) / 255.0;
+                double pr = ((src.rgba[i00] & 0xFF) * a00 * w00 + (src.rgba[i10] & 0xFF) * a10 * w10
+                        + (src.rgba[i01] & 0xFF) * a01 * w01 + (src.rgba[i11] & 0xFF) * a11 * w11) * alphaMul;
+                double pg = ((src.rgba[i00 + 1] & 0xFF) * a00 * w00 + (src.rgba[i10 + 1] & 0xFF) * a10 * w10
+                        + (src.rgba[i01 + 1] & 0xFF) * a01 * w01 + (src.rgba[i11 + 1] & 0xFF) * a11 * w11) * alphaMul;
+                double pb = ((src.rgba[i00 + 2] & 0xFF) * a00 * w00 + (src.rgba[i10 + 2] & 0xFF) * a10 * w10
+                        + (src.rgba[i01 + 2] & 0xFF) * a01 * w01 + (src.rgba[i11 + 2] & 0xFF) * a11 * w11) * alphaMul;
+                int off = rowOut + cx * 3;
+                rgb[off] = (byte) Math.max(0, Math.min(255, (int) Math.round(pr)));
+                rgb[off + 1] = (byte) Math.max(0, Math.min(255, (int) Math.round(pg)));
+                rgb[off + 2] = (byte) Math.max(0, Math.min(255, (int) Math.round(pb)));
+            }
+        }
+        return encodeRgbPngSub(BOOT_CANVAS, BOOT_CANVAS, rgb);
+    }
+
+    private static boolean writeBootanimationZip(ThemeArchive.Renderer r, ThemeZip outer,
+                                                 File tempDir, BooleanSupplier cancelled) throws IOException {
+        if (!ThemeFullPack.hasAsset(r, "theme/boot_emblem.png")) return false;
+        DecodedRgba src = decodePngRgba(ThemeFullPack.renderAsset(r, "theme/boot_emblem.png", BOOT_EMBLEM_SIZE, BOOT_EMBLEM_SIZE, true));
+        if (src == null) return false;
+        File tmp = tempDir == null
+                ? File.createTempFile("toast-boot-", ".zip")
+                : File.createTempFile("toast-boot-", ".zip", tempDir);
+        try {
+            CRC32 crc = new CRC32();
+            CheckedOutputStream checked = new CheckedOutputStream(
+                    new BufferedOutputStream(new FileOutputStream(tmp), 32768), crc);
+            ThemeZip mz = new ThemeZip(checked);
+            mz.setCancelled(cancelled);
+            try {
+                if (!mz.putBytes("desc.txt", BOOT_DESC_TXT, false)) {
+                    throw new IOException("无法写入 bootanimation.zip/desc.txt");
+                }
+                for (int i = 0; i < BOOT_PART_FRAMES; i++) {
+                    if (cancelled != null && cancelled.getAsBoolean()) {
+                        throw new IOException("导出已取消");
+                    }
+                    double t = i / (double) (BOOT_PART_FRAMES - 1);
+                    double e = 1.0 - (1.0 - t) * (1.0 - t);
+                    byte[] frame = renderBootFramePng(src, 0.12 + 0.88 * e, 0.90 + 0.10 * e);
+                    String entry = String.format(Locale.ROOT, "part0/%04d.png", i);
+                    if (!mz.putBytes(entry, frame, false)) {
+                        throw new IOException("无法写入 bootanimation.zip/" + entry);
+                    }
+                }
+                for (int i = 0; i < BOOT_PART_FRAMES; i++) {
+                    if (cancelled != null && cancelled.getAsBoolean()) {
+                        throw new IOException("导出已取消");
+                    }
+                    double p = 0.5 + 0.5 * Math.cos(2.0 * Math.PI * i / (double) BOOT_PART_FRAMES);
+                    byte[] frame = renderBootFramePng(src, 0.72 + 0.28 * p, 0.97 + 0.03 * p);
+                    String entry = String.format(Locale.ROOT, "part1/%04d.png", i);
+                    if (!mz.putBytes(entry, frame, false)) {
+                        throw new IOException("无法写入 bootanimation.zip/" + entry);
+                    }
+                }
+                mz.finish();
+            } catch (Throwable t) {
+                mz.abort();
+                throw t;
+            } finally {
+                mz.close();
+            }
+            if (!outer.putFileWithCrc("boots/bootanimation.zip", tmp, crc.getValue(), tmp.length(), false)) {
+                throw new IOException("主题包容量已达厂商上限，无法写入 boots/bootanimation.zip");
+            }
+        } finally {
+            tmp.delete();
+        }
+        return true;
     }
 
     private static void putCardPair9p(LinkedHashMap<String, byte[]> dst, String dstName, int w, int h,
@@ -298,6 +771,14 @@ final class ThemeFullXiaomi {
         c.put("control_center_qs_tile_background_inactive", cardOff);
         c.put("qs_card_enabled_stroke_color", ThemeFullPack.withAlphaHex(m.accentSecondary, "44"));
         c.put("toggle_slider_progress_bg_color", cardOff);
+        c.put("miui_volume_slider_progress_color", acc);
+        c.put("toggle_slider_thumb_color", iconOn);
+        c.put("qs_media_card_bg_color", panelBg);
+        c.put("qs_media_card_title_color", textMain);
+        c.put("qs_media_card_subtitle_color", textDim);
+        c.put("qs_media_seek_progress_color", acc);
+        c.put("qs_media_seek_track_color", cardOff);
+        c.put("miui_keyguard_pin_key_bg_color", cardOff);
         return c;
     }
 
@@ -350,6 +831,16 @@ final class ThemeFullXiaomi {
         c.put("qs_tile_inactive_color", trackBg);
         c.put("battery_meter_fill_color", acc);
         c.put("battery_meter_charging_color", m.dialerCallBtn);
+        c.put("notification_media_bg_color", cardBg);
+        c.put("notification_media_title_color", textMain);
+        c.put("notification_media_subtitle_color", textDim);
+        c.put("notification_media_progress_color", acc);
+        c.put("notification_media_progress_bg_color", trackBg);
+        c.put("brightness_slider_progress_color", acc);
+        c.put("brightness_slider_track_color", trackBg);
+        c.put("volume_panel_bg_color", cardBg);
+        c.put("keyguard_pin_key_text_color", textMain);
+        c.put("keyguard_pin_dot_color", acc);
         return c;
     }
 
@@ -553,6 +1044,7 @@ final class ThemeFullXiaomi {
         c.put("incall_action_btn_active_bg_color", acc);
         c.put("incall_action_btn_text_color", textMain);
         c.put("incall_dialpad_key_bg_color", keyBg);
+        c.put("incall_avatar_bg_color", keyBg);
         return c;
     }
 
@@ -766,9 +1258,157 @@ final class ThemeFullXiaomi {
         return c;
     }
 
+    private static LinkedHashMap<String, String> soundrecorderColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
+        String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
+        String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
+        String winBg = dark ? m.surfaceDark : m.surfaceLight;
+        String trackBg = dark ? m.qsInactiveBgDark : m.qsInactiveBgLight;
+        LinkedHashMap<String, String> c = miuixSharedColors(m, dark);
+        c.put("soundrecorder_window_bg_color", winBg);
+        c.put("soundrecorder_card_bg_color", cardBg);
+        c.put("soundrecorder_primary_text_color", textMain);
+        c.put("soundrecorder_secondary_text_color", textDim);
+        c.put("soundrecorder_timer_text_color", textMain);
+        c.put("soundrecorder_wave_color", acc);
+        c.put("soundrecorder_wave_inactive_color", trackBg);
+        c.put("soundrecorder_record_btn_color", "#FFD94E4E");
+        c.put("soundrecorder_accent_color", acc);
+        c.put("soundrecorder_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> playerColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
+        String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
+        String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
+        String winBg = dark ? m.surfaceDark : m.surfaceLight;
+        String trackBg = dark ? m.qsInactiveBgDark : m.qsInactiveBgLight;
+        LinkedHashMap<String, String> c = miuixSharedColors(m, dark);
+        c.put("player_window_bg_color", winBg);
+        c.put("player_card_bg_color", cardBg);
+        c.put("player_mini_bar_bg_color", cardBg);
+        c.put("player_title_text_color", textMain);
+        c.put("player_subtitle_text_color", textDim);
+        c.put("player_lyric_active_color", acc);
+        c.put("player_lyric_normal_color", textDim);
+        c.put("player_seek_progress_color", acc);
+        c.put("player_seek_track_color", trackBg);
+        c.put("player_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> browserColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
+        String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
+        String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
+        String winBg = dark ? m.surfaceDark : m.surfaceLight;
+        String trackBg = dark ? m.qsInactiveBgDark : m.qsInactiveBgLight;
+        LinkedHashMap<String, String> c = miuixSharedColors(m, dark);
+        c.put("browser_window_bg_color", winBg);
+        c.put("browser_toolbar_bg_color", cardBg);
+        c.put("browser_url_bar_bg_color", trackBg);
+        c.put("browser_url_text_color", textMain);
+        c.put("browser_hint_text_color", textDim);
+        c.put("browser_tab_selected_color", acc);
+        c.put("browser_tab_normal_color", textDim);
+        c.put("browser_progress_color", acc);
+        c.put("browser_progress_track_color", trackBg);
+        c.put("browser_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> compassColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
+        String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
+        String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
+        String winBg = dark ? m.surfaceDark : m.surfaceLight;
+        LinkedHashMap<String, String> c = miuixSharedColors(m, dark);
+        c.put("compass_window_bg_color", winBg);
+        c.put("compass_card_bg_color", cardBg);
+        c.put("compass_degree_text_color", textMain);
+        c.put("compass_direction_text_color", textDim);
+        c.put("compass_north_accent_color", acc);
+        c.put("compass_scale_color", textDim);
+        c.put("compass_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> installerColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String accFg = accentFg(m, dark, acc);
+        String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
+        String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
+        String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
+        String winBg = dark ? m.surfaceDark : m.surfaceLight;
+        String trackBg = dark ? m.qsInactiveBgDark : m.qsInactiveBgLight;
+        LinkedHashMap<String, String> c = miuixSharedColors(m, dark);
+        c.put("installer_window_bg_color", winBg);
+        c.put("installer_card_bg_color", cardBg);
+        c.put("installer_title_text_color", textMain);
+        c.put("installer_summary_text_color", textDim);
+        c.put("installer_accent_color", acc);
+        c.put("installer_btn_bg_color", acc);
+        c.put("installer_btn_text_color", accFg);
+        c.put("installer_warning_color", "#FFE8A838");
+        c.put("installer_progress_color", acc);
+        c.put("installer_progress_track_color", trackBg);
+        c.put("installer_divider_color", ThemeFullPack.withAlphaHex(textMain, "14"));
+        return c;
+    }
+
+    private static String xiaomiAodXml(ThemeArchive.FullThemeMeta m, boolean hasFont) {
+        String fontAttr = hasFont ? " fontPath=\"digits.ttf\"" : "";
+        String aodTime = ThemeFullPack.blendHex("#FF8E95A0", m.accent, 0.18);
+        String aodDim = ThemeFullPack.blendHex("#FF626872", m.accent, 0.12);
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<AOD version=\"2\" frameRate=\"1\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Minute\">\n"
+                + "  <Rectangle x=\"0\" y=\"0\" w=\"1080\" h=\"#screen_height\" fillColor=\"#FF000000\"/>\n"
+                + "  <Group y=\"(#minute%3-1)*8\">\n"
+                + "    <Image x=\"540\" y=\"520\" w=\"216\" h=\"216\" align=\"center\" alignV=\"center\" src=\"aod_emblem.png\"/>\n"
+                + "    <DateTime x=\"540\" y=\"760\" align=\"center\" alignV=\"center\" size=\"136\" color=\"" + aodTime + "\"" + fontAttr + " format=\"HH:mm\"/>\n"
+                + "    <DateTime x=\"540\" y=\"852\" align=\"center\" alignV=\"center\" size=\"34\" color=\"" + aodDim + "\" format=\"M月d日 EEEE\"/>\n"
+                + "    <Text x=\"540\" y=\"924\" align=\"center\" alignV=\"center\" size=\"26\" color=\"" + aodDim + "\" format=\"电量 %d%%\" paras=\"#battery_level\"/>\n"
+                + "  </Group>\n"
+                + "</AOD>\n";
+    }
+
+    private static String xiaomiClock1x2Xml(ThemeArchive.FullThemeMeta m, boolean hasFont) {
+        int cardRad = "voxel".equals(m.styleVariant) ? 6 : 36;
+        String cardStroke = ThemeFullPack.withAlphaHex(m.pillBorder, "66");
+        String fontAttr = hasFont ? " fontPath=\"digits.ttf\"" : "";
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<Clock version=\"2\" frameRate=\"30\" type=\"awesome\" useVariableUpdater=\"DateTime.Minute\" screenWidth=\"1080\" resDensity=\"480\" scaleByDensity=\"false\">\n"
+                + "  <Var name=\"widget_mode\" expression=\"0\"/>\n"
+                + "  <Group visibility=\"eq(#widget_mode,0)\">\n"
+                + "    <Rectangle x=\"540\" y=\"130\" w=\"520\" h=\"160\" cornerRadius=\"" + cardRad + "," + cardRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + cardStroke + "\" weight=\"2\"/>\n"
+                + "    <DateTime x=\"454\" y=\"130\" align=\"center\" alignV=\"center\" size=\"86\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"HH:mm\"/>\n"
+                + "    <Rectangle x=\"596\" y=\"130\" w=\"4\" h=\"74\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" visibility=\"ge(#hour24,6)*lt(#hour24,18)\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Rectangle x=\"596\" y=\"130\" w=\"4\" h=\"74\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" visibility=\"lt(#hour24,6)+ge(#hour24,18)\" fillColor=\"" + m.accentSecondary + "\"/>\n"
+                + "    <DateTime x=\"626\" y=\"112\" align=\"left\" alignV=\"center\" size=\"30\" color=\"" + m.dateColor + "\" format=\"M/d\"/>\n"
+                + "    <DateTime x=\"626\" y=\"150\" align=\"left\" alignV=\"center\" size=\"26\" color=\"" + m.accent + "\" format=\"EEE\"/>\n"
+                + "  </Group>\n"
+                + "  <Group visibility=\"eq(#widget_mode,1)\">\n"
+                + "    <Rectangle x=\"540\" y=\"130\" w=\"420\" h=\"160\" cornerRadius=\"" + cardRad + "," + cardRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + cardStroke + "\" weight=\"2\"/>\n"
+                + "    <DateTime x=\"540\" y=\"106\" align=\"center\" alignV=\"center\" size=\"80\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"HH:mm\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"152\" w=\"100\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <DateTime x=\"540\" y=\"178\" align=\"center\" alignV=\"center\" size=\"24\" color=\"" + m.dateColor + "\" format=\"M月d日 EEEE\"/>\n"
+                + "  </Group>\n"
+                + "  <Button x=\"280\" y=\"40\" w=\"520\" h=\"180\">\n"
+                + "    <Triggers><Trigger action=\"up\"><VariableCommand name=\"widget_mode\" expression=\"(#widget_mode+1)%2\"/></Trigger></Triggers>\n"
+                + "  </Button>\n"
+                + "</Clock>\n";
+    }
+
     private static String xiaomiLockscreenXml(ThemeArchive.FullThemeMeta m,
                                               boolean hasFont, boolean hasClockFrame, boolean hasLockBadge,
-                                              boolean hasDial, boolean hasChargeIcon, boolean hasUnlockIndicator) {
+                                              boolean hasDial, boolean hasChargeIcon, boolean hasUnlockIndicator,
+                                              boolean hasDialNight, boolean hasMusicCard,
+                                              boolean hasFpIcon, boolean hasFpRing) {
         int clockY = Math.round(2340 * m.clockYRatio);
         int midY = clockY - 24;
         int dateY = clockY + 84;
@@ -792,8 +1432,12 @@ final class ThemeFullXiaomi {
         String trackCol = ThemeFullPack.withAlphaHex(m.hintColor, "40");
         int dialY = 310;
         String modeDots = ThemeFullPack.mamlModeDots(clockY + 392, m.accent, m.hintColor);
+        String dialBgNodes = hasDialNight
+                ? "    <Image x=\"330\" y=\"" + dialY + "\" w=\"420\" h=\"420\" visibility=\"ge(#hour24,6)*lt(#hour24,18)\" src=\"clock_dial_day.png\"/>\n"
+                + "    <Image x=\"330\" y=\"" + dialY + "\" w=\"420\" h=\"420\" visibility=\"lt(#hour24,6)+ge(#hour24,18)\" src=\"clock_dial_night.png\"/>\n"
+                : "    <Image x=\"330\" y=\"" + dialY + "\" w=\"420\" h=\"420\" src=\"clock_dial_day.png\"/>\n";
         String mode2Body = hasDial
-                ? "    <Image x=\"330\" y=\"" + dialY + "\" w=\"420\" h=\"420\" src=\"clock_dial_day.png\"/>\n"
+                ? dialBgNodes
                 + "    <Image x=\"330\" y=\"" + dialY + "\" w=\"420\" h=\"420\" pivotX=\"210\" pivotY=\"210\" rotation=\"(#hour12*30)+(#minute*0.5)\" src=\"clock_hand_hour.png\"/>\n"
                 + "    <Image x=\"330\" y=\"" + dialY + "\" w=\"420\" h=\"420\" pivotX=\"210\" pivotY=\"210\" rotation=\"#minute*6\" src=\"clock_hand_minute.png\"/>\n"
                 + "    <Image x=\"330\" y=\"" + dialY + "\" w=\"420\" h=\"420\" pivotX=\"210\" pivotY=\"210\" rotation=\"#second*6\" src=\"clock_hand_second.png\"/>\n"
@@ -801,8 +1445,28 @@ final class ThemeFullXiaomi {
                 : "    <Rectangle x=\"540\" y=\"" + (clockY + 40) + "\" w=\"760\" h=\"280\" cornerRadius=\"" + cardRad + "," + cardRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + cardStroke + "\" weight=\"2\"/>\n"
                 + "    <DateTime x=\"540\" y=\"" + (clockY - 6) + "\" align=\"center\" alignV=\"center\" size=\"" + Math.max(96, cSize - 16) + "\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"HH:mm\"/>\n"
                 + "    <DateTime x=\"540\" y=\"" + (clockY + 92) + "\" align=\"center\" alignV=\"center\" size=\"" + m.dateSize + "\" color=\"" + m.dateColor + "\" format=\"yyyy年M月d日 EEEE\"/>\n";
+        String drawerBody;
+        if (hasMusicCard) {
+            String cardTxt = cardContrastText(m);
+            String cardSub = cardContrastSub(m);
+            drawerBody = "    <Image x=\"540\" y=\"#screen_height-550\" w=\"480\" h=\"240\" align=\"center\" alignV=\"center\" src=\"widget_music_card.png\"/>\n"
+                    + "    <Text x=\"734\" y=\"#screen_height-574\" align=\"right\" alignV=\"center\" size=\"40\" color=\"" + cardTxt + "\" format=\"电量 %d%%\" paras=\"#battery_level\"/>\n"
+                    + "    <Rectangle x=\"674\" y=\"#screen_height-534\" w=\"120\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                    + "    <Text x=\"734\" y=\"#screen_height-502\" align=\"right\" alignV=\"center\" size=\"26\" color=\"" + cardSub + "\" format=\"%s\" paras=\"@display_name\"/>\n";
+        } else {
+            drawerBody = "    <Rectangle x=\"540\" y=\"#screen_height-460\" w=\"620\" h=\"88\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
+                    + "    <Text x=\"540\" y=\"#screen_height-460\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"电量 %d%%  ·  %s\" paras=\"#battery_level,@display_name\"/>\n";
+        }
         String chargeIconNode = hasChargeIcon
-                ? "    <Image x=\"312\" y=\"#screen_height-354\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" src=\"lock_charge_icon.png\"/>\n"
+                ? "    <Image x=\"312\" y=\"#screen_height-354\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" src=\"lock_charge_icon.png\">\n"
+                + "      <AlphaAnimation><Alpha a=\"255\" time=\"0\"/><Alpha a=\"150\" time=\"1200\"/><Alpha a=\"255\" time=\"2400\"/></AlphaAnimation>\n"
+                + "    </Image>\n"
+                : "";
+        String fpRingNode = hasFpRing
+                ? "  <Image x=\"540\" y=\"#screen_height-124\" w=\"108\" h=\"108\" align=\"center\" alignV=\"center\" src=\"fp_ring.png\"/>\n"
+                : "";
+        String fpIconNode = hasFpIcon
+                ? "  <Image x=\"540\" y=\"#screen_height-124\" w=\"72\" h=\"72\" align=\"center\" alignV=\"center\" src=\"fp_icon.png\"/>\n"
                 : "";
         String chargeTextNode = hasChargeIcon
                 ? "    <Text x=\"352\" y=\"#screen_height-354\" align=\"left\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n"
@@ -838,12 +1502,13 @@ final class ThemeFullXiaomi {
                 + "    <Triggers><Trigger action=\"up\"><VariableCommand name=\"drawer_open\" expression=\"1-#drawer_open\"/></Trigger></Triggers>\n"
                 + "  </Button>\n"
                 + "  <Group visibility=\"eq(#drawer_open,1)\">\n"
-                + "    <Rectangle x=\"540\" y=\"#screen_height-460\" w=\"620\" h=\"88\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
-                + "    <Text x=\"540\" y=\"#screen_height-460\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"电量 %d%%  ·  %s\" paras=\"#battery_level,@display_name\"/>\n"
+                + drawerBody
                 + "  </Group>\n"
                 + "  <Group visibility=\"eq(#battery_state,1)+eq(#battery_state,3)\">\n"
                 + "    <Rectangle x=\"540\" y=\"#screen_height-340\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
-                + "    <Rectangle x=\"540\" y=\"#screen_height-392\" w=\"220\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"#screen_height-392\" w=\"220\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\">\n"
+                + "      <AlphaAnimation><Alpha a=\"255\" time=\"0\"/><Alpha a=\"110\" time=\"1200\"/><Alpha a=\"255\" time=\"2400\"/></AlphaAnimation>\n"
+                + "    </Rectangle>\n"
                 + chargeIconNode
                 + chargeTextNode
                 + "    <Rectangle x=\"300\" y=\"#screen_height-312\" w=\"480\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + trackCol + "\"/>\n"
@@ -851,6 +1516,8 @@ final class ThemeFullXiaomi {
                 + "  </Group>\n"
                 + unlockIndNode
                 + "  <Text x=\"540\" y=\"#screen_height-220\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.hintColor + "\" text=\"" + ThemeFullPack.xmlEsc(m.unlockHint) + "\"/>\n"
+                + fpRingNode
+                + fpIconNode
                 + "  <Unlocker name=\"unlocker\" bounceInitSpeed=\"2000\">\n"
                 + "    <StartPoint x=\"140\" y=\"#screen_height-380\" w=\"800\" h=\"340\"/>\n"
                 + "    <EndPoint x=\"140\" y=\"#screen_height-820\" w=\"800\" h=\"240\"/>\n"
@@ -859,7 +1526,8 @@ final class ThemeFullXiaomi {
     }
 
     private static String xiaomiClock2x4Xml(ThemeArchive.FullThemeMeta m, boolean hasFont,
-                                            boolean hasClockFrame, boolean hasWidgetDial) {
+                                            boolean hasClockFrame, boolean hasWidgetDial,
+                                            boolean hasDialNight, boolean hasCalendarCard) {
         int cSize = Math.max(88, m.clockSize - 20);
         int midY = 160;
         int numGap = Math.max(24, cSize / 4);
@@ -868,16 +1536,35 @@ final class ThemeFullXiaomi {
         String frameNode = hasClockFrame
                 ? "    <Image x=\"540\" y=\"180\" w=\"640\" h=\"260\" align=\"center\" alignV=\"center\" src=\"lock_clock_frame.png\"/>\n"
                 : "";
-        String mode1Body = hasWidgetDial
-                ? "    <Image x=\"260\" y=\"60\" w=\"240\" h=\"240\" src=\"clock_dial_day.png\"/>\n"
-                + "    <Image x=\"260\" y=\"60\" w=\"240\" h=\"240\" pivotX=\"120\" pivotY=\"120\" rotation=\"(#hour12*30)+(#minute*0.5)\" src=\"clock_hand_hour.png\"/>\n"
-                + "    <Image x=\"260\" y=\"60\" w=\"240\" h=\"240\" pivotX=\"120\" pivotY=\"120\" rotation=\"#minute*6\" src=\"clock_hand_minute.png\"/>\n"
-                + "    <DateTime x=\"540\" y=\"138\" align=\"left\" alignV=\"center\" size=\"76\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"M月d日\"/>\n"
-                + "    <Rectangle x=\"640\" y=\"184\" w=\"160\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
-                + "    <DateTime x=\"540\" y=\"216\" align=\"left\" alignV=\"center\" size=\"" + Math.max(28, m.dateSize) + "\" color=\"" + m.accent + "\" format=\"EEEE\"/>\n"
-                : "    <DateTime x=\"540\" y=\"132\" align=\"center\" alignV=\"center\" size=\"" + Math.max(84, cSize - 16) + "\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"HH:mm\"/>\n"
-                + "    <Rectangle x=\"540\" y=\"192\" w=\"140\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
-                + "    <DateTime x=\"540\" y=\"226\" align=\"center\" alignV=\"center\" size=\"" + Math.max(28, m.dateSize) + "\" color=\"" + m.accent + "\" format=\"M月d日 EEEE\"/>\n";
+        String cardTxt = cardContrastText(m);
+        String mode1Body;
+        if (hasWidgetDial) {
+            String dialBgNodes = hasDialNight
+                    ? "    <Image x=\"250\" y=\"60\" w=\"240\" h=\"240\" visibility=\"ge(#hour24,6)*lt(#hour24,18)\" src=\"clock_dial_day.png\"/>\n"
+                    + "    <Image x=\"250\" y=\"60\" w=\"240\" h=\"240\" visibility=\"lt(#hour24,6)+ge(#hour24,18)\" src=\"clock_dial_night.png\"/>\n"
+                    : "    <Image x=\"250\" y=\"60\" w=\"240\" h=\"240\" src=\"clock_dial_day.png\"/>\n";
+            String rightPanel = hasCalendarCard
+                    ? "    <Image x=\"526\" y=\"100\" w=\"320\" h=\"160\" src=\"widget_calendar_card.png\"/>\n"
+                    + "    <DateTime x=\"686\" y=\"158\" align=\"center\" alignV=\"center\" size=\"60\" color=\"" + cardTxt + "\"" + fontAttr + " format=\"M月d日\"/>\n"
+                    + "    <Rectangle x=\"686\" y=\"198\" w=\"120\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                    + "    <DateTime x=\"686\" y=\"226\" align=\"center\" alignV=\"center\" size=\"" + Math.max(26, m.dateSize - 2) + "\" color=\"" + m.accent + "\" format=\"EEEE\"/>\n"
+                    : "    <DateTime x=\"540\" y=\"138\" align=\"left\" alignV=\"center\" size=\"76\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"M月d日\"/>\n"
+                    + "    <Rectangle x=\"640\" y=\"184\" w=\"160\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                    + "    <DateTime x=\"540\" y=\"216\" align=\"left\" alignV=\"center\" size=\"" + Math.max(28, m.dateSize) + "\" color=\"" + m.accent + "\" format=\"EEEE\"/>\n";
+            mode1Body = dialBgNodes
+                    + "    <Image x=\"250\" y=\"60\" w=\"240\" h=\"240\" pivotX=\"120\" pivotY=\"120\" rotation=\"(#hour12*30)+(#minute*0.5)\" src=\"clock_hand_hour.png\"/>\n"
+                    + "    <Image x=\"250\" y=\"60\" w=\"240\" h=\"240\" pivotX=\"120\" pivotY=\"120\" rotation=\"#minute*6\" src=\"clock_hand_minute.png\"/>\n"
+                    + rightPanel;
+        } else if (hasCalendarCard) {
+            mode1Body = "    <Image x=\"540\" y=\"176\" w=\"480\" h=\"240\" align=\"center\" alignV=\"center\" src=\"widget_calendar_card.png\"/>\n"
+                    + "    <DateTime x=\"540\" y=\"150\" align=\"center\" alignV=\"center\" size=\"" + Math.max(80, cSize - 20) + "\" color=\"" + cardTxt + "\"" + fontAttr + " format=\"HH:mm\"/>\n"
+                    + "    <Rectangle x=\"540\" y=\"206\" w=\"140\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                    + "    <DateTime x=\"540\" y=\"238\" align=\"center\" alignV=\"center\" size=\"" + Math.max(26, m.dateSize - 2) + "\" color=\"" + m.accent + "\" format=\"M月d日 EEEE\"/>\n";
+        } else {
+            mode1Body = "    <DateTime x=\"540\" y=\"132\" align=\"center\" alignV=\"center\" size=\"" + Math.max(84, cSize - 16) + "\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"HH:mm\"/>\n"
+                    + "    <Rectangle x=\"540\" y=\"192\" w=\"140\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                    + "    <DateTime x=\"540\" y=\"226\" align=\"center\" alignV=\"center\" size=\"" + Math.max(28, m.dateSize) + "\" color=\"" + m.accent + "\" format=\"M月d日 EEEE\"/>\n";
+        }
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Clock version=\"2\" frameRate=\"30\" type=\"awesome\" useVariableUpdater=\"DateTime.Minute\" screenWidth=\"1080\" resDensity=\"480\" scaleByDensity=\"false\">\n"
                 + "  <Var name=\"widget_mode\" expression=\"0\"/>\n"
@@ -898,14 +1585,19 @@ final class ThemeFullXiaomi {
                 + "</Clock>\n";
     }
 
-    private static String xiaomiClock2x2Xml(ThemeArchive.FullThemeMeta m, boolean hasFont, boolean hasDial) {
+    private static String xiaomiClock2x2Xml(ThemeArchive.FullThemeMeta m, boolean hasFont,
+                                            boolean hasDial, boolean hasDialNight) {
         int cardRad = "voxel".equals(m.styleVariant) ? 6 : 36;
         String cardStroke = ThemeFullPack.withAlphaHex(m.pillBorder, "66");
         String fontAttr = hasFont ? " fontPath=\"digits.ttf\"" : "";
         String updater = hasDial ? "DateTime.Second" : "DateTime.Minute";
         String cardNode = "    <Rectangle x=\"540\" y=\"260\" w=\"440\" h=\"440\" cornerRadius=\"" + cardRad + "," + cardRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + cardStroke + "\" weight=\"2\"/>\n";
+        String dialBgNodes = hasDialNight
+                ? "    <Image x=\"340\" y=\"50\" w=\"400\" h=\"400\" visibility=\"ge(#hour24,6)*lt(#hour24,18)\" src=\"clock_dial_day.png\"/>\n"
+                + "    <Image x=\"340\" y=\"50\" w=\"400\" h=\"400\" visibility=\"lt(#hour24,6)+ge(#hour24,18)\" src=\"clock_dial_night.png\"/>\n"
+                : "    <Image x=\"340\" y=\"50\" w=\"400\" h=\"400\" src=\"clock_dial_day.png\"/>\n";
         String mode1Body = hasDial
-                ? "    <Image x=\"340\" y=\"50\" w=\"400\" h=\"400\" src=\"clock_dial_day.png\"/>\n"
+                ? dialBgNodes
                 + "    <Image x=\"340\" y=\"50\" w=\"400\" h=\"400\" pivotX=\"200\" pivotY=\"200\" rotation=\"(#hour12*30)+(#minute*0.5)\" src=\"clock_hand_hour.png\"/>\n"
                 + "    <Image x=\"340\" y=\"50\" w=\"400\" h=\"400\" pivotX=\"200\" pivotY=\"200\" rotation=\"#minute*6\" src=\"clock_hand_minute.png\"/>\n"
                 + "    <Image x=\"340\" y=\"50\" w=\"400\" h=\"400\" pivotX=\"200\" pivotY=\"200\" rotation=\"#second*6\" src=\"clock_hand_second.png\"/>\n"
@@ -920,7 +1612,8 @@ final class ThemeFullXiaomi {
                 + "  <Group visibility=\"eq(#widget_mode,0)\">\n"
                 + cardNode
                 + "    <DateTime x=\"540\" y=\"168\" align=\"center\" alignV=\"center\" size=\"132\" color=\"" + m.clockColor + "\"" + fontAttr + " format=\"HH\"/>\n"
-                + "    <Rectangle x=\"540\" y=\"246\" w=\"120\" h=\"5\" cornerRadius=\"3,3\" align=\"center\" alignV=\"center\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"246\" w=\"120\" h=\"5\" cornerRadius=\"3,3\" align=\"center\" alignV=\"center\" visibility=\"ge(#hour24,6)*lt(#hour24,18)\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"246\" w=\"120\" h=\"5\" cornerRadius=\"3,3\" align=\"center\" alignV=\"center\" visibility=\"lt(#hour24,6)+ge(#hour24,18)\" fillColor=\"" + m.accentSecondary + "\"/>\n"
                 + "    <DateTime x=\"540\" y=\"328\" align=\"center\" alignV=\"center\" size=\"132\" color=\"" + m.accent + "\"" + fontAttr + " format=\"mm\"/>\n"
                 + "    <DateTime x=\"540\" y=\"426\" align=\"center\" alignV=\"center\" size=\"" + Math.max(22, m.dateSize - 6) + "\" color=\"" + m.dateColor + "\" format=\"M月d日 EEE\"/>\n"
                 + "  </Group>\n"
@@ -979,6 +1672,18 @@ final class ThemeFullXiaomi {
                 && ThemeFullPack.hasAsset(r, "theme/clock_hand_hour.png")
                 && ThemeFullPack.hasAsset(r, "theme/clock_hand_minute.png");
         boolean hasDial = hasWidgetDial && ThemeFullPack.hasAsset(r, "theme/clock_hand_second.png");
+        boolean hasDialNight = ThemeFullPack.hasAsset(r, "theme/clock_dial_night.png");
+        boolean hasMusicCard = ThemeFullPack.hasAsset(r, "theme/widget_music_card.png");
+        boolean hasCalendarCard = ThemeFullPack.hasAsset(r, "theme/widget_calendar_card.png");
+        boolean hasAodEmblem = ThemeFullPack.hasAsset(r, "theme/aod_emblem.png");
+        boolean hasFpIcon = ThemeFullPack.hasAsset(r, "theme/fp_icon.png");
+        boolean hasFpRing = ThemeFullPack.hasAsset(r, "theme/fp_ring.png");
+        boolean hasDialNumsLight = true;
+        boolean hasDialNumsDark = true;
+        for (String dk : DIAL_NUM_KEYS) {
+            if (!ThemeFullPack.hasAsset(r, "theme/dial_num_" + dk + ".png")) hasDialNumsLight = false;
+            if (!ThemeFullPack.hasAsset(r, "theme/dial_num_dark_" + dk + ".png")) hasDialNumsDark = false;
+        }
 
         // 1. miui.systemui.plugin
         LinkedHashMap<String, String> pluginDimens = new LinkedHashMap<>();
@@ -991,11 +1696,35 @@ final class ThemeFullXiaomi {
         pluginFiles.put("theme_values.xml", miuiValuesXml(false, pluginColors(m, false), pluginDimens, pluginBools));
         pluginFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, pluginColors(m, true), pluginDimens, pluginBools));
         int sliderRad = "voxel".equals(variant) ? 4 : 44;
+        int huRad = "voxel".equals(variant) ? 6 : 36;
         putCardPair9p(pluginFiles, "toggle_slider_background.9.png", 656, 172,
                 m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, sliderRad, variant, 2, 24, 16);
+        putCardPair9p(pluginFiles, "toggle_slider_progress.9.png", 656, 172,
+                m.accent, m.accentDark,
+                ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                sliderRad, variant, 2, 24, 16);
+        putCardPair9p(pluginFiles, "toggle_slider_media_bg.9.png", 540, 112,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, sliderRad, variant, 2, 20, 14);
+        putCardPair9p(pluginFiles, "toggle_slider_media_progress.9.png", 540, 112,
+                m.accent, m.accentDark,
+                ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                sliderRad, variant, 2, 20, 14);
         putCardPair9p(pluginFiles, "miui_volume_dialog_background.9.png", 320, 148,
                 ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
-                strokeL, strokeD, "voxel".equals(variant) ? 6 : 36, variant, 2, 24, 18);
+                strokeL, strokeD, huRad, variant, 2, 24, 18);
+        putCardPair9p(pluginFiles, "miui_volume_expand_background.9.png", 320, 260,
+                ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
+                strokeL, strokeD, cardRad, variant, 2, 24, 20);
+        putCardPair9p(pluginFiles, "miui_volume_slider_bg.9.png", 120, 280,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, sliderRad, variant, 2, 16, 20);
+        putCardPair9p(pluginFiles, "detail_panel_background.9.png", 300, 200,
+                ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
+                strokeL, strokeD, huRad, variant, 2, 24, 20);
+        putCardPair9p(pluginFiles, "qs_media_card_bg.9.png", 360, 160,
+                ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
+                strokeL, strokeD, huRad, variant, 2, 24, 18);
         putBothImg(pluginFiles, r, "theme/qs_tile_on.png", "qs_background_enabled.png", 178, 178);
         putDayNightImg(pluginFiles, r, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png", "qs_background_disabled.png", 178, 178);
         for (String[] pair : MIUI_PLUGIN_VOL_ICONS) {
@@ -1007,11 +1736,20 @@ final class ThemeFullXiaomi {
         putBothImg(pluginFiles, r, "theme/indicator_inactive.png", "qs_page_indicator_dot_normal.png", 16, 16);
         putBothImg(pluginFiles, r, "theme/seek_thumb.png", "toggle_slider_thumb.png", 48, 48);
         putBothImg(pluginFiles, r, "theme/qs_music_tile_bg.png", "qs_music_tile_bg.png", 270, 270);
+        putSurfaceDayNightImg(pluginFiles, r, "theme/media_player_bg.png", "theme/media_player_bg_dark.png",
+                "qs_media_player_bg.png", 540, 240, m, ThemeFullPack.withAlphaHex(cardD, "EE"), strokeD, huRad, variant);
+        putSurfaceDayNightImg(pluginFiles, r, "theme/volume_panel_bg.png", "theme/volume_panel_bg_dark.png",
+                "miui_volume_panel_bg.png", 200, 420, m, ThemeFullPack.withAlphaHex(cardD, "EE"), strokeD, cardRad, variant);
+        putDayNightImg(pluginFiles, r, "theme/dialog_close_light.png", "theme/dialog_close_dark.png",
+                "qs_dialog_close.png", 64, 64);
         ThemeFullPack.putNestedZip(outer, "miui.systemui.plugin", tempDir, pluginFiles, cancelled);
         modules++;
 
         // 2. com.android.systemui
-        int huRad = "voxel".equals(variant) ? 6 : 36;
+        int actRad = "voxel".equals(variant) ? 4 : 36;
+        int progRad = "voxel".equals(variant) ? 2 : 12;
+        int mprogRad = "voxel".equals(variant) ? 2 : 10;
+        int bsliderRad = "voxel".equals(variant) ? 4 : 40;
         LinkedHashMap<String, byte[]> sysuiFiles = new LinkedHashMap<>();
         sysuiFiles.put("theme_values.xml", miuiValuesXml(false, sysuiColors(m, false), null, pluginBools));
         sysuiFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, sysuiColors(m, true), null, pluginBools));
@@ -1025,6 +1763,38 @@ final class ThemeFullXiaomi {
                 ThemeFullPack.blendHex(cardL, m.accent, 0.12), ThemeFullPack.blendHex(cardD, m.accent, 0.18),
                 ThemeFullPack.withAlphaHex(m.accent, "44"), ThemeFullPack.withAlphaHex(m.accent, "55"),
                 huRad, variant, 2, 24, 18);
+        putCardPair9p(sysuiFiles, "notification_bg_low.9.png", 302, 142,
+                ThemeFullPack.withAlphaHex(cardL, "DC"), ThemeFullPack.withAlphaHex(cardD, "DC"),
+                strokeL, strokeD, huRad, variant, 2, 24, 18);
+        putCardPair9p(sysuiFiles, "notification_bg_guts.9.png", 302, 142,
+                ThemeFullPack.withAlphaHex(cardL, "F5"), ThemeFullPack.withAlphaHex(cardD, "F5"),
+                strokeL, strokeD, huRad, variant, 2, 24, 18);
+        putCardPair9p(sysuiFiles, "notification_action_bg.9.png", 160, 80,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, actRad, variant, 2, 20, 12);
+        putCardPair9p(sysuiFiles, "notification_progress_bg.9.png", 240, 24,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, progRad, variant, 1, 8, 4);
+        putCardPair9p(sysuiFiles, "notification_progress_fill.9.png", 240, 24,
+                m.accent, m.accentDark,
+                ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                progRad, variant, 1, 8, 4);
+        putCardPair9p(sysuiFiles, "qs_brightness_slider_bg.9.png", 480, 88,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, bsliderRad, variant, 2, 20, 12);
+        putCardPair9p(sysuiFiles, "qs_brightness_slider_progress.9.png", 480, 88,
+                m.accent, m.accentDark,
+                ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                bsliderRad, variant, 2, 20, 12);
+        putCardPair9p(sysuiFiles, "media_player_progress_bg.9.png", 420, 20,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, mprogRad, variant, 1, 8, 4);
+        putCardPair9p(sysuiFiles, "media_player_progress_fill.9.png", 420, 20,
+                m.accent, m.accentDark,
+                ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                mprogRad, variant, 1, 8, 4);
+        putCardPair9p(sysuiFiles, "volume_panel_card_bg.9.png", 200, 360,
+                ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
+                strokeL, strokeD, huRad, variant, 2, 20, 20);
         for (Map.Entry<String, byte[]> e : ThemeStatusBar.renderGenericStatusBarIcons(m).entrySet()) {
             sysuiFiles.put(DAY_DIR + e.getKey(), e.getValue());
             sysuiFiles.put(NIGHT_DIR + e.getKey(), e.getValue());
@@ -1034,6 +1804,23 @@ final class ThemeFullXiaomi {
                     "theme/vol/vol_" + pair[0] + "_light.png",
                     "theme/vol/vol_" + pair[0] + "_dark.png", pair[1], 68, 68);
         }
+        putSurfaceDayNightImg(sysuiFiles, r, "theme/media_player_bg.png", "theme/media_player_bg_dark.png",
+                "media_player_bg.png", 540, 240, m, ThemeFullPack.withAlphaHex(cardD, "EE"), strokeD, huRad, variant);
+        putSurfaceDayNightImg(sysuiFiles, r, "theme/volume_panel_bg.png", "theme/volume_panel_bg_dark.png",
+                "volume_panel_bg.png", 200, 420, m, ThemeFullPack.withAlphaHex(cardD, "EE"), strokeD, cardRad, variant);
+        putBothImg(sysuiFiles, r, "theme/seek_thumb.png", "media_seek_thumb.png", 48, 48);
+        putBothImg(sysuiFiles, r, "theme/lock_pin_key_bg.png", "keyguard_pin_key_bg.png", 160, 160);
+        putBothImg(sysuiFiles, r, "theme/lock_pin_dot_empty.png", "keyguard_pin_dot_empty.png", 44, 44);
+        putBothImg(sysuiFiles, r, "theme/lock_pin_dot_filled.png", "keyguard_pin_dot_filled.png", 44, 44);
+        putBothImg(sysuiFiles, r, "theme/lock_quick_bg.png", "keyguard_shortcut_bg.png", 128, 128);
+        putBothImg(sysuiFiles, r, "theme/lock_charge_icon.png", "keyguard_charge_icon.png", 64, 64);
+        putDayNightImg(sysuiFiles, r, "theme/lock_unlock_indicator_dark.png", "theme/lock_unlock_indicator_white.png",
+                "keyguard_unlock_indicator.png", 160, 48);
+        putBothImg(sysuiFiles, r, "theme/qs_tile_on.png", "qs_tile_bg_active.png", 160, 160);
+        putDayNightImg(sysuiFiles, r, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png",
+                "qs_tile_bg_inactive.png", 160, 160);
+        putDayNightImg(sysuiFiles, r, "theme/dialog_close_light.png", "theme/dialog_close_dark.png",
+                "notification_guts_close.png", 64, 64);
         ThemeFullPack.putNestedZip(outer, "com.android.systemui", tempDir, sysuiFiles, cancelled);
         modules++;
 
@@ -1098,13 +1885,13 @@ final class ThemeFullXiaomi {
         ThemeFullPack.putNestedZip(outer, "com.android.settings", tempDir, settingsFiles, cancelled);
         modules++;
 
-        // 5. com.android.contacts (keep default_theme=true because no dial_num_*.png image digits are bundled)
+        // 5. com.android.contacts (flip default_theme=false only when all 12 dial_num_*.png exist for that mode)
         LinkedHashMap<String, Boolean> contactsBoolsL = new LinkedHashMap<>();
-        contactsBoolsL.put("default_theme", true);
+        contactsBoolsL.put("default_theme", !hasDialNumsLight);
         contactsBoolsL.put("status_bar_color_enable", false);
         contactsBoolsL.put("status_bar_color_white", false);
         LinkedHashMap<String, Boolean> contactsBoolsD = new LinkedHashMap<>();
-        contactsBoolsD.put("default_theme", true);
+        contactsBoolsD.put("default_theme", !hasDialNumsDark);
         contactsBoolsD.put("status_bar_color_enable", false);
         contactsBoolsD.put("status_bar_color_white", true);
         int callRad = "voxel".equals(variant) ? 4 : 48;
@@ -1141,6 +1928,18 @@ final class ThemeFullXiaomi {
         putBothImg(contactsFiles, r, "theme/dial_tab_collect_nor.png", "ic_tab_favorite_normal.png", 64, 64);
         putBothImg(contactsFiles, r, "theme/dial_tab_collect_sel.png", "ic_tab_favorite_selected.png", 64, 64);
         putBothImg(contactsFiles, r, "theme/dialpad_bg.png", "dialpad_background.png", 720, 408);
+        if (hasDialNumsLight) {
+            for (String dk : DIAL_NUM_KEYS) {
+                putImgIfPresent(contactsFiles, r, "theme/dial_num_" + dk + ".png",
+                        DAY_DIR + "dial_num_" + dk + "_wht.png", 120, 120);
+            }
+        }
+        if (hasDialNumsDark) {
+            for (String dk : DIAL_NUM_KEYS) {
+                putImgIfPresent(contactsFiles, r, "theme/dial_num_dark_" + dk + ".png",
+                        NIGHT_DIR + "dial_num_" + dk + "_wht.png", 120, 120);
+            }
+        }
         ThemeFullPack.putNestedZip(outer, "com.android.contacts", tempDir, contactsFiles, cancelled);
         modules++;
 
@@ -1216,17 +2015,24 @@ final class ThemeFullXiaomi {
         // 10. lockscreen
         LinkedHashMap<String, byte[]> lockFiles = new LinkedHashMap<>();
         lockFiles.put("advance/manifest.xml",
-                xiaomiLockscreenXml(m, hasFont, hasFrame, hasBadge, hasDial, hasChargeIcon, hasUnlockInd)
+                xiaomiLockscreenXml(m, hasFont, hasFrame, hasBadge, hasDial, hasChargeIcon, hasUnlockInd,
+                        hasDial && hasDialNight, hasMusicCard, hasFpIcon, hasFpRing)
                         .getBytes(StandardCharsets.UTF_8));
         lockFiles.put("advance/lock_bg.jpg", lockBg);
         putImgIfPresent(lockFiles, r, "theme/lock_clock_frame.png", "advance/lock_clock_frame.png", 640, 260);
         putImgIfPresent(lockFiles, r, "theme/lock_badge.png", "advance/lock_badge.png", 160, 160);
         putImgIfPresent(lockFiles, r, "theme/lock_unlock_indicator_white.png", "advance/lock_unlock_indicator_white.png", 160, 48);
         putImgIfPresent(lockFiles, r, "theme/clock_dial_day.png", "advance/clock_dial_day.png", 420, 420);
+        if (hasDial && hasDialNight) {
+            putImgIfPresent(lockFiles, r, "theme/clock_dial_night.png", "advance/clock_dial_night.png", 420, 420);
+        }
         putImgIfPresent(lockFiles, r, "theme/clock_hand_hour.png", "advance/clock_hand_hour.png", 420, 420);
         putImgIfPresent(lockFiles, r, "theme/clock_hand_minute.png", "advance/clock_hand_minute.png", 420, 420);
         putImgIfPresent(lockFiles, r, "theme/clock_hand_second.png", "advance/clock_hand_second.png", 420, 420);
         putImgIfPresent(lockFiles, r, "theme/lock_charge_icon.png", "advance/lock_charge_icon.png", 64, 64);
+        putImgIfPresent(lockFiles, r, "theme/widget_music_card.png", "advance/widget_music_card.png", 480, 240);
+        putImgIfPresent(lockFiles, r, "theme/fp_icon.png", "advance/fp_icon.png", 144, 144);
+        putImgIfPresent(lockFiles, r, "theme/fp_ring.png", "advance/fp_ring.png", 216, 216);
         if (hasFont) lockFiles.put("advance/digits.ttf", fontBytes);
         ThemeFullPack.putNestedZip(outer, "lockscreen", tempDir, lockFiles, cancelled);
         modules++;
@@ -1234,11 +2040,16 @@ final class ThemeFullXiaomi {
         // 11. clock_2x4
         LinkedHashMap<String, byte[]> clockFiles = new LinkedHashMap<>();
         clockFiles.put("advance/manifest.xml",
-                xiaomiClock2x4Xml(m, hasFont, hasFrame, hasWidgetDial).getBytes(StandardCharsets.UTF_8));
+                xiaomiClock2x4Xml(m, hasFont, hasFrame, hasWidgetDial,
+                        hasWidgetDial && hasDialNight, hasCalendarCard).getBytes(StandardCharsets.UTF_8));
         putImgIfPresent(clockFiles, r, "theme/lock_clock_frame.png", "advance/lock_clock_frame.png", 640, 260);
         putImgIfPresent(clockFiles, r, "theme/clock_dial_day.png", "advance/clock_dial_day.png", 240, 240);
+        if (hasWidgetDial && hasDialNight) {
+            putImgIfPresent(clockFiles, r, "theme/clock_dial_night.png", "advance/clock_dial_night.png", 240, 240);
+        }
         putImgIfPresent(clockFiles, r, "theme/clock_hand_hour.png", "advance/clock_hand_hour.png", 240, 240);
         putImgIfPresent(clockFiles, r, "theme/clock_hand_minute.png", "advance/clock_hand_minute.png", 240, 240);
+        putImgIfPresent(clockFiles, r, "theme/widget_calendar_card.png", "advance/widget_calendar_card.png", 480, 240);
         if (hasFont) clockFiles.put("advance/digits.ttf", fontBytes);
         ThemeFullPack.putNestedZip(outer, "clock_2x4", tempDir, clockFiles, cancelled);
         modules++;
@@ -1246,8 +2057,11 @@ final class ThemeFullXiaomi {
         // 12. clock_2x2
         LinkedHashMap<String, byte[]> clock2Files = new LinkedHashMap<>();
         clock2Files.put("advance/manifest.xml",
-                xiaomiClock2x2Xml(m, hasFont, hasDial).getBytes(StandardCharsets.UTF_8));
+                xiaomiClock2x2Xml(m, hasFont, hasDial, hasDial && hasDialNight).getBytes(StandardCharsets.UTF_8));
         putImgIfPresent(clock2Files, r, "theme/clock_dial_day.png", "advance/clock_dial_day.png", 400, 400);
+        if (hasDial && hasDialNight) {
+            putImgIfPresent(clock2Files, r, "theme/clock_dial_night.png", "advance/clock_dial_night.png", 400, 400);
+        }
         putImgIfPresent(clock2Files, r, "theme/clock_hand_hour.png", "advance/clock_hand_hour.png", 400, 400);
         putImgIfPresent(clock2Files, r, "theme/clock_hand_minute.png", "advance/clock_hand_minute.png", 400, 400);
         putImgIfPresent(clock2Files, r, "theme/clock_hand_second.png", "advance/clock_hand_second.png", 400, 400);
@@ -1280,6 +2094,9 @@ final class ThemeFullXiaomi {
             putBothImg(files, r, "theme/dial_del.png", "btn_dialpad_clear.png", 80, 80);
             putBothImg(files, r, "theme/dial_call_pill.png", "incall_dial_pill_bg.png", 280, 102);
             putBothImg(files, r, "theme/dial_call_pill_sel.png", "incall_dial_pill_pressed.png", 280, 102);
+            putBothImg(files, r, "theme/incall_avatar_bg.png", "incall_avatar_bg.png", 240, 240);
+            putBothImg(files, r, "theme/incall_answer.png", "incall_btn_answer.png", 144, 144);
+            putBothImg(files, r, "theme/incall_decline.png", "incall_btn_decline.png", 144, 144);
         });
         modules++;
 
@@ -1310,6 +2127,11 @@ final class ThemeFullXiaomi {
             files.put(NIGHT_DIR + "calculator_btn_equal_bg.9.png", eqBg);
             putDayNightImg(files, r, "theme/dial_btn.png", "theme/dial_btn_dark.png", "calculator_key_sprite.png", 120, 120);
             putBothImg(files, r, "theme/dial_del.png", "calculator_clear_icon.png", 80, 80);
+            putSurfaceDayNightImg(files, r, "theme/calc_key_num.png", "theme/calc_key_num_dark.png",
+                    "calc_key_num.png", 144, 144, m, m.dialerKeyBgDark, strokeD, keyRad, variant);
+            putSurfaceDayNightImg(files, r, "theme/calc_key_op.png", "theme/calc_key_op_dark.png",
+                    "calc_key_op.png", 144, 144, m, m.qsInactiveBgDark, strokeD, keyRad, variant);
+            putBothImg(files, r, "theme/calc_key_eq.png", "calc_key_eq.png", 144, 144);
         });
         modules++;
 
@@ -1318,6 +2140,8 @@ final class ThemeFullXiaomi {
             putCardPair9p(files, "calendar_card_bg.9.png", 220, 140, cardL, cardD, strokeL, strokeD, cardRad, variant, 2, 20, 16);
             putBothImg(files, r, "theme/indicator_active.png", "calendar_today_badge.png", 48, 48);
             putBothImg(files, r, "theme/indicator_inactive.png", "calendar_event_dot.png", 32, 32);
+            putSurfaceDayNightImg(files, r, "theme/widget_calendar_card.png", "theme/widget_calendar_card_dark.png",
+                    "widget_calendar_card.png", 480, 240, m, cardD, strokeD, cardRad, variant);
         });
         modules++;
 
@@ -1329,6 +2153,8 @@ final class ThemeFullXiaomi {
             putBothImg(files, r, "theme/check_off.png", "notes_check_off.png", 64, 64);
             putBothImg(files, r, "theme/fm/folder.png", "notes_folder_icon.png", 84, 84);
             putBothImg(files, r, "theme/fm/doc.png", "notes_doc_icon.png", 84, 84);
+            putNotesPaperDayNightImg(files, r, "notes_paper_bg.png", 360, 360, m);
+            putBothImg(files, r, "theme/notes_fab_add.png", "notes_fab_add.png", 128, 128);
         });
         modules++;
 
@@ -1340,6 +2166,8 @@ final class ThemeFullXiaomi {
             putCleanBar9p(files, "weather_toolbar_bg.9.png", 120, 88, cardL, cardD, divL, divD, false);
             putBothImg(files, r, "theme/indicator_active.png", "weather_page_indicator_on.png", 24, 24);
             putBothImg(files, r, "theme/indicator_inactive.png", "weather_page_indicator_off.png", 24, 24);
+            putSurfaceDayNightImg(files, r, "theme/widget_weather_card.png", "theme/widget_weather_card_dark.png",
+                    "widget_weather_card.png", 480, 240, m, ThemeFullPack.withAlphaHex(cardD, "E6"), strokeD, cardRad, variant);
         });
         modules++;
 
@@ -1386,6 +2214,112 @@ final class ThemeFullXiaomi {
             }
         });
         modules++;
+
+        // 23. clock_1x2
+        LinkedHashMap<String, byte[]> clock1Files = new LinkedHashMap<>();
+        clock1Files.put("advance/manifest.xml",
+                xiaomiClock1x2Xml(m, hasFont).getBytes(StandardCharsets.UTF_8));
+        if (hasFont) clock1Files.put("advance/digits.ttf", fontBytes);
+        ThemeFullPack.putNestedZip(outer, "clock_1x2", tempDir, clock1Files, cancelled);
+        modules++;
+
+        // 24. com.android.soundrecorder
+        writeAppModule(outer, tempDir, cancelled, "com.android.soundrecorder", m, ThemeFullXiaomi::soundrecorderColors, null, files -> {
+            putCardPair9p(files, "recorder_card_bg.9.png", 240, 160, cardL, cardD, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+            putCleanBar9p(files, "recorder_toolbar_bg.9.png", 120, 88, cardL, cardD, divL, divD, true);
+            putBothImg(files, r, "theme/recorder_disc.png", "recorder_disc.png", 256, 256);
+            putBothImg(files, r, "theme/recorder_btn_rec.png", "recorder_btn_rec.png", 144, 144);
+            putBothImg(files, r, "theme/clock_btn_start.png", "recorder_btn_play.png", 128, 128);
+            putBothImg(files, r, "theme/clock_btn_end.png", "recorder_btn_stop.png", 128, 128);
+        });
+        modules++;
+
+        // 25. com.miui.player
+        writeAppModule(outer, tempDir, cancelled, "com.miui.player", m, ThemeFullXiaomi::playerColors, null, files -> {
+            int pRad = "voxel".equals(variant) ? 2 : 10;
+            putCardPair9p(files, "player_card_bg.9.png", 240, 160, cardL, cardD, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+            putCleanBar9p(files, "player_mini_bar_bg.9.png", 160, 104, cardL, cardD, divL, divD, true);
+            putCardPair9p(files, "player_seek_bg.9.png", 240, 20, m.qsInactiveBgLight, m.qsInactiveBgDark,
+                    strokeL, strokeD, pRad, variant, 1, 8, 4);
+            putCardPair9p(files, "player_seek_progress.9.png", 240, 20, m.accent, m.accentDark,
+                    ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                    ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                    pRad, variant, 1, 8, 4);
+            putBothImg(files, r, "theme/music_disc.png", "player_vinyl_disc.png", 256, 256);
+            putSurfaceDayNightImg(files, r, "theme/media_player_bg.png", "theme/media_player_bg_dark.png",
+                    "player_card_surface.png", 540, 240, m, cardD, strokeD, cardRad, variant);
+            putSurfaceDayNightImg(files, r, "theme/widget_music_card.png", "theme/widget_music_card_dark.png",
+                    "widget_music_card.png", 480, 240, m, cardD, strokeD, cardRad, variant);
+            putBothImg(files, r, "theme/seek_thumb.png", "player_seek_thumb.png", 48, 48);
+            putBothImg(files, r, "theme/clock_btn_start.png", "player_btn_play.png", 128, 128);
+            putBothImg(files, r, "theme/clock_btn_end.png", "player_btn_pause.png", 128, 128);
+        });
+        modules++;
+
+        // 26. com.android.browser
+        writeAppModule(outer, tempDir, cancelled, "com.android.browser", m, ThemeFullXiaomi::browserColors, null, files -> {
+            int bRad = "voxel".equals(variant) ? 2 : 8;
+            putCardPair9p(files, "browser_card_bg.9.png", 240, 160, cardL, cardD, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+            putCleanBar9p(files, "browser_toolbar_bg.9.png", 160, 104, cardL, cardD, divL, divD, true);
+            putCardPair9p(files, "browser_progress_bg.9.png", 240, 16, m.qsInactiveBgLight, m.qsInactiveBgDark,
+                    strokeL, strokeD, bRad, variant, 1, 6, 3);
+            putCardPair9p(files, "browser_progress_fill.9.png", 240, 16, m.accent, m.accentDark,
+                    ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                    ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                    bRad, variant, 1, 6, 3);
+            putSurfaceDayNightImg(files, r, "theme/browser_bar_bg.png", "theme/browser_bar_bg_dark.png",
+                    "browser_url_bar_bg.png", 480, 96, m, m.qsInactiveBgDark, strokeD,
+                    "voxel".equals(variant) ? 6 : 36, variant);
+            putBothImg(files, r, "theme/indicator_active.png", "browser_tab_indicator_on.png", 24, 24);
+            putBothImg(files, r, "theme/indicator_inactive.png", "browser_tab_indicator_off.png", 24, 24);
+            putDayNightImg(files, r, "theme/dialog_close_light.png", "theme/dialog_close_dark.png",
+                    "browser_tab_close.png", 64, 64);
+        });
+        modules++;
+
+        // 27. com.miui.compass
+        writeAppModule(outer, tempDir, cancelled, "com.miui.compass", m, ThemeFullXiaomi::compassColors, null, files -> {
+            putCardPair9p(files, "compass_card_bg.9.png", 240, 160, cardL, cardD, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+            putBothImg(files, r, "theme/compass_dial.png", "compass_dial.png", 360, 360);
+            putBothImg(files, r, "theme/compass_needle.png", "compass_needle.png", 360, 360);
+        });
+        modules++;
+
+        // 28. com.miui.packageinstaller
+        writeAppModule(outer, tempDir, cancelled, "com.miui.packageinstaller", m, ThemeFullXiaomi::installerColors, null, files -> {
+            int iRad = "voxel".equals(variant) ? 2 : 10;
+            putCardPair9p(files, "installer_card_bg.9.png", 240, 160, cardL, cardD, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+            byte[] btnBg = ThemeFullPack.renderCardNinePatchPair(
+                    240, 96, m.accent, ThemeFullPack.withAlphaHex(m.accentPressed, "AA"),
+                    "voxel".equals(variant) ? 6 : 42, variant, 2, 24, 16)[1];
+            files.put(DAY_DIR + "installer_btn_primary_bg.9.png", btnBg);
+            files.put(NIGHT_DIR + "installer_btn_primary_bg.9.png", btnBg);
+            putCardPair9p(files, "installer_progress_bg.9.png", 240, 20, m.qsInactiveBgLight, m.qsInactiveBgDark,
+                    strokeL, strokeD, iRad, variant, 1, 8, 4);
+            putCardPair9p(files, "installer_progress_fill.9.png", 240, 20, m.accent, m.accentDark,
+                    ThemeFullPack.withAlphaHex(m.accentPressed, "88"),
+                    ThemeFullPack.withAlphaHex(m.accentPressedDark, "88"),
+                    iRad, variant, 1, 8, 4);
+            putBothImg(files, r, "theme/check_on.png", "installer_check_on.png", 64, 64);
+            putBothImg(files, r, "theme/check_off.png", "installer_check_off.png", 64, 64);
+            putBothImg(files, r, "theme/settings/security.png", "ic_installer_shield.png", 84, 84);
+            putDayNightImg(files, r, "theme/dialog_close_light.png", "theme/dialog_close_dark.png",
+                    "installer_dialog_close.png", 64, 64);
+        });
+        modules++;
+
+        // 29. aod (optional standalone AMOLED AOD module when theme/aod_emblem.png exists)
+        if (hasAodEmblem) {
+            LinkedHashMap<String, byte[]> aodFiles = new LinkedHashMap<>();
+            aodFiles.put("advance/manifest.xml", xiaomiAodXml(m, hasFont).getBytes(StandardCharsets.UTF_8));
+            putImgIfPresent(aodFiles, r, "theme/aod_emblem.png", "advance/aod_emblem.png", 240, 240);
+            if (hasFont) aodFiles.put("advance/digits.ttf", fontBytes);
+            ThemeFullPack.putNestedZip(outer, "aod", tempDir, aodFiles, cancelled);
+            modules++;
+        }
+
+        // 30. boots/bootanimation.zip (optional 16-frame pure-black ZIP_STORED animation)
+        writeBootanimationZip(r, outer, tempDir, cancelled);
 
         return modules;
     }
