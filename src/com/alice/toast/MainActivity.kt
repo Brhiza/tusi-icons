@@ -144,6 +144,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val communityZipSaver = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+                val uri = res.data?.data
+                if (res.resultCode == RESULT_OK && uri != null && uri.scheme == "content") {
+                    appState.saveCommunityZipToUri(uri)
+                } else {
+                    appState.pendingCommunityZipFile?.delete()
+                    appState.pendingCommunityZipFile = null
+                }
+            }
+
             val requestExportFile: (ExportDialog, Boolean) -> Unit = { fmt, devOnly ->
                 appState.pendingExportFormat = fmt
                 appState.pendingExportDeviceOnly = devOnly
@@ -213,12 +223,14 @@ class MainActivity : ComponentActivity() {
                     val useTwoPane = OrangeTheme.windowInfo.useTwoPaneLayout
                     val hasSideDetail = useTwoPane && (
                         (appState.workbenchView == WorkbenchView.MY_APPS && appState.selectedApp != null) ||
-                            (appState.workbenchView == WorkbenchView.LIBRARY && appState.selectedIcon != null)
+                            (appState.workbenchView == WorkbenchView.LIBRARY && appState.selectedIcon != null) ||
+                            (appState.workbenchView == WorkbenchView.COMMUNITY && appState.selectedCommunityIcon != null)
                         )
                     LaunchedEffect(useTwoPane) {
                         if (useTwoPane) {
                             appState.showIconDetailSheet = false
                             appState.showAppDetailSheet = false
+                            appState.showCommunityDetailSheet = false
                         }
                     }
 
@@ -233,6 +245,7 @@ class MainActivity : ComponentActivity() {
                             hasSideDetail -> {
                                 appState.selectedApp = null
                                 appState.selectedIcon = null
+                                appState.selectedCommunityIcon = null
                             }
                             appState.activeSubPage is AppSubPage.InstalledPackPicker && appState.browsingPackIcons != null ->
                                 appState.browsingPackIcons = null
@@ -267,6 +280,20 @@ class MainActivity : ComponentActivity() {
                             appState.pendingFeedbackFile = null
                             appState.pendingFeedbackRedrawKeys = emptyList()
                             appState.toast("无法创建反馈文件，请检查系统文件管理")
+                        }
+                    }
+
+                    val saveCommunityZip: (java.io.File, String) -> Unit = { zipFile, fileName ->
+                        appState.pendingCommunityZipFile = zipFile
+                        val save = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/zip")
+                            .putExtra(Intent.EXTRA_TITLE, fileName)
+                        try { communityZipSaver.launch(save) }
+                        catch (_: Exception) {
+                            zipFile.delete()
+                            appState.pendingCommunityZipFile = null
+                            appState.toast("无法创建投稿文件，请检查系统文件管理")
                         }
                     }
 
@@ -382,10 +409,19 @@ class MainActivity : ComponentActivity() {
                                 contentPadding = contentPadding,
                                 onBack = { appState.closeSubPage() },
                             )
-                            AppSubPage.SystemPackages -> SystemPackagesPage(
+                            is AppSubPage.SystemPackages -> SystemPackagesPage(
                                 state = appState,
+                                initialQuery = subPage.initialQuery,
                                 contentPadding = contentPadding,
                                 onBack = { appState.closeSubPage() },
+                            )
+                            is AppSubPage.CommunitySubmit -> CommunitySubmitPage(
+                                state = appState,
+                                initialApp = subPage.initialApp,
+                                initialLocalKey = subPage.initialLocalKey,
+                                contentPadding = contentPadding,
+                                onBack = { appState.closeSubPage() },
+                                onRequestSaveZip = saveCommunityZip,
                             )
                             AppSubPage.About -> AboutPage(
                                 state = appState,
@@ -445,6 +481,22 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        val activeCommunity = appState.selectedCommunityIcon
+                        OrangeBottomSheet(
+                            visible = appState.showCommunityDetailSheet && activeCommunity != null && !useTwoPane,
+                            onDismissRequest = { appState.showCommunityDetailSheet = false },
+                            title = activeCommunity?.appName,
+                        ) {
+                            if (activeCommunity != null) {
+                                CommunityIconDetailPanel(
+                                    state = appState,
+                                    icon = activeCommunity,
+                                    onDismiss = { appState.showCommunityDetailSheet = false },
+                                )
+                            }
+                        }
+
+                        CommunityLeaderboardSheet(appState)
                         QuickIconPickerSheet(appState)
                         AssignToAppSheet(appState)
                         ExportSheet(
