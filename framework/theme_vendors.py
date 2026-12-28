@@ -16,6 +16,17 @@ VENDORS: dict[str, dict] = DATA["vendors"]
 REQUIRED_FILES: dict[str, tuple[str, ...]] = {
     key: tuple(items) for key, items in DATA["requiredFiles"].items()
 }
+SYSTEM_PACKAGE_ALIASES: dict[str, tuple[str, ...]] = {
+    key.lower(): tuple(vals) for key, vals in DATA.get("systemPackageAliases", {}).items()
+}
+
+
+def expand_installed_packages(pkgs_lower: set[str]) -> set[str]:
+    expanded = {p.lower() for p in pkgs_lower}
+    for actual, aliases in SYSTEM_PACKAGE_ALIASES.items():
+        if actual in expanded:
+            expanded.update(a.lower() for a in aliases)
+    return expanded
 
 
 def vendor_key(fmt: str, vivo_style=None) -> str | None:
