@@ -131,7 +131,10 @@ def main():
     t1_ids = [r[0] for r in read_tsv(core_path) if len(r) >= 2 and r[1] == 'T1'] if core_path.is_file() else []
     t1_done = sum(1 for cid in t1_ids if cid in seen)
     core_msg = f' · 常用 T1 {t1_done}/{len(t1_ids)}' if t1_ids else ''
-    print(f'{args.style} 已核验 {len(seen)} 枚定稿（其中独立设计未核原标 {legacy_count} 枚），待制作 {remaining} 枚{core_msg}')
+    generic_ids = [cid for cid in catalog if cid.startswith('generic_')]
+    gen_done = sum(1 for gid in generic_ids if gid in seen)
+    gen_msg = f' · 通用 {gen_done}/{len(generic_ids)}' if generic_ids else ''
+    print(f'{args.style} 已核验 {len(seen)} 枚定稿（其中独立设计未核原标 {legacy_count} 枚），待制作 {remaining} 枚{core_msg}{gen_msg}')
     if args.require_complete and remaining:
         raise SystemExit('正式构建要求全目录定稿，请先补齐缺图及来源。')
     if args.require_release:
@@ -144,6 +147,10 @@ def main():
                 missing_t1 = [cid for cid in t1_ids if cid not in seen]
                 if missing_t1:
                     raise SystemExit(f'按需发版要求完成全部常用 T1（当前 {t1_done}/{len(t1_ids)}，仍缺 {len(missing_t1)} 枚）：{", ".join(missing_t1[:10])}')
+            if generic_ids and not args.allow_partial_core:
+                missing_generic = [gid for gid in generic_ids if gid not in seen]
+                if missing_generic:
+                    raise SystemExit(f'按需发版要求完成全部通用图标（当前 {gen_done}/{len(generic_ids)}，仍缺 {len(missing_generic)} 枚）：{", ".join(missing_generic[:10])}')
             series_tsv = ROOT / 'assets/series-icons.tsv'
             series_dir = ROOT / 'assets/series'
             if series_tsv.is_file():
