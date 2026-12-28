@@ -77,6 +77,49 @@ _HN_MMS_HNEXT_EXTRAS = _HN_SUBTAB_EXTRAS + (
     "magic_color_text_secondary",
 )
 
+_FM_CATEGORIES = (
+    "backup", "doc", "download", "folder", "local", "pdf",
+    "qq", "recorder", "screenshot", "txt", "wechat", "xls",
+)
+_DIAL_TABS = (
+    "collect_nor", "collect_sel", "contact_nor",
+    "contact_sel", "dialer_nor", "dialer_sel",
+)
+_VOL_ICON_MAP = (
+    ("media", "ic_volume_media.png"),
+    ("media_mute", "ic_volume_media_mute.png"),
+    ("ring", "ic_volume_ringer.png"),
+    ("clock", "ic_volume_alarm.png"),
+    ("noti", "ic_volume_notification.png"),
+)
+_POWER_ICON_KEYS = ("reboot", "shutdown", "sos", "update")
+_DIAL_NUM_KEYS = ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound")
+
+
+def _put_img_if_present(files: dict[str, bytes], apk: ZipFile, src_rel: str,
+                        dst_path: str, w: int, h: int) -> None:
+    if _has_asset(apk, src_rel):
+        files[dst_path] = render_theme_image(apk, src_rel, w, h, png=True)
+
+
+def _put_day_night_img(files: dict[str, bytes], apk: ZipFile, src_rel: str,
+                       name: str, w: int, h: int) -> None:
+    if _has_asset(apk, src_rel):
+        data = render_theme_image(apk, src_rel, w, h, png=True)
+        files[f"res/drawable-xxhdpi/{name}"] = data
+        files[f"res/drawable-night-xxhdpi/{name}"] = data
+
+
+def _put_card_9_pair(files: dict[str, bytes], name: str, w: int, h: int,
+                     card_l: str, border_l: str, card_d: str, border_d: str,
+                     radius: int, var: str, pad_x: int, pad_y: int) -> None:
+    files[f"res/drawable-xxhdpi/{name}"] = _render_card_nine_patch_pair(
+        w, h, card_l, border_l, radius, var, 2, pad_x, pad_y
+    )[1]
+    files[f"res/drawable-night-xxhdpi/{name}"] = _render_card_nine_patch_pair(
+        w, h, card_d, border_d, radius, var, 2, pad_x, pad_y
+    )[1]
+
 
 def _hw_unlock_xml() -> bytes:
     return (
@@ -159,6 +202,7 @@ def _hw_hn_lockscreen_xml(m: dict, has_frame: bool, has_badge: bool,
         if has_charge
         else f'    <Text x="540" y="#screen_height-354" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
     )
+    halo_rad = max(18, min(62, pill_rad + 8))
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<Lockscreen displayDesktop="true" frameRate="60" screenWidth="1080" version="1" vibrate="false">\n'
@@ -196,10 +240,23 @@ def _hw_hn_lockscreen_xml(m: dict, has_frame: bool, has_badge: bool,
         f'    <Text x="540" y="{clock_y + 464}" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="电量 %d%%  ·  %s" paras="#battery_level,@displayName"/>\n'
         '  </Group>\n'
         '  <Group visibility="eq(#battery_state,1)+eq(#battery_state,3)">\n'
+        f'    <Rectangle x="540" y="#screen_height-340" w="576" h="124" cornerRadius="{halo_rad},{halo_rad}" align="center" alignV="center" fillColor="{m["accent"]}">\n'
+        '      <AlphaAnimation>\n'
+        '        <Alpha a="20" time="0"/>\n'
+        '        <Alpha a="64" time="1200"/>\n'
+        '        <Alpha a="20" time="2400"/>\n'
+        '      </AlphaAnimation>\n'
+        '    </Rectangle>\n'
         f'    <Rectangle x="540" y="#screen_height-340" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
         f"{charge_head}"
         f'    <Rectangle x="300" y="#screen_height-312" w="480" h="10" cornerRadius="5,5" fillColor="{hint_40}"/>\n'
-        f'    <Rectangle x="300" y="#screen_height-312" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}"/>\n'
+        f'    <Rectangle x="300" y="#screen_height-312" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}">\n'
+        '      <AlphaAnimation>\n'
+        '        <Alpha a="198" time="0"/>\n'
+        '        <Alpha a="255" time="1200"/>\n'
+        '        <Alpha a="198" time="2400"/>\n'
+        '      </AlphaAnimation>\n'
+        '    </Rectangle>\n'
         '  </Group>\n'
         f'  <Text x="540" y="#screen_height-180" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_xml_esc(m["unlockHint"])}"/>\n'
         '  <Unlocker name="unlocker" bounceInitSpeed="2000">\n'
@@ -492,6 +549,24 @@ def _hw_incallui_hwext_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
+def _hw_app_colors(m: dict) -> list[tuple[str, str]]:
+    """Shared Huawei EMUI/HarmonyOS colors for deskclock/calendar/notepad/filemanager/calculator/photos."""
+    acc = m["accent"]
+    bg = m["surfaceLight"]
+    card = m["surfaceCardLight"]
+    pri = m["textPrimaryLight"]
+    return [
+        ("emui_primary", card),
+        ("emui_accent", acc),
+        ("emui_background", bg),
+        ("emui_card_bg", card),
+        ("emui_toolbar_bg", _with_alpha_hex(card, "F2")),
+        ("emui_text_primary", pri),
+        ("emui_text_secondary", _with_alpha_hex(pri, "99")),
+        ("emui_color_divider_horizontal", _with_alpha_hex(pri, "26")),
+    ]
+
+
 def _hw_hwext_bundle(fw_xml: bytes, bg_emui_9: bytes, edit_9: bytes, spinner_9: bytes,
                      spinner_menu_9: bytes, sb_v_9: bytes, sb_h_9: bytes,
                      thumb_120: bytes | None, prefix: str = "") -> dict[str, bytes]:
@@ -560,44 +635,80 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     sb_v_9 = _render_soft_pill_pair(48, 36, _with_alpha_hex(pri, "33"), _TRANSPARENT, 12)[1]
     sb_h_9 = _render_soft_pill_pair(84, 48, _with_alpha_hex(pri, "33"), _TRANSPARENT, 12)[1]
 
-    # 1. framework-res-hwext (87 keys + 6 official compiled npTc .9.png + 3 scrubbers)
+    # 1. framework-res-hwext (87 keys + 8 official compiled npTc .9.png + scrubbers/controls)
     fw_files = _hw_hwext_bundle(fw_xml, bg_emui_9, edit_9, spinner_9, spinner_menu_9, sb_v_9, sb_h_9, thumb_120)
+    fw_files["res/drawable-xxhdpi/dialog_full_emui.9.png"] = _render_card_nine_patch_pair(180, 140, card, border, 28, var, 2, 18, 16)[1]
+    fw_files["res/drawable-xxhdpi/popup_bg_emui.9.png"] = _render_card_nine_patch_pair(160, 120, card, border, 24, var, 2, 16, 14)[1]
+    _put_img_if_present(fw_files, apk, "theme/switch_track_on.png", "res/drawable-xxhdpi/switch_track_on_emui.png", 150, 90)
+    _put_img_if_present(fw_files, apk, "theme/switch_track_off.png", "res/drawable-xxhdpi/switch_track_off_emui.png", 150, 90)
+    _put_img_if_present(fw_files, apk, "theme/switch_thumb_normal.png", "res/drawable-xxhdpi/switch_thumb_normal_emui.png", 60, 60)
+    _put_img_if_present(fw_files, apk, "theme/switch_thumb_disabled.png", "res/drawable-xxhdpi/switch_thumb_disabled_emui.png", 60, 60)
+    _put_img_if_present(fw_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/btn_check_on_emui.png", 72, 72)
+    _put_img_if_present(fw_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/btn_check_off_emui.png", 72, 72)
+    _put_img_if_present(fw_files, apk, "theme/radio_on.png", "res/drawable-xxhdpi/btn_radio_on_emui.png", 72, 72)
+    _put_img_if_present(fw_files, apk, "theme/radio_off.png", "res/drawable-xxhdpi/btn_radio_off_emui.png", 72, 72)
+    _put_img_if_present(fw_files, apk, "theme/dialog_close_light.png", "res/drawable-xxhdpi/ic_close_emui.png", 72, 72)
     _put_nested_zip(outer, "framework-res-hwext", work_dir, zip_cls, fw_files)
     modules += 1
 
-    # 2. com.android.systemui (14 unique keys + embedded hwext + 4 seekbar thumbs)
+    # 2. com.android.systemui (14 unique keys + embedded hwext + compact statusbar + volume/media/PIN)
     sysui_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hw_sysui_colors(m)),
         "framework-res-hwext/theme.xml": fw_xml,
+        "res/drawable-xxhdpi/volume_popup.9.png": _render_card_nine_patch_pair(234, 134, card, border, 28, var, 2, 18, 16)[1],
+        "res/drawable-xxhdpi/volume_panel_card.9.png": _render_card_nine_patch_pair(180, 240, card, border, 32, var, 2, 18, 18)[1],
+        "res/drawable-xxhdpi/notification_material_bg.9.png": _render_card_nine_patch_pair(160, 120, card, border, 26, var, 2, 16, 14)[1],
     }
+    try:
+        import theme_statusbar as _tsb
+    except ImportError:
+        from . import theme_statusbar as _tsb
+    for st_name, st_bytes in _tsb.render_generic_statusbar_icons(m).items():
+        sysui_files[f"res/drawable-xxhdpi/{st_name}"] = st_bytes
     if thumb_120 is not None:
         sysui_files["res/drawable-xxhdpi/hwseekbar_slider_thumb_normal_emui.png"] = thumb_120
         sysui_files["res/drawable-xxhdpi/hwseekbar_slider_thumb_pressed_emui.png"] = thumb_120
         sysui_files["res/drawable-xxhdpi/hwseekbar_slider_thumb_disable_emui.png"] = thumb_120
         sysui_files["res/drawable-xxhdpi/ic_seekbar_thumb.png"] = render_theme_image(apk, "theme/seek_thumb.png", 96, 96, png=True)
+    for vol_kind, dst_name in _VOL_ICON_MAP:
+        _put_img_if_present(sysui_files, apk, f"theme/vol/vol_{vol_kind}_light.png", f"res/drawable-xxhdpi/{dst_name}", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/media_player_bg.png", "res/drawable-xxhdpi/media_player_bg.png", 540, 240)
+    _put_img_if_present(sysui_files, apk, "theme/volume_panel_bg.png", "res/drawable-xxhdpi/volume_panel_bg.png", 200, 420)
+    _put_img_if_present(sysui_files, apk, "theme/lock_pin_key_bg.png", "res/drawable-xxhdpi/keyguard_pin_key_bg.png", 144, 144)
+    _put_img_if_present(sysui_files, apk, "theme/lock_pin_dot_empty.png", "res/drawable-xxhdpi/keyguard_pin_dot_empty.png", 44, 44)
+    _put_img_if_present(sysui_files, apk, "theme/lock_pin_dot_filled.png", "res/drawable-xxhdpi/keyguard_pin_dot_filled.png", 44, 44)
+    _put_img_if_present(sysui_files, apk, "theme/fp_icon.png", "res/drawable-xxhdpi/fp_icon.png", 144, 144)
+    _put_img_if_present(sysui_files, apk, "theme/fp_ring.png", "res/drawable-xxhdpi/fp_ring.png", 216, 216)
+    _put_img_if_present(sysui_files, apk, "theme/aod_emblem.png", "res/drawable-xxhdpi/aod_emblem.png", 240, 240)
     _put_nested_zip(outer, "com.android.systemui", work_dir, zip_cls, sysui_files)
     modules += 1
 
-    # 3. com.huawei.android.launcher (13 keys + embedded hwext + ic_mark/ic_edit_delete/ic_edit_share .9.png)
+    # 3. com.huawei.android.launcher (13 keys + embedded hwext + .9.png + folder/dock/indicator)
     mark_9 = _render_card_nine_patch_pair(54, 54, acc, card, 20, var, 2, 6, 6)[1]
     edit_del_9 = _render_card_nine_patch_pair(102, 102, _blend_hex(card, _HW_RED, 0.14), _with_alpha_hex(_HW_RED, "55"), 28, var, 2, 12, 12)[1]
     edit_share_9 = _render_card_nine_patch_pair(102, 102, _blend_hex(card, acc, 0.14), _with_alpha_hex(acc, "55"), 28, var, 2, 12, 12)[1]
-    _put_nested_zip(outer, "com.huawei.android.launcher", work_dir, zip_cls, {
+    launcher_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hw_launcher_colors(m, dyn_meta)),
         "framework-res-hwext/theme.xml": fw_xml,
         "res/drawable-xxhdpi/ic_mark.9.png": mark_9,
         "res/drawable-xxhdpi/ic_edit_delete.9.png": edit_del_9,
         "res/drawable-xxhdpi/ic_edit_share.9.png": edit_share_9,
-    })
+    }
+    _put_img_if_present(launcher_files, apk, "theme/folder_bg.png", "res/drawable-xxhdpi/folder_bg.png", 256, 256)
+    _put_img_if_present(launcher_files, apk, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/folder_icon_cover.png", 204, 204)
+    _put_img_if_present(launcher_files, apk, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/dock_bar_bg.png", 540, 120)
+    _put_img_if_present(launcher_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 48, 48)
+    _put_img_if_present(launcher_files, apk, "theme/indicator_inactive.png", "res/drawable-xxhdpi/page_indicator_inactive.png", 48, 48)
+    _put_nested_zip(outer, "com.huawei.android.launcher", work_dir, zip_cls, launcher_files)
     modules += 1
 
-    # 4. com.android.contacts (37 keys + embedded hwext + 5 official compiled npTc .9.png)
+    # 4. com.android.contacts (37 keys + embedded hwext + 5 official compiled npTc .9.png + dialer sprites)
     dial_9 = _render_solid_nine_patch_pair(12, 12, m["dialerBgLight"])[1]
     header_9 = _render_solid_nine_patch_pair(12, 12, bg)[1]
     company_9 = _render_card_nine_patch_pair(120, 120, card, border, 20, var, 2, 14, 14)[1]
     fastscroll_9 = _render_card_nine_patch_pair(180, 180, card, border, 32, var, 2, 18, 18)[1]
     profile_9 = _render_card_nine_patch_pair(256, 256, card, border, 28, var, 2, 20, 20)[1]
-    _put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, {
+    contacts_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hw_contacts_colors(m)),
         "framework-res-hwext/theme.xml": fw_xml,
         "res/drawable-xxhdpi/dialpad_background_drawable.9.png": dial_9,
@@ -605,10 +716,22 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         "res/drawable-xxhdpi/company_pop_background.9.png": company_9,
         "res/drawable-xxhdpi/fastscroll_familyname_normal.9.png": fastscroll_9,
         "res/drawable-xxhdpi/profile_simple_card_background.9.png": profile_9,
-    })
+    }
+    _put_img_if_present(contacts_files, apk, "theme/dial_btn.png", "res/drawable-xxhdpi/dial_btn_normal.png", 168, 168)
+    _put_img_if_present(contacts_files, apk, "theme/dial_key_sel.png", "res/drawable-xxhdpi/dial_key_pressed.png", 240, 102)
+    _put_img_if_present(contacts_files, apk, "theme/dial_call_fab.png", "res/drawable-xxhdpi/dial_call_fab.png", 192, 192)
+    _put_img_if_present(contacts_files, apk, "theme/dial_del.png", "res/drawable-xxhdpi/dial_btn_del.png", 96, 96)
+    for tab in _DIAL_TABS:
+        _put_img_if_present(contacts_files, apk, f"theme/dial_tab_{tab}.png", f"res/drawable-xxhdpi/dial_tab_{tab}.png", 72, 72)
+    if all(_has_asset(apk, f"theme/dial_num_{k}.png") for k in _DIAL_NUM_KEYS):
+        for k in _DIAL_NUM_KEYS:
+            contacts_files[f"res/drawable-xxhdpi/dial_num_{k}.png"] = render_theme_image(
+                apk, f"theme/dial_num_{k}.png", 120, 120, png=True
+            )
+    _put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, contacts_files)
     modules += 1
 
-    # 5. com.android.mms (11 keys + embedded hwext + 15 official compiled npTc bubbles/cards)
+    # 5. com.android.mms (11 keys + embedded hwext + 15 official compiled npTc bubbles/cards + empty/verify)
     out_border = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.12)
     in_press = _blend_hex(m["mmsBubbleInLight"], pri, 0.10)
     out_press = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.16)
@@ -621,7 +744,7 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     attach_9 = _render_card_nine_patch_pair(161, 103, card, border, 22, var, 2, 18, 14)[1]
     card_127_9 = _render_card_nine_patch_pair(127, 111, card, border, 20, var, 2, 14, 14)[1]
     card_127_press_9 = _render_card_nine_patch_pair(127, 111, card_press, border, 20, var, 2, 14, 14)[1]
-    _put_nested_zip(outer, "com.android.mms", work_dir, zip_cls, {
+    mms_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hw_mms_colors(m)),
         "framework-res-hwext/theme.xml": fw_xml,
         "res/drawable-xxhdpi/message_pop_incoming_bg.9.png": bub_in_9,
@@ -639,23 +762,83 @@ def write_huawei_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         "res/drawable-xxhdpi/message_attachment_preview_bg.9.png": attach_9,
         "res/drawable-xxhdpi/a2p_card_pop_bg_long_press.9.png": card_127_press_9,
         "res/drawable-xxhdpi/v_bg_3.9.png": card_127_9,
-    })
+    }
+    _put_img_if_present(mms_files, apk, "theme/mms_empty.png", "res/drawable-xxhdpi/mms_empty_illustration.png", 285, 198)
+    _put_img_if_present(mms_files, apk, "theme/sms_verify_icon.png", "res/drawable-xxhdpi/sms_verify_icon.png", 96, 96)
+    _put_nested_zip(outer, "com.android.mms", work_dir, zip_cls, mms_files)
     modules += 1
 
-    # 6. com.android.incallui (3 keys + minimal 2-key embedded hwext)
-    _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, {
+    # 6. com.android.incallui (3 keys + minimal 2-key embedded hwext + call cards + avatar/answer/decline)
+    incall_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hw_incallui_colors(m)),
         "framework-res-hwext/theme.xml": _color_xml("resources", _hw_incallui_hwext_colors(m)),
-    })
+        "res/drawable-xxhdpi/incall_card_bg.9.png": _render_card_nine_patch_pair(200, 160, card, border, 32, var, 2, 20, 18)[1],
+        "res/drawable-xxhdpi/incall_panel_bg.9.png": _render_card_nine_patch_pair(180, 140, card, border, 28, var, 2, 18, 16)[1],
+    }
+    _put_img_if_present(incall_files, apk, "theme/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_avatar_bg.png", 240, 240)
+    _put_img_if_present(incall_files, apk, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_answer_btn.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_decline_btn.png", 144, 144)
+    _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, incall_files)
     modules += 1
 
-    # 7–9. Official Theme Studio 11.0.20.310 dialer-settings modules (embedded hwext only)
+    # 7–9. Official Theme Studio 11.0.20.310 dialer-settings modules (+ recorder disc/button)
     hwext_embedded = _hw_hwext_bundle(
         fw_xml, bg_emui_9, edit_9, spinner_9, spinner_menu_9, sb_v_9, sb_h_9, thumb_120,
         prefix="framework-res-hwext/",
     )
     for mod in ("com.android.phone", "com.android.server.telecom", "com.huawei.phone.recorder"):
-        _put_nested_zip(outer, mod, work_dir, zip_cls, dict(hwext_embedded))
+        mod_files = dict(hwext_embedded)
+        if mod == "com.huawei.phone.recorder":
+            _put_img_if_present(mod_files, apk, "theme/recorder_disc.png", "res/drawable-xxhdpi/recorder_disc.png", 256, 256)
+            _put_img_if_present(mod_files, apk, "theme/recorder_btn_rec.png", "res/drawable-xxhdpi/recorder_btn_rec.png", 144, 144)
+        _put_nested_zip(outer, mod, work_dir, zip_cls, mod_files)
+        modules += 1
+
+    # 10–15. v12.6 Huawei HarmonyOS/EMUI app modules (no night/, compiled npTc .9.png)
+    hw_app_xml = _color_xml("resources", _hw_app_colors(m))
+    hw_card_9 = _render_card_nine_patch_pair(180, 140, card, border, 28, var, 2, 18, 16)[1]
+    for mod, card_name in (
+        ("com.huawei.deskclock", "deskclock_card_bg.9.png"),
+        ("com.huawei.calendar", "calendar_card_bg.9.png"),
+        ("com.huawei.notepad", "notes_card_bg.9.png"),
+        ("com.huawei.filemanager", "fm_card_bg.9.png"),
+        ("com.huawei.calculator", "calc_card_bg.9.png"),
+        ("com.huawei.photos", "gallery_card_bg.9.png"),
+    ):
+        app_files: dict[str, bytes] = {
+            "theme.xml": hw_app_xml,
+            "framework-res-hwext/theme.xml": fw_xml,
+            f"res/drawable-xxhdpi/{card_name}": hw_card_9,
+        }
+        if mod == "com.huawei.deskclock":
+            if _has_asset(apk, "theme/clock_dial_day.png"):
+                dial_l = render_theme_image(apk, "theme/clock_dial_day.png", 360, 360, png=True)
+                app_files["res/drawable-xxhdpi/img_widget_white.png"] = dial_l
+                app_files["res/drawable-xxhdpi/img_widget_preview.png"] = dial_l
+            for hand in ("hour", "minute", "second"):
+                _put_img_if_present(app_files, apk, f"theme/clock_hand_{hand}.png", f"res/drawable-xxhdpi/widget_{hand}.png", 360, 360)
+            for btn_nm in ("clock_btn_start.png", "clock_btn_end.png", "clock_btn_reset.png"):
+                _put_img_if_present(app_files, apk, f"theme/{btn_nm}", f"res/drawable-xxhdpi/{btn_nm}", 144, 144)
+        elif mod == "com.huawei.calendar":
+            _put_img_if_present(app_files, apk, "theme/widget_calendar_card.png", "res/drawable-xxhdpi/widget_calendar_card.png", 480, 240)
+            _put_img_if_present(app_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/calendar_indicator_active.png", 48, 48)
+            _put_img_if_present(app_files, apk, "theme/indicator_inactive.png", "res/drawable-xxhdpi/calendar_indicator_inactive.png", 48, 48)
+        elif mod == "com.huawei.notepad":
+            _put_img_if_present(app_files, apk, "theme/notes_paper_bg.png", "res/drawable-xxhdpi/notes_paper_bg.png", 360, 360)
+            _put_img_if_present(app_files, apk, "theme/notes_fab_add.png", "res/drawable-xxhdpi/notes_fab_add.png", 128, 128)
+            _put_img_if_present(app_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/notes_check_on.png", 64, 64)
+            _put_img_if_present(app_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/notes_check_off.png", 64, 64)
+        elif mod == "com.huawei.filemanager":
+            for cat in _FM_CATEGORIES:
+                _put_img_if_present(app_files, apk, f"theme/fm/{cat}.png", f"res/drawable-xxhdpi/fm_category_{cat}.png", 90, 90)
+        elif mod == "com.huawei.calculator":
+            for ck in ("num", "op", "eq"):
+                _put_img_if_present(app_files, apk, f"theme/calc_key_{ck}.png", f"res/drawable-xxhdpi/calc_key_{ck}.png", 144, 144)
+        elif mod == "com.huawei.photos":
+            _put_img_if_present(app_files, apk, "theme/gallery_card_art.webp", "res/drawable-xxhdpi/gallery_card_art.png", 360, 792)
+            _put_img_if_present(app_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/gallery_check_on.png", 64, 64)
+            _put_img_if_present(app_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/gallery_check_off.png", 64, 64)
+        _put_nested_zip(outer, mod, work_dir, zip_cls, app_files)
         modules += 1
     return modules
 
@@ -1432,6 +1615,24 @@ def _hn_assistant_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
     ]
 
 
+def _hn_app_colors(m: dict, night: bool = False) -> list[tuple[str, str]]:
+    """Shared Honor MagicOS day/night colors for calculator/weather/browser/music modules."""
+    acc = m["accentDark"] if night else m["accent"]
+    bg = m["surfaceDark"] if night else m["surfaceLight"]
+    card = m["surfaceCardDark"] if night else m["surfaceCardLight"]
+    pri = m["textPrimaryDark"] if night else m["textPrimaryLight"]
+    return [
+        ("magic_color_bg", bg),
+        ("magic_card_bg", card),
+        ("magic_listcard_bg_translucent", card),
+        ("magic_toolbar_bg", _with_alpha_hex(card, "F2")),
+        ("magic_accent", acc),
+        ("magic_color_text_primary", pri),
+        ("magic_color_text_secondary", _with_alpha_hex(pri, "99")),
+        ("magic_color_divider_horizontal", _with_alpha_hex(pri, "26")),
+    ]
+
+
 def _hn_pair_xml(files: dict[str, bytes], day_colors: list[tuple[str, str]],
                  night_colors: list[tuple[str, str]] | None = None, prefix: str = "") -> None:
     day_xml = _color_xml("resources", day_colors)
@@ -1516,14 +1717,26 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         "res/drawable-xxhdpi/button_big_bg_stroked_disable.9.png": _render_card_nine_patch_pair(144, 108, _with_alpha_hex(card_l, "99"), _with_alpha_hex(border_l, "66"), 54, var, 2, 20, 12)[1],
         "res/drawable-night-xxhdpi/button_big_bg_stroked_disable.9.png": _render_card_nine_patch_pair(144, 108, _with_alpha_hex(card_d, "99"), _with_alpha_hex(border_d, "66"), 54, var, 2, 20, 12)[1],
     }
+    _put_card_9_pair(fw_files, "dialog_full_magic.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
     if thumb_120 is not None:
         for nm in ("scrubber_control_normal_magic.png", "scrubber_control_pressed_magic.png", "scrubber_control_disabled_magic.png"):
             fw_files[f"res/drawable-xxhdpi/{nm}"] = thumb_120
             fw_files[f"res/drawable-night-xxhdpi/{nm}"] = thumb_120
+    for src_rel, nm, w, h in (
+        ("theme/switch_track_on.png", "switch_track_on_magic.png", 150, 90),
+        ("theme/switch_track_off.png", "switch_track_off_magic.png", 150, 90),
+        ("theme/switch_thumb_normal.png", "switch_thumb_normal_magic.png", 60, 60),
+        ("theme/switch_thumb_disabled.png", "switch_thumb_disabled_magic.png", 60, 60),
+        ("theme/check_on.png", "btn_check_on_magic.png", 72, 72),
+        ("theme/check_off.png", "btn_check_off_magic.png", 72, 72),
+        ("theme/radio_on.png", "btn_radio_on_magic.png", 72, 72),
+        ("theme/radio_off.png", "btn_radio_off_magic.png", 72, 72),
+    ):
+        _put_day_night_img(fw_files, apk, src_rel, nm, w, h)
     _put_nested_zip(outer, "framework-res-hnext", work_dir, zip_cls, fw_files)
     modules += 1
 
-    # 2. com.android.systemui (40 keys day/night + 76-key embedded hnext + volume_popup 234x134 + ic_seekbar_thumb)
+    # 2. com.android.systemui (40 keys day/night + embedded hnext + volume/media/PIN day/night)
     hn_sysui_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_sysui_colors(m, False)),
         "night/theme.xml": _color_xml("resources", _hn_sysui_colors(m, True)),
@@ -1532,23 +1745,44 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         "res/drawable-xxhdpi/volume_popup.9.png": _render_card_nine_patch_pair(234, 134, card_l, border_l, 28, var, 2, 18, 16)[1],
         "res/drawable-night-xxhdpi/volume_popup.9.png": _render_card_nine_patch_pair(234, 134, card_d, border_d, 28, var, 2, 18, 16)[1],
     }
+    _put_card_9_pair(hn_sysui_files, "volume_panel_card.9.png", 180, 240, card_l, border_l, card_d, border_d, 32, var, 18, 18)
+    _put_card_9_pair(hn_sysui_files, "media_card_bg.9.png", 200, 120, card_l, border_l, card_d, border_d, 28, var, 18, 14)
     if thumb_96 is not None:
         hn_sysui_files["res/drawable-xxhdpi/ic_seekbar_thumb.png"] = thumb_96
         hn_sysui_files["res/drawable-night-xxhdpi/ic_seekbar_thumb.png"] = thumb_96
+    for vol_kind, dst_name in _VOL_ICON_MAP:
+        _put_img_if_present(hn_sysui_files, apk, f"theme/vol/vol_{vol_kind}_light.png", f"res/drawable-xxhdpi/{dst_name}", 84, 84)
+        _put_img_if_present(hn_sysui_files, apk, f"theme/vol/vol_{vol_kind}_dark.png", f"res/drawable-night-xxhdpi/{dst_name}", 84, 84)
+    _put_img_if_present(hn_sysui_files, apk, "theme/volume_panel_bg.png", "res/drawable-xxhdpi/volume_panel_bg.png", 200, 420)
+    _put_img_if_present(hn_sysui_files, apk, "theme/media_player_bg.png", "res/drawable-xxhdpi/media_player_bg.png", 540, 240)
+    _put_day_night_img(hn_sysui_files, apk, "theme/lock_pin_key_bg.png", "keyguard_pin_key_bg.png", 144, 144)
+    _put_day_night_img(hn_sysui_files, apk, "theme/lock_pin_dot_empty.png", "keyguard_pin_dot_empty.png", 44, 44)
+    _put_day_night_img(hn_sysui_files, apk, "theme/lock_pin_dot_filled.png", "keyguard_pin_dot_filled.png", 44, 44)
+    _put_day_night_img(hn_sysui_files, apk, "theme/fp_icon.png", "fp_icon.png", 144, 144)
+    _put_day_night_img(hn_sysui_files, apk, "theme/fp_ring.png", "fp_ring.png", 216, 216)
+    _put_day_night_img(hn_sysui_files, apk, "theme/aod_emblem.png", "aod_emblem.png", 240, 240)
     _put_nested_zip(outer, "com.android.systemui", work_dir, zip_cls, hn_sysui_files)
     modules += 1
 
-    # 3. com.hihonor.android.launcher (27 keys day/night + 69-key embedded hnext)
-    _put_nested_zip(outer, "com.hihonor.android.launcher", work_dir, zip_cls, {
+    # 3. com.hihonor.android.launcher (27 keys day/night + embedded hnext + folder/dock/indicator + popup .9.png)
+    hn_launcher_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_launcher_colors(m, dyn_meta, False)),
         "night/theme.xml": _color_xml("resources", _hn_launcher_colors(m, dyn_meta, True)),
         "framework-res-hnext/theme.xml": _color_xml("resources", _hn_framework_colors(m, False, _HN_LAUNCHER_HNEXT_EXTRAS)),
         "framework-res-hnext/night/theme.xml": _color_xml("resources", _hn_framework_colors(m, True, _HN_LAUNCHER_HNEXT_EXTRAS)),
-    })
+    }
+    _put_card_9_pair(hn_launcher_files, "popup_menu_bg.9.png", 160, 120, card_l, border_l, card_d, border_d, 24, var, 16, 14)
+    _put_img_if_present(hn_launcher_files, apk, "theme/folder_bg.png", "res/drawable-xxhdpi/folder_bg.png", 256, 256)
+    _put_img_if_present(hn_launcher_files, apk, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/folder_bg.png", 256, 256)
+    _put_img_if_present(hn_launcher_files, apk, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/folder_icon_cover.png", 204, 204)
+    _put_img_if_present(hn_launcher_files, apk, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/dock_bar_bg.png", 540, 120)
+    _put_img_if_present(hn_launcher_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 48, 48)
+    _put_img_if_present(hn_launcher_files, apk, "theme/indicator_inactive.png", "res/drawable-xxhdpi/page_indicator_inactive.png", 48, 48)
+    _put_nested_zip(outer, "com.hihonor.android.launcher", work_dir, zip_cls, hn_launcher_files)
     modules += 1
 
-    # 4. com.hihonor.contacts (88 keys day/night + 68-key embedded hnext + 7 compiled npTc .9.png day/night)
-    _put_nested_zip(outer, "com.hihonor.contacts", work_dir, zip_cls, {
+    # 4. com.hihonor.contacts (88 keys day/night + embedded hnext + 7 compiled npTc .9.png day/night + dialer sprites)
+    hn_contacts_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_contacts_colors(m, False)),
         "night/theme.xml": _color_xml("resources", _hn_contacts_colors(m, True)),
         "framework-res-hnext/theme.xml": hnext_sub_l,
@@ -1567,10 +1801,28 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         "res/drawable-night-xxhdpi/hwspinner_menu_bg.9.png": _render_card_nine_patch_pair(260, 118, card_d, border_d, 22, var, 2, 18, 12)[1],
         "res/drawable-xxhdpi/profile_simple_card_background.9.png": _render_card_nine_patch_pair(256, 256, card_l, border_l, 28, var, 2, 20, 20)[1],
         "res/drawable-night-xxhdpi/profile_simple_card_background.9.png": _render_card_nine_patch_pair(256, 256, card_d, border_d, 28, var, 2, 20, 20)[1],
-    })
+    }
+    _put_img_if_present(hn_contacts_files, apk, "theme/dial_btn.png", "res/drawable-xxhdpi/dial_btn_normal.png", 168, 168)
+    _put_img_if_present(hn_contacts_files, apk, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/dial_btn_normal.png", 168, 168)
+    _put_img_if_present(hn_contacts_files, apk, "theme/dial_key_sel.png", "res/drawable-xxhdpi/dial_key_pressed.png", 240, 102)
+    _put_img_if_present(hn_contacts_files, apk, "theme/dial_call_fab.png", "res/drawable-xxhdpi/dial_call_fab.png", 192, 192)
+    _put_img_if_present(hn_contacts_files, apk, "theme/dial_del.png", "res/drawable-xxhdpi/dial_btn_del.png", 96, 96)
+    for tab in _DIAL_TABS:
+        _put_img_if_present(hn_contacts_files, apk, f"theme/dial_tab_{tab}.png", f"res/drawable-xxhdpi/dial_tab_{tab}.png", 72, 72)
+    if all(_has_asset(apk, f"theme/dial_num_{k}.png") for k in _DIAL_NUM_KEYS):
+        for k in _DIAL_NUM_KEYS:
+            hn_contacts_files[f"res/drawable-xxhdpi/dial_num_{k}.png"] = render_theme_image(
+                apk, f"theme/dial_num_{k}.png", 120, 120, png=True
+            )
+    if all(_has_asset(apk, f"theme/dial_num_dark_{k}.png") for k in _DIAL_NUM_KEYS):
+        for k in _DIAL_NUM_KEYS:
+            hn_contacts_files[f"res/drawable-night-xxhdpi/dial_num_{k}.png"] = render_theme_image(
+                apk, f"theme/dial_num_dark_{k}.png", 120, 120, png=True
+            )
+    _put_nested_zip(outer, "com.hihonor.contacts", work_dir, zip_cls, hn_contacts_files)
     modules += 1
 
-    # 5. com.hihonor.mms (44 keys day/night + 70-key embedded hnext + 15 official compiled npTc .9.png day/night)
+    # 5. com.hihonor.mms (44 keys day/night + embedded hnext + 15 official compiled npTc .9.png day/night + empty/verify)
     out_border = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.12)
     out_press = _blend_hex(m["mmsBubbleOut"], "#FF000000", 0.16)
     bub_in_l = _render_card_nine_patch_pair(172, 102, m["mmsBubbleInLight"], border_l, 24, var, 2, 20, 14)[1]
@@ -1583,7 +1835,7 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     attach_d = _render_card_nine_patch_pair(172, 102, card_d, border_d, 22, var, 2, 18, 14)[1]
     menu_l = _render_card_nine_patch_pair(140, 132, card_l, border_l, 22, var, 2, 16, 14)[1]
     menu_d = _render_card_nine_patch_pair(140, 132, card_d, border_d, 22, var, 2, 16, 14)[1]
-    _put_nested_zip(outer, "com.hihonor.mms", work_dir, zip_cls, {
+    hn_mms_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_mms_colors(m, False)),
         "night/theme.xml": _color_xml("resources", _hn_mms_colors(m, True)),
         "framework-res-hnext/theme.xml": _color_xml("resources", _hn_framework_colors(m, False, _HN_MMS_HNEXT_EXTRAS)),
@@ -1618,52 +1870,71 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
         "res/drawable-night-xxhdpi/duoqu_menu_bg.9.png": menu_d,
         "res/drawable-xxhdpi/v_bg_3.9.png": attach_l,
         "res/drawable-night-xxhdpi/v_bg_3.9.png": attach_d,
-    })
+    }
+    _put_img_if_present(hn_mms_files, apk, "theme/mms_empty.png", "res/drawable-xxhdpi/mms_empty_illustration.png", 285, 198)
+    _put_img_if_present(hn_mms_files, apk, "theme/sms_verify_icon.png", "res/drawable-xxhdpi/sms_verify_icon.png", 96, 96)
+    _put_nested_zip(outer, "com.hihonor.mms", work_dir, zip_cls, hn_mms_files)
     modules += 1
 
-    # 6. com.android.incallui (8 keys day/night + 3-key embedded hnext day/night)
-    _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, {
+    # 6. com.android.incallui (8 keys day/night + 3-key embedded hnext + call card .9.png + avatar/answer/decline)
+    hn_incall_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_incallui_colors(m, False)),
         "night/theme.xml": _color_xml("resources", _hn_incallui_colors(m, True)),
         "framework-res-hnext/theme.xml": _color_xml("resources", _hn_incallui_hnext_colors(m, False)),
         "framework-res-hnext/night/theme.xml": _color_xml("resources", _hn_incallui_hnext_colors(m, True)),
-    })
+    }
+    _put_card_9_pair(hn_incall_files, "incall_card_bg.9.png", 200, 160, card_l, border_l, card_d, border_d, 32, var, 20, 18)
+    _put_img_if_present(hn_incall_files, apk, "theme/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_avatar_bg.png", 240, 240)
+    _put_img_if_present(hn_incall_files, apk, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_answer_btn.png", 144, 144)
+    _put_img_if_present(hn_incall_files, apk, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_decline_btn.png", 144, 144)
+    _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, hn_incall_files)
     modules += 1
 
-    # 7. com.android.phone (18 keys day/night + 68-key embedded hnext day/night)
-    _put_nested_zip(outer, "com.android.phone", work_dir, zip_cls, {
+    # 7. com.android.phone (18 keys day/night + embedded hnext + card .9.png)
+    hn_phone_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_phone_colors(m, False)),
         "night/theme.xml": _color_xml("resources", _hn_phone_colors(m, True)),
         "framework-res-hnext/theme.xml": hnext_sub_l,
         "framework-res-hnext/night/theme.xml": hnext_sub_d,
-    })
+    }
+    _put_card_9_pair(hn_phone_files, "phone_card_bg.9.png", 160, 120, card_l, border_l, card_d, border_d, 24, var, 16, 14)
+    _put_nested_zip(outer, "com.android.phone", work_dir, zip_cls, hn_phone_files)
     modules += 1
 
-    # 8. com.android.server.telecom (3 keys day/night + 68-key embedded hnext day/night)
-    _put_nested_zip(outer, "com.android.server.telecom", work_dir, zip_cls, {
+    # 8. com.android.server.telecom (3 keys day/night + embedded hnext + card .9.png)
+    hn_telecom_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_telecom_colors(m, False)),
         "night/theme.xml": _color_xml("resources", _hn_telecom_colors(m, True)),
         "framework-res-hnext/theme.xml": hnext_sub_l,
         "framework-res-hnext/night/theme.xml": hnext_sub_d,
-    })
+    }
+    _put_card_9_pair(hn_telecom_files, "telecom_card_bg.9.png", 160, 120, card_l, border_l, card_d, border_d, 24, var, 16, 14)
+    _put_nested_zip(outer, "com.android.server.telecom", work_dir, zip_cls, hn_telecom_files)
     modules += 1
 
-    # 9. com.hihonor.phone.recorder (13 keys day/night + 68-key embedded hnext day/night)
-    _put_nested_zip(outer, "com.hihonor.phone.recorder", work_dir, zip_cls, {
+    # 9. com.hihonor.phone.recorder (13 keys day/night + embedded hnext + card .9.png + disc/rec button)
+    hn_recorder_files: dict[str, bytes] = {
         "theme.xml": _color_xml("resources", _hn_recorder_colors(m, False)),
         "night/theme.xml": _color_xml("resources", _hn_recorder_colors(m, True)),
         "framework-res-hnext/theme.xml": hnext_sub_l,
         "framework-res-hnext/night/theme.xml": hnext_sub_d,
-    })
+    }
+    _put_card_9_pair(hn_recorder_files, "recorder_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+    _put_img_if_present(hn_recorder_files, apk, "theme/recorder_disc.png", "res/drawable-xxhdpi/recorder_disc.png", 256, 256)
+    _put_img_if_present(hn_recorder_files, apk, "theme/recorder_btn_rec.png", "res/drawable-xxhdpi/recorder_btn_rec.png", 144, 144)
+    _put_nested_zip(outer, "com.hihonor.phone.recorder", work_dir, zip_cls, hn_recorder_files)
     modules += 1
 
-    # 10. com.hihonor.filemanager (6 keys day/night)
+    # 10. com.hihonor.filemanager (6 keys day/night + card .9.png + 12 fm/*.png)
     fm_files: dict[str, bytes] = {}
     _hn_pair_xml(fm_files, _hn_filemanager_colors(m, False), _hn_filemanager_colors(m, True))
+    _put_card_9_pair(fm_files, "fm_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+    for cat in _FM_CATEGORIES:
+        _put_img_if_present(fm_files, apk, f"theme/fm/{cat}.png", f"res/drawable-xxhdpi/fm_category_{cat}.png", 90, 90)
     _put_nested_zip(outer, "com.hihonor.filemanager", work_dir, zip_cls, fm_files)
     modules += 1
 
-    # 11. com.hihonor.deskclock (2 keys day/night + optional 360x360 clock widget dial/second drawables)
+    # 11. com.hihonor.deskclock (2 keys day/night + clock dials + hour/minute/second hands + control buttons)
     hn_dc_files: dict[str, bytes] = {}
     _hn_pair_xml(hn_dc_files, _hn_deskclock_colors(m, False), _hn_deskclock_colors(m, True))
     if _has_asset(apk, "theme/clock_dial_day.png"):
@@ -1677,14 +1948,24 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
             hn_dc_files[f"res/drawable-xxhdpi/{nm}"] = dial_l
         for nm in ("img_widget_black.png", "img_worldclock_black_dark.png"):
             hn_dc_files[f"res/drawable-xxhdpi/{nm}"] = dial_d
+    if _has_asset(apk, "theme/clock_hand_hour.png"):
+        hour_360 = render_theme_image(apk, "theme/clock_hand_hour.png", 360, 360, png=True)
+        for nm in ("widget_hour.png", "widget_hour_dark.png", "card_hour.png", "card_hour_dark.png"):
+            hn_dc_files[f"res/drawable-xxhdpi/{nm}"] = hour_360
+    if _has_asset(apk, "theme/clock_hand_minute.png"):
+        min_360 = render_theme_image(apk, "theme/clock_hand_minute.png", 360, 360, png=True)
+        for nm in ("widget_minute.png", "widget_minute_dark.png", "card_minute.png", "card_minute_dark.png"):
+            hn_dc_files[f"res/drawable-xxhdpi/{nm}"] = min_360
     if _has_asset(apk, "theme/clock_hand_second.png"):
         sec_360 = render_theme_image(apk, "theme/clock_hand_second.png", 360, 360, png=True)
         for nm in ("widget_second.png", "widget_second_dark.png", "card_second.png", "card_second_dark.png"):
             hn_dc_files[f"res/drawable-xxhdpi/{nm}"] = sec_360
+    for btn_nm in ("clock_btn_start.png", "clock_btn_end.png", "clock_btn_reset.png"):
+        _put_img_if_present(hn_dc_files, apk, f"theme/{btn_nm}", f"res/drawable-xxhdpi/{btn_nm}", 144, 144)
     _put_nested_zip(outer, "com.hihonor.deskclock", work_dir, zip_cls, hn_dc_files)
     modules += 1
 
-    # 12–21. Official MagicOS 8.1 card/system modules (all with theme.xml + night/theme.xml)
+    # 12–21. Official MagicOS 8.1 card/system modules (all with theme.xml + night/theme.xml + day/night cards + assets)
     for mod, day_cols, night_cols in (
         ("com.hihonor.calendar", _hn_calendar_colors(m, False), _hn_calendar_colors(m, True)),
         ("com.hihonor.notepad", _hn_notepad_colors(m, False), _hn_notepad_colors(m, True)),
@@ -1699,6 +1980,56 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     ):
         mod_files: dict[str, bytes] = {}
         _hn_pair_xml(mod_files, day_cols, night_cols)
+        if mod == "com.hihonor.calendar":
+            _put_card_9_pair(mod_files, "calendar_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/widget_calendar_card.png", "res/drawable-xxhdpi/widget_calendar_card.png", 480, 240)
+            _put_img_if_present(mod_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/calendar_indicator_active.png", 48, 48)
+            _put_img_if_present(mod_files, apk, "theme/indicator_inactive.png", "res/drawable-xxhdpi/calendar_indicator_inactive.png", 48, 48)
+        elif mod == "com.hihonor.notepad":
+            _put_card_9_pair(mod_files, "notes_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/notes_paper_bg.png", "res/drawable-xxhdpi/notes_paper_bg.png", 360, 360)
+            _put_img_if_present(mod_files, apk, "theme/notes_fab_add.png", "res/drawable-xxhdpi/notes_fab_add.png", 128, 128)
+            _put_img_if_present(mod_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/notes_check_on.png", 64, 64)
+            _put_img_if_present(mod_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/notes_check_off.png", 64, 64)
+        elif mod == "com.android.systemui.notification":
+            _put_card_9_pair(mod_files, "notification_card_bg.9.png", 180, 120, card_l, border_l, card_d, border_d, 28, var, 18, 14)
+            _put_card_9_pair(
+                mod_files, "notification_card_bg_pressed.9.png", 180, 120,
+                _blend_hex(card_l, pri_l, 0.08), border_l,
+                _blend_hex(card_d, pri_d, 0.12), border_d,
+                28, var, 18, 14,
+            )
+        elif mod == "com.hihonor.photos":
+            _put_card_9_pair(mod_files, "gallery_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/gallery_card_art.webp", "res/drawable-xxhdpi/gallery_card_art.png", 360, 792)
+            _put_img_if_present(mod_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/gallery_check_on.png", 64, 64)
+            _put_img_if_present(mod_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/gallery_check_off.png", 64, 64)
+        elif mod == "com.hihonor.systemmanager":
+            _put_card_9_pair(mod_files, "manager_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            for s_key in ("security", "storage", "battery"):
+                _put_img_if_present(mod_files, apk, f"theme/settings/{s_key}.png", f"res/drawable-xxhdpi/ic_manager_{s_key}.png", 96, 96)
+            for p_key in _POWER_ICON_KEYS:
+                _put_img_if_present(mod_files, apk, f"theme/power/{p_key}.png", f"res/drawable-xxhdpi/ic_power_{p_key}.png", 96, 96)
+        elif mod == "com.hihonor.phoneservice":
+            _put_card_9_pair(mod_files, "service_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/settings/about.png", "res/drawable-xxhdpi/ic_service_about.png", 96, 96)
+            _put_img_if_present(mod_files, apk, "theme/settings/accounts.png", "res/drawable-xxhdpi/ic_service_account.png", 96, 96)
+        elif mod == "com.hihonor.health":
+            _put_card_9_pair(mod_files, "health_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/settings/battery.png", "res/drawable-xxhdpi/ic_health_energy.png", 96, 96)
+            _put_img_if_present(mod_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/health_indicator_active.png", 48, 48)
+        elif mod == "com.hihonor.magichome":
+            _put_card_9_pair(mod_files, "magichome_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/settings/wifi.png", "res/drawable-xxhdpi/ic_home_wifi.png", 96, 96)
+            _put_img_if_present(mod_files, apk, "theme/settings/bt.png", "res/drawable-xxhdpi/ic_home_bt.png", 96, 96)
+        elif mod == "com.hihonor.parentcontrol":
+            _put_card_9_pair(mod_files, "parentcontrol_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/settings/security.png", "res/drawable-xxhdpi/ic_guard_security.png", 96, 96)
+        elif mod == "com.hihonor.assistant":
+            _put_card_9_pair(mod_files, "assistant_card_bg.9.png", 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+            _put_img_if_present(mod_files, apk, "theme/widget_weather_card.png", "res/drawable-xxhdpi/widget_weather_card.png", 480, 240)
+            _put_img_if_present(mod_files, apk, "theme/widget_music_card.png", "res/drawable-xxhdpi/widget_music_card.png", 480, 240)
+            _put_img_if_present(mod_files, apk, "theme/widget_calendar_card.png", "res/drawable-xxhdpi/widget_calendar_card.png", 480, 240)
         _put_nested_zip(outer, mod, work_dir, zip_cls, mod_files)
         modules += 1
 
@@ -1716,4 +2047,29 @@ def write_honor_full(apk: ZipFile, outer, m: dict, samples: list[bytes],
     st_files.update(_tsb.render_honor_statusbar_icons(m))
     _put_nested_zip(outer, "com.android.systemui.status", work_dir, zip_cls, st_files)
     modules += 1
+
+    # 23–26. v12.6 Honor MagicOS app modules (day/night color parity + compiled npTc .9.png)
+    hn_app_day = _hn_app_colors(m, False)
+    hn_app_night = _hn_app_colors(m, True)
+    for mod, card_name in (
+        ("com.hihonor.calculator", "calc_card_bg.9.png"),
+        ("com.hihonor.weather", "weather_card_bg.9.png"),
+        ("com.hihonor.browser", "browser_card_bg.9.png"),
+        ("com.hihonor.music", "music_card_bg.9.png"),
+    ):
+        app_files: dict[str, bytes] = {}
+        _hn_pair_xml(app_files, hn_app_day, hn_app_night)
+        _put_card_9_pair(app_files, card_name, 180, 140, card_l, border_l, card_d, border_d, 28, var, 18, 16)
+        if mod == "com.hihonor.calculator":
+            for ck in ("num", "op", "eq"):
+                _put_img_if_present(app_files, apk, f"theme/calc_key_{ck}.png", f"res/drawable-xxhdpi/calc_key_{ck}.png", 144, 144)
+        elif mod == "com.hihonor.weather":
+            _put_img_if_present(app_files, apk, "theme/widget_weather_card.png", "res/drawable-xxhdpi/widget_weather_card.png", 480, 240)
+        elif mod == "com.hihonor.browser":
+            _put_img_if_present(app_files, apk, "theme/browser_bar_bg.png", "res/drawable-xxhdpi/browser_bar_bg.png", 480, 96)
+        elif mod == "com.hihonor.music":
+            _put_img_if_present(app_files, apk, "theme/music_disc.png", "res/drawable-xxhdpi/music_disc.png", 256, 256)
+            _put_img_if_present(app_files, apk, "theme/widget_music_card.png", "res/drawable-xxhdpi/widget_music_card.png", 480, 240)
+        _put_nested_zip(outer, mod, work_dir, zip_cls, app_files)
+        modules += 1
     return modules

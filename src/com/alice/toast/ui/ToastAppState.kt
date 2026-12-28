@@ -232,8 +232,8 @@ internal class ToastAppState(
     var showIconDetailSheet by mutableStateOf(false)
     var showAppDetailSheet by mutableStateOf(false)
     var showSizeDock by mutableStateOf(false)
-    var liveBackdropDraft by mutableStateOf<IconBackdrop?>(null)
-    var liveToneDraft by mutableStateOf<IconTone?>(null)
+    var appearanceSessionBackdrop by mutableStateOf<IconBackdrop?>(null)
+    var appearanceSessionTone by mutableStateOf<IconTone?>(null)
     var lastAppliedPresetBackdrop by mutableStateOf<IconBackdrop?>(null)
     var lastAppliedPresetTone by mutableStateOf<IconTone?>(null)
     var comparingOriginalAppearance by mutableStateOf(false)
@@ -423,26 +423,22 @@ internal class ToastAppState(
 
     fun undoAppearanceDraft() {
         if (appearanceUndoStack.isEmpty()) return
-        val cur = effectiveBackdrop() to effectiveGlobalTone()
+        val cur = toneProfile.backdrop to toneProfile.global
         if (appearanceRedoStack.size >= 25) appearanceRedoStack.removeFirst()
         appearanceRedoStack.addLast(cur)
         val prev = appearanceUndoStack.removeLast()
-        comparingOriginalAppearance = false
-        liveBackdropDraft = prev.first
-        liveToneDraft = prev.second
+        updateAppearanceLive(prev.first, prev.second)
         canUndoAppearance = appearanceUndoStack.isNotEmpty()
         canRedoAppearance = appearanceRedoStack.isNotEmpty()
     }
 
     fun redoAppearanceDraft() {
         if (appearanceRedoStack.isEmpty()) return
-        val cur = effectiveBackdrop() to effectiveGlobalTone()
+        val cur = toneProfile.backdrop to toneProfile.global
         if (appearanceUndoStack.size >= 25) appearanceUndoStack.removeFirst()
         appearanceUndoStack.addLast(cur)
         val next = appearanceRedoStack.removeLast()
-        comparingOriginalAppearance = false
-        liveBackdropDraft = next.first
-        liveToneDraft = next.second
+        updateAppearanceLive(next.first, next.second)
         canUndoAppearance = appearanceUndoStack.isNotEmpty()
         canRedoAppearance = appearanceRedoStack.isNotEmpty()
     }
@@ -959,11 +955,10 @@ internal class ToastAppState(
         selectedApp = null
         selectedIcon = null
         showSizeDock = false
-        if (!keepDraft) {
-            liveBackdropDraft = null
-            liveToneDraft = null
+        if (!keepDraft || appearanceSessionBackdrop == null || appearanceSessionTone == null) {
+            appearanceSessionBackdrop = toneProfile.backdrop
+            appearanceSessionTone = toneProfile.global
         }
-        ensureAppearanceDraftInitialized()
         comparingOriginalAppearance = false
         clearAppearanceUndoHistory()
         activeSubPage = AppSubPage.GlassStyles
@@ -973,19 +968,18 @@ internal class ToastAppState(
         selectedApp = null
         selectedIcon = null
         showSizeDock = false
-        if (!keepDraft) {
-            liveBackdropDraft = null
-            liveToneDraft = null
+        if (!keepDraft || appearanceSessionBackdrop == null || appearanceSessionTone == null) {
+            appearanceSessionBackdrop = toneProfile.backdrop
+            appearanceSessionTone = toneProfile.global
         }
-        ensureAppearanceDraftInitialized()
         comparingOriginalAppearance = false
         clearAppearanceUndoHistory()
         activeSubPage = AppSubPage.ToneStudio
     }
 
-    fun closeAppearanceStudio(commit: Boolean) {
-        if (commit) commitInlineAppearance() else cancelInlineAppearance()
+    fun closeAppearanceStudio() {
         activeSubPage = null
+        closeSizeDock()
     }
 
     fun closeSubPage() {
@@ -1008,62 +1002,64 @@ internal class ToastAppState(
 
     fun openSizeDock() {
         if (showSizeDock) {
-            cancelInlineAppearance()
+            closeSizeDock()
             return
         }
-        if (liveBackdropDraft == null) liveBackdropDraft = toneProfile.backdrop
-        if (liveToneDraft == null) liveToneDraft = toneProfile.global
+        ensureAppearanceDraftInitialized()
         comparingOriginalAppearance = false
         showSizeDock = true
     }
 
     fun ensureAppearanceDraftInitialized() {
-        if (liveBackdropDraft == null) liveBackdropDraft = toneProfile.backdrop
-        if (liveToneDraft == null) liveToneDraft = toneProfile.global
+        if (appearanceSessionBackdrop == null) appearanceSessionBackdrop = toneProfile.backdrop
+        if (appearanceSessionTone == null) appearanceSessionTone = toneProfile.global
     }
 
     fun hasAppearanceDraftChanges(): Boolean {
-        val bd = liveBackdropDraft
-        val td = liveToneDraft
+        val baseBd = appearanceSessionBackdrop ?: return false
+        val baseTn = appearanceSessionTone ?: return false
         val bdChanged = if (Product.BACKDROP) {
-            bd != null && bd.cacheKey() != toneProfile.backdrop.cacheKey()
+            toneProfile.backdrop.cacheKey() != baseBd.cacheKey()
         } else {
-            bd != null && (bd.plateOverlay != toneProfile.backdrop.plateOverlay ||
-                (bd.plateOverlay != IconBackdrop.OVERLAY_NONE && bd.plateOverlayStrength != toneProfile.backdrop.plateOverlayStrength))
+            toneProfile.backdrop.plateOverlay != baseBd.plateOverlay ||
+                (toneProfile.backdrop.plateOverlay != IconBackdrop.OVERLAY_NONE &&
+                    toneProfile.backdrop.plateOverlayStrength != baseBd.plateOverlayStrength)
         }
-        val tdChanged = td != null && td.cacheKey() != toneProfile.global.cacheKey()
+        val tdChanged = toneProfile.global.cacheKey() != baseTn.cacheKey()
         return bdChanged || tdChanged
     }
 
     fun resetSizeDraft() {
         val curTone = effectiveGlobalTone()
-        liveToneDraft = curTone.copy(scale = IconTone.DEFAULT_SCALE)
-        if (Product.BACKDROP) {
+        val nextTone = curTone.copy(scale = IconTone.DEFAULT_SCALE)
+        val nextBackdrop = if (Product.BACKDROP) {
             val curBackdrop = effectiveBackdrop()
             if (curBackdrop.hasPlate()) {
                 val def = IconBackdrop.defaultPresetFor(curBackdrop.style)
-                liveBackdropDraft = curBackdrop.copy(
+                curBackdrop.copy(
                     iconScale = def.iconScale,
                     outerInset = def.outerInset,
                 )
-            }
-        }
+            } else curBackdrop
+        } else toneProfile.backdrop
+        updateAppearanceLive(nextBackdrop, nextTone)
     }
 
     fun resetToneStudioDraft() {
         val cur = effectiveGlobalTone()
-        liveToneDraft = IconTone.DEFAULT.copy(scale = cur.scale)
-        liveBackdropDraft = IconBackdrop.NONE
         lastAppliedPresetBackdrop = null
         lastAppliedPresetTone = null
+        updateAppearanceLive(IconBackdrop.NONE, IconTone.DEFAULT.copy(scale = cur.scale))
     }
 
     fun resetBackdropStudioDraft() {
         val curTone = effectiveGlobalTone()
-        liveBackdropDraft = defaultBackdropForProduct().copy(official = false, local = false)
-        liveToneDraft = defaultToneForBackdropProduct(curTone.scale)
         lastAppliedPresetBackdrop = null
         lastAppliedPresetTone = null
+        updateAppearanceLive(
+            defaultBackdropForProduct().copy(official = false, local = false),
+            defaultToneForBackdropProduct(curTone.scale),
+        )
     }
 
     fun markPresetBaseline(bd: IconBackdrop, tn: IconTone) {
@@ -1084,18 +1080,47 @@ internal class ToastAppState(
         val pb = lastAppliedPresetBackdrop ?: return
         pushAppearanceUndoSnapshot()
         ensureAppearanceDraftInitialized()
-        updateBackdropDraft(pb)
-        updateToneDraft(pt)
+        updateAppearanceLive(pb, pt)
+    }
+
+    private fun persistGlobalAppearance(nextBackdrop: IconBackdrop, nextTone: IconTone) {
+        val sanitized = sanitizeBackdropForPack(nextBackdrop)
+        val bdChanged = if (Product.BACKDROP) {
+            sanitized.cacheKey() != toneProfile.backdrop.cacheKey()
+        } else {
+            sanitized.plateOverlay != toneProfile.backdrop.plateOverlay ||
+                (sanitized.plateOverlay != IconBackdrop.OVERLAY_NONE &&
+                    sanitized.plateOverlayStrength != toneProfile.backdrop.plateOverlayStrength) ||
+                sanitized.official != toneProfile.backdrop.official ||
+                sanitized.local != toneProfile.backdrop.local
+        }
+        val changed = bdChanged || nextTone.cacheKey() != toneProfile.global.cacheKey()
+        if (!changed) return
+        sanitized.save(appearancePrefs)
+        nextTone.save(appearancePrefs)
+        toneProfile = IconTone.Profile(
+            nextTone,
+            sanitized,
+            toneProfile.overrides,
+            toneProfile.styleOverrides,
+            glassIconTuning,
+            brandColors,
+        )
+        markPendingChanges()
+    }
+
+    fun updateAppearanceLive(nextBackdrop: IconBackdrop, nextTone: IconTone) {
+        ensureAppearanceDraftInitialized()
+        comparingOriginalAppearance = false
+        persistGlobalAppearance(nextBackdrop, nextTone)
     }
 
     fun updateBackdropDraft(next: IconBackdrop) {
-        comparingOriginalAppearance = false
-        liveBackdropDraft = next
+        updateAppearanceLive(next, toneProfile.global)
     }
 
     fun updateToneDraft(next: IconTone) {
-        comparingOriginalAppearance = false
-        liveToneDraft = next
+        updateAppearanceLive(toneProfile.backdrop, next)
     }
 
     private fun sanitizeBackdropForPack(raw: IconBackdrop): IconBackdrop =
@@ -1103,35 +1128,10 @@ internal class ToastAppState(
         else IconBackdrop.NONE.withOverlay(raw.plateOverlay, raw.plateOverlayStrength)
             .copy(official = raw.official, local = raw.local)
 
-    fun commitInlineAppearance() {
-        val rawBackdrop = liveBackdropDraft ?: toneProfile.backdrop
-        val nextBackdrop = sanitizeBackdropForPack(rawBackdrop)
-        val nextTone = liveToneDraft ?: toneProfile.global
-        val bdChanged = if (Product.BACKDROP) {
-            nextBackdrop.cacheKey() != toneProfile.backdrop.cacheKey()
-        } else {
-            nextBackdrop.plateOverlay != toneProfile.backdrop.plateOverlay ||
-                (nextBackdrop.plateOverlay != IconBackdrop.OVERLAY_NONE && nextBackdrop.plateOverlayStrength != toneProfile.backdrop.plateOverlayStrength) ||
-                nextBackdrop.official != toneProfile.backdrop.official ||
-                nextBackdrop.local != toneProfile.backdrop.local
-        }
-        val changed = bdChanged || nextTone.cacheKey() != toneProfile.global.cacheKey()
+    fun closeSizeDock() {
         showSizeDock = false
-        liveBackdropDraft = null
-        liveToneDraft = null
-        lastAppliedPresetBackdrop = null
-        lastAppliedPresetTone = null
-        comparingOriginalAppearance = false
-        clearAppearanceUndoHistory()
-        if (changed) {
-            saveAppearance(nextBackdrop, nextTone)
-        }
-    }
-
-    fun cancelInlineAppearance() {
-        showSizeDock = false
-        liveBackdropDraft = null
-        liveToneDraft = null
+        appearanceSessionBackdrop = null
+        appearanceSessionTone = null
         lastAppliedPresetBackdrop = null
         lastAppliedPresetTone = null
         comparingOriginalAppearance = false
@@ -1139,13 +1139,13 @@ internal class ToastAppState(
     }
 
     fun effectiveBackdrop(): IconBackdrop {
-        val raw = if (comparingOriginalAppearance) toneProfile.backdrop else liveBackdropDraft ?: toneProfile.backdrop
+        val raw = if (comparingOriginalAppearance) (appearanceSessionBackdrop ?: toneProfile.backdrop) else toneProfile.backdrop
         return sanitizeBackdropForPack(raw)
     }
 
     fun effectiveGlobalTone(): IconTone =
-        if (comparingOriginalAppearance) toneProfile.global
-        else liveToneDraft ?: toneProfile.global
+        if (comparingOriginalAppearance) (appearanceSessionTone ?: toneProfile.global)
+        else toneProfile.global
 
     fun effectiveNeedsDarkPreview(): Boolean =
         IconBackdrop.needsDarkPreview(effectiveBackdrop(), effectiveGlobalTone())
@@ -1383,8 +1383,14 @@ internal class ToastAppState(
     fun saveBackdrop(next: IconBackdrop, message: String = "图标底板已保存") {
         val sanitized = sanitizeBackdropForPack(next)
         sanitized.save(appearancePrefs)
-        toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
-        liveBackdropDraft = null
+        toneProfile = IconTone.Profile(
+            toneProfile.global,
+            sanitized,
+            toneProfile.overrides,
+            toneProfile.styleOverrides,
+            glassIconTuning,
+            brandColors,
+        )
         markPendingChanges()
         toast(message)
     }
@@ -1665,8 +1671,8 @@ internal class ToastAppState(
     }
 
     fun saveCurrentAppearancePreset(name: String): Boolean {
-        val bd = sanitizeBackdropForPack(liveBackdropDraft ?: toneProfile.backdrop)
-        val tn = liveToneDraft ?: toneProfile.global
+        val bd = sanitizeBackdropForPack(toneProfile.backdrop)
+        val tn = toneProfile.global
         val created = AppearanceRecipe.savePreset(appearancePrefs, name, bd, tn)
         if (created == null) {
             toast("最多保存 ${AppearanceRecipe.MAX_SAVED} 组预设，请先删除旧预设")
@@ -1692,10 +1698,8 @@ internal class ToastAppState(
             toast("配方码无效或校验失败，请确认包含完整的 TR1- 配方码")
             return false
         }
-        ensureAppearanceDraftInitialized()
-        updateBackdropDraft(sanitizeBackdropForPack(decoded.backdrop))
-        updateToneDraft(decoded.tone)
-        toast("已导入配方，可实时预览后保存")
+        updateAppearanceLive(sanitizeBackdropForPack(decoded.backdrop), decoded.tone)
+        toast("已导入并生效")
         return true
     }
 
@@ -1703,10 +1707,67 @@ internal class ToastAppState(
         sanitizeBackdropForPack(nextBackdrop).save(appearancePrefs)
         nextTone.save(appearancePrefs)
         toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
-        liveBackdropDraft = null
-        liveToneDraft = null
         markPendingChanges()
         toast("外观微调已保存")
+    }
+
+    fun saveSingleToneLive(key: String, next: IconTone) {
+        if (next.isDefault) {
+            clearSingleToneLive(key, showToast = false)
+            return
+        }
+        IconTone.Profile.saveOverride(appearancePrefs, key, next)
+        val nextOverrides = LinkedHashMap(toneProfile.overrides)
+        nextOverrides[key] = next
+        val nextStyles = LinkedHashMap(toneProfile.styleOverrides)
+        nextStyles.remove(key)
+        toneProfile = IconTone.Profile(
+            toneProfile.global,
+            toneProfile.backdrop,
+            nextOverrides,
+            nextStyles,
+            glassIconTuning,
+            brandColors,
+        )
+        markPendingChanges()
+    }
+
+    fun saveSingleStyleLive(key: String, nextBackdrop: IconBackdrop, nextTone: IconTone) {
+        val sanitized = sanitizeBackdropForPack(nextBackdrop)
+        IconTone.Profile.saveStyleOverride(appearancePrefs, key, sanitized, nextTone)
+        val nextOverrides = LinkedHashMap(toneProfile.overrides)
+        nextOverrides.remove(key)
+        val nextStyles = LinkedHashMap(toneProfile.styleOverrides)
+        nextStyles[key] = AppearanceRecipe.Entry(sanitized, nextTone)
+        toneProfile = IconTone.Profile(
+            toneProfile.global,
+            toneProfile.backdrop,
+            nextOverrides,
+            nextStyles,
+            glassIconTuning,
+            brandColors,
+        )
+        markPendingChanges()
+    }
+
+    fun clearSingleToneLive(key: String, showToast: Boolean = false) {
+        IconTone.Profile.clearOverride(appearancePrefs, key)
+        val nextOverrides = LinkedHashMap(toneProfile.overrides)
+        val removedTone = nextOverrides.remove(key) != null
+        val nextStyles = LinkedHashMap(toneProfile.styleOverrides)
+        val removedStyle = nextStyles.remove(key) != null
+        if (removedTone || removedStyle) {
+            toneProfile = IconTone.Profile(
+                toneProfile.global,
+                toneProfile.backdrop,
+                nextOverrides,
+                nextStyles,
+                glassIconTuning,
+                brandColors,
+            )
+            markPendingChanges()
+        }
+        if (showToast) toast("已恢复跟随全局")
     }
 
     fun saveSingleTone(key: String, next: IconTone) {

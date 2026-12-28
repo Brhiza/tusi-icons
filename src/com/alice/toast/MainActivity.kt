@@ -229,7 +229,7 @@ class MainActivity : ComponentActivity() {
                             appState.workbenchView != WorkbenchView.MY_APPS,
                     ) {
                         when {
-                            appState.showSizeDock -> appState.cancelInlineAppearance()
+                            appState.showSizeDock -> appState.closeSizeDock()
                             hasSideDetail -> {
                                 appState.selectedApp = null
                                 appState.selectedIcon = null
@@ -237,7 +237,7 @@ class MainActivity : ComponentActivity() {
                             appState.activeSubPage is AppSubPage.InstalledPackPicker && appState.browsingPackIcons != null ->
                                 appState.browsingPackIcons = null
                             appState.activeSubPage is AppSubPage.GlassStyles || appState.activeSubPage is AppSubPage.ToneStudio ->
-                                appState.closeAppearanceStudio(commit = false)
+                                appState.closeAppearanceStudio()
                             appState.activeSubPage != null -> appState.closeSubPage()
                             else -> appState.workbenchView = WorkbenchView.MY_APPS
                         }
@@ -397,15 +397,13 @@ class MainActivity : ComponentActivity() {
                                 contentPadding = contentPadding,
                                 onPickWallpaper = launchWallpaperPicker,
                                 onPickBackdropImage = launchBackdropImagePicker,
-                                onCancel = { appState.closeAppearanceStudio(commit = false) },
-                                onApply = { appState.closeAppearanceStudio(commit = true) },
+                                onBack = { appState.closeAppearanceStudio() },
                             )
                             AppSubPage.ToneStudio -> ToneStudioPage(
                                 state = appState,
                                 contentPadding = contentPadding,
                                 onPickWallpaper = launchWallpaperPicker,
-                                onCancel = { appState.closeAppearanceStudio(commit = false) },
-                                onApply = { appState.closeAppearanceStudio(commit = true) },
+                                onBack = { appState.closeAppearanceStudio() },
                             )
                             null -> WorkbenchScreen(
                                 state = appState,

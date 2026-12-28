@@ -1299,7 +1299,7 @@ internal fun StudioPresetGridCard(
     }
 }
 
-/** Shared bottom action bar for GlassStylesPage, ToneStudioPage, and AppearanceLiveDock. */
+/** Shared bottom action bar for GlassStylesPage and ToneStudioPage. */
 @Composable
 internal fun StudioActionBar(
     canReset: Boolean,
@@ -1307,13 +1307,10 @@ internal fun StudioActionBar(
     comparingOriginal: Boolean,
     onReset: () -> Unit,
     onToggleCompare: () -> Unit,
-    onCancel: () -> Unit,
-    onApply: () -> Unit,
-    applyLabel: String = "应用",
 ) {
     val colors = OrangeTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth().height(44.dp),
+        modifier = Modifier.fillMaxWidth().height(40.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1336,22 +1333,12 @@ internal fun StudioActionBar(
             )
         }
         Spacer(Modifier.weight(1f))
-        OrangeButton(
-            onClick = onCancel,
-            style = OrangeButtonStyle.Secondary,
-            minHeight = 36.dp,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-        ) {
-            OrangeText("取消", fontSize = 13.sp, color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
-        }
-        OrangeButton(
-            onClick = onApply,
-            style = OrangeButtonStyle.Primary,
-            minHeight = 36.dp,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-        ) {
-            OrangeText(applyLabel, fontSize = 13.sp, color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
-        }
+        OrangeText(
+            "已实时生效",
+            fontSize = 12.sp,
+            color = colors.textTertiary,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 

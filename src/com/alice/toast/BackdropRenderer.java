@@ -144,8 +144,222 @@ final class BackdropRenderer {
         return 1.05 / background >= background / charcoal ? IconTone.FG_MONO_WHITE : IconTone.FG_MONO_CHARCOAL;
     }
 
+    static RectF foregroundContentRect(RectF bounds, IconBackdrop b) {
+        if (b == null || !b.hasPlate()) return new RectF(bounds);
+        RectF card = cardRect(bounds, b);
+        if (b.isStylized()) return StylizedPlateRenderer.foregroundRect(card, b);
+        if (b.isImagePlate()) return StylizedPlateRenderer.imagePlateForegroundRect(card, b);
+        return card;
+    }
+
+    static boolean isEffectiveDarkPlate(IconBackdrop b, IconTone t) {
+        if (b == null || !b.hasPlate()) return false;
+        if (b.style == IconBackdrop.STYLE_DARK || b.isOutline()
+                || b.isDarkStylizedPlate() || b.isDarkImagePlate()) {
+            return true;
+        }
+        if (b.isGlass()) {
+            return !(b.glassTint == IconBackdrop.GLASS_TINT_FROST && b.fillOpacity >= 45);
+        }
+        if (b.style == IconBackdrop.STYLE_BRAND && b.brandMode == IconBackdrop.BRAND_MODE_CUSTOM) {
+            double lum = b.dualColorPlate
+                    ? 0.5 * (relativeLuminance(b.customColor) + relativeLuminance(b.secondaryColor))
+                    : relativeLuminance(b.customColor);
+            return lum <= 0.36;
+        }
+        return false;
+    }
+
+    static void drawPlateMask(Canvas canvas, RectF bounds, IconBackdrop b) {
+        if (bounds.isEmpty() || b == null || !b.hasPlate()) return;
+        RectF card = cardRect(bounds, b);
+        Path maskPath;
+        if (b.style == IconBackdrop.STYLE_COIN) {
+            maskPath = new Path();
+            float r = Math.min(card.width(), card.height()) * (0.406f - 0.02f * ((b.plateDepth - 50) / 50f));
+            maskPath.addCircle(card.centerX(), card.centerY(), r, Path.Direction.CW);
+        } else if (b.style == IconBackdrop.STYLE_POP) {
+            float off = card.width() * (0.044f + 0.016f * ((b.plateDepth - 50) / 50f));
+            RectF pop = new RectF(card.left, card.top, card.right - off, card.bottom - off);
+            maskPath = buildPlatePath(pop, 22, true);
+        } else {
+            maskPath = buildPlatePath(card, b.corner, b.squircle);
+        }
+        Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        maskPaint.setStyle(Paint.Style.FILL);
+        maskPaint.setColor(0xFF000000);
+        canvas.drawPath(maskPath, maskPaint);
+    }
+
+    static void drawEmptyPlate(Canvas canvas, RectF bounds, IconBackdrop b, IconTone tone, int fallbackTint) {
+        if (canvas == null || bounds.isEmpty() || b == null || !b.hasPlate()) return;
+        IconBackdrop plateCfg = (b.tintOverride == 0 && fallbackTint != 0) ? b.withTintOverride(fallbackTint) : b;
+        Bitmap empty = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        try {
+            drawBackdropInternal(canvas, bounds, empty, tone, plateCfg, p, null, false, true);
+        } finally {
+            empty.recycle();
+        }
+    }
+
     static void drawForegroundOnBackdrop(Canvas canvas, RectF bounds, Bitmap source, IconTone tone,
                                          IconBackdrop b, Paint fgPaint, BooleanSupplier cancelled) {
+        drawBackdropInternal(canvas, bounds, source, tone, b, fgPaint, cancelled, false, false);
+    }
+
+    static void drawForegroundOnBackdrop(Canvas canvas, RectF bounds, Bitmap source, IconTone tone,
+                                         IconBackdrop b, Paint fgPaint, BooleanSupplier cancelled,
+                                         boolean lockCenter) {
+        drawBackdropInternal(canvas, bounds, source, tone, b, fgPaint, cancelled, lockCenter, false);
+    }
+
+    private static RectF computeForegroundDest(RectF bounds, RectF fgRect, int srcW, int srcH,
+                                               boolean hasPlate, IconBackdrop plateCfg, IconTone toneCfg,
+                                               IconForegroundPipeline.SourceAnalysis analysis, boolean lockCenter) {
+        if (lockCenter) {
+            float cx = bounds.centerX(), cy = bounds.centerY();
+            float halfW = Math.max(0.5f, Math.min(cx - fgRect.left, fgRect.right - cx));
+            float halfH = Math.max(0.5f, Math.min(cy - fgRect.top, fgRect.bottom - cy));
+            float symSide = Math.min(halfW, halfH) * 2f;
+            float fit = Math.min(symSide / srcW, symSide / srcH);
+            float scale = fit * (hasPlate ? plateCfg.iconScaleFactor() : 1f) * toneCfg.scaleFactor();
+            float hw = srcW * scale / 2f, hh = srcH * scale / 2f;
+            return new RectF(cx - hw, cy - hh, cx + hw, cy + hh);
+        }
+        float fit = Math.min(fgRect.width() / srcW, fgRect.height() / srcH);
+        float scale = fit * (hasPlate ? plateCfg.iconScaleFactor() : 1f) * toneCfg.scaleFactor();
+        float hw = srcW * scale / 2f, hh = srcH * scale / 2f;
+        float[] offset = hasPlate ? analysis.opticalOffset(fgRect, hw * 2f, hh * 2f) : new float[]{0f, 0f};
+        return new RectF(
+                fgRect.centerX() - hw + offset[0],
+                fgRect.centerY() - hh + offset[1],
+                fgRect.centerX() + hw + offset[0],
+                fgRect.centerY() + hh + offset[1]);
+    }
+
+    static void drawOverlayLayerForBackdrop(Canvas canvas, RectF bounds, Bitmap layerSource,
+                                            Bitmap referenceBase, IconTone tone, IconBackdrop b,
+                                            Paint fgPaint, boolean lockCenter, BooleanSupplier cancelled) {
+        drawOverlayLayerForBackdrop(canvas, bounds, layerSource, referenceBase, tone, b,
+                fgPaint, lockCenter, Float.NaN, cancelled);
+    }
+
+    static void drawOverlayLayerForBackdrop(Canvas canvas, RectF bounds, Bitmap layerSource,
+                                            Bitmap referenceBase, IconTone tone, IconBackdrop b,
+                                            Paint fgPaint, boolean lockCenter, float surfaceLumHint,
+                                            BooleanSupplier cancelled) {
+        if (layerSource == null || layerSource.isRecycled() || bounds.isEmpty()) return;
+        if (cancelled != null && cancelled.getAsBoolean()) return;
+        IconBackdrop plateCfg = b == null ? IconBackdrop.NONE : b;
+        IconTone toneCfg = tone == null ? IconTone.DEFAULT : tone;
+        boolean hasPlate = plateCfg.hasPlate();
+        RectF card = hasPlate ? cardRect(bounds, plateCfg) : bounds;
+        boolean glass = plateCfg.isGlass();
+        boolean brandColor = false;
+        int fgStyle = toneCfg.resolvedFgStyle(plateCfg);
+        int lightAngle = hasPlate ? plateCfg.lightAngle : toneCfg.fgLightAngle;
+
+        Bitmap ref = (referenceBase != null && !referenceBase.isRecycled()) ? referenceBase : layerSource;
+        IconForegroundPipeline.SourceAnalysis refAnalysis = IconForegroundPipeline.analyzeForPipeline(ref, null);
+        if (cancelled != null && cancelled.getAsBoolean()) return;
+        IconForegroundPipeline.SourceAnalysis layerAnalysis = ref == layerSource
+                ? refAnalysis
+                : IconForegroundPipeline.analyzeForPipeline(layerSource, null);
+        if (cancelled != null && cancelled.getAsBoolean()) return;
+
+        if (hasPlate && !plateCfg.isImagePlate() && !plateCfg.isStylized() && !plateCfg.isOutline()) {
+            if (glass) {
+                if (fgStyle == IconTone.FG_AUTO) fgStyle = IconTone.FG_FROSTED_WHITE;
+            } else {
+                int[] palette = solidColors(plateCfg, refAnalysis);
+                brandColor = palette[2] != 0;
+                if (fgStyle == IconTone.FG_AUTO && brandColor) {
+                    fgStyle = plateCfg.brandMode == IconBackdrop.BRAND_MODE_MIX ? IconTone.FG_MONO_WHITE
+                            : contrastingForeground(palette[0], palette[1]);
+                }
+            }
+        }
+        boolean frostLightPlate = glass && plateCfg.glassTint == IconBackdrop.GLASS_TINT_FROST && plateCfg.fillOpacity >= 45;
+        boolean customBrightPlate = plateCfg.style == IconBackdrop.STYLE_BRAND
+                && plateCfg.brandMode == IconBackdrop.BRAND_MODE_CUSTOM
+                && (plateCfg.dualColorPlate
+                    ? 0.5 * (relativeLuminance(plateCfg.customColor) + relativeLuminance(plateCfg.secondaryColor))
+                    : relativeLuminance(plateCfg.customColor)) > 0.56;
+        boolean isLightPlate = (plateCfg.style == IconBackdrop.STYLE_BRAND && !brandColor)
+                || customBrightPlate
+                || frostLightPlate
+                || plateCfg.isLightStylizedPlate()
+                || (plateCfg.isLightImagePlate() && plateCfg.glassTint != IconBackdrop.GLASS_TINT_BRAND);
+        boolean isDarkPlate = plateCfg.style == IconBackdrop.STYLE_DARK
+                || plateCfg.isDarkStylizedPlate()
+                || plateCfg.isDarkImagePlate();
+        int safeFgStyle = DynamicIconStyle.handSafeFgStyle(fgStyle, isDarkPlate, isLightPlate);
+        boolean lightTone = false, lightShadow = false;
+        if (((plateCfg.style == IconBackdrop.STYLE_BRAND && !brandColor) || frostLightPlate
+                || plateCfg.isLightStylizedPlate() || plateCfg.isLightImagePlate())
+                && (safeFgStyle == IconTone.FG_ORIGINAL || safeFgStyle == IconTone.FG_AUTO)) {
+            lightTone = layerAnalysis.lightTone;
+            lightShadow = layerAnalysis.lightShadow;
+        }
+        int resolvedBrandTint = resolveTintColor(plateCfg, toneCfg, refAnalysis);
+        Bitmap foreground = IconForegroundPipeline.processForeground(
+                layerSource, layerAnalysis, safeFgStyle, isDarkPlate, lightTone, toneCfg, lightAngle,
+                resolvedBrandTint, isLightPlate, cancelled, false);
+        if (foreground == null) return;
+
+        RectF fgRect = plateCfg.isStylized() ? StylizedPlateRenderer.foregroundRect(card, plateCfg)
+                : plateCfg.isImagePlate() ? StylizedPlateRenderer.imagePlateForegroundRect(card, plateCfg) : card;
+        Bitmap drawn = foreground;
+        try {
+            RectF dest = computeForegroundDest(bounds, fgRect, layerSource.getWidth(), layerSource.getHeight(),
+                    hasPlate, plateCfg, toneCfg, layerAnalysis, lockCenter);
+            if (dest.width() >= 16f && foreground.getWidth() > dest.width() * 2.1f && foreground.getHeight() > dest.height() * 2.1f) {
+                drawn = Bitmap.createScaledBitmap(foreground, Math.max(1, foreground.getWidth() / 2),
+                        Math.max(1, foreground.getHeight() / 2), true);
+            }
+            Paint paint = new Paint(fgPaint);
+            paint.setColorFilter(null);
+            boolean recolorApplied = false;
+            if (!Float.isNaN(surfaceLumHint)) {
+                float handLum = DynamicIconStyle.measureOpaqueLuminance(drawn, null, surfaceLumHint > 0.48f ? 0.12f : 0.88f);
+                if (Math.abs(handLum - surfaceLumHint) < 0.30f) {
+                    int target = surfaceLumHint > 0.48f ? 0xFF1E293B : 0xFFFFFFFF;
+                    paint.setColorFilter(new android.graphics.PorterDuffColorFilter(
+                            target, android.graphics.PorterDuff.Mode.SRC_IN));
+                    recolorApplied = true;
+                }
+            }
+            if (toneCfg.fgOpacity < IconTone.MAX_FG_OPACITY) {
+                paint.setAlpha(Math.round(paint.getAlpha() * (toneCfg.fgOpacity / 100f)));
+            }
+            int fgShadow = toneCfg.resolvedFgShadow(plateCfg);
+            if (fgShadow > 0 || recolorApplied) {
+                float sh = recolorApplied ? Math.max(0.45f, fgShadow / 100f) : fgShadow / 100f;
+                float[] lv = IconForegroundPipeline.lightVector(lightAngle);
+                float refSide = Math.min(card.width(), card.height());
+                float dist = refSide * (.006f + .020f * sh);
+                boolean crispWhite = safeFgStyle == IconTone.FG_FROSTED_WHITE || safeFgStyle == IconTone.FG_MONO_WHITE
+                        || (recolorApplied && surfaceLumHint <= 0.48f);
+                float blurRadius = refSide * (crispWhite ? (.008f + .020f * sh) : (.010f + .030f * sh));
+                int shadowBase = recolorApplied && surfaceLumHint > 0.48f ? 0xFFFFFFFF : (glass ? 0x04122B : 0x0B1727);
+                int shadowAlpha = recolorApplied && surfaceLumHint > 0.48f ? 120 : (glass ? 168 : 110);
+                paint.setShadowLayer(blurRadius, -lv[0] * dist, -lv[1] * dist,
+                        IconForegroundPipeline.withAlpha(shadowBase,
+                                IconForegroundPipeline.limit(Math.round(shadowAlpha * sh), 0, 255)));
+            } else if (lightShadow) {
+                paint.setShadowLayer(card.width() * .022f, 0, card.width() * .011f, 0x380B1729);
+            }
+            canvas.drawBitmap(drawn, null, dest, paint);
+        } finally {
+            if (drawn != foreground && drawn != layerSource) drawn.recycle();
+            if (foreground != layerSource) foreground.recycle();
+        }
+    }
+
+    private static void drawBackdropInternal(Canvas canvas, RectF bounds, Bitmap source, IconTone tone,
+                                             IconBackdrop b, Paint fgPaint, BooleanSupplier cancelled,
+                                             boolean lockCenter, boolean skipForeground) {
         if (source == null || source.isRecycled() || bounds.isEmpty()) return;
         if (cancelled != null && cancelled.getAsBoolean()) return;
         IconBackdrop plateCfg = b == null ? IconBackdrop.NONE : b;
@@ -244,25 +458,19 @@ final class BackdropRenderer {
                 ? analysis.darkClass : IconForegroundPipeline.DARK_FG_NONE;
 
         int resolvedBrandTint = resolveTintColor(plateCfg, toneCfg, analysis);
-        Bitmap foreground = IconForegroundPipeline.processForeground(
-                source, analysis, fgStyle, isDarkPlate, lightTone, toneCfg, lightAngle,
-                resolvedBrandTint, isLightPlate, cancelled, srcPixelsReady[0]);
-        if (foreground == null) return;
+        if (!skipForeground) {
+            Bitmap foreground = IconForegroundPipeline.processForeground(
+                    source, analysis, fgStyle, isDarkPlate, lightTone, toneCfg, lightAngle,
+                    resolvedBrandTint, isLightPlate, cancelled, srcPixelsReady[0]);
+            if (foreground == null) return;
 
-        Bitmap drawn = foreground;
-        int checkpoint = canvas.save();
-        try {
-            if (hasPlate && (!imagePlate || imageClipToShape)) canvas.clipPath(fgClip);
-            else canvas.clipRect(bounds);
-            float fit = Math.min(fgRect.width() / source.getWidth(), fgRect.height() / source.getHeight());
-            float scale = fit * (hasPlate ? plateCfg.iconScaleFactor() : 1f) * toneCfg.scaleFactor();
-            float hw = source.getWidth() * scale / 2f, hh = source.getHeight() * scale / 2f;
-            float[] offset = hasPlate ? analysis.opticalOffset(fgRect, hw * 2f, hh * 2f) : new float[]{0f, 0f};
-            RectF dest = new RectF(
-                    fgRect.centerX() - hw + offset[0],
-                    fgRect.centerY() - hh + offset[1],
-                    fgRect.centerX() + hw + offset[0],
-                    fgRect.centerY() + hh + offset[1]);
+            Bitmap drawn = foreground;
+            int checkpoint = canvas.save();
+            try {
+                if (hasPlate && (!imagePlate || imageClipToShape)) canvas.clipPath(fgClip);
+                else canvas.clipRect(bounds);
+                RectF dest = computeForegroundDest(bounds, fgRect, source.getWidth(), source.getHeight(),
+                        hasPlate, plateCfg, toneCfg, analysis, lockCenter);
             if (dest.width() >= 16f && foreground.getWidth() > dest.width() * 2.1f && foreground.getHeight() > dest.height() * 2.1f) {
                 drawn = Bitmap.createScaledBitmap(foreground, Math.max(1, foreground.getWidth() / 2),
                         Math.max(1, foreground.getHeight() / 2), true);
@@ -396,10 +604,11 @@ final class BackdropRenderer {
                 StylizedPlateRenderer.drawTopOverlayEffect(
                         canvas, bounds, card, plate, new Paint(Paint.ANTI_ALIAS_FLAG), plateCfg, drawn, dest);
             }
-        } finally {
-            canvas.restoreToCount(checkpoint);
-            if (drawn != foreground && drawn != source) drawn.recycle();
-            if (foreground != source) foreground.recycle();
+            } finally {
+                canvas.restoreToCount(checkpoint);
+                if (drawn != foreground && drawn != source) drawn.recycle();
+                if (foreground != source) foreground.recycle();
+            }
         }
         if (hasPlate) {
             if (imagePlate) {

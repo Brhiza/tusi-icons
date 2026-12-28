@@ -785,8 +785,8 @@ def write_launcher_module(apk: ZipFile, outer, fmt: str, work_dir: Path, zip_cls
 def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
     meta = load_meta(apk)
     groups = 0
-    # Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 192->2px).
-    dyn_inset = 4 if size >= 300 else 2
+    # Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 240->3px, 192->2px).
+    dyn_inset = 4 if size >= 300 else (3 if size >= 240 else 2)
     # DynamicClockIcon scales manifest offsets by 4/3 (320/240) and draws full 320x320 hand bitmaps
     # starting from the dial center, so shift left/top by -(size * 3 // 8) = -120 (-> -160 px).
     clock_offset = -(size * 3 // 8) if size >= 300 else -(size // 2)
