@@ -401,6 +401,52 @@ final class PackWriter {
         }
     }
 
+    private static boolean isSlotCustomized(Map<String,String> choices, String... pkgs) {
+        if (choices == null || choices.isEmpty()) return false;
+        Set<String> targetSet = new java.util.HashSet<>(Arrays.asList(pkgs));
+        for (String flat : choices.keySet()) {
+            if (flat == null) continue;
+            int slash = flat.indexOf('/');
+            String pkg = slash > 0 ? flat.substring(0, slash) : flat;
+            if (targetSet.contains(pkg)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isSlotInstalled(Set<String> installed, String... pkgs) {
+        if (installed == null || installed.isEmpty()) return false;
+        Set<String> targetSet = new java.util.HashSet<>(Arrays.asList(pkgs));
+        for (String flat : installed) {
+            if (flat == null) continue;
+            int slash = flat.indexOf('/');
+            String pkg = slash > 0 ? flat.substring(0, slash) : flat;
+            if (targetSet.contains(pkg)) return true;
+        }
+        return false;
+    }
+
+    private static String cleanWeatherAssetPath(String drawableEntryName) {
+        if (drawableEntryName == null) return null;
+        String base = drawableEntryName;
+        int slash = base.lastIndexOf('/');
+        if (slash >= 0) base = base.substring(slash + 1);
+        int dot = base.lastIndexOf('.');
+        if (dot > 0) base = base.substring(0, dot);
+        switch (base) {
+            case "ic_dynamic_weather_sunny": return "assets/dynamic/weather_sunny.png";
+            case "ic_dynamic_weather_cloudy": return "assets/dynamic/weather_cloudy.png";
+            case "ic_dynamic_weather_overcast": return "assets/dynamic/weather_overcast.png";
+            case "ic_dynamic_weather_rain": return "assets/dynamic/weather_rain.png";
+            case "ic_dynamic_weather_downpour": return "assets/dynamic/weather_heavy_rain.png";
+            case "ic_dynamic_weather_snow": return "assets/dynamic/weather_snow.png";
+            case "ic_dynamic_weather_thundershower": return "assets/dynamic/weather_thunder.png";
+            case "ic_dynamic_weather_fog": return "assets/dynamic/weather_fog.png";
+            case "ic_dynamic_weather_night_clear": return "assets/dynamic/weather_night_clear.png";
+            case "ic_dynamic_weather_night_cloudy": return "assets/dynamic/weather_night_cloudy.png";
+            default: return null;
+        }
+    }
+
     interface Transform {
         default boolean applies(String key) { return key.startsWith("t/"); }
         void write(InputStream in,OutputStream out) throws IOException;
@@ -413,7 +459,14 @@ final class PackWriter {
         default boolean hasDynamicOverride(String key) { return false; }
         default Transform withDynamicKeys(String calKey,String clkKey,String wthKey) { return this; }
         default byte[] transformDynamicDrawable(String entryName,byte[] rawBytes,byte[] clockDialBytes) throws IOException { return rawBytes; }
+        default byte[] transformDynamicDrawable(String entryName,byte[] rawBytes,byte[] clockDialBytes,
+                                                byte[] cleanWeatherBytes,byte[] dynamicMetaBytes) throws IOException {
+            return transformDynamicDrawable(entryName,rawBytes,clockDialBytes);
+        }
         default byte[] transformDynamicXml(String rawXmlName,byte[] xmlBytes) throws IOException { return xmlBytes; }
+        default byte[] transformDynamicXml(String rawXmlName,byte[] xmlBytes,boolean weatherProtectedPill) throws IOException {
+            return transformDynamicXml(rawXmlName,xmlBytes);
+        }
     }
 
     void build(String apk,File unsigned,boolean useOriginals,Map<String,String> choices,
@@ -511,34 +564,76 @@ final class PackWriter {
                 entry(out,counter,"res/mipmap-xxhdpi-v4/ic_launcher.png",bytes(launcher));
             }
             // Mirror native ColorOS / OnePlus dynamic icon descriptors & sprites from the host APK when present.
+            String[] calPkgs=new String[]{
+                    "com.coloros.calendar","com.android.calendar","com.bbk.calendar",
+                    "com.xiaomi.calendar","com.huawei.calendar","com.hihonor.calendar"
+            };
+            String[] clkPkgs=new String[]{
+                    "com.coloros.alarmclock","com.android.deskclock","com.android.BBKClock",
+                    "com.android.bbkclock","com.miui.deskclock","com.huawei.deskclock","com.hihonor.deskclock"
+            };
+            String[] wthPkgs=new String[]{
+                    "com.coloros.weather2","com.vivo.weather","com.miui.weather2","com.miui.weather",
+                    "com.huawei.android.totemweather","com.hihonor.android.totemweather"
+            };
+            Map<String,String> fullIcons=mapping.themeEntries(null,false,new java.util.HashSet<>());
+            String calSel=pickDynamicSelKey(fullIcons,transform,calPkgs);
+            String clkSel=pickDynamicSelKey(fullIcons,transform,clkPkgs);
+            String wthSel=pickDynamicSelKey(fullIcons,transform,wthPkgs);
+            boolean allowCal=!isSlotCustomized(choices,calPkgs)
+                    && (!deviceOnly || isSlotInstalled(installed,calPkgs))
+                    && !(useOriginals && calSel!=null && calSel.startsWith("s/"));
+            boolean allowClk=!isSlotCustomized(choices,clkPkgs)
+                    && (!deviceOnly || isSlotInstalled(installed,clkPkgs))
+                    && !(useOriginals && clkSel!=null && clkSel.startsWith("s/"));
+            boolean allowWth=!isSlotCustomized(choices,wthPkgs)
+                    && (!deviceOnly || isSlotInstalled(installed,wthPkgs))
+                    && !(useOriginals && wthSel!=null && wthSel.startsWith("s/"));
+
             boolean dynTransform=transform!=null && transform.hasDynamicTransform();
             Transform dynProfile=transform;
             byte[] clockDialBytes=null;
+            byte[] dynamicMetaBytes=null;
+            boolean hasCleanWeather=source.getEntry("assets/dynamic/weather_sunny.png")!=null;
             if(dynTransform) {
-                Map<String,String> fullIcons=mapping.themeEntries(null,false,new java.util.HashSet<>());
-                String calSel=pickDynamicSelKey(fullIcons,transform,
-                        "com.coloros.calendar","com.android.calendar","com.bbk.calendar",
-                        "com.xiaomi.calendar","com.huawei.calendar","com.hihonor.calendar");
-                String clkSel=pickDynamicSelKey(fullIcons,transform,
-                        "com.coloros.alarmclock","com.android.deskclock","com.android.BBKClock",
-                        "com.android.bbkclock","com.miui.deskclock","com.huawei.deskclock","com.hihonor.deskclock");
-                String wthSel=pickDynamicSelKey(fullIcons,transform,
-                        "com.coloros.weather2","com.vivo.weather","com.miui.weather2",
-                        "com.huawei.android.totemweather","com.hihonor.android.totemweather");
                 dynProfile=transform.withDynamicKeys(calSel,clkSel,wthSel);
                 ZipEntry dialEntry=source.getEntry("res/drawable-xxhdpi-v4/ic_dynamic_clock_background.png");
                 if(dialEntry!=null) {
                     try(InputStream in=source.getInputStream(dialEntry)) { clockDialBytes=bytes(in); }
                 }
+                ZipEntry metaEntry=source.getEntry("assets/dynamic/meta.json");
+                if(metaEntry!=null) {
+                    try(InputStream in=source.getInputStream(metaEntry)) { dynamicMetaBytes=bytes(in); }
+                }
             }
             out.setLevel(Deflater.DEFAULT_COMPRESSION);
-            for(String rawName:new String[]{"res/raw/calendar.xml","res/raw/clock.xml","res/raw/weather.xml"}) {
-                ZipEntry rawEntry=source.getEntry(rawName);
+            if(allowCal) {
+                ZipEntry rawEntry=source.getEntry("res/raw/calendar.xml");
                 if(rawEntry!=null) {
                     try(InputStream in=source.getInputStream(rawEntry)) {
                         byte[] rawData=bytes(in);
-                        if(dynTransform) rawData=dynProfile.transformDynamicXml(rawName,rawData);
-                        entry(out,counter,rawName,rawData);
+                        if(dynTransform) rawData=dynProfile.transformDynamicXml("res/raw/calendar.xml",rawData,false);
+                        entry(out,counter,"res/raw/calendar.xml",rawData);
+                    }
+                }
+            }
+            if(allowClk) {
+                ZipEntry rawEntry=source.getEntry("res/raw/clock.xml");
+                if(rawEntry!=null) {
+                    try(InputStream in=source.getInputStream(rawEntry)) {
+                        byte[] rawData=bytes(in);
+                        if(dynTransform) rawData=dynProfile.transformDynamicXml("res/raw/clock.xml",rawData,false);
+                        entry(out,counter,"res/raw/clock.xml",rawData);
+                    }
+                }
+            }
+            if(allowWth) {
+                ZipEntry rawEntry=source.getEntry("res/raw/weather.xml");
+                if(rawEntry!=null) {
+                    try(InputStream in=source.getInputStream(rawEntry)) {
+                        byte[] rawData=bytes(in);
+                        if(dynTransform) rawData=dynProfile.transformDynamicXml("res/raw/weather.xml",rawData,hasCleanWeather);
+                        entry(out,counter,"res/raw/weather.xml",rawData);
                     }
                 }
             }
@@ -549,9 +644,22 @@ final class PackWriter {
                 String sn=se.getName();
                 if(sn.startsWith("res/drawable-xxhdpi-v4/ic_dynamic_") && sn.endsWith(".png")
                         && sn.indexOf('/',"res/drawable-xxhdpi-v4/".length())<0) {
+                    if(sn.contains("ic_dynamic_calendar") && !allowCal) continue;
+                    if(sn.contains("ic_dynamic_clock_") && !allowClk) continue;
+                    if(sn.contains("ic_dynamic_weather_") && !allowWth) continue;
                     try(InputStream in=source.getInputStream(se)) {
                         byte[] rawData=bytes(in);
-                        if(dynTransform) rawData=dynProfile.transformDynamicDrawable(sn,rawData,clockDialBytes);
+                        if(dynTransform) {
+                            byte[] cleanWeather=null;
+                            String cleanPath=cleanWeatherAssetPath(sn);
+                            if(cleanPath!=null) {
+                                ZipEntry cwEntry=source.getEntry(cleanPath);
+                                if(cwEntry!=null) {
+                                    try(InputStream cwin=source.getInputStream(cwEntry)) { cleanWeather=bytes(cwin); }
+                                }
+                            }
+                            rawData=dynProfile.transformDynamicDrawable(sn,rawData,clockDialBytes,cleanWeather,dynamicMetaBytes);
+                        }
                         entry(out,counter,sn,rawData);
                     }
                 }

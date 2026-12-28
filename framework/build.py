@@ -180,12 +180,14 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     if dynamic_dir.is_dir():
         dynamic_out = assets / 'dynamic'
         copied_dynamic = 0
-        for item in sorted(dynamic_dir.iterdir()):
+        for item in sorted(dynamic_dir.rglob('*')):
             if not item.is_file() or item.is_symlink():
                 continue
             if item.suffix.lower() in ('.png', '.ttf') or item.name == 'meta.json':
-                dynamic_out.mkdir(exist_ok=True)
-                shutil.copyfile(item, dynamic_out / item.name)
+                rel = item.relative_to(dynamic_dir)
+                dst = dynamic_out / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(item, dst)
                 copied_dynamic += 1
         if copied_dynamic:
             print(f'打包动态图标素材 {copied_dynamic} 项', flush=True)
@@ -251,6 +253,16 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
             print(f'生成 APK 原生动态资源 {apk_dyn_count} 组', flush=True)
     grade_state = stage_graded(product, work, use_cache)
     graded = work / 'graded'
+    from pack_data import CALENDAR_PAGES
+    if (not (CALENDAR_PAGES <= mat.available_ids)
+            and (dynamic_dir / 'calendar_bg.png').is_file()
+            and (dynamic_dir / 'digits.ttf').is_file()):
+        from theme_dynamic import render_styled_calendar_png_from_dir
+        for day in range(1, 32):
+            dst_cal = graded / f'calendar_d{day}.png'
+            if not dst_cal.exists():
+                dst_cal.write_bytes(render_styled_calendar_png_from_dir(dynamic_dir, day, 288, 0))
+        print('合成第三方桌面动态日历 calendar_d1..31.png（31 张）', flush=True)
     launcher = res / 'mipmap-xxhdpi/ic_launcher.png'
     if launcher.exists():
         launcher.unlink()
