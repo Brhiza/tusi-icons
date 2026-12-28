@@ -48,6 +48,8 @@ COLOROS_ALIASES = tuple(tuple(p) for p in VENDORS["coloros"]["aliases"])
 
 FORMAT_MAX_BYTES = format_max_bytes()
 HWT_HNT_REQUIRED = REQUIRED_FILES["hwt_hnt"]
+HWT_TABLET_REQUIRED = REQUIRED_FILES["hwt_tablet"]
+HNT_LAND_REQUIRED = REQUIRED_FILES["hnt_land"]
 MTZ_REQUIRED = REQUIRED_FILES["mtz"]
 ITZ_REQUIRED = REQUIRED_FILES["itz"]
 COLOR_REQUIRED = REQUIRED_FILES["color"]
@@ -310,7 +312,7 @@ def _audit_miui_dynamic_flag(icons: ZipFile, tc: ET.Element | None, label: str,
 
 
 def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str,
-                            errors: list[str], metrics: dict):
+                            errors: list[str], warnings: list[str], metrics: dict):
     inames = icons.namelist()
     dirs = [n for n in inames if n.startswith("dynamic_icons/") and n.endswith("/")]
     files = [n for n in inames if n.startswith("dynamic_icons/") and not n.endswith("/")]
@@ -322,11 +324,11 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
     allowed_pkgs = {
         "com.android.calendar",
         "com.hihonor.calendar" if fmt == "hnt" else "com.huawei.calendar",
-        "com.hihonor.deskclock",
-        "com.huawei.deskclock",
-        "com.android.deskclock",
+        "com.hihonor.deskclock" if fmt == "hnt" else "com.huawei.deskclock",
         "com.hihonor.android.totemweather" if fmt == "hnt" else "com.huawei.android.totemweather",
     }
+    if fmt == "hnt":
+        allowed_pkgs.add("com.huawei.deskclock")
     for grp in groups:
         if grp not in allowed_pkgs:
             errors.append(f"[{label}:icons] 非预期动态图标包目录：dynamic_icons/{grp}/")
@@ -344,6 +346,8 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
             elif "ic_calendar_background.png" not in grp_files:
                 errors.append(f"[{label}:icons] 动态日历缺少 ic_calendar_background.png 或 calendar1..31.png：{prefix}")
         elif grp in ("com.huawei.deskclock", "com.hihonor.deskclock", "com.android.deskclock"):
+            if "ic_deskclock_background.png" in grp_files:
+                errors.append(f"[{label}:icons] 动态时钟不应输出非官方 ic_deskclock_background.png：{prefix}")
             for req in ("ic_deskclock_dial.png", "ic_deskclock_hour.png", "ic_deskclock_minute.png"):
                 if req not in grp_files:
                     errors.append(f"[{label}:icons] 动态时钟图层不完整，缺少：{prefix}{req}")
@@ -353,10 +357,21 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
                 missing_w = [fn for fn in HW_WEATHER_FILES if fn not in grp_files]
                 if missing_w:
                     errors.append(f"[{label}:icons] 动态天气缺少状态图（前 5 项）：{prefix} -> {', '.join(missing_w[:5])}")
-            if "ic_weather_background.png" in grp_files and Image is not None:
-                with Image.open(BytesIO(icons.read(prefix + "ic_weather_background.png"))) as im:
-                    if im.convert("RGBA").split()[3].getbbox() is None:
-                        errors.append(f"[{label}:icons] 动态天气禁止输出全透明 ic_weather_background.png：{prefix}")
+                if fmt == "hwt" and Image is not None:
+                    for fn in sorted(state_pngs):
+                        with Image.open(BytesIO(icons.read(prefix + fn))) as im:
+                            alpha = im.convert("RGBA").split()[3]
+                            hist = alpha.histogram()
+                            cov = sum(hist[128:]) / float(im.size[0] * im.size[1])
+                            if cov < 0.45:
+                                warnings.append(f"[{label}:icons] 华为动态天气图不透明覆盖率偏低（{cov:.2f}）：{prefix}{fn}")
+            if "ic_weather_background.png" in grp_files:
+                if fmt == "hwt":
+                    errors.append(f"[{label}:icons] 华为 HWT 官方规格不含 ic_weather_background.png：{prefix}")
+                elif Image is not None:
+                    with Image.open(BytesIO(icons.read(prefix + "ic_weather_background.png"))) as im:
+                        if im.convert("RGBA").split()[3].getbbox() is None:
+                            errors.append(f"[{label}:icons] 动态天气禁止输出全透明 ic_weather_background.png：{prefix}")
     for f in files:
         if f.endswith(".png"):
             raw = icons.read(f)
@@ -365,9 +380,9 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
                 "/ic_deskclock_hour.png", "/ic_deskclock_minute.png", "/ic_deskclock_second.png",
             ))
             if is_hw_hand:
-                if sz not in ((18, 192), (192, 192)):
-                    errors.append(f"[{label}:icons] 华为动态时钟指针尺寸须为 18×192 或 192×192：{f} -> {sz}")
-                elif Image is not None and sz[0] < 192:
+                if sz != (18, 192):
+                    errors.append(f"[{label}:icons] 华为动态时钟指针尺寸须严格为 18×192：{f} -> {sz}")
+                elif Image is not None:
                     with Image.open(BytesIO(raw)) as im:
                         alpha = im.convert("RGBA").split()[3]
                         w_im, h_im = im.size
@@ -380,8 +395,8 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
             elif fmt == "hnt" and Image is not None:
                 with Image.open(BytesIO(raw)) as im:
                     bbox = im.convert("RGBA").split()[3].getbbox()
-                    if bbox and (bbox[0] < 10 or bbox[1] < 10 or bbox[2] > 182 or bbox[3] > 182):
-                        errors.append(f"[{label}:icons] HNT 动态图标未保留 10px 留边：{f} -> {bbox}")
+                    if bbox and (bbox[0] < 1 or bbox[1] < 1 or bbox[2] > 191 or bbox[3] > 191):
+                        errors.append(f"[{label}:icons] HNT 动态图标边缘存在裁切：{f} -> {bbox}")
     launcher_name = "com.hihonor.android.launcher" if fmt == "hnt" else "com.huawei.android.launcher"
     if launcher_name in outer.namelist():
         lz = _open_nested(outer, launcher_name, label, errors)
@@ -699,9 +714,11 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 if any(n.startswith("night/res/drawable-") and n.lower().endswith(".png") for n in mnames):
                     errors.append(f"[{label}:{mod}] HNT 暗色图片须位于 res/drawable-night-xxhdpi/，禁用 night/res/drawable-*")
             elif is_color_full and mod == "assets":
-                ctext = mz.read("assets/colors.xml").decode("utf-8", errors="ignore") if "assets/colors.xml" in mnames else ""
+                if "assets/colors.xml" in mnames:
+                    errors.append(f"[{label}:assets] colors.xml 须位于子包根目录，禁止放在 assets/colors.xml")
+                ctext = mz.read("colors.xml").decode("utf-8", errors="ignore") if "colors.xml" in mnames else ""
                 if "is_immersive_theme" not in ctext or "is_immsersive_theme" not in ctext:
-                    errors.append(f"[{label}:assets] assets/colors.xml 须同时包含 is_immersive_theme 与 is_immsersive_theme")
+                    errors.append(f"[{label}:assets] colors.xml 须同时包含 is_immersive_theme 与 is_immsersive_theme")
             elif is_color_full and mod == "com.android.systemui" and "assets/colors.xml" in mnames:
                 croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
                 if croot is not None:
@@ -998,8 +1015,25 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
                 _check_vendor_aliases(pkgs_lower, COLOROS_ALIASES, "ColorOS", f"{label}:icons", warnings)
             metrics["dynamic_icons"] = _audit_fancy_icons(icons, f"{label}:icons", errors)
             if any(n.startswith("fancy_icons/ic_launcher_calendar/") and not n.endswith("/") for n in inames):
-                if "fancy_icons/ic_launcher_calender/manifest.xml" not in inames:
-                    errors.append(f"[{label}:icons] ColorOS 动态日历须同时包含官方目录 fancy_icons/ic_launcher_calender/")
+                errors.append(f"[{label}:icons] ColorOS 动态日历不应输出无效冗余目录 fancy_icons/ic_launcher_calendar/")
+            if any(n.startswith("fancy_icons/ic_launcher_calender/") and not n.endswith("/") for n in inames):
+                cal_manifest = "fancy_icons/ic_launcher_calender/manifest.xml"
+                if cal_manifest in inames:
+                    cal_xml = icons.read(cal_manifest).decode("utf-8", errors="ignore")
+                    for token in ('width="190"', 'height="190"', 'screenWidth="1080"', 'DateTime.Hour'):
+                        if token not in cal_xml:
+                            errors.append(f"[{label}:icons] ColorOS 动态日历 manifest.xml 缺少 {token}")
+                    if "VariableBinders" in cal_xml or "BroadcastBinder" in cal_xml:
+                        errors.append(f"[{label}:icons] ColorOS 动态日历 manifest.xml 不应包含 VariableBinders/BroadcastBinder")
+                cal_img_prefix = "fancy_icons/ic_launcher_calender/images/drawable-xxhdpi/"
+                cal_imgs = [n for n in inames if n.startswith(cal_img_prefix) and n.endswith(".png")]
+                if not cal_imgs:
+                    errors.append(f"[{label}:icons] ColorOS 动态日历图片须位于 {cal_img_prefix}")
+                else:
+                    for cp in (cal_imgs[0], cal_imgs[-1]):
+                        sz = _png_size(icons.read(cp))
+                        if sz != (190, 190):
+                            errors.append(f"[{label}:icons] ColorOS 动态日历尺寸须为 190×190：{cp} -> {sz}")
             if any(n.startswith("fancy_icons/ic_launcher_clock/") and not n.endswith("/") for n in inames):
                 ck_manifest = "fancy_icons/ic_launcher_clock/manifest.xml"
                 if ck_manifest in inames:
@@ -1085,8 +1119,8 @@ def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[s
         c_root = _parse_xml(zf, manifest_path, label, errors)
         if grp == "com.android.BBKClock":
             c_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
-            if "<enableClock>true</enableClock>" not in c_xml:
-                errors.append(f"[{label}] com.android.BBKClock/manifest.xml 须包含 <enableClock>true</enableClock>")
+            if "<enableClock>true</enableClock>" not in c_xml and "<enableClock>false</enableClock>" not in c_xml:
+                errors.append(f"[{label}] com.android.BBKClock/manifest.xml 须包含 <enableClock>true|false</enableClock>")
             missing_clk = [fn for fn in vivo_clock_required if f"{grp_prefix}{fn}" not in name_set]
             if missing_clk:
                 errors.append(f"[{label}] com.android.BBKClock 缺少 OS4/OS7 动态时钟素材：{', '.join(missing_clk[:6])}")
@@ -1115,6 +1149,8 @@ def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[s
                         errors.append(f"[{label}] com.android.BBKClock clock_minute_2x2.png 须朝上 12 点钟方向（top={top_a}, bot={bot_a}）")
         elif grp == "com.bbk.calendar":
             cal_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
+            if "<calendardate>true</calendardate>" not in cal_xml:
+                errors.append(f"[{label}] com.bbk.calendar/manifest.xml 须包含 <calendardate>true</calendardate>（避免 OS7 隐藏日期数字）")
             if "<dateimage>false</dateimage>" in cal_xml or f"{grp_prefix}calendar_bg.png" in name_set:
                 missing_cal = [fn for fn in vivo_cal_bg_required if f"{grp_prefix}{fn}" not in name_set]
                 if missing_cal:
@@ -1258,8 +1294,8 @@ def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
         adapter_ver = (root.findtext("miuiAdapterVersion") or "").strip()
         if not adapter_ver:
             errors.append(f"[{label}] description.xml 缺少 <miuiAdapterVersion>")
-        elif adapter_ver not in ("2.0", "3.0"):
-            errors.append(f"[{label}] miuiAdapterVersion 非官方标准值（须为 2.0 或 3.0）：{adapter_ver}")
+        elif adapter_ver not in ("2.0", "3.0", "3.1", "3.2", "3.3"):
+            errors.append(f"[{label}] miuiAdapterVersion 非官方标准值（须为 2.0/3.0/3.1/3.2/3.3）：{adapter_ver}")
     name_set = set(names)
     for req in MTZ_REQUIRED:
         if req not in name_set:
@@ -1282,6 +1318,10 @@ def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
                 errors.append(f"[{label}:icons] 未找到 {prefix}*.png 图标")
             else:
                 _check_hyperos_aliases(pngs, f"{label}:icons", warnings)
+                for sample in (pngs[0], pngs[-1]):
+                    sz = _png_size(icons.read(sample))
+                    if sz is not None and (sz[0] > 224 or sz[1] > 224):
+                        errors.append(f"[{label}:icons] MTZ 静态图标超出官方上限 224×224：{sample} -> {sz}")
             _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics, is_miui=True)
             if (any(n.startswith("fancy_icons/com.android.calendar/") and not n.endswith("/") for n in inames)
                     and "fancy_icons/com.xiaomi.calendar/manifest.xml" not in inames):
@@ -1310,11 +1350,21 @@ def _audit_hwt_hnt(outer: ZipFile, names: list[str], fmt: str, path: Path, label
             except ValueError as exc:
                 errors.append(f"[{label}] HNT extra 不是合法 JSON：{exc}")
     name_set = set(names)
+    if root is not None and fmt == "hwt":
+        if (root.findtext("screen") or "").strip() != "FHD":
+            errors.append(f"[{label}] 华为 HWT description.xml 缺少 <screen>FHD</screen>")
+        if root.find("briefInfo") is not None:
+            errors.append(f"[{label}] 华为 HWT description.xml 禁止重复大写 <briefInfo>（仅保留小写 <briefinfo>）")
+        if "com.android.systemui" not in name_set and (root.findtext("formatType") or "").strip() != "2":
+            errors.append(f"[{label}] 纯图标 HWT description.xml 须声明 <formatType>2</formatType>")
     if "preview/" not in name_set:
         errors.append(f"[{label}] 缺少显式 preview/ 目录项")
-    for req in HWT_HNT_REQUIRED:
+    req_list = HWT_HNT_REQUIRED + (HWT_TABLET_REQUIRED if fmt == "hwt" else HNT_LAND_REQUIRED)
+    for req in req_list:
         if req not in name_set:
             errors.append(f"[{label}] 缺少必备文件：{req}")
+    if fmt == "hwt" and any(n.startswith("preview/preview_land_") for n in name_set):
+        errors.append(f"[{label}] 华为 HWT 12.0 横屏预览须位于 preview-tablet/，而非 preview/preview_land_*")
     _check_image_size(outer, "wallpaper/home_wallpaper_0.jpg", (2160, 2160), label, warnings)
     if "unlock/theme.xml" in name_set:
         uroot = _parse_xml(outer, "unlock/theme.xml", label, errors)
@@ -1331,14 +1381,17 @@ def _audit_hwt_hnt(outer: ZipFile, names: list[str], fmt: str, path: Path, label
                 errors.append(f"[{label}:icons] 荣耀 HNT 禁止携带 icon_masks/ 防止裁切自由造型图标")
             if len(inames) > 20000:
                 errors.append(f"[{label}:icons] icons 模块条目超过 20000：{len(inames)}")
-            pngs = [n for n in inames if n.endswith(".png") and "/" not in n]
+            pngs = [
+                n for n in inames if n.endswith(".png") and "/" not in n
+                and not (fmt == "hwt" and n == "icon_stack_largefolder_background.png")
+            ]
             metrics["icons"] = len(pngs)
             if not pngs:
                 errors.append(f"[{label}:icons] icons 模块未找到顶层 .png 图标")
             else:
                 alias_pairs, alias_label = (HONOR_ALIASES, "荣耀") if fmt == "hnt" else (HUAWEI_ALIASES, "华为")
                 _check_vendor_aliases(_png_stems_lower(pngs), alias_pairs, alias_label, f"{label}:icons", warnings)
-            _audit_hw_dynamic_icons(outer, icons, fmt, label, errors, metrics)
+            _audit_hw_dynamic_icons(outer, icons, fmt, label, errors, warnings, metrics)
 
 
 def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict):
@@ -1395,6 +1448,8 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
                     _check_vendor_aliases(_png_stems_lower(pngs), VIVO_ALIASES, "vivo", f"{label}:icons", warnings)
                 else:
                     _check_hyperos_aliases(pngs, f"{label}:icons", warnings)
+                    if size is not None and (size[0] > 224 or size[1] > 224):
+                        errors.append(f"[{label}:icons] Magisk 小米静态图标超出官方上限 224×224：{pngs[0]} -> {size}")
             if size in ((240, 240), (320, 320)):
                 vdyn_files = [n for n in inames if n.startswith("dynamic_icon/") and not n.endswith("/")]
                 vdyn_groups = sorted({n.split("/")[1] for n in vdyn_files if len(n.split("/")) >= 3})
