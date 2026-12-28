@@ -5,12 +5,14 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from theme_full import (
+    UI_BG_DARK,
     UI_BG_LIGHT,
     WALL_HOME_LIGHT,
     WALL_LOCK,
     _blend_hex,
     _has_asset,
     _maml_colon_nodes,
+    _maml_mode_dots,
     _parse_argb,
     _put_nested_zip,
     _render_card_nine_patch_pair,
@@ -26,6 +28,10 @@ from theme_full import (
 
 _COLOROS_ERROR_HEX = "#FFE32E27"
 _COLOROS_MASK_HEX = "#66000000"
+
+_DIAL_NUM_KEYS = (
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound",
+)
 
 _SETTINGS_ICON_MAP = (
     ("theme/settings/wifi.png", "res/drawable-xxhdpi/ic_settings_wireless.png"),
@@ -288,31 +294,28 @@ def _coloros_lockscreen_xml(
     has_badge: bool,
     has_dial: bool,
     has_charge: bool,
+    has_unlock_ind: bool,
+    has_fp_icon: bool,
+    has_fp_ring: bool,
 ) -> bytes:
     clock_y = int(ref_h * float(m["clockYRatio"]) + 0.5)
     mid_y = clock_y - 24
     date_y = clock_y + 84
     c_size = m["clockSize"]
     num_gap = max(24, c_size // 4)
+    variant = m["styleVariant"]
     dial_y = max(120, clock_y - 120)
     dot_y = clock_y + 392
     drawer_y = clock_y + 464
-    pill_rad = min(int(m["pillRadius"]), 54)
-    inactive_dot = _with_alpha_hex(m["hintColor"], "66")
+    pill_rad = max(0, min(int(m["pillRadius"]), 44))
+    card_rad = 6 if variant == "voxel" else 36
+    card_stroke = _with_alpha_hex(m["pillBorder"], "66")
     track_col = _with_alpha_hex(m["hintColor"], "40")
-    colon = _maml_colon_nodes(540, mid_y, c_size, m["clockColor"], m["styleVariant"])
+    colon = _maml_colon_nodes(540, mid_y, c_size, m["clockColor"], variant)
     frame_node = (
         f'    <Image x="540" y="{clock_y}" w="640" h="260" align="center" alignV="center" src="lock_clock_frame.png" visibility="1"/>\n'
         if has_frame
         else ""
-    )
-    digital_block = (
-        f"{frame_node}"
-        f'    <DateTime x="{540 - num_gap}" y="{mid_y}" align="right" alignV="center" size="{c_size}" color="{m["clockColor"]}" format="HH"/>\n'
-        f"{colon}"
-        f'    <DateTime x="{540 + num_gap}" y="{mid_y}" align="left" alignV="center" size="{c_size}" color="{m["clockColor"]}" format="mm"/>\n'
-        f'    <DateTime x="790" y="{mid_y + 28}" align="left" alignV="center" size="34" color="{m["dateColor"]}" format="ss"/>\n'
-        f'    <DateTime x="540" y="{date_y}" align="center" alignV="center" size="{m["dateSize"]}" color="{m["dateColor"]}" format="M月d日 EEEE"/>\n'
     )
     mode2_block = (
         f'    <Image x="330" y="{dial_y}" w="420" h="420" src="clock_dial_day.png"/>\n'
@@ -321,27 +324,27 @@ def _coloros_lockscreen_xml(
         f'    <Image x="330" y="{dial_y}" w="420" h="420" pivotX="210" pivotY="210" rotation="#second*6" src="clock_hand_second.png"/>\n'
         f'    <DateTime x="540" y="{dial_y + 450}" align="center" alignV="center" size="{m["dateSize"]}" color="{m["dateColor"]}" format="M月d日 EEEE"/>\n'
         if has_dial
-        else digital_block
+        else (
+            f'    <Rectangle x="540" y="{clock_y + 40}" w="760" h="280" cornerRadius="{card_rad},{card_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{card_stroke}" weight="2"/>\n'
+            f'    <DateTime x="540" y="{clock_y - 6}" align="center" alignV="center" size="{max(96, c_size - 16)}" color="{m["clockColor"]}" format="HH:mm"/>\n'
+            f'    <DateTime x="540" y="{clock_y + 92}" align="center" alignV="center" size="{m["dateSize"]}" color="{m["dateColor"]}" format="yyyy年M月d日 EEEE"/>\n'
+        )
     )
-    dot_nodes = "".join(
-        f'  <Rectangle x="{dx}" y="{dot_y}" w="12" h="12" cornerRadius="6,6" align="center" alignV="center" fillColor="{m["accent"]}" visibility="eq(#clock_mode,{idx})"/>\n'
-        f'  <Rectangle x="{dx}" y="{dot_y}" w="12" h="12" cornerRadius="6,6" align="center" alignV="center" fillColor="{inactive_dot}" visibility="1-eq(#clock_mode,{idx})"/>\n'
-        for idx, dx in enumerate((516, 540, 564))
-    )
+    dot_nodes = _maml_mode_dots(dot_y, m["accent"], m["hintColor"])
     badge_block = (
         f'  <Image x="540" y="{clock_y - 178}" w="92" h="92" align="center" alignV="center" src="lock_badge.png" visibility="1"/>\n'
         f'  <Button x="470" y="{clock_y - 248}" w="140" h="140">\n'
         '    <Triggers><Trigger action="up"><VariableCommand name="drawer_open" expression="1-#drawer_open"/></Trigger></Triggers>\n'
         '  </Button>\n'
         '  <Group visibility="eq(#drawer_open,1)">\n'
-        f'    <Rectangle x="540" y="{drawer_y}" w="620" h="88" cornerRadius="44,44" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
+        f'    <Rectangle x="540" y="{drawer_y}" w="620" h="88" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
         f'    <Text x="540" y="{drawer_y}" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="电量 %d%%  ·  %s" paras="#battery_level,@displayName"/>\n'
         '  </Group>\n'
         if has_badge
         else ""
     )
     charge_icon = (
-        '    <Image x="312" y="#screen_height-506" w="44" h="44" align="center" alignV="center" src="lock_charge_icon.png"/>\n'
+        '    <Image x="312" y="#screen_height-506" w="44" h="44" align="center" alignV="center" alpha="205+50*sin(#time/450)" src="lock_charge_icon.png"/>\n'
         if has_charge
         else ""
     )
@@ -349,6 +352,21 @@ def _coloros_lockscreen_xml(
         f'    <Text x="352" y="#screen_height-506" align="left" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
         if has_charge
         else f'    <Text x="540" y="#screen_height-506" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
+    )
+    fp_ring_node = (
+        '  <Image x="540" y="#screen_height-362" w="126" h="126" align="center" alignV="center" alpha="180+60*sin(#time/700)" src="fp_ring.png" visibility="1"/>\n'
+        if has_fp_ring
+        else ""
+    )
+    fp_icon_node = (
+        '  <Image x="540" y="#screen_height-362" w="84" h="84" align="center" alignV="center" src="fp_icon.png" visibility="1"/>\n'
+        if has_fp_icon
+        else ""
+    )
+    unlock_ind_node = (
+        '  <Image x="540" y="#screen_height-268" w="120" h="36" align="center" alignV="center" src="lock_unlock_indicator_white.png"/>\n'
+        if has_unlock_ind
+        else ""
     )
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -362,7 +380,12 @@ def _coloros_lockscreen_xml(
         '    <EndPoint x="0" y="ifelse(gt(-#unlocker.move_y,450),#touch_y,-1)" w="#screen_width" h="1"/>\n'
         '  </Unlocker>\n'
         '  <Group visibility="eq(#clock_mode,0)">\n'
-        f"{digital_block}"
+        f"{frame_node}"
+        f'    <DateTime x="{540 - num_gap}" y="{mid_y}" align="right" alignV="center" size="{c_size}" color="{m["clockColor"]}" format="HH"/>\n'
+        f"{colon}"
+        f'    <DateTime x="{540 + num_gap}" y="{mid_y}" align="left" alignV="center" size="{c_size}" color="{m["clockColor"]}" format="mm"/>\n'
+        f'    <DateTime x="790" y="{mid_y + 28}" align="left" alignV="center" size="34" color="{m["dateColor"]}" format="ss"/>\n'
+        f'    <DateTime x="540" y="{date_y}" align="center" alignV="center" size="{m["dateSize"]}" color="{m["dateColor"]}" format="M月d日 EEEE"/>\n'
         '  </Group>\n'
         '  <Group visibility="eq(#clock_mode,1)">\n'
         f'    <DateTime x="540" y="{clock_y - 68}" align="center" alignV="center" size="184" color="{m["clockColor"]}" format="HH"/>\n'
@@ -380,11 +403,15 @@ def _coloros_lockscreen_xml(
         f"{badge_block}"
         '  <Group visibility="eq(#battery_state,1)+eq(#battery_state,3)">\n'
         f'    <Rectangle x="540" y="#screen_height-492" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
+        f'    <Rectangle x="540" y="#screen_height-544" w="220" h="4" cornerRadius="2,2" align="center" alignV="center" alpha="175+80*sin(#time/450)" fillColor="{m["accent"]}"/>\n'
         f"{charge_icon}"
         f"{charge_text}"
         f'    <Rectangle x="300" y="#screen_height-464" w="480" h="10" cornerRadius="5,5" fillColor="{track_col}"/>\n'
         f'    <Rectangle x="300" y="#screen_height-464" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}"/>\n'
         '  </Group>\n'
+        f"{fp_ring_node}"
+        f"{fp_icon_node}"
+        f"{unlock_ind_node}"
         f'  <Text x="540" y="#screen_height-220" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_xml_esc(m["unlockHint"])}"/>\n'
         "</Lockscreen>\n"
     ).encode("utf-8")
@@ -396,18 +423,25 @@ def _require_outer_bytes(outer, path: str, data: bytes, deflate: bool = False) -
 
 
 def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_dir: Path, zip_cls) -> int:
-    """Write ColorOS 14-17 wallpaper, previews, and 18 official/system child modules (returns 19)."""
+    """Write ColorOS 14-17 wallpaper, previews, and 22 official/system child modules (returns 23)."""
     modules = 0
     bg = m["surfaceLight"]
     card = m["surfaceCardLight"]
     txt = m["textPrimaryLight"]
     txt2 = m["textSecondaryLight"]
+    d_bg = m["surfaceDark"]
+    d_card = m["surfaceCardDark"]
+    d_txt = m["textPrimaryDark"]
+    d_txt2 = m["textSecondaryDark"]
     variant = m["styleVariant"]
     card_r = min(int(m["folderCornerRadius"]), 24)
     border_hex = _with_alpha_hex(m["indicatorInactive"], "99")
+    d_border_hex = _with_alpha_hex(d_txt, "24")
     dark_surface = _is_dark_surface(bg)
     accent = m["accentDark"] if dark_surface else m["accent"]
     vol_sfx = "dark" if dark_surface else "light"
+    close_src = "theme/dialog_close_dark.png" if dark_surface else "theme/dialog_close_light.png"
+    dial_key_src = "theme/dial_btn_dark.png" if dark_surface else "theme/dial_btn.png"
     batt_ints = _horizontal_battery_integers()
     solid_window_9 = _render_solid_nine_patch_pair(64, 96, bg, _with_alpha_hex(txt, "14"), None)[1]
     dialog_card_9 = _render_card_nine_patch_pair(
@@ -415,6 +449,37 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     )[1]
     tooltip_card_9 = _render_card_nine_patch_pair(
         96, 72, card, border_hex, min(card_r, 18), variant, 2, 16, 12
+    )[1]
+    card_9 = _render_card_nine_patch_pair(
+        120, 96, card, border_hex, card_r, variant, 2, 16, 16
+    )[1]
+    card_pressed_9 = _render_card_nine_patch_pair(
+        120, 96, _blend_hex(card, txt, 0.08), border_hex, card_r, variant, 2, 16, 16
+    )[1]
+    list_item_9 = _render_solid_nine_patch_pair(
+        64, 96, card, None, _with_alpha_hex(txt, "14")
+    )[1]
+    search_pill_9 = _render_soft_pill_pair(
+        96, 72, _with_alpha_hex(txt, "0F"), _with_alpha_hex(txt, "1A"), min(card_r, 24)
+    )[1]
+    d_solid_window_9 = _render_solid_nine_patch_pair(64, 96, d_bg, _with_alpha_hex(d_txt, "14"), None)[1]
+    d_dialog_card_9 = _render_card_nine_patch_pair(
+        120, 96, d_card, d_border_hex, card_r, variant, 2, 20, 16
+    )[1]
+    d_tooltip_card_9 = _render_card_nine_patch_pair(
+        96, 72, d_card, d_border_hex, min(card_r, 18), variant, 2, 16, 12
+    )[1]
+    d_card_9 = _render_card_nine_patch_pair(
+        120, 96, d_card, d_border_hex, card_r, variant, 2, 16, 16
+    )[1]
+    d_card_pressed_9 = _render_card_nine_patch_pair(
+        120, 96, _blend_hex(d_card, d_txt, 0.10), d_border_hex, card_r, variant, 2, 16, 16
+    )[1]
+    d_list_item_9 = _render_solid_nine_patch_pair(
+        64, 96, d_card, None, _with_alpha_hex(d_txt, "18")
+    )[1]
+    d_search_pill_9 = _render_soft_pill_pair(
+        96, 72, _with_alpha_hex(d_txt, "14"), _with_alpha_hex(d_txt, "24"), min(card_r, 24)
     )[1]
 
     # 1. wallpaper + outer previews (1080x2400 + 540x720 thumbnail)
@@ -430,8 +495,8 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _require_outer_bytes(outer, "picture/res/drawable-xxhdpi/preview_third.png", render_full_preview(apk, samples, m, "icons2", 1080, 2400, True), False)
     _require_outer_bytes(outer, "picture/res/drawable-xxhdpi/thumbnail.png", render_full_preview(apk, samples, m, "home", 540, 720, True), False)
 
-    # 2. assets (global immersive flags + 79 semantic coui_*/oplus_* colors + 4 compiled npTc .9.png)
-    _put_nested_zip(outer, "assets", work_dir, zip_cls, {
+    # 2. assets (global immersive flags + 79 semantic coui_*/oplus_* colors + day/night compiled npTc .9.png + COUI controls)
+    assets_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(dark_surface),
             integers=batt_ints,
@@ -445,18 +510,52 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             64, 96, card, _with_alpha_hex(txt, "1F"), False
         )[1],
         "res/drawable-xxhdpi/coui_alert_dialog_background.9.png": dialog_card_9,
-    })
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-xxhdpi/coui_list_item_background.9.png": list_item_9,
+        "res/drawable-xxhdpi/coui_popup_list_background.9.png": tooltip_card_9,
+        "res/drawable-xxhdpi/coui_search_view_bg.9.png": search_pill_9,
+        "res/drawable-night-xxhdpi/color_tool_tips_background.9.png": d_tooltip_card_9,
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": _render_image_compiled_nine_patch(
+            apk, UI_BG_DARK, 720, 1600, d_bg
+        ),
+        "res/drawable-night-xxhdpi/oplus_toolbar_bg.9.png": _render_clean_bar_pair(
+            64, 96, d_card, _with_alpha_hex(d_txt, "1F"), False
+        )[1],
+        "res/drawable-night-xxhdpi/coui_alert_dialog_background.9.png": d_dialog_card_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+        "res/drawable-night-xxhdpi/coui_list_item_background.9.png": d_list_item_9,
+        "res/drawable-night-xxhdpi/coui_popup_list_background.9.png": d_tooltip_card_9,
+        "res/drawable-night-xxhdpi/coui_search_view_bg.9.png": d_search_pill_9,
+    }
+    _put_img_if_present(assets_files, apk, "theme/switch_track_on.png", "res/drawable-xxhdpi/coui_switch_track_on.png", 150, 90)
+    _put_img_if_present(assets_files, apk, "theme/switch_track_off.png", "res/drawable-xxhdpi/coui_switch_track_off.png", 150, 90)
+    _put_img_if_present(assets_files, apk, "theme/switch_thumb_normal.png", "res/drawable-xxhdpi/coui_switch_thumb_normal.png", 60, 60)
+    _put_img_if_present(assets_files, apk, "theme/switch_thumb_disabled.png", "res/drawable-xxhdpi/coui_switch_thumb_disabled.png", 60, 60)
+    _put_img_if_present(assets_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/coui_btn_check_on.png", 72, 72)
+    _put_img_if_present(assets_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/coui_btn_check_off.png", 72, 72)
+    _put_img_if_present(assets_files, apk, "theme/radio_on.png", "res/drawable-xxhdpi/coui_btn_radio_on.png", 72, 72)
+    _put_img_if_present(assets_files, apk, "theme/radio_off.png", "res/drawable-xxhdpi/coui_btn_radio_off.png", 72, 72)
+    _put_img_if_present(assets_files, apk, "theme/seek_thumb.png", "res/drawable-xxhdpi/coui_seekbar_thumb.png", 72, 72)
+    _put_img_if_present(assets_files, apk, close_src, "res/drawable-xxhdpi/coui_dialog_close.png", 72, 72)
+    _put_img_if_present(assets_files, apk, "theme/dialog_close_dark.png", "res/drawable-night-xxhdpi/coui_dialog_close.png", 72, 72)
+    _put_img_if_present(assets_files, apk, "theme/dialog_close_light.png", "res/drawable-xxhdpi/coui_dialog_close_light.png", 72, 72)
+    _put_img_if_present(assets_files, apk, "theme/dialog_close_dark.png", "res/drawable-xxhdpi/coui_dialog_close_dark.png", 72, 72)
+    _put_nested_zip(outer, "assets", work_dir, zip_cls, assets_files)
     modules += 1
 
     # 3. com.android.systemui (no QS vector switch icon overrides per v9.0)
+    has_aod = _has_asset(apk, "theme/aod_emblem.png")
+    has_fp_icon = _has_asset(apk, "theme/fp_icon.png")
+    has_fp_ring = _has_asset(apk, "theme/fp_ring.png")
+    has_fp = has_fp_icon or has_fp_ring
     sysui_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=[
                 *_immersive_bools(),
                 ("status_bar_qs_icon_bg_drawable_global_theme", False),
-                ("aod_clock_global_theme", False),
+                ("aod_clock_global_theme", has_aod),
                 ("keyguard_clock_global_theme_enable", True),
-                ("keyguard_fp_global_theme_enable", False),
+                ("keyguard_fp_global_theme_enable", has_fp),
             ],
             integers=batt_ints,
             colors=_coui_app_colors(
@@ -490,6 +589,16 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         "res/drawable-xxhdpi/systemui_icon_volume_bg.9.png": _render_soft_pill_pair(
             96, 96, card, _with_alpha_hex(m["indicatorInactive"], "80"), 48
         )[1],
+        "res/drawable-xxhdpi/notification_card_bg.9.png": card_9,
+        "res/drawable-xxhdpi/notification_card_bg_pressed.9.png": card_pressed_9,
+        "res/drawable-night-xxhdpi/systemui_panel_volume_bg.9.png": _render_card_nine_patch_pair(
+            120, 160, d_card, d_border_hex, card_r, variant, 2, 16, 16
+        )[1],
+        "res/drawable-night-xxhdpi/systemui_icon_volume_bg.9.png": _render_soft_pill_pair(
+            96, 96, d_card, d_border_hex, 48
+        )[1],
+        "res/drawable-night-xxhdpi/notification_card_bg.9.png": d_card_9,
+        "res/drawable-night-xxhdpi/notification_card_bg_pressed.9.png": d_card_pressed_9,
     }
     try:
         import theme_statusbar as _tsb
@@ -502,6 +611,26 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_img_if_present(sysui_files, apk, f"theme/vol/vol_ring_{vol_sfx}.png", "res/drawable-xxhdpi/ic_volume_ringer.png", 84, 84)
     _put_img_if_present(sysui_files, apk, f"theme/vol/vol_clock_{vol_sfx}.png", "res/drawable-xxhdpi/ic_volume_alarm.png", 84, 84)
     _put_img_if_present(sysui_files, apk, f"theme/vol/vol_noti_{vol_sfx}.png", "res/drawable-xxhdpi/ic_volume_notification.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_media_dark.png", "res/drawable-night-xxhdpi/ic_volume_media.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_media_mute_dark.png", "res/drawable-night-xxhdpi/ic_volume_media_mute.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_ring_dark.png", "res/drawable-night-xxhdpi/ic_volume_ringer.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_clock_dark.png", "res/drawable-night-xxhdpi/ic_volume_alarm.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_noti_dark.png", "res/drawable-night-xxhdpi/ic_volume_notification.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/media_player_bg.png", "res/drawable-xxhdpi/systemui_media_player_bg.png", 540, 240)
+    _put_img_if_present(sysui_files, apk, "theme/volume_panel_bg.png", "res/drawable-xxhdpi/systemui_volume_panel_bg.png", 200, 420)
+    _put_img_if_present(sysui_files, apk, "theme/seek_thumb.png", "res/drawable-xxhdpi/systemui_seekbar_thumb.png", 72, 72)
+    _put_img_if_present(sysui_files, apk, "theme/lock_pin_key_bg.png", "res/drawable-xxhdpi/kgd_security_pin_key_bg.png", 168, 168)
+    _put_img_if_present(sysui_files, apk, "theme/lock_pin_dot_empty.png", "res/drawable-xxhdpi/kgd_security_pin_dot_empty.png", 44, 44)
+    _put_img_if_present(sysui_files, apk, "theme/lock_pin_dot_filled.png", "res/drawable-xxhdpi/kgd_security_pin_dot_filled.png", 44, 44)
+    if has_aod:
+        _put_img_if_present(sysui_files, apk, "theme/aod_emblem.png", "res/drawable-xxhdpi/aod_emblem.png", 240, 240)
+        _put_img_if_present(sysui_files, apk, "theme/aod_emblem.png", "res/drawable-night-xxhdpi/aod_emblem.png", 240, 240)
+    if has_fp_icon:
+        _put_img_if_present(sysui_files, apk, "theme/fp_icon.png", "res/drawable-xxhdpi/kgd_fp_icon.png", 144, 144)
+        _put_img_if_present(sysui_files, apk, "theme/fp_icon.png", "res/drawable-night-xxhdpi/kgd_fp_icon.png", 144, 144)
+    if has_fp_ring:
+        _put_img_if_present(sysui_files, apk, "theme/fp_ring.png", "res/drawable-xxhdpi/kgd_fp_ring.png", 216, 216)
+        _put_img_if_present(sysui_files, apk, "theme/fp_ring.png", "res/drawable-night-xxhdpi/kgd_fp_ring.png", 216, 216)
     _put_nested_zip(outer, "com.android.systemui", work_dir, zip_cls, sysui_files)
     modules += 1
 
@@ -523,9 +652,11 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             ),
         ),
         "res/drawable-xxhdpi/popup_container_background.9.png": dialog_card_9,
+        "res/drawable-night-xxhdpi/popup_container_background.9.png": d_dialog_card_9,
     }
     folder_src = "theme/folder_bg_dark.png" if dark_surface else "theme/folder_bg.png"
     _put_img_if_present(launcher_files, apk, folder_src, "res/drawable-xxhdpi/launcher_folder_bg.png", 256, 256)
+    _put_img_if_present(launcher_files, apk, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/launcher_folder_bg.png", 256, 256)
     _put_img_if_present(launcher_files, apk, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/launcher_folder_icon_cover.png", 204, 204)
     _put_img_if_present(launcher_files, apk, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/launcher_hotseat_bg.png", 540, 120)
     _put_img_if_present(launcher_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 32, 32)
@@ -584,30 +715,68 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         "res/drawable-xxhdpi/pb_bg_dialer.9.png": _render_solid_nine_patch_pair(
             64, 96, dial_bg, _with_alpha_hex(txt, "14"), None
         )[1],
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/pb_bg_dialer.9.png": _render_solid_nine_patch_pair(
+            64, 96, m["dialerBgDark"], _with_alpha_hex(d_txt, "14"), None
+        )[1],
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
     }
-    dial_key_src = "theme/dial_btn_dark.png" if dark_surface else "theme/dial_btn.png"
     _put_img_if_present(contacts_files, apk, dial_key_src, "res/drawable-xxhdpi/pb_dialpad_key_bg.png", 168, 168)
+    _put_img_if_present(contacts_files, apk, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/pb_dialpad_key_bg.png", 168, 168)
     _put_img_if_present(contacts_files, apk, "theme/dial_key_sel.png", "res/drawable-xxhdpi/pb_dialpad_key_pressed.png", 240, 102)
     _put_img_if_present(contacts_files, apk, "theme/dial_call_fab.png", "res/drawable-xxhdpi/pb_dialpad_call_btn.png", 192, 192)
     _put_img_if_present(contacts_files, apk, "theme/dial_del.png", "res/drawable-xxhdpi/pb_dialpad_delete.png", 96, 96)
+    if all(_has_asset(apk, f"theme/dial_num_{k}.png") for k in _DIAL_NUM_KEYS):
+        for k in _DIAL_NUM_KEYS:
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_{k}.png", f"res/drawable-xxhdpi/pb_dialpad_num_{k}.png", 120, 120)
+    if all(_has_asset(apk, f"theme/dial_num_dark_{k}.png") for k in _DIAL_NUM_KEYS):
+        for k in _DIAL_NUM_KEYS:
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_dark_{k}.png", f"res/drawable-night-xxhdpi/pb_dialpad_num_{k}.png", 120, 120)
     for tab in ("collect_nor", "collect_sel", "contact_nor", "contact_sel", "dialer_nor", "dialer_sel"):
         _put_img_if_present(contacts_files, apk, f"theme/dial_tab_{tab}.png", f"res/drawable-xxhdpi/pb_tab_{tab}.png", 72, 72)
     _put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, contacts_files)
     modules += 1
 
     # 7. com.android.incallui
-    _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, {
+    incall_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(),
-            colors=_coui_app_colors(m),
+            colors=_coui_app_colors(
+                m,
+                extra={
+                    "incall_background_color": bg,
+                    "incall_answer_bg_color": m["dialerCallBtn"],
+                    "incall_decline_bg_color": _COLOROS_ERROR_HEX,
+                },
+            ),
         ),
-    })
+        "res/drawable-xxhdpi/incall_window_background.9.png": solid_window_9,
+        "res/drawable-xxhdpi/incall_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/incall_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/incall_card_background.9.png": d_card_9,
+    }
+    _put_img_if_present(incall_files, apk, "theme/incall_avatar_bg.png", "res/drawable-xxhdpi/incall_avatar_bg.png", 240, 240)
+    _put_img_if_present(incall_files, apk, "theme/incall_avatar_bg.png", "res/drawable-night-xxhdpi/incall_avatar_bg.png", 240, 240)
+    _put_img_if_present(incall_files, apk, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_answer_btn.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_answer.png", "res/drawable-night-xxhdpi/incall_answer_btn.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_decline_btn.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_decline.png", "res/drawable-night-xxhdpi/incall_decline_btn.png", 144, 144)
+    _put_img_if_present(incall_files, apk, dial_key_src, "res/drawable-xxhdpi/incall_dialpad_key_bg.png", 168, 168)
+    _put_img_if_present(incall_files, apk, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/incall_dialpad_key_bg.png", 168, 168)
+    _put_img_if_present(incall_files, apk, "theme/dial_del.png", "res/drawable-xxhdpi/incall_dialpad_delete.png", 96, 96)
+    _put_nested_zip(outer, "com.android.incallui", work_dir, zip_cls, incall_files)
     modules += 1
 
     # 8. com.android.mms
+    mms_r = min(card_r, 20)
     mms_in_border = _with_alpha_hex(txt, "1F")
     mms_out_border = _with_alpha_hex(m["accentPressed"], "66")
     mms_in_pressed = _blend_hex(m["mmsBubbleInLight"], txt, 0.08)
+    mms_in_dark = m["mmsBubbleInDark"]
+    mms_in_border_d = _with_alpha_hex(d_txt, "24")
+    mms_out_dark = m["accentDark"]
+    mms_out_border_d = _with_alpha_hex(m["accentPressedDark"], "66")
+    mms_in_pressed_d = _blend_hex(mms_in_dark, d_txt, 0.10)
     mms_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(),
@@ -625,19 +794,34 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             ),
         ),
         "res/drawable-xxhdpi/mms_bg_receive_message_normal.9.png": _render_card_nine_patch_pair(
-            128, 96, m["mmsBubbleInLight"], mms_in_border, min(card_r, 20), variant, 1, 24, 16
+            128, 96, m["mmsBubbleInLight"], mms_in_border, mms_r, variant, 1, 24, 16
         )[1],
         "res/drawable-xxhdpi/mms_bg_receive_message_pressed.9.png": _render_card_nine_patch_pair(
-            128, 96, mms_in_pressed, mms_in_border, min(card_r, 20), variant, 1, 24, 16
+            128, 96, mms_in_pressed, mms_in_border, mms_r, variant, 1, 24, 16
         )[1],
         "res/drawable-xxhdpi/mms_bg_send_out_first_message_normal.9.png": _render_card_nine_patch_pair(
-            128, 96, m["mmsBubbleOut"], mms_out_border, min(card_r, 20), variant, 1, 24, 16
+            128, 96, m["mmsBubbleOut"], mms_out_border, mms_r, variant, 1, 24, 16
         )[1],
         "res/drawable-xxhdpi/mms_bg_send_out_message_normal.9.png": _render_card_nine_patch_pair(
-            128, 96, m["mmsBubbleOut"], mms_out_border, min(card_r, 20), variant, 1, 24, 16
+            128, 96, m["mmsBubbleOut"], mms_out_border, mms_r, variant, 1, 24, 16
         )[1],
         "res/drawable-xxhdpi/mms_bg_send_out_message_pressed.9.png": _render_card_nine_patch_pair(
-            128, 96, m["accentPressed"], mms_out_border, min(card_r, 20), variant, 1, 24, 16
+            128, 96, m["accentPressed"], mms_out_border, mms_r, variant, 1, 24, 16
+        )[1],
+        "res/drawable-night-xxhdpi/mms_bg_receive_message_normal.9.png": _render_card_nine_patch_pair(
+            128, 96, mms_in_dark, mms_in_border_d, mms_r, variant, 1, 24, 16
+        )[1],
+        "res/drawable-night-xxhdpi/mms_bg_receive_message_pressed.9.png": _render_card_nine_patch_pair(
+            128, 96, mms_in_pressed_d, mms_in_border_d, mms_r, variant, 1, 24, 16
+        )[1],
+        "res/drawable-night-xxhdpi/mms_bg_send_out_first_message_normal.9.png": _render_card_nine_patch_pair(
+            128, 96, mms_out_dark, mms_out_border_d, mms_r, variant, 1, 24, 16
+        )[1],
+        "res/drawable-night-xxhdpi/mms_bg_send_out_message_normal.9.png": _render_card_nine_patch_pair(
+            128, 96, mms_out_dark, mms_out_border_d, mms_r, variant, 1, 24, 16
+        )[1],
+        "res/drawable-night-xxhdpi/mms_bg_send_out_message_pressed.9.png": _render_card_nine_patch_pair(
+            128, 96, m["accentPressedDark"], mms_out_border_d, mms_r, variant, 1, 24, 16
         )[1],
     }
     _put_img_if_present(mms_files, apk, "theme/mms_empty.png", "res/drawable-xxhdpi/mms_empty_illustration.png", 285, 198)
@@ -651,9 +835,23 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             bools=[("configure_clock_widget_overall_theme_enabled", True), *_immersive_bools()],
             colors=_coui_app_colors(m, extra=_segment_colors(card, txt)),
         ),
+        "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
     }
     for btn in ("start", "end", "reset"):
         _put_img_if_present(alarm_files, apk, f"theme/clock_btn_{btn}.png", f"res/drawable-xxhdpi/clock_btn_{btn}.png", 192, 192)
+    _put_img_if_present(alarm_files, apk, "theme/clock_dial_day.png", "res/drawable-xxhdpi/clock_dial_day.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_dial_night.png", "res/drawable-xxhdpi/clock_dial_night.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_dial_night.png", "res/drawable-night-xxhdpi/clock_dial_day.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_dial_night.png", "res/drawable-night-xxhdpi/clock_dial_night.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_hand_hour.png", "res/drawable-xxhdpi/clock_hand_hour.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_hand_minute.png", "res/drawable-xxhdpi/clock_hand_minute.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_hand_second.png", "res/drawable-xxhdpi/clock_hand_second.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_hand_hour.png", "res/drawable-night-xxhdpi/clock_hand_hour.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_hand_minute.png", "res/drawable-night-xxhdpi/clock_hand_minute.png", 420, 420)
+    _put_img_if_present(alarm_files, apk, "theme/clock_hand_second.png", "res/drawable-night-xxhdpi/clock_hand_second.png", 420, 420)
     _put_nested_zip(outer, "com.coloros.alarmclock", work_dir, zip_cls, alarm_files)
     modules += 1
 
@@ -667,11 +865,12 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         and _has_asset(apk, "theme/clock_hand_second.png")
     )
     has_charge = _has_asset(apk, "theme/lock_charge_icon.png")
+    has_unlock_ind = _has_asset(apk, "theme/lock_unlock_indicator_white.png")
     lock_files: dict[str, bytes] = {
-        "advance/manifest.xml": _coloros_lockscreen_xml(m, 2340, has_frame, has_badge, has_dial, has_charge),
-        "advance/19x9/manifest.xml": _coloros_lockscreen_xml(m, 2280, has_frame, has_badge, has_dial, has_charge),
-        "advance/20x9/manifest.xml": _coloros_lockscreen_xml(m, 2400, has_frame, has_badge, has_dial, has_charge),
-        "advance/11x5/manifest.xml": _coloros_lockscreen_xml(m, 2480, has_frame, has_badge, has_dial, has_charge),
+        "advance/manifest.xml": _coloros_lockscreen_xml(m, 2340, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
+        "advance/19x9/manifest.xml": _coloros_lockscreen_xml(m, 2280, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
+        "advance/20x9/manifest.xml": _coloros_lockscreen_xml(m, 2400, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
+        "advance/11x5/manifest.xml": _coloros_lockscreen_xml(m, 2480, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
         "advance/default_lock_wallpaper.png": render_theme_image(apk, WALL_LOCK, 1080, 2400, True),
     }
     if has_frame:
@@ -685,11 +884,17 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         lock_files["advance/clock_hand_second.png"] = render_theme_image(apk, "theme/clock_hand_second.png", 420, 420, True)
     if has_charge:
         lock_files["advance/lock_charge_icon.png"] = render_theme_image(apk, "theme/lock_charge_icon.png", 64, 64, True)
+    if has_fp_icon:
+        lock_files["advance/fp_icon.png"] = render_theme_image(apk, "theme/fp_icon.png", 144, 144, True)
+    if has_fp_ring:
+        lock_files["advance/fp_ring.png"] = render_theme_image(apk, "theme/fp_ring.png", 216, 216, True)
+    if has_unlock_ind:
+        lock_files["advance/lock_unlock_indicator_white.png"] = render_theme_image(apk, "theme/lock_unlock_indicator_white.png", 160, 48, True)
     _put_nested_zip(outer, "lockscreen", work_dir, zip_cls, lock_files)
     modules += 1
 
     # 11. com.coloros.calculator
-    _put_nested_zip(outer, "com.coloros.calculator", work_dir, zip_cls, {
+    calc_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(dark_surface),
             colors=_coui_app_colors(
@@ -702,11 +907,18 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             ),
         ),
         "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
-    })
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+    }
+    _put_img_if_present(calc_files, apk, "theme/calc_key_num.png", "res/drawable-xxhdpi/calc_key_num.png", 144, 144)
+    _put_img_if_present(calc_files, apk, "theme/calc_key_op.png", "res/drawable-xxhdpi/calc_key_op.png", 144, 144)
+    _put_img_if_present(calc_files, apk, "theme/calc_key_eq.png", "res/drawable-xxhdpi/calc_key_eq.png", 144, 144)
+    _put_nested_zip(outer, "com.coloros.calculator", work_dir, zip_cls, calc_files)
     modules += 1
 
     # 12. com.coloros.calendar (alias evolution: com.oplus.calendar / com.oneplus.calendar)
-    _put_nested_zip(outer, "com.coloros.calendar", work_dir, zip_cls, {
+    cal_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(dark_surface),
             colors=_coui_app_colors(
@@ -720,7 +932,14 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             ),
         ),
         "res/drawable-xxhdpi/coui_alert_dialog_background.9.png": dialog_card_9,
-    })
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/coui_alert_dialog_background.9.png": d_dialog_card_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+    }
+    _put_img_if_present(cal_files, apk, "theme/widget_calendar_card.png", "res/drawable-xxhdpi/widget_calendar_card.png", 480, 240)
+    _put_img_if_present(cal_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/calendar_indicator_active.png", 32, 32)
+    _put_img_if_present(cal_files, apk, "theme/indicator_inactive.png", "res/drawable-xxhdpi/calendar_indicator_inactive.png", 32, 32)
+    _put_nested_zip(outer, "com.coloros.calendar", work_dir, zip_cls, cal_files)
     modules += 1
 
     # 13. com.coloros.filemanager
@@ -729,14 +948,24 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             bools=_immersive_bools(dark_surface),
             colors=_coui_app_colors(m, extra={**_search_colors(m), **_popup_colors(card, txt)}),
         ),
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-xxhdpi/coui_list_item_background.9.png": list_item_9,
+        "res/drawable-xxhdpi/coui_alert_dialog_background.9.png": dialog_card_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+        "res/drawable-night-xxhdpi/coui_list_item_background.9.png": d_list_item_9,
+        "res/drawable-night-xxhdpi/coui_alert_dialog_background.9.png": d_dialog_card_9,
     }
     for fm_name in _FM_ICON_NAMES:
         _put_img_if_present(fm_files, apk, f"theme/fm/{fm_name}.png", f"res/drawable-xxhdpi/fm_category_{fm_name}.png", 90, 90)
+    _put_img_if_present(fm_files, apk, close_src, "res/drawable-xxhdpi/fm_dialog_close.png", 72, 72)
+    _put_img_if_present(fm_files, apk, "theme/dialog_close_dark.png", "res/drawable-night-xxhdpi/fm_dialog_close.png", 72, 72)
+    _put_img_if_present(fm_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/fm_check_on.png", 72, 72)
+    _put_img_if_present(fm_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/fm_check_off.png", 72, 72)
     _put_nested_zip(outer, "com.coloros.filemanager", work_dir, zip_cls, fm_files)
     modules += 1
 
     # 14. com.coloros.note
-    _put_nested_zip(outer, "com.coloros.note", work_dir, zip_cls, {
+    note_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(dark_surface),
             colors=_coui_app_colors(
@@ -750,11 +979,20 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
             ),
         ),
         "res/drawable-xxhdpi/color_tool_tips_background.9.png": tooltip_card_9,
-    })
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/color_tool_tips_background.9.png": d_tooltip_card_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+    }
+    _put_img_if_present(note_files, apk, "theme/notes_paper_bg.png", "res/drawable-xxhdpi/notes_paper_bg.png", 360, 360)
+    _put_img_if_present(note_files, apk, "theme/notes_fab_add.png", "res/drawable-xxhdpi/notes_fab_add.png", 128, 128)
+    _put_img_if_present(note_files, apk, "theme/notes_fab_add.png", "res/drawable-night-xxhdpi/notes_fab_add.png", 128, 128)
+    _put_img_if_present(note_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/notes_check_on.png", 72, 72)
+    _put_img_if_present(note_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/notes_check_off.png", 72, 72)
+    _put_nested_zip(outer, "com.coloros.note", work_dir, zip_cls, note_files)
     modules += 1
 
     # 15. com.coloros.weather2 (official ColorOS 16 global module; aliases: weather/oneplus.weather)
-    _put_nested_zip(outer, "com.coloros.weather2", work_dir, zip_cls, {
+    weather_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(dark_surface),
             colors=_coui_app_colors(
@@ -767,7 +1005,11 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         ),
         "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
         "res/drawable-xxhdpi/color_tool_tips_background.9.png": tooltip_card_9,
-    })
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/color_tool_tips_background.9.png": d_tooltip_card_9,
+    }
+    _put_img_if_present(weather_files, apk, "theme/widget_weather_card.png", "res/drawable-xxhdpi/widget_weather_card.png", 480, 240)
+    _put_nested_zip(outer, "com.coloros.weather2", work_dir, zip_cls, weather_files)
     modules += 1
 
     # 16. com.coloros.phonemanager (underlying security framework: com.coloros.safecenter)
@@ -804,8 +1046,16 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
                 },
             ),
         ),
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-xxhdpi/color_tool_tips_background.9.png": tooltip_card_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+        "res/drawable-night-xxhdpi/color_tool_tips_background.9.png": d_tooltip_card_9,
     }
     _put_img_if_present(gallery_files, apk, "theme/gallery_card_art.webp", "res/drawable-xxhdpi/gallery_card_art.png", 360, 792)
+    _put_img_if_present(gallery_files, apk, close_src, "res/drawable-xxhdpi/gallery_dialog_close.png", 72, 72)
+    _put_img_if_present(gallery_files, apk, "theme/dialog_close_dark.png", "res/drawable-night-xxhdpi/gallery_dialog_close.png", 72, 72)
+    _put_img_if_present(gallery_files, apk, "theme/check_on.png", "res/drawable-xxhdpi/gallery_check_on.png", 72, 72)
+    _put_img_if_present(gallery_files, apk, "theme/check_off.png", "res/drawable-xxhdpi/gallery_check_off.png", 72, 72)
     _put_nested_zip(outer, "com.coloros.gallery3d", work_dir, zip_cls, gallery_files)
     modules += 1
 
@@ -847,6 +1097,92 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_img_if_present(notif_files, apk, f"theme/vol/vol_noti_{vol_sfx}.png", "res/drawable-xxhdpi/ic_notification_bell.png", 84, 84)
     _put_img_if_present(notif_files, apk, "theme/status_silent.png", "res/drawable-xxhdpi/ic_notification_silent.png", 64, 64)
     _put_nested_zip(outer, "com.oplus.notificationmanager", work_dir, zip_cls, notif_files)
+    modules += 1
+
+    # 20. com.coloros.soundrecorder
+    recorder_files: dict[str, bytes] = {
+        "assets/colors.xml": _resources_xml(
+            bools=_immersive_bools(dark_surface),
+            colors=_coui_app_colors(
+                m,
+                extra={
+                    "coui_color_primary_red": _COLOROS_ERROR_HEX,
+                    "coui_color_label_theme_red": _COLOROS_ERROR_HEX,
+                    "coui_color_container_theme_red": _with_alpha_hex(_COLOROS_ERROR_HEX, "24"),
+                    **_segment_colors(card, txt),
+                },
+            ),
+        ),
+        "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+    }
+    _put_img_if_present(recorder_files, apk, "theme/recorder_disc.png", "res/drawable-xxhdpi/recorder_disc.png", 256, 256)
+    _put_img_if_present(recorder_files, apk, "theme/recorder_disc.png", "res/drawable-night-xxhdpi/recorder_disc.png", 256, 256)
+    _put_img_if_present(recorder_files, apk, "theme/recorder_btn_rec.png", "res/drawable-xxhdpi/recorder_btn_rec.png", 144, 144)
+    _put_img_if_present(recorder_files, apk, "theme/recorder_btn_rec.png", "res/drawable-night-xxhdpi/recorder_btn_rec.png", 144, 144)
+    _put_nested_zip(outer, "com.coloros.soundrecorder", work_dir, zip_cls, recorder_files)
+    modules += 1
+
+    # 21. com.heytap.music
+    music_files: dict[str, bytes] = {
+        "assets/colors.xml": _resources_xml(
+            bools=_immersive_bools(dark_surface),
+            colors=_coui_app_colors(m, extra={**_search_colors(m), **_popup_colors(card, txt)}),
+        ),
+        "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-xxhdpi/color_tool_tips_background.9.png": tooltip_card_9,
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+        "res/drawable-night-xxhdpi/color_tool_tips_background.9.png": d_tooltip_card_9,
+    }
+    _put_img_if_present(music_files, apk, "theme/music_disc.png", "res/drawable-xxhdpi/music_disc.png", 256, 256)
+    _put_img_if_present(music_files, apk, "theme/music_disc.png", "res/drawable-night-xxhdpi/music_disc.png", 256, 256)
+    _put_img_if_present(music_files, apk, "theme/widget_music_card.png", "res/drawable-xxhdpi/widget_music_card.png", 480, 240)
+    _put_img_if_present(music_files, apk, "theme/media_player_bg.png", "res/drawable-xxhdpi/media_player_bg.png", 540, 240)
+    _put_nested_zip(outer, "com.heytap.music", work_dir, zip_cls, music_files)
+    modules += 1
+
+    # 22. com.heytap.browser
+    browser_files: dict[str, bytes] = {
+        "assets/colors.xml": _resources_xml(
+            bools=_immersive_bools(dark_surface),
+            colors=_coui_app_colors(
+                m,
+                extra={**_search_colors(m), **_popup_colors(card, txt), **_dialog_colors(card, txt, txt2)},
+            ),
+        ),
+        "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-xxhdpi/coui_search_view_bg.9.png": search_pill_9,
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+        "res/drawable-night-xxhdpi/coui_search_view_bg.9.png": d_search_pill_9,
+    }
+    _put_img_if_present(browser_files, apk, "theme/browser_bar_bg.png", "res/drawable-xxhdpi/browser_bar_bg.png", 480, 96)
+    _put_img_if_present(browser_files, apk, close_src, "res/drawable-xxhdpi/browser_dialog_close.png", 72, 72)
+    _put_img_if_present(browser_files, apk, "theme/dialog_close_dark.png", "res/drawable-night-xxhdpi/browser_dialog_close.png", 72, 72)
+    _put_nested_zip(outer, "com.heytap.browser", work_dir, zip_cls, browser_files)
+    modules += 1
+
+    # 23. com.coloros.compass2
+    compass_files: dict[str, bytes] = {
+        "assets/colors.xml": _resources_xml(
+            bools=_immersive_bools(dark_surface),
+            colors=_coui_app_colors(m, extra=_segment_colors(card, txt)),
+        ),
+        "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
+        "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
+        "res/drawable-night-xxhdpi/coui_window_background.9.png": d_solid_window_9,
+        "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
+    }
+    _put_img_if_present(compass_files, apk, "theme/compass_dial.png", "res/drawable-xxhdpi/compass_dial.png", 360, 360)
+    _put_img_if_present(compass_files, apk, "theme/compass_dial.png", "res/drawable-night-xxhdpi/compass_dial.png", 360, 360)
+    _put_img_if_present(compass_files, apk, "theme/compass_needle.png", "res/drawable-xxhdpi/compass_needle.png", 360, 360)
+    _put_img_if_present(compass_files, apk, "theme/compass_needle.png", "res/drawable-night-xxhdpi/compass_needle.png", 360, 360)
+    _put_nested_zip(outer, "com.coloros.compass2", work_dir, zip_cls, compass_files)
     modules += 1
 
     return modules
