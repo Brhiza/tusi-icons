@@ -29,6 +29,7 @@ try:
         FORMATS as _VENDOR_FORMATS,
         MIB,
         REQUIRED_FILES,
+        expand_installed_packages as _expand_installed_packages,
         is_vendor_system_key as _is_vendor_system_key,
         vendor_aliases as _vendor_aliases,
         vendor_fallbacks as _vendor_fallbacks,
@@ -42,6 +43,7 @@ except ImportError:
         FORMATS as _VENDOR_FORMATS,
         MIB,
         REQUIRED_FILES,
+        expand_installed_packages as _expand_installed_packages,
         is_vendor_system_key as _is_vendor_system_key,
         vendor_aliases as _vendor_aliases,
         vendor_fallbacks as _vendor_fallbacks,
@@ -161,11 +163,7 @@ SYSTEM_PACKAGE_ALIASES: dict[str, tuple[str, ...]] = {
 
 
 def expand_installed_packages(pkgs_lower: set[str]) -> set[str]:
-    expanded = set(pkgs_lower)
-    for actual, aliases in SYSTEM_PACKAGE_ALIASES.items():
-        if actual in pkgs_lower:
-            expanded.update(aliases)
-    return expanded
+    return _expand_installed_packages(pkgs_lower)
 
 
 def _matches_installed_package(key: str, expanded_lower: set[str]) -> bool:
@@ -187,9 +185,51 @@ def _matches_installed_package(key: str, expanded_lower: set[str]) -> bool:
     return False
 
 
-def filter_installed_entries(entries: dict[str, str], installed_lower: set[str]) -> dict[str, str]:
+def filter_installed_entries(
+    entries: dict[str, str],
+    installed_lower: set[str],
+    fmt: str | None = None,
+    vivo_style=None,
+) -> dict[str, str]:
     expanded = expand_installed_packages(installed_lower)
-    return {k: v for k, v in entries.items() if _matches_installed_package(k, expanded)}
+    matched = {k: v for k, v in entries.items() if _matches_installed_package(k, expanded)}
+    if fmt is None:
+        return matched
+    explicit_targets = {
+        alias.lower() for _, alias in _vendor_aliases(fmt, vivo_style)
+    } | {
+        target.lower() for target, _, _ in _vendor_fallbacks(fmt, vivo_style)
+    }
+    # Keep exact package entries, explicit vendor alias/fallback targets, and at most
+    # one canonical (shortest) activity entry per distinct (installed_pkg, drawable_id).
+    out: dict[str, str] = {}
+    covered_pairs: set[tuple[str, str]] = set()
+
+    def _owner_pkg(key: str) -> str:
+        low = key.lower()
+        base = low.split("_", 1)[0]
+        if base in expanded:
+            return base
+        cand = base
+        while "." in cand:
+            cand = cand.rsplit(".", 1)[0]
+            if cand in expanded:
+                return cand
+        return low
+
+    for k, v in matched.items():
+        low = k.lower()
+        if low in expanded or low in explicit_targets:
+            out[k] = v
+            covered_pairs.add((_owner_pkg(k), v))
+    for k, v in sorted(matched.items(), key=lambda kv: (len(kv[0]), kv[0])):
+        if k in out:
+            continue
+        pair = (_owner_pkg(k), v)
+        if pair not in covered_pairs:
+            out[k] = v
+            covered_pairs.add(pair)
+    return out
 
 
 def _parse_package_lines(text: str) -> set[str]:
@@ -445,6 +485,7 @@ VIVO_ICONSIZE = (
     "  <folderpreviewpadding>0</folderpreviewpadding>\n"
     "  <version>1</version>\n"
     "  <supporticonraduischange>1</supporticonraduischange>\n"
+    "  <iconsneedredraw>0</iconsneedredraw>\n"
     "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
     "  <defaultvariableiconradius>48</defaultvariableiconradius>\n"
     "  <variableiconminradius>12</variableiconminradius>\n"
@@ -468,12 +509,13 @@ VIVO_ICONSIZE_XXXHDPI = (
     "  <folderpreviewpadding>0</folderpreviewpadding>\n"
     "  <version>1</version>\n"
     "  <supporticonraduischange>1</supporticonraduischange>\n"
+    "  <iconsneedredraw>0</iconsneedredraw>\n"
     "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
     "  <defaultvariableiconradius>66</defaultvariableiconradius>\n"
     "  <variableiconminradius>12</variableiconminradius>\n"
     "  <variableiconmaxradius>132</variableiconmaxradius>\n"
     "  <roundiconradius>132</roundiconradius>\n"
-    "  <shape>1</shape>\n"
+    "  <shape>0</shape>\n"
     "  <folder_color>#80f7f7f7</folder_color>\n"
     "  <originostheme>1</originostheme>\n"
     "</ICONSIZE>\n"
@@ -888,13 +930,13 @@ def dimensions(fmt: str, style):
     if fmt == "itz" and style is False:
         return cfg["prefix"], 192, 0
     if fmt == "magisk" and style is True:
-        return cfg["prefix"], 320, 30
+        return cfg["prefix"], 240, 22
     return cfg["prefix"], cfg["size"], cfg.get("inset", 0)
 
 
 _TARGET_CONTENT = {
-    "itz": 260,
-    "magisk_vivo": 260,
+    "itz": 196,
+    "magisk_vivo": 196,
     "itz_compat": 178,
     "mtz": 238,
     "magisk": 238,
@@ -1313,7 +1355,7 @@ def main():
     pkg_filter.add_argument("--adb-serial", help="通过 adb -s <serial> 读取设备已装应用并仅导出其图标")
     parser.add_argument("--magisk", action="store_true", help="输出 Magisk / KernelSU / APatch 模块（.zip）")
     vivo = parser.add_mutually_exclusive_group()
-    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 320 px，每边预留 30 px")
+    vivo.add_argument("--vivo-style", action="store_true", default=None, help="ITZ 或 Magisk 240 px，每边预留 22 px")
     vivo.add_argument("--vivo-compat", dest="vivo_style", action="store_false", help="ITZ 兼容版 192 px，不增加留边")
     args = parser.parse_args()
 
@@ -1351,7 +1393,7 @@ def main():
         entries = supplement_system_slots(fmt, entries, avail, aliases, args.vivo_style, installed_lower=installed)
         entries = expand_vendor_aliases(fmt, entries, args.vivo_style)
         if installed is not None:
-            entries = filter_installed_entries(entries, installed)
+            entries = filter_installed_entries(entries, installed, fmt=fmt, vivo_style=args.vivo_style)
             expanded = expand_installed_packages(installed)
             skipped_rows = [row for row in skipped_rows if row[0] not in entries and _matches_installed_package(row[0], expanded)]
         else:
@@ -1365,6 +1407,9 @@ def main():
         result = Path(folder) / target.name
         use_full = bool(args.full_theme and fmt in ("itz", "mtz", "hwt", "hnt", "theme") and _theme_full.has_full_theme(apk))
         full_modules = 0
+        rows = []
+        written = 0
+        dynamic_groups = 0
         with CompliantZip(result, max_bytes=cfg["max_bytes"]) as outer:
             if fmt == "magisk":
                 outer.put_bytes("META-INF/com/google/android/updater-script", MAGISK_UPDATER_SCRIPT, deflate=True)
@@ -1374,6 +1419,34 @@ def main():
                 outer.put_bytes("post-fs-data.sh", MAGISK_POST_FS_DATA, deflate=True)
                 outer.put_bytes("service.sh", MAGISK_SERVICE, deflate=True)
                 outer.put_bytes("uninstall.sh", MAGISK_UNINSTALL, deflate=True)
+            elif fmt == "itz":
+                # BBKTheme y3.java sniffs ZIP entries in order and stops at the first matching prefix;
+                # emit description.xml and icons/ BEFORE lockscreen/system modules so type is always 1.
+                meta = description(fmt, args, full_theme=use_full)
+                outer.put_bytes("description.xml", meta, deflate=True)
+                icon_reserve = 24 * MIB if use_full else 4 * MIB
+                if args.dynamic_icons:
+                    dynamic_groups = _theme_dynamic.write_vivo_dynamic(apk, outer, size, inset)
+                rows, written = write_icons(apk, entries, outer, fmt, args.vivo_style, max_icons, reserve_bytes=icon_reserve, core_keys=core_keys)
+                if not written:
+                    raise ValueError("没有可导出的图标")
+                if use_full:
+                    full_modules = _theme_full.write_full_shell(
+                        apk, outer, fmt, samples, Path(folder), CompliantZip,
+                        dyn_meta=None, legacy_sw360_nptc=(args.vivo_os == "os4-5"),
+                    )
+                else:
+                    lock_wall = render_wallpaper(1080, 2376, True)
+                    outer.put_bytes("wallpaper/default_wallpaper.jpg", render_wallpaper(1080, 2376, False))
+                    outer.put_bytes("wallpaper/default_lock_wallpaper.jpg", lock_wall)
+                    outer.put_bytes("launcher/iconsize.xml", VIVO_ICONSIZE, deflate=True)
+                    outer.put_bytes("launcher/xxxhdpi/iconsize.xml", VIVO_ICONSIZE_XXXHDPI, deflate=True)
+                    outer.put_bytes("preview/preview_launcher_0.jpg", render_grid(samples, 0, 4, 8, 1080, 2376))
+                    outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_wall)
+                    full_png = render_grid(samples, 0, 4, 8, 360, 792, "PNG")
+                    outer.put_bytes("preview/preview_launcher_1.png", full_png)
+                    outer.put_bytes("thumb/thumb_0.png", full_png)
+                    outer.put_bytes("thumbnail.png", render_grid(samples, 0, 3, 4, 300, 400, "PNG"))
             elif use_full:
                 meta = description(fmt, args, full_theme=True)
                 outer.put_bytes("themeInfo.xml" if fmt == "theme" else "description.xml", meta, deflate=True)
@@ -1424,26 +1497,12 @@ def main():
                     outer.put_bytes("preview/en_US_launcher_0.jpg", preview0)
                     outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_wall)
                     outer.put_bytes("com.miui.home", EMPTY_ZIP, deflate=False)
-                else:
-                    lock_wall = render_wallpaper(1080, 2376, True)
-                    outer.put_bytes("description.xml", meta, deflate=True)
-                    outer.put_bytes("wallpaper/default_wallpaper.jpg", render_wallpaper(1080, 2376, False))
-                    outer.put_bytes("wallpaper/default_lock_wallpaper.jpg", lock_wall)
-                    outer.put_bytes("launcher/iconsize.xml", VIVO_ICONSIZE, deflate=True)
-                    outer.put_bytes("launcher/xxxhdpi/iconsize.xml", VIVO_ICONSIZE_XXXHDPI, deflate=True)
-                    outer.put_bytes("preview/preview_launcher_0.jpg", render_grid(samples, 0, 4, 8, 1080, 2376))
-                    outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_wall)
-                    full_png = render_grid(samples, 0, 4, 8, 1080, 2376, "PNG")
-                    outer.put_bytes("preview/preview_launcher_1.png", full_png)
-                    outer.put_bytes("thumb/thumb_0.png", full_png)
-                    outer.put_bytes("thumbnail.png", render_grid(samples, 0, 3, 4, 540, 720, "PNG"))
 
             try:
                 ui_num = int(str(args.ui).strip())
             except ValueError:
                 ui_num = 15
             legacy_miui = ui_num < 15
-            dynamic_groups = 0
             if cfg["nested"]:
                 if not use_full and args.dynamic_icons and fmt in ("hwt", "hnt"):
                     _theme_dynamic.write_launcher_module(apk, outer, fmt, Path(folder), CompliantZip)
@@ -1458,12 +1517,6 @@ def main():
                     raise ValueError("没有可导出的图标")
                 if not outer.put_file("icons", module):
                     raise ValueError("导出主题包超出厂商容量上限")
-            else:
-                if args.dynamic_icons and fmt == "itz":
-                    dynamic_groups = _theme_dynamic.write_vivo_dynamic(apk, outer, size, inset)
-                rows, written = write_icons(apk, entries, outer, fmt, args.vivo_style, max_icons, core_keys=core_keys)
-                if not written:
-                    raise ValueError("没有可导出的图标")
 
         all_rows = rows + skipped_rows
         count = verify(result, fmt, all_rows, args.vivo_style, max_icons, full_theme=use_full)
