@@ -159,7 +159,12 @@ def materialize(root, product, require_complete=False):
             alias_map[alias_id] = base
 
     active_drawables = available | frozenset(alias_map)
-    calendars_ready = CALENDAR_PAGES <= available
+    dyn_dir = assets / 'dynamic'
+    dynamic_calendar_ready = (
+        (dyn_dir / 'calendar_bg.png').is_file()
+        and (dyn_dir / 'digits.ttf').is_file()
+    )
+    calendars_ready = (CALENDAR_PAGES <= available) or dynamic_calendar_ready
 
     src_af_root = ET.parse(assets / 'appfilter.xml').getroot()
     af_root = _build_appfilter_root(src_af_root, product, active_drawables, calendars_ready)

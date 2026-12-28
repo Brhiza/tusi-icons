@@ -1175,8 +1175,9 @@ final class ThemeFullPack {
                               boolean includeDynamicIcons, File tempDir,
                               BooleanSupplier cancelled, boolean legacySw360NpTc) throws IOException {
         if (format == ThemeArchive.Format.HWT || format == ThemeArchive.Format.HNT) {
-            ThemeArchive.DynamicMeta dynMeta = includeDynamicIcons && ThemeDynamicIcons.needsHuaweiHonorLauncher(format, r)
-                    ? ThemeDynamicIcons.parseMeta(r.readDynamicMeta()) : null;
+            byte[] dynRaw = includeDynamicIcons ? r.readDynamicMeta() : null;
+            ThemeArchive.DynamicMeta dynMeta = (dynRaw != null && dynRaw.length > 0)
+                    ? ThemeDynamicIcons.parseMeta(dynRaw) : null;
             return format == ThemeArchive.Format.HWT
                     ? ThemeFullHuaweiHonor.writeHuawei(r, outer, m, dynMeta, tempDir, cancelled)
                     : ThemeFullHuaweiHonor.writeHonor(r, outer, m, dynMeta, tempDir, cancelled);

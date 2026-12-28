@@ -92,6 +92,36 @@ public class CheckDynamicStyleStudio {
                 IconTone.FG_MONO_CHARCOAL, "halftone on light -> mono charcoal");
         eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_RISOGRAPH, false, false),
                 IconTone.FG_ORIGINAL, "risograph neutral -> original");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_PHOSPHOR, true, false),
+                IconTone.FG_PHOSPHOR, "phosphor dark -> phosphor");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_PHOSPHOR, false, true),
+                IconTone.FG_MONO_CHARCOAL, "phosphor light -> charcoal");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_LINE_NEON, true, false),
+                IconTone.FG_MONO_WHITE, "line neon dark -> white");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_INK_OUTLINE, false, true),
+                IconTone.FG_MONO_CHARCOAL, "ink outline light -> charcoal");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_DUOTONE_REMAP, true, false),
+                IconTone.FG_MONO_WHITE, "duotone remap dark -> white");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_GRADIENT_MAP, false, true),
+                IconTone.FG_MONO_CHARCOAL, "gradient map light -> charcoal");
+
+        // 4b. fgCustomColor sentinel: default blue / 0 must NOT masquerade as a user custom color
+        IconTone phosphorDefault = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_PHOSPHOR, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 50, 0, 0, 0, 315);
+        check(!phosphorDefault.hasFgCustomColor, "default blue must keep hasFgCustomColor=false");
+        eq(DynamicIconStyle.resolveAdaptedTextColor(null, phosphorDefault), 0xFF6EE7B7,
+                "FG_PHOSPHOR default falls back to fluorescent green");
+        IconTone phosphorZero = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_PHOSPHOR, 0, 100, 50, 0, 0, 0, 315);
+        check(!phosphorZero.hasFgCustomColor && phosphorZero.fgCustomColor == IconTone.DEFAULT_FG_CUSTOM_COLOR,
+                "zero fgCustomColor keeps non-zero field & hasFgCustomColor=false");
+        eq(DynamicIconStyle.resolveAdaptedTextColor(null, phosphorZero), 0xFF6EE7B7,
+                "FG_PHOSPHOR zero falls back to fluorescent green");
+        IconTone phosphorCustom = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_PHOSPHOR, 0xFFFF00AA, 100, 50, 0, 0, 0, 315);
+        check(phosphorCustom.hasFgCustomColor, "explicit custom color sets hasFgCustomColor=true");
+        eq(DynamicIconStyle.resolveAdaptedTextColor(null, phosphorCustom), 0xFFFF00AA,
+                "FG_PHOSPHOR explicit custom color wins");
 
         // 5. dynamicPlateRect parity with ThemeVendorRules.plateInset
         check(ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 8, "ITZ plateInset should be 8");
@@ -135,6 +165,20 @@ public class CheckDynamicStyleStudio {
         String customJson = new String(DynamicIconStyle.adaptDynamicMetaJson(
                 rawBytes, glass, monoCustom, null, null), StandardCharsets.UTF_8);
         check(customJson.contains("\"calendarDateColor\":\"#FFFFAA00\""), "custom mono cal color: " + customJson);
+        IconTone lineNeonDefault = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_LINE_NEON, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 50, 0, 0, 0, 315);
+        eq(DynamicIconStyle.resolveAdaptedTextColor(lightBrand, lineNeonDefault), 0xFF1E293B,
+                "FG_LINE_NEON default on light plate -> charcoal");
+        eq(DynamicIconStyle.resolveAdaptedTextColor(glass, lineNeonDefault), 0xFFFFFFFF,
+                "FG_LINE_NEON default on dark plate -> white");
+        IconTone ios18 = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_MINIMAL_IOS18, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 50, 0, 0, 0, 315);
+        eq(DynamicIconStyle.resolveAdaptedTextColor(lightBrand, ios18), 0xFF1E293B,
+                "FG_MINIMAL_IOS18 on light plate -> charcoal");
+        IconTone riso = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_RISOGRAPH, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 50, 0, 0, 0, 315);
+        eq(DynamicIconStyle.resolveAdaptedTextColor(glass, riso), 0xFFFFFFFF,
+                "FG_RISOGRAPH on dark plate -> white");
 
         // 7. adaptColorOsDynamicXml updates text colors for calendar.xml & weather.xml
         String calXml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
