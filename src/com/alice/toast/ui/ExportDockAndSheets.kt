@@ -777,7 +777,6 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
 @Composable
 internal fun AssignToAppSheet(state: ToastAppState) {
     val target = state.assignIconTarget ?: return
-    val communityTarget = state.assignCommunityTarget
     val colors = OrangeTheme.colors
     val prefer = Product.SMARTISAN && state.preferOriginals
     var query by remember(target.iconKey) { mutableStateOf("") }
@@ -808,10 +807,7 @@ internal fun AssignToAppSheet(state: ToastAppState) {
 
     OrangeBottomSheet(
         visible = true,
-        onDismissRequest = {
-            state.assignIconTarget = null
-            state.assignCommunityTarget = null
-        },
+        onDismissRequest = { state.assignIconTarget = null },
         title = "指派给本机应用",
     ) {
         Row(
@@ -827,12 +823,10 @@ internal fun AssignToAppSheet(state: ToastAppState) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .then(if (communityTarget == null && targetGlass) Modifier.clip(G2RoundedCornerShape(11.dp)) else Modifier),
+                    .then(if (targetGlass) Modifier.clip(G2RoundedCornerShape(11.dp)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                if (communityTarget != null) {
-                    CommunityBitmapImage(relPath = communityTarget.iconPath, size = 42.dp)
-                } else if (targetGlass) {
+                if (targetGlass) {
                     GlassShowcaseSurface(
                         state = state,
                         allowLiveWindow = false,
@@ -935,18 +929,12 @@ internal fun AssignToAppSheet(state: ToastAppState) {
                         OrangeCard(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             onClick = {
-                                val community = state.assignCommunityTarget
                                 state.assignIconTarget = null
-                                state.assignCommunityTarget = null
-                                if (community != null) {
-                                    state.applyCommunityIconToApp(community, app)
-                                } else {
-                                    state.saveChoice(
-                                        key = target.iconKey,
-                                        targetOverride = app.id,
-                                        successMessage = "已将「${target.iconLabel}」应用到「${app.label}」",
-                                    )
-                                }
+                                state.saveChoice(
+                                    key = target.iconKey,
+                                    targetOverride = app.id,
+                                    successMessage = "已将「${target.iconLabel}」应用到「${app.label}」",
+                                )
                             },
                         ) {
                             Row(
