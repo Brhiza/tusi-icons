@@ -1218,6 +1218,126 @@ def _adapt_os7_calendar_bg_png(png_bytes: bytes, dark_mode: bool) -> bytes:
     return buf.getvalue()
 
 
+def _fill_os7_calendar_full_bleed(png_bytes: bytes) -> bytes:
+    """Stretch card-style OriginOS 7 calendar_bg_1x1_*.png to full bleed with opaque corner extension."""
+    try:
+        im = Image.open(BytesIO(png_bytes)).convert("RGBA")
+    except Exception:
+        return png_bytes
+    w, h = im.size
+    if w < 32 or h < 32:
+        return png_bytes
+    px = im.tobytes()
+    min_x, min_y, max_x, max_y = w, h, -1, -1
+    for y in range(h):
+        row = y * w * 4
+        for x in range(w):
+            if px[row + x * 4 + 3] >= 16:
+                if x < min_x:
+                    min_x = x
+                if x > max_x:
+                    max_x = x
+                if y < min_y:
+                    min_y = y
+                if y > max_y:
+                    max_y = y
+    if max_x < min_x or max_y < min_y:
+        return png_bytes
+    if (
+        min_x == 0 and min_y == 0 and max_x == w - 1 and max_y == h - 1
+        and px[3] >= 250
+        and px[(w - 1) * 4 + 3] >= 250
+        and px[(h - 1) * w * 4 + 3] >= 250
+        and px[((h - 1) * w + w - 1) * 4 + 3] >= 250
+    ):
+        return png_bytes
+    crop_w = max_x - min_x + 1
+    crop_h = max_y - min_y + 1
+    opaque_cnt = 0
+    for y in range(min_y, max_y + 1):
+        row = y * w * 4
+        for x in range(min_x, max_x + 1):
+            if px[row + x * 4 + 3] >= 180:
+                opaque_cnt += 1
+    if opaque_cnt < crop_w * crop_h * 0.72:
+        return png_bytes
+
+    out = bytearray(w * h * 4)
+    row_first = [-1] * h
+    row_last = [-1] * h
+    denom_y = max(1, h - 1)
+    denom_x = max(1, w - 1)
+    for y in range(h):
+        sy = min_y + (y * (crop_h - 1)) / denom_y
+        y0 = min(max_y, math.floor(sy))
+        y1 = min(max_y, y0 + 1)
+        fy = sy - y0
+        out_row = y * w * 4
+        for x in range(w):
+            sx = min_x + (x * (crop_w - 1)) / denom_x
+            x0 = min(max_x, math.floor(sx))
+            x1 = min(max_x, x0 + 1)
+            fx = sx - x0
+            w00 = (1.0 - fx) * (1.0 - fy)
+            w10 = fx * (1.0 - fy)
+            w01 = (1.0 - fx) * fy
+            w11 = fx * fy
+            i00 = (y0 * w + x0) * 4
+            i10 = (y0 * w + x1) * 4
+            i01 = (y1 * w + x0) * 4
+            i11 = (y1 * w + x1) * 4
+            a00, a10, a01, a11 = px[i00 + 3], px[i10 + 3], px[i01 + 3], px[i11 + 3]
+            a_out = w00 * a00 + w10 * a10 + w01 * a01 + w11 * a11
+            aw00, aw10, aw01, aw11 = w00 * a00, w10 * a10, w01 * a01, w11 * a11
+            aw_sum = aw00 + aw10 + aw01 + aw11
+            o = out_row + x * 4
+            if aw_sum > 0.0:
+                r = (aw00 * px[i00] + aw10 * px[i10] + aw01 * px[i01] + aw11 * px[i11]) / aw_sum
+                g = (aw00 * px[i00 + 1] + aw10 * px[i10 + 1] + aw01 * px[i01 + 1] + aw11 * px[i11 + 1]) / aw_sum
+                b = (aw00 * px[i00 + 2] + aw10 * px[i10 + 2] + aw01 * px[i01 + 2] + aw11 * px[i11 + 2]) / aw_sum
+                out[o] = min(255, max(0, _round_half_up(r)))
+                out[o + 1] = min(255, max(0, _round_half_up(g)))
+                out[o + 2] = min(255, max(0, _round_half_up(b)))
+            ai = min(255, max(0, _round_half_up(a_out)))
+            out[o + 3] = ai
+            if ai >= 250:
+                if row_first[y] < 0:
+                    row_first[y] = x
+                row_last[y] = x
+    for y in range(h):
+        if row_first[y] < 0:
+            continue
+        out_row = y * w * 4
+        first, last = row_first[y], row_last[y]
+        fo, lo = out_row + first * 4, out_row + last * 4
+        for x in range(first):
+            o = out_row + x * 4
+            out[o], out[o + 1], out[o + 2], out[o + 3] = out[fo], out[fo + 1], out[fo + 2], 255
+        for x in range(last + 1, w):
+            o = out_row + x * 4
+            out[o], out[o + 1], out[o + 2], out[o + 3] = out[lo], out[lo + 1], out[lo + 2], 255
+        for x in range(first, last + 1):
+            o = out_row + x * 4
+            if out[o + 3] < 250:
+                ref = fo if (x - first <= last - x) else lo
+                out[o], out[o + 1], out[o + 2], out[o + 3] = out[ref], out[ref + 1], out[ref + 2], 255
+    for y in range(h):
+        if row_first[y] >= 0:
+            continue
+        src_y, best_d = -1, h
+        for cy in range(h):
+            if row_first[cy] >= 0:
+                d = abs(cy - y)
+                if d < best_d:
+                    best_d, src_y = d, cy
+        if src_y >= 0:
+            out[y * w * 4 : (y + 1) * w * 4] = out[src_y * w * 4 : (src_y + 1) * w * 4]
+    out_im = Image.frombytes("RGBA", (w, h), bytes(out))
+    buf = BytesIO()
+    out_im.save(buf, "PNG", compress_level=6)
+    return buf.getvalue()
+
+
 def _vivo_calendar_bg_files(apk: ZipFile, cal_dir: str, size: int, dyn_inset: int) -> list[tuple[str, bytes]]:
     light = _render_asset_png(apk, CALENDAR_BG, size, dyn_inset)
     dark = _render_asset_png(apk, CALENDAR_BG_DARK, size, dyn_inset) if has_asset(apk, CALENDAR_BG_DARK) else light
@@ -1239,6 +1359,10 @@ def _vivo_calendar_bg_files(apk: ZipFile, cal_dir: str, size: int, dyn_inset: in
     else:
         os7_dark_0 = _adapt_os7_calendar_bg_png(dark, True)
         os7_dark_1 = os7_dark_0
+    os7_light_0 = _fill_os7_calendar_full_bleed(os7_light_0)
+    os7_light_1 = os7_light_0 if os7_light_1 is os7_light_0 else _fill_os7_calendar_full_bleed(os7_light_1)
+    os7_dark_0 = _fill_os7_calendar_full_bleed(os7_dark_0)
+    os7_dark_1 = os7_dark_0 if os7_dark_1 is os7_dark_0 else _fill_os7_calendar_full_bleed(os7_dark_1)
     # Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
     return [
         (cal_dir + "calendar_bg.png", light),
