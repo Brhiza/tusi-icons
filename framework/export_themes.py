@@ -639,6 +639,14 @@ def is_dialer(full_cls: str) -> bool:
     return any(tok in simple for tok in ("dial", "phone", "call", "twelvekey"))
 
 
+def is_secondary_shortcut(full_cls: str) -> bool:
+    low = full_cls.lower()
+    if ".packet." in low:
+        return True
+    simple = low.rsplit(".", 1)[-1]
+    return simple.endswith("shortcutactivity")
+
+
 def available_drawables(apk: ZipFile, aliases: dict[str, str]) -> set[str]:
     prefix = "res/drawable-nodpi-v4/"
     found: set[str] = set()
@@ -713,14 +721,24 @@ def resolve_entries(pkg_keys, pkg_items, allow_activity: bool):
         added = 0
         prefer_dialer = is_dialer_package(package)
         fallback = None
+        secondary_fallback = None
         for cls, key in items:
             if not VALID_NAME.fullmatch(cls) or cls == package:
                 continue
             if cls not in entries:
                 entries[cls] = key
                 added += 1
-            if fallback is None and (is_dialer(cls) if prefer_dialer else not is_dialer(cls)):
-                fallback = key
+            if prefer_dialer:
+                if fallback is None and is_dialer(cls):
+                    fallback = key
+            elif not is_dialer(cls):
+                if not is_secondary_shortcut(cls):
+                    if fallback is None:
+                        fallback = key
+                elif secondary_fallback is None:
+                    secondary_fallback = key
+        if fallback is None:
+            fallback = secondary_fallback
         if fallback and package not in entries:
             entries[package] = fallback
             added += 1
