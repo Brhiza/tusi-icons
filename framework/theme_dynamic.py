@@ -205,7 +205,14 @@ def _parse_meta_text(text: str) -> dict:
         "weatherPillBorder": _read_color(text, "weatherPillBorder", "#00000000"),
         "weatherPillBorderWidth": _read_float(text, "weatherPillBorderWidth", 1.5),
         "weatherPillRadius": _read_float(text, "weatherPillRadius", 16.0),
+        "weatherBgTransparent": _read_bool(text, "weatherBgTransparent", False),
     }
+
+
+def _transparent_png_bytes(size: int) -> bytes:
+    buf = BytesIO()
+    Image.new("RGBA", (size, size), (0, 0, 0, 0)).save(buf, "PNG", compress_level=6)
+    return buf.getvalue()
 
 
 def load_meta(apk: ZipFile) -> dict:
@@ -740,8 +747,13 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
         has_w_sunny = has_asset(apk, WEATHER_KEYS[0])
         if has_w_bg or has_w_sunny:
             d = f"dynamic_icons/{weather_pkg}"
+            hw_weather_bg = (
+                _transparent_png_bytes(HW_SIZE)
+                if (meta.get("weatherBgTransparent") and has_w_sunny)
+                else _render_asset_png(apk, WEATHER_BG if has_w_bg else WEATHER_KEYS[0], HW_SIZE, hw_inset)
+            )
             w_files = [
-                (f"{d}/ic_weather_background.png", _render_asset_png(apk, WEATHER_BG if has_w_bg else WEATHER_KEYS[0], HW_SIZE, hw_inset)),
+                (f"{d}/ic_weather_background.png", hw_weather_bg),
             ]
             if has_w_sunny:
                 rendered_cache: dict[str, bytes] = {}
@@ -899,7 +911,12 @@ def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
             if has_asset(apk, src_key):
                 w_files.append((w_dir + dst_name, _render_vivo_weather_png(apk, src_key, size, dyn_inset, meta)))
         bg_key = WEATHER_BG if has_asset(apk, WEATHER_BG) else WEATHER_KEYS[0]
-        w_files.append((w_dir + "dynamic_weather_bg.png", _render_asset_png(apk, bg_key, size, dyn_inset, 0)))
+        vivo_weather_bg = (
+            _transparent_png_bytes(size)
+            if meta.get("weatherBgTransparent")
+            else _render_asset_png(apk, bg_key, size, dyn_inset, 0)
+        )
+        w_files.append((w_dir + "dynamic_weather_bg.png", vivo_weather_bg))
         w_files.append((w_dir + "dynamic_weather_degree.png", VIVO_WEATHER_DEGREE_PNG))
         w_files.append((w_dir + "dynamic_weather_minus.png", VIVO_WEATHER_MINUS_PNG))
         manifest = (

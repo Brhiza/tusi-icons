@@ -306,7 +306,7 @@ final class DynamicIconStyle {
                                       RectF unplatedDst, IconTone active, IconBackdrop bd,
                                       BooleanSupplier cancelled) {
         boolean hasStyleOverride = (bd != null && bd.hasPlate())
-                || (active != null && (active.hasPixelEffect() || active.hasPreGrade()));
+                || (active != null && (active.hasPixelEffect() || Math.abs(active.brightness) >= 18 || active.contrast >= 25));
         int flags = meta.calendarAntiAlias ? (Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG) : 0;
         Paint imgPaint = new Paint(flags);
 
@@ -319,7 +319,11 @@ final class DynamicIconStyle {
             RectF contentArea;
             if (bd != null && bd.hasPlate()) {
                 RectF slot = weatherPillContentBounds(format, targetSize, targetInset, unplatedDst, bd);
-                contentArea = resolveRenderedCardRect(baseLayer, slot, slot);
+                float fgScale = Math.min(1f, bd.iconScaleFactor() * (active == null ? 1f : active.scaleFactor()));
+                float hw = slot.width() * fgScale / 2f;
+                float hh = slot.height() * fgScale / 2f;
+                contentArea = new RectF(slot.centerX() - hw, slot.centerY() - hh,
+                        slot.centerX() + hw, slot.centerY() + hh);
             } else {
                 contentArea = resolveRenderedCardRect(baseLayer, unplatedDst, unplatedDst);
             }
@@ -448,6 +452,17 @@ final class DynamicIconStyle {
                 return 0xFFFFFFFF;
             }
             if (tone.fgStyle == IconTone.FG_MONO_CHARCOAL) return 0xFF1E293B;
+            if (tone.fgStyle == IconTone.FG_PHOSPHOR) {
+                return tone.fgCustomColor != 0 ? tone.fgCustomColor : 0xFF6EE7B7;
+            }
+            if (tone.fgStyle == IconTone.FG_LINE_NEON || tone.fgStyle == IconTone.FG_DUOTONE) {
+                if (tone.fgCustomColor != 0) return tone.fgCustomColor;
+                if (bg != null && bg.hasPlate() && !isDarkPlateSafe(bg, tone)) return 0xFF1E293B;
+                return 0xFFFFFFFF;
+            }
+            if (tone.fgStyle == IconTone.FG_DOT_MATRIX && tone.fgCustomColor != 0) {
+                return tone.fgCustomColor;
+            }
         }
         if (bg != null && bg.hasPlate()) {
             return isDarkPlateSafe(bg, tone) ? 0xFFFFFFFF : 0xFF1E293B;
@@ -477,7 +492,11 @@ final class DynamicIconStyle {
                 || weatherTone.fgStyle == IconTone.FG_FROSTED_WHITE
                 || weatherTone.fgStyle == IconTone.FG_MONO_CHARCOAL
                 || weatherTone.fgStyle == IconTone.FG_MONO_CUSTOM
-                || weatherTone.fgStyle == IconTone.FG_OUTLINE_WHITE));
+                || weatherTone.fgStyle == IconTone.FG_OUTLINE_WHITE
+                || weatherTone.fgStyle == IconTone.FG_PHOSPHOR
+                || weatherTone.fgStyle == IconTone.FG_LINE_NEON
+                || weatherTone.fgStyle == IconTone.FG_DUOTONE
+                || (weatherTone.fgStyle == IconTone.FG_DOT_MATRIX && weatherTone.fgCustomColor != 0)));
         if (calText == null && !adaptWeather) return rawJson;
 
         String json = new String(rawJson, StandardCharsets.UTF_8);
@@ -514,16 +533,6 @@ final class DynamicIconStyle {
         return updated.getBytes(StandardCharsets.UTF_8);
     }
 
-    private static RectF scaledPlateBounds(int w, int h, ThemeArchive.Format format, IconTone tone) {
-        int side = Math.min(w, h);
-        RectF base = dynamicPlateRect(format, side, 0);
-        if (tone == null || tone.scale == IconTone.DEFAULT_SCALE) return base;
-        float f = tone.scaleFactor();
-        float targetSide = Math.min(Math.max(4f, side - 4f), Math.max(8f, base.width() * f));
-        float cx = w / 2f, cy = h / 2f, half = targetSide / 2f;
-        return new RectF(cx - half, cy - half, cx + half, cy + half);
-    }
-
     private static byte[] encodePng(Bitmap bmp) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream(16384);
         if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) {
@@ -538,7 +547,7 @@ final class DynamicIconStyle {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         try {
             Canvas c = new Canvas(bmp);
-            BackdropRenderer.drawPlateMask(c, scaledPlateBounds(w, h, format, tone), bg);
+            BackdropRenderer.drawPlateMask(c, dynamicPlateRect(format, Math.min(w, h), 0), bg);
             return encodePng(bmp);
         } finally {
             bmp.recycle();
@@ -551,7 +560,7 @@ final class DynamicIconStyle {
         Bitmap plate = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         try {
             Canvas c = new Canvas(plate);
-            BackdropRenderer.drawEmptyPlate(c, scaledPlateBounds(w, h, format, tone), bg, tone, accentColor);
+            BackdropRenderer.drawEmptyPlate(c, dynamicPlateRect(format, Math.min(w, h), 0), bg, tone, accentColor);
             if (frostVariant && !bg.isGlass() && !bg.isOutline()) {
                 Bitmap soft = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
                 try {
@@ -597,10 +606,20 @@ final class DynamicIconStyle {
                 rimCol = 0x99FFFFFF;
             }
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            if (bg.brandMode != IconBackdrop.BRAND_MODE_CUSTOM && accentColor != 0
+                    && tone != null && tone.colorHarmony > IconTone.HARMONY_NONE && tone.colorHarmonyStrength > 0) {
+                float mixAmt = Math.min(0.24f, tone.colorHarmonyStrength * 0.0024f);
+                topCol = mixRgbWithAlpha(topCol, accentColor, mixAmt, Color.alpha(topCol));
+                botCol = mixRgbWithAlpha(botCol, accentColor, mixAmt * 0.7f, Color.alpha(botCol));
+            }
             p.setStyle(Paint.Style.FILL);
             BackdropRenderer.setOpaqueShader(
                     p, new LinearGradient(0f, rect.top, 0f, rect.bottom, topCol, botCol, Shader.TileMode.CLAMP));
             c.drawPath(path, p);
+            if (bg.hasOverlay()) {
+                StylizedPlateRenderer.drawTopOverlayEffect(
+                        c, new RectF(0f, 0f, w, h), rect, path, new Paint(Paint.ANTI_ALIAS_FLAG), bg);
+            }
             p.setShader(null);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(Math.max(1.5f, Math.min(w, h) * 0.012f));
