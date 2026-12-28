@@ -10143,7 +10143,7 @@
   <item component="ComponentInfo{ai.zuoye.app/com.homework.app.ui.activity.WelcomeActivity}" drawable="icon5454b65d" />
   <item component="ComponentInfo{cn.etouch.ecalendar/cn.etouch.ecalendar.ECalendar.LauncherThree}" drawable="iconc6f570c1" />
   <item component="ComponentInfo{com.abjlvcha.main/com.lvcha.main.girl}" drawable="toast_mail_54a7b09678" />
-  <item component="ComponentInfo{com.android.camera/com.android.camera.packet.CameraPacketShortcutActivity}" drawable="iconf7872952" />
+  <item component="ComponentInfo{com.android.camera/com.android.camera.packet.CameraPacketShortcutActivity}" drawable="app_vivo_camera_packet" />
   <item component="ComponentInfo{com.baidu.xin.aiqicha/com.baidu.newbridge.alias.LauncherDefault}" drawable="toast_aiqicha" />
   <item component="ComponentInfo{com.bet007.mobile.score.d/com.huaying.mobile.score.splash.SplashScreenActivity}" drawable="iconb5100562" />
   <item component="ComponentInfo{com.cjtec.uncompress/com.cjtec.uncompress.ui.activity.FileListActivity2}" drawable="icon4381da16" />

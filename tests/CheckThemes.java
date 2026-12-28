@@ -173,6 +173,31 @@ class CheckThemes {
         check("contacts".equals(sharedRescued.get("com.hihonor.contacts")), "com.hihonor.contacts 应保留联系人兜底");
         check("dial".equals(sharedRescued.get("com.android.dialer")), "拨号包兜底应优先电话图标");
 
+        // Verify camera packet shortcut never steals package-level fallback from stock camera.
+        String cameraPacketXml = "<resources>"
+                + "<item component='ComponentInfo{com.android.camera/com.android.camera.packet.CameraPacketShortcutActivity}' drawable='app_vivo_camera_packet'/>"
+                + "<item component='ComponentInfo{com.android.camera/com.android.camera.CameraActivity}' drawable='iconf7872952'/>"
+                + "</resources>";
+        PackMapping cameraRules = new PackMapping(
+                new ByteArrayInputStream(cameraPacketXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), Set.of());
+        Set<String> cameraConflicts = new TreeSet<>();
+        Map<String, String> cameraRescued = cameraRules.themeEntries(null, true, cameraConflicts);
+        check(cameraConflicts.isEmpty(), "com.android.camera 多入口救回不应丢包: " + cameraConflicts);
+        check("iconf7872952".equals(cameraRescued.get("com.android.camera")),
+                "com.android.camera 包级兜底应保持主相机而非镜头包: " + cameraRescued);
+        check("app_vivo_camera_packet".equals(cameraRescued.get("com.android.camera.packet.CameraPacketShortcutActivity")),
+                "CameraPacketShortcutActivity 应独立映射 app_vivo_camera_packet: " + cameraRescued);
+        LinkedHashMap<String, String> vivoPacketSupp = ThemeArchive.supplementSystemSlots(
+                ThemeArchive.Format.ITZ,
+                Map.of("com.android.camera", "iconf7872952"),
+                id -> ("app_vivo_camera_packet".equals(id) || "iconf7872952".equals(id)) ? id : null,
+                Set.of("com.android.camera"));
+        check("app_vivo_camera_packet".equals(vivoPacketSupp.get("com.android.camera.packet.CameraPacketActivity"))
+                && "app_vivo_camera_packet".equals(vivoPacketSupp.get("com.android.camera.packet.CameraPacketShortcutActivity"))
+                && "iconf7872952".equals(vivoPacketSupp.get("com.android.camera")),
+                "ITZ 兜底应把镜头包映射到 app_vivo_camera_packet 且保留主相机: " + vivoPacketSupp);
+
         // Manual override compatibility.
         PackMapping manual = new PackMapping(new ByteArrayInputStream(filter), Map.of("first", "official"),
                 Map.of("a.b/.A", "override", "c.d/.One", "x", "c.d/.Two", "y"), Set.of());
