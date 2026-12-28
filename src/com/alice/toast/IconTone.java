@@ -278,6 +278,17 @@ final class IconTone implements PackWriter.Transform {
     boolean isDefault() { return !hasColorOrFx() && scale == DEFAULT_SCALE; }
     float scaleFactor() { return scale / 100f; }
 
+    IconTone withoutScale() {
+        if (scale == DEFAULT_SCALE) return this;
+        return new IconTone(
+            brightness, warmth, saturation, contrast, DEFAULT_SCALE, official, local,
+            fgStyle, fgCustomColor, fgOpacity, fgTint,
+            fgEmboss, fgGlow, fgShadow, fgLightAngle,
+            fgSecondaryColor, colorHarmony, colorHarmonyStrength,
+            preShadows, effectMix, brandHint
+        );
+    }
+
     boolean needsDarkPreviewWithoutPlate() {
         if (fgGlow > 0) return true;
         if (fgStyle == FG_FROSTED_WHITE || fgStyle == FG_TINTED_GLASS || fgStyle == FG_MONO_WHITE
@@ -589,6 +600,7 @@ final class IconTone implements PackWriter.Transform {
         if (key == null) return null;
         if (appliesColor(key)) return isDefault() ? null : this;
         if (Product.SMARTISAN && key.startsWith("s/") && scale != DEFAULT_SCALE) return scaleOnly();
+        if (key.startsWith("u/") && scale != DEFAULT_SCALE) return scaleOnly();
         return null;
     }
 
@@ -988,6 +1000,70 @@ final class IconTone implements PackWriter.Transform {
 
         @Override public void writeWebp(String key, InputStream in, OutputStream out) throws IOException {
             encodeStream(in, out, resolve(key), resolveBackdrop(key), true, CUSTOM_PACK_SIZE);
+        }
+
+        @Override public boolean hasDynamicTransform() {
+            return hasAny();
+        }
+
+        @Override public byte[] transformDynamicDrawable(String entryName, byte[] rawBytes,
+                                                         byte[] clockDialBytes) throws IOException {
+            if (rawBytes == null || rawBytes.length == 0) return rawBytes;
+            DynamicIconStyle.Role role = DynamicIconStyle.classifyApkDrawable(entryName);
+            if (role == DynamicIconStyle.Role.NONE) return rawBytes;
+            String key = DynamicIconStyle.kindKey(role, null, null, null);
+            IconTone active = resolve(key);
+            IconBackdrop bg = resolveBackdrop(key);
+            if (active == null && bg == null) return rawBytes;
+            Bitmap raw = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length);
+            if (raw == null) return rawBytes;
+            int w = raw.getWidth(), h = raw.getHeight();
+            Bitmap refBase = null;
+            Bitmap dst = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            try {
+                if (role == DynamicIconStyle.Role.OVERLAY_CLOCK && clockDialBytes != null && clockDialBytes.length > 0) {
+                    refBase = BitmapFactory.decodeByteArray(clockDialBytes, 0, clockDialBytes.length);
+                }
+                Canvas c = new Canvas(dst);
+                Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+                float f = active == null ? 1f : active.scaleFactor();
+                float hw = w * f / 2f, hh = h * f / 2f;
+                float cx = w / 2f, cy = h / 2f;
+                RectF unplatedDst = new RectF(cx - hw, cy - hh, cx + hw, cy + hh);
+                if (role == DynamicIconStyle.Role.OVERLAY_CLOCK) {
+                    float surfLum = Float.NaN;
+                    if (refBase != null && ((bg != null && bg.hasPlate()) || (active != null && (active.hasPixelEffect() || active.hasPreGrade())))) {
+                        float rw = refBase.getWidth() * f / 2f, rh = refBase.getHeight() * f / 2f;
+                        RectF dialDst = new RectF(refBase.getWidth() / 2f - rw, refBase.getHeight() / 2f - rh,
+                                refBase.getWidth() / 2f + rw, refBase.getHeight() / 2f + rh);
+                        surfLum = DynamicIconStyle.measureRenderedClockLum(
+                                Math.max(w, h), 0, null, refBase, dialDst, active, bg, null);
+                    }
+                    DynamicIconStyle.drawOverlayLayer(c, Math.max(w, h), 0, null, raw, refBase,
+                            unplatedDst, active, bg, p, true, surfLum, null);
+                } else {
+                    boolean lockCenter = role == DynamicIconStyle.Role.BASE_CLOCK;
+                    DynamicIconStyle.drawBaseLayer(c, Math.max(w, h), 0, null, raw,
+                            unplatedDst, active, bg, p, lockCenter, null);
+                }
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream(rawBytes.length);
+                return dst.compress(Bitmap.CompressFormat.PNG, 100, buf) ? buf.toByteArray() : rawBytes;
+            } finally {
+                if (refBase != null && !refBase.isRecycled()) refBase.recycle();
+                raw.recycle();
+                dst.recycle();
+            }
+        }
+
+        @Override public byte[] transformDynamicXml(String rawXmlName, byte[] xmlBytes) {
+            if (rawXmlName == null || xmlBytes == null) return xmlBytes;
+            DynamicIconStyle.Role role = rawXmlName.endsWith("calendar.xml")
+                    ? DynamicIconStyle.Role.BASE_CALENDAR
+                    : (rawXmlName.endsWith("weather.xml") ? DynamicIconStyle.Role.BASE_WEATHER
+                    : DynamicIconStyle.Role.NONE);
+            if (role == DynamicIconStyle.Role.NONE) return xmlBytes;
+            String key = DynamicIconStyle.kindKey(role, null, null, null);
+            return DynamicIconStyle.adaptColorOsDynamicXml(rawXmlName, xmlBytes, resolveBackdrop(key), resolve(key));
         }
     }
 }
