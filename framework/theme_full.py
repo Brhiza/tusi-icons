@@ -1164,7 +1164,7 @@ def _encode_transparent_168() -> bytes:
 def _encode_mask_168() -> bytes:
     im = Image.new("RGBA", (168, 168), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([28, 28, 139, 139], radius=24, fill=(0, 0, 0, 255))
+    d.rounded_rectangle([15, 15, 152, 152], radius=31, fill=(0, 0, 0, 255))
     buf = BytesIO()
     im.save(buf, "PNG", compress_level=6)
     return buf.getvalue()
