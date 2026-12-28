@@ -904,7 +904,7 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_leg
 
     if fmt in ("hwt", "hnt"):
         is_honor = fmt == "hnt"
-        hw_inset = 2
+        hw_inset = 10 if is_honor else 2
         cal_pkg = "com.hihonor.calendar" if is_honor else "com.huawei.calendar"
         clock_pkg = "com.hihonor.deskclock" if is_honor else "com.huawei.deskclock"
         clock_pkgs = (clock_pkg, "com.huawei.deskclock") if is_honor else (clock_pkg,)
@@ -1133,36 +1133,43 @@ def _adapt_os7_calendar_bg_png(png_bytes: bytes, dark_mode: bool) -> bytes:
             if c > 0 and (s / c) >= light_thresh:
                 first_light_y = y
                 break
-        header_end_y = min(max_y, first_light_y + 2) if first_light_y > 0 else min(max_y, min_y + _round_half_up(card_h * 0.36))
-        strip_end = min(min_y + max(3, _round_half_up(card_h * 0.085)), _round_half_up(h * 0.115))
-        ref_y = max(0, min(max_y - 2, header_end_y + max(3, _round_half_up(card_h * 0.03))))
-        while ref_y < max_y and row_max_x[ref_y] < row_min_x[ref_y]:
-            ref_y += 1
-        if row_max_x[ref_y] < row_min_x[ref_y]:
-            ref_y = min(h - 1, header_end_y)
-        ref_row_min, ref_row_max = row_min_x[ref_y], row_max_x[ref_y]
-        if ref_row_max >= ref_row_min:
-            ref_row = ref_y * w * 4
-            for y in range(strip_end, header_end_y):
-                if row_max_x[y] < row_min_x[y]:
+        header_end_y = min(max_y, first_light_y) if first_light_y > 0 else min(max_y, min_y + _round_half_up(card_h * 0.36))
+        boosted_sum = 0.0
+        boosted_cnt = 0
+        for y in range(wy_start, wy_end):
+            row = y * w * 4
+            for x in range(x_start, x_end):
+                o = row + x * 4
+                if src_px[o + 3] >= 200:
+                    r, g, b = src_px[o], src_px[o + 1], src_px[o + 2]
+                    max_c = max(r, g, b)
+                    scale = min(255.0 / max_c, 1.38) if max_c > 0 else 1.0
+                    vr = min(255.0, r * scale)
+                    vg = min(255.0, g * scale)
+                    vb = min(255.0, b * scale)
+                    boosted_sum += 0.2126 * vr + 0.7152 * vg + 0.0722 * vb
+                    boosted_cnt += 1
+        boosted_week_lum = (boosted_sum / boosted_cnt) if boosted_cnt > 0 else week_lum
+        t = 0.0 if boosted_week_lum >= 178.0 else max(0.25, min(0.72, (178.0 - boosted_week_lum) / max(1.0, 255.0 - boosted_week_lum)))
+        top_rim_end = min_y + max(2, _round_half_up(card_h * 0.05))
+        for y in range(min_y, header_end_y):
+            if row_max_x[y] < row_min_x[y]:
+                continue
+            row = y * w * 4
+            t_local = (t * 0.70) if y < top_rim_end else t
+            for x in range(row_min_x[y], row_max_x[y] + 1):
+                o = row + x * 4
+                if src_px[o + 3] < 16:
                     continue
-                row = y * w * 4
-                is_seam = (y == strip_end)
-                for x in range(row_min_x[y], row_max_x[y] + 1):
-                    o = row + x * 4
-                    if src_px[o + 3] < 16:
-                        continue
-                    ref_x = max(ref_row_min, min(ref_row_max, x))
-                    ro = ref_row + ref_x * 4
-                    rr, rg, rb = src_px[ro], src_px[ro + 1], src_px[ro + 2]
-                    if is_seam:
-                        px[o] = min(255, max(0, _round_half_up(rr * 0.80 + src_px[o] * 0.20)))
-                        px[o + 1] = min(255, max(0, _round_half_up(rg * 0.80 + src_px[o + 1] * 0.20)))
-                        px[o + 2] = min(255, max(0, _round_half_up(rb * 0.80 + src_px[o + 2] * 0.20)))
-                    else:
-                        px[o] = rr
-                        px[o + 1] = rg
-                        px[o + 2] = rb
+                r, g, b = src_px[o], src_px[o + 1], src_px[o + 2]
+                max_c = max(r, g, b)
+                scale = min(255.0 / max_c, 1.38) if max_c > 0 else 1.0
+                vr = min(255.0, r * scale)
+                vg = min(255.0, g * scale)
+                vb = min(255.0, b * scale)
+                px[o] = min(255, max(0, _round_half_up(vr * (1.0 - t_local) + 255.0 * t_local)))
+                px[o + 1] = min(255, max(0, _round_half_up(vg * (1.0 - t_local) + 255.0 * t_local)))
+                px[o + 2] = min(255, max(0, _round_half_up(vb * (1.0 - t_local) + 255.0 * t_local)))
         out_im = Image.frombytes("RGBA", (w, h), bytes(px))
         buf = BytesIO()
         out_im.save(buf, "PNG", compress_level=6)
@@ -1379,10 +1386,14 @@ def _write_vivo_dynamic_to_prefix(apk: ZipFile, outer, base_prefix: str, size: i
         w_files.append((w_dir + "dynamic_weather_bg.png", vivo_weather_bg))
         w_files.append((w_dir + "dynamic_weather_degree.png", VIVO_WEATHER_DEGREE_PNG))
         w_files.append((w_dir + "dynamic_weather_minus.png", VIVO_WEATHER_MINUS_PNG))
+        # BBKLauncher2 17.0.0.474 n1/d.java:685 hardcodes /system/etc/theme/style/1/ via g.j0(),
+        # so OriginOS 7+ must emit weatherEnabled=false to fall back to the theme's static weather icon;
+        # OriginOS 4–6 still supports custom dynamic weather sprites.
+        weather_enabled = "true" if vivo_legacy_1x1_hands else "false"
         manifest = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             '<ICON Version="3">\n'
-            "  <weatherEnabled>true</weatherEnabled>\n"
+            f"  <weatherEnabled>{weather_enabled}</weatherEnabled>\n"
             "  <version>3</version>\n"
             "  <degreetextsize>64</degreetextsize>\n"
             "  <degreetextcolor>16777215</degreetextcolor>\n"
