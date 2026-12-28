@@ -1298,7 +1298,13 @@ public class JavaSbParity {
                 "com.coloros.calendar": ("res/drawable-xxhdpi/widget_calendar_card.png",),
                 "com.coloros.note": ("res/drawable-xxhdpi/notes_paper_bg.png", "res/drawable-xxhdpi/notes_fab_add.png"),
                 "com.coloros.weather2": ("res/drawable-xxhdpi/widget_weather_card.png",),
-                "lockscreen": ("advance/lock_unlock_indicator_white.png", "advance/19x9/manifest.xml", "advance/20x9/manifest.xml", "advance/11x5/manifest.xml"),
+                "lockscreen": (
+                    "advance/lock_unlock_indicator_white.png",
+                    "advance/19x9/manifest.xml", "advance/20x9/manifest.xml", "advance/11x5/manifest.xml",
+                    "advance/2x1/manifest.xml", "advance/7x3/manifest.xml", "advance/13x6/manifest.xml",
+                    "advance/67x30/manifest.xml", "advance/301x135/manifest.xml",
+                    "advance/403x180/manifest.xml", "advance/693x310/manifest.xml",
+                ),
             },
         }
         with tempfile.TemporaryDirectory() as tmp:

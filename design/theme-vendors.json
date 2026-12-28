@@ -5,7 +5,7 @@
     "itz": {
       "prefix": "icons/",
       "size": 240,
-      "inset": 22,
+      "inset": 0,
       "maxBytes": 251658240,
       "maxIcons": 2000,
       "nested": false,
@@ -22,7 +22,7 @@
     },
     "mtz": {
       "prefix": "res/drawable-xxhdpi/",
-      "size": 256,
+      "size": 224,
       "inset": 0,
       "maxBytes": 251658240,
       "maxIcons": 18000,
@@ -41,7 +41,7 @@
     "hnt": {
       "prefix": "",
       "size": 192,
-      "inset": 10,
+      "inset": 0,
       "maxBytes": 100663296,
       "maxIcons": 18000,
       "nested": true,
@@ -58,7 +58,7 @@
     },
     "magisk": {
       "prefix": "res/drawable-xxhdpi/",
-      "size": 256,
+      "size": 224,
       "inset": 0,
       "maxBytes": null,
       "maxIcons": 18000,
@@ -68,7 +68,7 @@
     "magisk_vivo": {
       "prefix": "res/drawable-xxhdpi/",
       "size": 240,
-      "inset": 22,
+      "inset": 0,
       "maxBytes": null,
       "maxIcons": 18000,
       "nested": true,
@@ -1535,7 +1535,15 @@
       "preview/preview_icons_1.jpg",
       "preview/preview_unlock_0.jpg",
       "preview/preview_widget_0.jpg",
-      "preview/preview_widget_1.jpg",
+      "preview/preview_widget_1.jpg"
+    ],
+    "hwt_tablet": [
+      "preview-tablet/cover_land.jpg",
+      "preview-tablet/preview_land_icons_0.jpg",
+      "preview-tablet/preview_land_unlock_0.jpg",
+      "preview-tablet/preview_land_widget_0.jpg"
+    ],
+    "hnt_land": [
       "preview/preview_land_icons_0.jpg",
       "preview/preview_land_unlock_0.jpg",
       "preview/preview_land_widget_0.jpg"

@@ -587,6 +587,67 @@ final class ThemeFullHuaweiHonor {
         return files;
     }
 
+    static byte[] renderLargeFolderPlate(ThemeArchive.FullThemeMeta m) {
+        String fillHex = m != null ? m.folderBgLight : "#D9F4F1EC";
+        String priHex = m != null ? m.textPrimaryLight : "#FF262320";
+        String borderHex = ThemeFullPack.withAlphaHex(priHex, "22");
+        double radius = (m != null && "voxel".equals(m.styleVariant)) ? 12.0 : 40.0;
+        return renderRoundedCardPng(192, 10, radius, fillHex, borderHex);
+    }
+
+    static byte[] renderRoundedCardPng(int size, int pad, double radius, String fillHex, String borderHex) {
+        int[] fill = parseHexArgb(fillHex);
+        int[] border = parseHexArgb(borderHex);
+        byte[] raw = new byte[size * (1 + size * 4)];
+        double x0 = pad, y0 = pad, x1 = size - pad, y1 = size - pad;
+        double stroke = 1.5;
+        double ix0 = x0 + stroke, iy0 = y0 + stroke, ix1 = x1 - stroke, iy1 = y1 - stroke;
+        double ir = Math.max(0.0, radius - stroke);
+        for (int y = 0; y < size; y++) {
+            int rowStart = y * (1 + size * 4) + 1;
+            double py = y + 0.5;
+            for (int x = 0; x < size; x++) {
+                double px = x + 0.5;
+                double outerCov = roundedBoxCoverage(px, py, x0, y0, x1, y1, radius);
+                if (outerCov <= 0.0) continue;
+                double innerCov = roundedBoxCoverage(px, py, ix0, iy0, ix1, iy1, ir);
+                double fa = (fill[3] / 255.0) * innerCov;
+                double ba = (border[3] / 255.0) * Math.max(0.0, outerCov - innerCov);
+                double oa = fa + ba;
+                if (oa <= 1e-6) continue;
+                int off = rowStart + x * 4;
+                for (int ch = 0; ch < 3; ch++) {
+                    double oc = (fill[ch] * fa + border[ch] * ba) / oa;
+                    raw[off + ch] = (byte) Math.min(255, Math.max(0, (int) Math.round(oc)));
+                }
+                raw[off + 3] = (byte) Math.min(255, Math.max(0, (int) Math.round(oa * 255.0)));
+            }
+        }
+        return ThemeFullPack.encodeRgbaPng(size, size, raw);
+    }
+
+    private static int[] parseHexArgb(String hex) {
+        if (hex != null && hex.startsWith("#") && hex.length() == 9) {
+            int v = (int) Long.parseLong(hex.substring(1), 16);
+            return new int[]{(v >>> 16) & 0xFF, (v >>> 8) & 0xFF, v & 0xFF, (v >>> 24) & 0xFF};
+        }
+        return new int[]{244, 241, 236, 217};
+    }
+
+    private static double roundedBoxCoverage(double px, double py, double x0, double y0,
+                                             double x1, double y1, double r) {
+        double cx = (x0 + x1) * 0.5;
+        double cy = (y0 + y1) * 0.5;
+        double hx = (x1 - x0) * 0.5 - r;
+        double hy = (y1 - y0) * 0.5 - r;
+        double dx = Math.abs(px - cx) - hx;
+        double dy = Math.abs(py - cy) - hy;
+        double dist = Math.hypot(Math.max(dx, 0.0), Math.max(dy, 0.0)) + Math.min(Math.max(dx, dy), 0.0) - r;
+        if (dist <= -0.5) return 1.0;
+        if (dist >= 0.5) return 0.0;
+        return 0.5 - dist;
+    }
+
     static int writeHuawei(ThemeArchive.Renderer r, ThemeZip outer, ThemeArchive.FullThemeMeta m,
                            ThemeArchive.DynamicMeta dynMeta, File tempDir,
                            BooleanSupplier cancelled) throws IOException {
@@ -600,15 +661,18 @@ final class ThemeFullHuaweiHonor {
 
         byte[] homePreview = ThemeFullPack.renderFullPreviewBytes(r, "home", 1080, 2160, false);
         byte[] lockPreview = ThemeFullPack.renderFullPreviewBytes(r, "lock", 1080, 2160, false);
-        byte[] landPreview = ThemeFullPack.renderFullPreviewBytes(r, "land", 2560, 1600, false);
-        byte[] landWall = ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LAND, 2560, 1600, false);
+        byte[] landPreview = ThemeFullPack.renderFullPreviewBytes(r, "land", 2160, 1080, false);
+        byte[] landCover = ThemeFullPack.renderFullPreviewBytes(r, "land", 1920, 1080, false);
+        byte[] tabletWall = ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LAND, 3200, 2560, false);
+        byte[] foldWall = ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LAND, 2480, 2480, false);
+        byte[] landPreviewWall = ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LAND, 2160, 1080, false);
         byte[] lockWall = ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LOCK, 1080, 2160, false);
         requirePut(outer, "wallpaper/home_wallpaper_0.jpg", ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_HOME_LIGHT, 2160, 2160, false), false);
         requirePut(outer, "wallpaper/unlock_wallpaper_0.jpg", lockWall, false);
-        requirePut(outer, "wallpaper-tablet/home_wallpaper_0.jpg", landWall, false);
-        requirePut(outer, "wallpaper-tablet/unlock_wallpaper_0.jpg", landWall, false);
-        requirePut(outer, "wallpaper-foldable/home_wallpaper_0.jpg", landWall, false);
-        requirePut(outer, "wallpaper-foldable/unlock_wallpaper_0.jpg", landWall, false);
+        requirePut(outer, "wallpaper-tablet/home_wallpaper_0.jpg", tabletWall, false);
+        requirePut(outer, "wallpaper-tablet/unlock_wallpaper_0.jpg", tabletWall, false);
+        requirePut(outer, "wallpaper-foldable/home_wallpaper_0.jpg", foldWall, false);
+        requirePut(outer, "wallpaper-foldable/unlock_wallpaper_0.jpg", foldWall, false);
         writeDynamicUnlock(r, outer, m, lockWall, hwUnlockXml());
 
         requirePut(outer, "preview/cover.jpg", ThemeFullPack.renderFullPreviewBytes(r, "home", 1080, 1920, false), false);
@@ -619,9 +683,10 @@ final class ThemeFullHuaweiHonor {
         requirePut(outer, "preview/preview_unlock_0.jpg", lockPreview, false);
         requirePut(outer, "preview/preview_widget_0.jpg", homePreview, false);
         requirePut(outer, "preview/preview_widget_1.jpg", ThemeFullPack.renderFullPreviewBytes(r, "icons2", 1080, 2160, false), false);
-        requirePut(outer, "preview/preview_land_icons_0.jpg", landPreview, false);
-        requirePut(outer, "preview/preview_land_unlock_0.jpg", landWall, false);
-        requirePut(outer, "preview/preview_land_widget_0.jpg", landPreview, false);
+        requirePut(outer, "preview-tablet/cover_land.jpg", landCover, false);
+        requirePut(outer, "preview-tablet/preview_land_icons_0.jpg", landPreview, false);
+        requirePut(outer, "preview-tablet/preview_land_unlock_0.jpg", landPreviewWall, false);
+        requirePut(outer, "preview-tablet/preview_land_widget_0.jpg", landPreview, false);
 
         int modules = 0;
         boolean hasThumb = ThemeFullPack.hasAsset(r, "theme/seek_thumb.png");
