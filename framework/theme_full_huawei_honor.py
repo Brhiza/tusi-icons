@@ -435,12 +435,28 @@ def _hw_sysui_colors(m: dict) -> list[tuple[str, str]]:
     ]
 
 
+def _is_dark_argb_hex(hex_str: str | None) -> bool:
+    if not hex_str:
+        return False
+    h = hex_str.lstrip("#")
+    if len(h) == 8:
+        h = h[2:]
+    if len(h) != 6:
+        return False
+    try:
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) <= 90.0
+    except ValueError:
+        return False
+
+
 def _hw_launcher_colors(m: dict, dyn_meta: dict | None) -> list[tuple[str, str]]:
     """All 13 official Huawei 12.0 com.huawei.android.launcher/theme.xml color keys."""
     acc = m["accent"]
     card = m["surfaceCardLight"]
     pri = m["textPrimaryLight"]
     cal_date = (dyn_meta or {}).get("calendarDateColor") or pri
+    cal_week = (dyn_meta or {}).get("calendarWeekdayColor") or acc
     cal_shadow = (dyn_meta or {}).get("calendarShadowColor") or _TRANSPARENT
     return [
         ("folder_background_simple", card),
@@ -448,7 +464,7 @@ def _hw_launcher_colors(m: dict, dyn_meta: dict | None) -> list[tuple[str, str]]
         ("folder_app_text_color", m["folderTextLight"]),
         ("widget_text_color", "#FFFFFFFF"),
         ("calendar_dynamic_date", cal_date),
-        ("calendar_dynamic", acc),
+        ("calendar_dynamic", cal_week),
         ("calendar_dynamic_shadow", cal_shadow),
         ("clock_dynamic_icon_color", pri),
         ("alphaindexer_pop_text_color", pri),
@@ -1025,13 +1041,16 @@ def _hn_launcher_colors(m: dict, dyn_meta: dict | None, night: bool = False) -> 
     ctrl_3 = _blend_hex(bg, pri, 0.30)
     blur_light = _with_alpha_hex(card, "85")
     blur_dark = _with_alpha_hex(dk_card, "85")
-    cal_date = (dyn_meta or {}).get("calendarDateColor") or acc
+    raw_cal_date = (dyn_meta or {}).get("calendarDateColor") or acc
+    raw_cal_week = (dyn_meta or {}).get("calendarWeekdayColor") or pri
+    cal_date = pri if (night and _is_dark_argb_hex(raw_cal_date)) else raw_cal_date
+    cal_week = pri if (night and _is_dark_argb_hex(raw_cal_week)) else raw_cal_week
     cal_shadow = (dyn_meta or {}).get("calendarShadowColor") or _TRANSPARENT
     return [
         ("folder_background_simple", card),
         ("widget_text_color", "#FFFFFFFF"),
         ("calendar_dynamic_date", cal_date),
-        ("calendar_dynamic", pri),
+        ("calendar_dynamic", cal_week),
         ("calendar_dynamic_shadow", cal_shadow),
         ("clock_dynamic_icon_color", pri),
         ("alphaindexer_pop_text_color", pri),

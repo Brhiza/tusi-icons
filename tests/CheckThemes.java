@@ -733,8 +733,11 @@ class CheckThemes {
         Map<String, byte[]> hntSpriteInner = entries(hntSpriteOuter.get("icons"), "HNT-SPR:icons");
         check(hntSpriteInner.containsKey("dynamic_icons/com.android.calendar/calendar1.png")
                 && hntSpriteInner.containsKey("dynamic_icons/com.android.calendar/calendar31.png")
+                && hntSpriteInner.containsKey("dynamic_icons/com.android.calendar/day1_ch.png")
+                && hntSpriteInner.containsKey("dynamic_icons/com.android.calendar/day7_en.png")
                 && hntSpriteInner.containsKey("dynamic_icons/com.hihonor.calendar/calendar1.png")
                 && hntSpriteInner.containsKey("dynamic_icons/com.hihonor.calendar/calendar31.png")
+                && hntSpriteInner.containsKey("dynamic_icons/com.hihonor.calendar/day1_ch.png")
                 && !hntSpriteInner.containsKey("dynamic_icons/com.android.calendar/ic_calendar_background.png")
                 && !hntSpriteInner.containsKey("dynamic_icons/com.android.calendar/calendar_background.png"),
                 "HNT 31 天日历须双包名且互斥 omit 背景底图");
@@ -783,9 +786,15 @@ class CheckThemes {
         Map<String, byte[]> mtzFullInner = entries(entries(mtzFullOut.toByteArray(), "MTZ-FULL").get("icons"), "MTZ-FULL:icons");
         check(mtzFullInner.containsKey("fancy_icons/com.android.calendar/date_0.png")
                 && mtzFullInner.containsKey("fancy_icons/com.android.deskclock/clock_second.png")
+                && mtzFullInner.containsKey("fancy_icons/com.miui.deskclock/clock_second.png")
                 && mtzFullInner.containsKey("fancy_icons/com.miui.weather2/weather_9.png")
+                && mtzFullInner.containsKey("fancy_icons/com.miui.weather/weather_9.png")
                 && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
-                        .contains("#FFF0F0F0"),
+                        .contains("#FFF0F0F0")
+                && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
+                        .contains("name=\"weather_temp\" type=\"int\"")
+                && new String(mtzFullInner.get("fancy_icons/com.miui.weather2/manifest.xml"), StandardCharsets.UTF_8)
+                        .contains("eq(#weather_type,9),5"),
                 "MTZ 全套动态条目或 meta 颜色异常");
 
         ByteArrayOutputStream hwtFullOut = new ByteArrayOutputStream();
@@ -799,7 +808,9 @@ class CheckThemes {
                 "HWT launcher theme.xml 内容异常: " + hwtThemeXml);
         Map<String, byte[]> hwtFullInner = entries(hwtFullOuter.get("icons"), "HWT-FULL:icons");
         check(hwtFullInner.containsKey("dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png")
-                && hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/deskclock_bg.png")
+                && hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/ic_deskclock_dial.png")
+                && hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/ic_deskclock_hour.png")
+                && !hwtFullInner.containsKey("dynamic_icons/com.android.deskclock/deskclock_bg.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.calendar/ic_calendar_background.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/ic_weather_background.png")
                 && hwtFullInner.containsKey("dynamic_icons/com.huawei.android.totemweather/sunny.png")
@@ -822,7 +833,9 @@ class CheckThemes {
         check(new String(hntLauncher.get("theme.xml"), StandardCharsets.UTF_8).contains("<resources>")
                 && hntLauncher.containsKey("night/theme.xml"), "HNT launcher 须含 <resources> 与 night/theme.xml");
         Map<String, byte[]> hntFullInner = entries(hntFullOuter.get("icons"), "HNT-FULL:icons");
-        check(hntFullInner.containsKey("dynamic_icons/com.hihonor.calendar/ic_calendar_background.png")
+        check(hntFullInner.containsKey("dynamic_icons/com.hihonor.deskclock/ic_deskclock_dial.png")
+                && hntFullInner.containsKey("dynamic_icons/com.huawei.deskclock/ic_deskclock_dial.png")
+                && hntFullInner.containsKey("dynamic_icons/com.hihonor.calendar/ic_calendar_background.png")
                 && Arrays.equals(hntFullInner.get("dynamic_icons/com.hihonor.calendar/ic_calendar_background.png"),
                         new byte[]{7, 8, (byte) 192, (byte) 10}),
                 "HNT 动态图标须使用 inset=10");
@@ -845,14 +858,17 @@ class CheckThemes {
         check(itzFullRes.dynamicWritten == 3, "ITZ 全套动态应写入 3 组，实际 " + itzFullRes.dynamicWritten);
         check(Integer.valueOf(0).equals(rotatedAngles.get("dynamic/clock_dial.png"))
                 && Integer.valueOf(180).equals(rotatedAngles.get("dynamic/clock_hour.png"))
-                && Integer.valueOf(180).equals(rotatedAngles.get("dynamic/clock_minute.png"))
-                && Integer.valueOf(180).equals(rotatedAngles.get("dynamic/clock_second.png")),
-                "ITZ 时钟指针须旋转 180° 且表盘保持 0°: " + rotatedAngles);
+                && Integer.valueOf(0).equals(rotatedAngles.get("dynamic/clock_minute.png"))
+                && Integer.valueOf(0).equals(rotatedAngles.get("dynamic/clock_second.png")),
+                "ITZ 末次渲染（OS7 2x2）须为 hour=180°, min=0°, sec=0°, dial=0°: " + rotatedAngles);
         Map<String, byte[]> itzFullOuter = entries(itzFullOut.toByteArray(), "ITZ-FULL");
         String itzCalManifest = new String(itzFullOuter.get("icons/dynamic_icon/com.bbk.calendar/manifest.xml"), StandardCharsets.UTF_8);
         String itzClkManifest = new String(itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/manifest.xml"), StandardCharsets.UTF_8);
         String itzWeatherManifest = new String(itzFullOuter.get("icons/dynamic_icon/com.vivo.weather/manifest.xml"), StandardCharsets.UTF_8);
         check(itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_update.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_0.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1.png")
                 && itzFullOuter.get("icons/dynamic_icon/com.bbk.calendar/calendar_bg.png")[3] == 3
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_1.png")
@@ -862,23 +878,81 @@ class CheckThemes {
                 && itzCalManifest.contains("<datetextcolor>" + 0x112233 + "</datetextcolor>"),
                 "ITZ 动态日历路径或十进制 RGB 色值异常: " + itzCalManifest);
         check(itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial_update.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial_0.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial_1.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_hour.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_minute.png")
                 && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial_center.png")
-                && itzClkManifest.contains("<enableClock>false</enableClock>")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial_2x2_0.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial_2x2_1.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_hour_2x2.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/clock_dial_center_2x2.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/dark/clock_dial_2x2_0.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/dark/clock_dial_2x2_1.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/dark/clock_hour_2x2.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/dark/clock_minute_2x2.png")
+                && itzFullOuter.containsKey("icons/dynamic_icon/com.android.BBKClock/dark/clock_dial_center_2x2.png")
+                && (itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/clock_hour.png")[4] & 0xFF) == 180
+                && (itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/clock_minute.png")[4] & 0xFF) == 180
+                && (itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/clock_dial_center.png")[4] & 0xFF) == 180
+                && (itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/clock_hour_2x2.png")[4] & 0xFF) == 180
+                && (itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png")[4] & 0xFF) == 0
+                && (itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/clock_dial_center_2x2.png")[4] & 0xFF) == 0
+                && (itzFullOuter.get("icons/dynamic_icon/com.android.BBKClock/dark/clock_minute_2x2.png")[4] & 0xFF) == 0
+                && itzClkManifest.contains("<enableClock>true</enableClock>")
                 && itzClkManifest.contains("<enableSecond>true</enableSecond>")
                 && itzClkManifest.contains("<hourleftoffset>-120</hourleftoffset>")
                 && itzClkManifest.contains("<minleftoffset>-120</minleftoffset>")
                 && itzClkManifest.contains("<centerleftoffset>-120</centerleftoffset>"),
-                "ITZ 动态时钟文件或 manifest 异常");
+                "ITZ 动态时钟文件、OS7 2x2 角度或 manifest 异常");
         for (String wFile : new String[]{
                 "dynamic_weather_sun.png", "dynamic_weather_cloudy.png", "dynamic_weather_overcast.png",
                 "dynamic_weather_fog.png", "dynamic_weather_haze.png", "dynamic_weather_rain.png",
                 "dynamic_weather_thunder.png", "dynamic_weather_snow.png",
+                "dynamic_weather_sun_1x1.png", "dynamic_weather_cloudy_1x1.png", "dynamic_weather_overcast_1x1.png",
+                "dynamic_weather_fog_1x1.png", "dynamic_weather_haze_1x1.png", "dynamic_weather_rain_1x1.png",
+                "dynamic_weather_thunder_1x1.png", "dynamic_weather_snow_1x1.png",
+                "dark/dynamic_weather_sun_1x1.png", "dark/dynamic_weather_snow_1x1.png",
                 "dynamic_weather_bg.png", "dynamic_weather_degree.png", "dynamic_weather_minus.png"
         }) {
             check(itzFullOuter.containsKey("icons/dynamic_icon/com.vivo.weather/" + wFile),
                     "ITZ 动态天气文件缺失: " + wFile);
+        }
+        // Verify vivoLegacy1x1ClockHands=false flips 1x1 min/center to 0° while keeping hour at 180° & *_2x2* at 180/0/0.
+        ByteArrayOutputStream itzOs7Out = new ByteArrayOutputStream();
+        ThemeArchive.write(itzOs7Out, ThemeArchive.Format.ITZ, "OS7", "OS7",
+                "Brhiza", "1.0", "16000", sampleIcons, itzAngleRenderer, null, null,
+                true, false, false, false, false);
+        Map<String, byte[]> itzOs7Map = entries(itzOs7Out.toByteArray(), "ITZ-OS7");
+        check((itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_hour.png")[4] & 0xFF) == 180
+                && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_minute.png")[4] & 0xFF) == 0
+                && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_dial_center.png")[4] & 0xFF) == 0
+                && (itzOs7Map.get("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png")[4] & 0xFF) == 0,
+                "vivoLegacy1x1ClockHands=false 时 1x1 min/center 须为 0° 且 hour 为 180°");
+        // Verify !hasSecond still emits valid transparent PNG stubs for clock_dial_center*.
+        Set<String> noSecSet = new HashSet<>(fullDynSet);
+        noSecSet.remove("dynamic/clock_second.png");
+        ThemeArchive.Renderer noSecRenderer = new ThemeArchive.Renderer() {
+            public void icon(String key, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4}); }
+            public void preview(int i, int c, int r, int w, int h, boolean png, OutputStream out) throws IOException { out.write(new byte[]{5, 6}); }
+            public boolean hasDynamicAsset(String relPath) { return noSecSet.contains(relPath); }
+            public byte[] readDynamicMeta() { return metaJson; }
+            public void dynamicAsset(String relPath, int size, int inset, OutputStream out) throws IOException { out.write(new byte[]{7, 8, (byte) size, (byte) inset}); }
+        };
+        ByteArrayOutputStream noSecOut = new ByteArrayOutputStream();
+        ThemeArchive.write(noSecOut, ThemeArchive.Format.ITZ, "NoSec", "NoSec",
+                "Brhiza", "1.0", "16000", sampleIcons, noSecRenderer, null, null, true);
+        Map<String, byte[]> noSecMap = entries(noSecOut.toByteArray(), "ITZ-NOSEC");
+        for (String ck : new String[]{
+                "icons/dynamic_icon/com.android.BBKClock/clock_dial_center.png",
+                "icons/dynamic_icon/com.android.BBKClock/clock_dial_center_2x2.png",
+                "icons/dynamic_icon/com.android.BBKClock/dark/clock_dial_center_2x2.png"
+        }) {
+            byte[] stub = noSecMap.get(ck);
+            check(stub != null && stub.length > 8 && (stub[0] & 0xFF) == 0x89 && stub[1] == 0x50,
+                    "!hasSecond 时须输出透明 PNG 占位：" + ck);
         }
         check(itzWeatherManifest.contains("<weatherEnabled>true</weatherEnabled>")
                 && itzWeatherManifest.contains("<version>3</version>")
@@ -951,13 +1025,29 @@ class CheckThemes {
                 "Brhiza", "1.0", "16000", sampleIcons, fullDynRenderer, null, null, true);
         check(colorFullRes.dynamicWritten == 2, "COLOR 动态日历与时钟应写入 2 组");
         Map<String, byte[]> colorFullInner = entries(entries(colorFullOut.toByteArray(), "COLOR-FULL").get("icons"), "COLOR-FULL:icons");
+        String colorClkXml = new String(colorFullInner.get("fancy_icons/ic_launcher_clock/manifest.xml"), StandardCharsets.UTF_8);
         check(colorFullInner.containsKey("fancy_icons/ic_launcher_calender/manifest.xml")
                 && colorFullInner.containsKey("fancy_icons/ic_launcher_calendar/manifest.xml")
                 && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/manifest.xml")
-                && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/clock_day_bg.png")
-                && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/clock_day_hour.png")
-                && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/clock_day_minute.png"),
-                "COLOR fancy_icons 缺失");
+                && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/images/drawable-xxhdpi/clock_day_bg.png")
+                && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/images/drawable-xxhdpi/clock_day_hour.png")
+                && colorFullInner.containsKey("fancy_icons/ic_launcher_clock/images/drawable-xxhdpi/clock_day_minute.png")
+                && colorClkXml.contains("angle=") && colorClkXml.contains("centerX=") && colorClkXml.contains("centerY=")
+                && colorClkXml.contains("frameRate=\"0\"") && colorClkXml.contains("DateTime.Minute"),
+                "COLOR fancy_icons 缺失或时钟 manifest 协议异常: " + colorClkXml);
+
+        ByteArrayOutputStream mvOut = new ByteArrayOutputStream();
+        ThemeArchive.Result mvRes = ThemeArchive.write(mvOut, ThemeArchive.Format.MAGISK_VIVO, "VivoM", "VivoM",
+                "Brhiza", "1.0", "16000", sampleIcons, fullDynRenderer, null, null, true);
+        check(mvRes.dynamicWritten == 3, "MAGISK_VIVO 动态图标应写入 3 组，实际 " + mvRes.dynamicWritten);
+        Map<String, byte[]> mvInner = entries(entries(mvOut.toByteArray(), "MAGISK_VIVO").get("icons"), "MAGISK_VIVO:icons");
+        check(mvInner.containsKey("dynamic_icon/com.android.BBKClock/clock_dial_update.png")
+                && mvInner.containsKey("dynamic_icon/com.android.BBKClock/clock_dial_2x2_0.png")
+                && mvInner.containsKey("dynamic_icon/com.android.BBKClock/dark/clock_dial_2x2_1.png")
+                && mvInner.containsKey("dynamic_icon/com.bbk.calendar/calendar_bg_update.png")
+                && mvInner.containsKey("dynamic_icon/com.vivo.weather/dynamic_weather_sun_1x1.png")
+                && mvInner.containsKey("dynamic_icon/com.vivo.weather/dark/dynamic_weather_sun_1x1.png"),
+                "MAGISK_VIVO OS4/OS7 dynamic_icon 缺失");
 
         // Verify styled digits.ttf font + calendarUseBg override + weather pill XML.
         byte[] fakeFont = new byte[]{0, 1, 0, 0, 9, 9, 9, 9};
