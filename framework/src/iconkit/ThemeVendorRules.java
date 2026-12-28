@@ -98,6 +98,7 @@ public final class ThemeVendorRules {
         new SystemFallback("com.miui.gallery", "icon1755db2a", false),
         new SystemFallback("com.miui.deskclock", "icon1b207903", false),
         new SystemFallback("com.miui.camera", "iconf7872952", false),
+        new SystemFallback("com.android.camera", "iconf7872952", false),
         new SystemFallback("com.miui.compass", "icon8bc45f6f", false),
         new SystemFallback("com.miui.screenrecorder", "iconb1252bc1", false),
         new SystemFallback("com.miui.player", "iconeb4af34d", false),
@@ -263,8 +264,9 @@ public final class ThemeVendorRules {
         {"com.vivo.Tips", "com.vivo.tips"},
     };
     static final SystemFallback[] VIVO_FALLBACKS = new SystemFallback[]{
-        new SystemFallback("com.android.camera.packet.CameraPacketActivity", "toast_vivo_camera_unlock", false),
-        new SystemFallback("com.android.camera.packet.CameraPacketShortcutActivity", "toast_vivo_camera_unlock", false),
+        new SystemFallback("com.android.camera.packet.CameraPacketActivity", "app_vivo_camera_packet", false),
+        new SystemFallback("com.android.camera.packet.CameraPacketShortcutActivity", "app_vivo_camera_packet", false),
+        new SystemFallback("com.android.camera", "iconf7872952", false),
         new SystemFallback("com.vivo.globalsearch", "iconf42174db", false),
         new SystemFallback("com.vivo.gamespace", "iconfe909574", false),
         new SystemFallback("com.bbk.calculator", "icon3c302a2d", false),
@@ -381,6 +383,7 @@ public final class ThemeVendorRules {
         new SystemFallback("com.coloros.wallet", "icon8af3ce61", false),
         new SystemFallback("com.coloros.calendar", "iconf68411cf", false),
         new SystemFallback("com.oplus.camera", "iconf7872952", false),
+        new SystemFallback("com.android.camera", "iconf7872952", false),
         new SystemFallback("com.heytap.market", "toast13_1_04", false),
     };
 
