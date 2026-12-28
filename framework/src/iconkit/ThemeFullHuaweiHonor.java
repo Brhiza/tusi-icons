@@ -424,6 +424,21 @@ final class ThemeFullHuaweiHonor {
         return c;
     }
 
+    private static boolean isDarkArgbHex(String hex) {
+        if (hex == null) return false;
+        String h = hex.startsWith("#") ? hex.substring(1) : hex;
+        if (h.length() == 8) h = h.substring(2);
+        if (h.length() != 6) return false;
+        try {
+            int r = Integer.parseInt(h.substring(0, 2), 16);
+            int g = Integer.parseInt(h.substring(2, 4), 16);
+            int b = Integer.parseInt(h.substring(4, 6), 16);
+            return (0.2126 * r + 0.7152 * g + 0.0722 * b) <= 90.0;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
     private static LinkedHashMap<String, String> hwLauncherColors(ThemeArchive.FullThemeMeta m,
                                                                   ThemeArchive.DynamicMeta dynMeta) {
         String acc = m.accent;
@@ -431,6 +446,8 @@ final class ThemeFullHuaweiHonor {
         String pri = m.textPrimaryLight;
         String calDate = (dynMeta != null && dynMeta.calendarDateColor != null && !dynMeta.calendarDateColor.isEmpty())
                 ? dynMeta.calendarDateColor : pri;
+        String calWeek = (dynMeta != null && dynMeta.calendarWeekdayColor != null && !dynMeta.calendarWeekdayColor.isEmpty())
+                ? dynMeta.calendarWeekdayColor : acc;
         String calShadow = (dynMeta != null && dynMeta.calendarShadowColor != null && !dynMeta.calendarShadowColor.isEmpty())
                 ? dynMeta.calendarShadowColor : TRANSPARENT;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
@@ -439,7 +456,7 @@ final class ThemeFullHuaweiHonor {
         c.put("folder_app_text_color", m.folderTextLight);
         c.put("widget_text_color", "#FFFFFFFF");
         c.put("calendar_dynamic_date", calDate);
-        c.put("calendar_dynamic", acc);
+        c.put("calendar_dynamic", calWeek);
         c.put("calendar_dynamic_shadow", calShadow);
         c.put("clock_dynamic_icon_color", pri);
         c.put("alphaindexer_pop_text_color", pri);
@@ -1031,15 +1048,19 @@ final class ThemeFullHuaweiHonor {
         String ctrl3 = ThemeFullPack.blendHex(bg, pri, 0.30);
         String blurLight = ThemeFullPack.withAlphaHex(card, "85");
         String blurDark = ThemeFullPack.withAlphaHex(dkCard, "85");
-        String calDate = (dynMeta != null && dynMeta.calendarDateColor != null && !dynMeta.calendarDateColor.isEmpty())
+        String rawCalDate = (dynMeta != null && dynMeta.calendarDateColor != null && !dynMeta.calendarDateColor.isEmpty())
                 ? dynMeta.calendarDateColor : acc;
+        String rawCalWeek = (dynMeta != null && dynMeta.calendarWeekdayColor != null && !dynMeta.calendarWeekdayColor.isEmpty())
+                ? dynMeta.calendarWeekdayColor : pri;
+        String calDate = (night && isDarkArgbHex(rawCalDate)) ? pri : rawCalDate;
+        String calWeek = (night && isDarkArgbHex(rawCalWeek)) ? pri : rawCalWeek;
         String calShadow = (dynMeta != null && dynMeta.calendarShadowColor != null && !dynMeta.calendarShadowColor.isEmpty())
                 ? dynMeta.calendarShadowColor : TRANSPARENT;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("folder_background_simple", card);
         c.put("widget_text_color", "#FFFFFFFF");
         c.put("calendar_dynamic_date", calDate);
-        c.put("calendar_dynamic", pri);
+        c.put("calendar_dynamic", calWeek);
         c.put("calendar_dynamic_shadow", calShadow);
         c.put("clock_dynamic_icon_color", pri);
         c.put("alphaindexer_pop_text_color", pri);

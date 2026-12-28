@@ -362,12 +362,15 @@ MAGISK_CUSTOMIZE = (
     '    ui_print "- 检测到 MIUI / HyperOS 独立分区（$REAL_MEDIA）"\n'
     "  fi\n"
     '  mkdir -p "$THEME_BASE/default" "$THEME_BASE/miui_mod_icons"\n'
+    '  [ -n "$MOUNT_MEDIA" ] && REPLACE="/$MOUNT_MEDIA/theme/miui_mod_icons/dynamic"\n'
+    '  write_empty_zip "$THEME_BASE/default/dynamicicons"\n'
     '  unzip -oj "$ZIPFILE" icons -d "$THEME_BASE/default" >/dev/null 2>&1 || abort "! 写入 icons 失败"\n'
     '  unzip -oj "$THEME_BASE/default/icons" "res/drawable-xxhdpi/*.png" -d "$THEME_BASE/miui_mod_icons" >/dev/null 2>&1 || true\n'
-    '  if ! unzip -l "$THEME_BASE/default/icons" 2>/dev/null | grep -q \'fancy_icons/\'; then\n'
-    '    [ -n "$MOUNT_MEDIA" ] && REPLACE="/$MOUNT_MEDIA/theme/miui_mod_icons/dynamic"\n'
-    '    write_empty_zip "$THEME_BASE/default/dynamicicons"\n'
-    "  fi\n"
+    '  if unzip -l "$THEME_BASE/default/icons" 2>/dev/null | grep -q \'fancy_icons/\'; then\n'
+    '    for dp in $(unzip -l "$THEME_BASE/default/icons" 2>/dev/null | sed -n \'s|.*fancy_icons/\\([^/]*\\)/.*|\\1|p\' | sort -u); do\n'
+    '      rm -f "$THEME_BASE/miui_mod_icons/$dp.png" 2>/dev/null || true\n'
+    '    done\n'
+    '  fi\n'
     "  clear_caches\n"
     'elif [ -n "$VIVO_VER" ] || [ -d /system/etc/theme/style/1/icons ] || [ -d /system/etc/theme/icons ]; then\n'
     "  if [ -d /system/etc/theme/style/1/icons ]; then\n"
@@ -392,6 +395,7 @@ MAGISK_CUSTOMIZE = (
     '  unzip -oj "$ZIPFILE" icons -d "$MODPATH" >/dev/null 2>&1 || abort "! 读取 icons 失败"\n'
     '  mv -f "$MODPATH/icons" "$TMP_ICONS"\n'
     '  unzip -oj "$TMP_ICONS" "res/drawable-xxhdpi/*.png" -d "$TARGET_DIR" >/dev/null 2>&1 || { rm -f "$TMP_ICONS"; abort "! 展开图标失败"; }\n'
+    '  unzip -o "$TMP_ICONS" "dynamic_icon/*" -d "$TARGET_DIR" >/dev/null 2>&1 || true\n'
     '  rm -f "$TMP_ICONS"\n'
     "else\n"
     '  abort "! 当前系统暂不支持面具图标挂载"\n'
@@ -1344,6 +1348,8 @@ def main():
     parser.add_argument("--rom", help="指定 ITZ 的 sysromver，默认省略")
     parser.add_argument("--vivo-os", choices=("os6-7", "os4-5"), default="os6-7",
                         help="OriginOS 兼容模式：os6-7（默认严格 0-npTc）或 os4-5（附带 sw360dp 编译态 npTc）")
+    parser.add_argument("--vivo-os7-1x1-hands", action="store_true", default=False,
+                        help="OriginOS 7 开放风格(3/4/8) 1×1 时钟指针使用 +180/0/0（默认保留 OS4 非探索 1×1 +180/+180/+180；*_2x2* 始终为 +180/0/0）")
     parser.add_argument("--ui", default="15", help="指定 MTZ 的 uiVersion，默认 15")
     parser.add_argument("--color-editor", default=DEFAULT_COLOR_EDITOR_VERSION, help="指定 ColorOS EditorVersion（对应 ro.oplus.theme.version），默认 16000")
     parser.add_argument("--max-icons", type=int, help="覆盖厂商默认图标上限")
@@ -1426,7 +1432,8 @@ def main():
                 outer.put_bytes("description.xml", meta, deflate=True)
                 icon_reserve = 24 * MIB if use_full else 4 * MIB
                 if args.dynamic_icons:
-                    dynamic_groups = _theme_dynamic.write_vivo_dynamic(apk, outer, size, inset)
+                    dynamic_groups = _theme_dynamic.write_vivo_dynamic(
+                        apk, outer, size, inset, vivo_legacy_1x1_hands=(not args.vivo_os7_1x1_hands))
                 rows, written = write_icons(apk, entries, outer, fmt, args.vivo_style, max_icons, reserve_bytes=icon_reserve, core_keys=core_keys)
                 if not written:
                     raise ValueError("没有可导出的图标")
@@ -1455,7 +1462,7 @@ def main():
             elif use_full:
                 meta = description(fmt, args, full_theme=True)
                 outer.put_bytes("themeInfo.xml" if fmt == "theme" else "description.xml", meta, deflate=True)
-                dyn_meta = _theme_dynamic.load_meta(apk) if (args.dynamic_icons and _theme_dynamic.needs_huawei_honor_launcher(apk, fmt)) else None
+                dyn_meta = _theme_dynamic.load_meta(apk) if (args.dynamic_icons and "assets/dynamic/meta.json" in apk.namelist()) else None
                 full_modules = _theme_full.write_full_shell(
                     apk, outer, fmt, samples, Path(folder), CompliantZip,
                     dyn_meta=dyn_meta, legacy_sw360_nptc=(args.vivo_os == "os4-5"),
@@ -1511,12 +1518,13 @@ def main():
             if cfg["nested"]:
                 if not use_full and args.dynamic_icons and fmt in ("hwt", "hnt"):
                     _theme_dynamic.write_launcher_module(apk, outer, fmt, Path(folder), CompliantZip)
-                remaining = None if cfg["max_bytes"] is None else max(0, cfg["max_bytes"] - outer.estimated_size - 4096)
+                remaining = None if cfg["max_bytes"] is None else max(0, cfg["max_bytes"] - outer.estimated_size - 65536)
                 reserve = min(2 * MIB, 65536 + len(entries) * 128) if fmt == "theme" else 4096 if fmt == "mtz" else 0
                 module = Path(folder) / "icons"
                 with CompliantZip(module, max_bytes=remaining) as inner:
                     if args.dynamic_icons:
-                        dynamic_groups = _theme_dynamic.write_inner_dynamic(apk, inner, fmt, args.vivo_style)
+                        dynamic_groups = _theme_dynamic.write_inner_dynamic(
+                            apk, inner, fmt, args.vivo_style, vivo_legacy_1x1_hands=(not args.vivo_os7_1x1_hands))
                     rows, written = write_icons(apk, entries, inner, fmt, args.vivo_style, max_icons, reserve, dynamic_groups > 0, core_keys=core_keys, legacy_miui=legacy_miui)
                 if not written:
                     raise ValueError("没有可导出的图标")

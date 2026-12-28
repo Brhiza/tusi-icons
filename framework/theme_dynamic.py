@@ -73,7 +73,8 @@ WEATHER_HW_MAP = (
     ("dynamic/weather_snow.png", "cold.png"),
     ("dynamic/weather_sunny.png", "hot.png"),
     ("dynamic/weather_overcast.png", "duststorm.png"),
-    ("dynamic/weather_sunny.png", "unknown.png"),
+    # smartisan173.hwt maps unknown -> mostlycloudy; weather_night_clear.png has no EMUI 15-file slot.
+    ("dynamic/weather_overcast.png", "unknown.png"),
 )
 
 VIVO_WEATHER_MAP = (
@@ -111,10 +112,10 @@ MAML_WEATHER_EXPR = (
     "ifelse(eq(#weather_type,2),2,"
     "ifelse(eq(#weather_type,3)+ge(#weather_type,18)*le(#weather_type,21)"
     "+eq(#weather_type,23)+eq(#weather_type,24),3,"
-    "ifelse(ge(#weather_type,4)*le(#weather_type,6),5,"
+    "ifelse(ge(#weather_type,4)*le(#weather_type,6)+eq(#weather_type,9),5,"
     "ifelse(eq(#weather_type,7)+eq(#weather_type,22),6,"
-    "ifelse(ge(#weather_type,8)*le(#weather_type,11),4,"
-    "ifelse(ge(#weather_type,12)*le(#weather_type,17),7,0))))))))"
+    "ifelse(eq(#weather_type,8)+eq(#weather_type,10)+eq(#weather_type,11)+eq(#weather_type,25),4,"
+    "ifelse(ge(#weather_type,12)*le(#weather_type,17),7,2))))))))"
 )
 
 DEFAULT_CAL_DATE = "#FF222222"
@@ -261,15 +262,88 @@ def _render_asset_png(apk: ZipFile, rel_path: str, size: int, inset: int = 0, ro
         return buf.getvalue()
 
 
-def _crop_center_strip_png(png_bytes: bytes, crop_w: int) -> bytes:
-    with Image.open(BytesIO(png_bytes)) as im:
-        if im.width <= crop_w:
-            return png_bytes
-        x0 = (im.width - crop_w) // 2
-        strip = im.convert("RGBA").crop((x0, 0, x0 + crop_w, im.height))
+def _alpha_composite_pngs(bg_png: bytes, fg_png: bytes) -> bytes:
+    with Image.open(BytesIO(bg_png)) as bg_im, Image.open(BytesIO(fg_png)) as fg_im:
+        if bg_im.size != fg_im.size:
+            return fg_png
+        out = bg_im.convert("RGBA")
+        out.alpha_composite(fg_im.convert("RGBA"))
         buf = BytesIO()
-        strip.save(buf, "PNG", compress_level=6)
+        out.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
+
+
+def _fit_clock_hand_strip_png(png_bytes: bytes, strip_w: int) -> bytes:
+    """Fit a Huawei HWT clock hand inside strip_w x h without clipping silhouettes (mirrors ThemeDynamicIcons.java)."""
+    with Image.open(BytesIO(png_bytes)) as im:
+        rgba = im.convert("RGBA")
+        w, h = rgba.size
+        if w <= strip_w:
+            return png_bytes
+        x0 = (w - strip_w) // 2
+        bbox = rgba.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+        if not bbox or (bbox[0] >= x0 + 1 and bbox[2] - 1 <= x0 + strip_w - 2):
+            strip = rgba.crop((x0, 0, x0 + strip_w, h))
+            buf = BytesIO()
+            strip.save(buf, "PNG", compress_level=6)
+            return buf.getvalue()
+        min_x, max_x = bbox[0], bbox[2] - 1
+        cx = w / 2.0
+        half_span = max(cx - min_x, (max_x + 1) - cx)
+        target_half = max(1.0, (strip_w - 2) / 2.0)
+        inv_scale = half_span / target_half
+        src_px = rgba.load()
+        out = Image.new("RGBA", (strip_w, h), (0, 0, 0, 0))
+        dst_px = out.load()
+        for y in range(h):
+            for dx in range(1, strip_w - 1):
+                sx = cx + (dx + 0.5 - strip_w / 2.0) * inv_scale - 0.5
+                ix0 = int(sx) if sx >= 0 else int(sx) - (1 if sx != int(sx) else 0)
+                fx = sx - ix0
+                ix1 = ix0 + 1
+                a0 = r0 = g0 = b0 = 0.0
+                if 0 <= ix0 < w:
+                    pr, pg, pb, pa = src_px[ix0, y]
+                    a0 = pa / 255.0
+                    r0, g0, b0 = pr * a0, pg * a0, pb * a0
+                a1 = r1 = g1 = b1 = 0.0
+                if 0 <= ix1 < w:
+                    pr, pg, pb, pa = src_px[ix1, y]
+                    a1 = pa / 255.0
+                    r1, g1, b1 = pr * a1, pg * a1, pb * a1
+                oa = a0 * (1.0 - fx) + a1 * fx
+                if oa <= 1e-4:
+                    continue
+                dst_px[dx, y] = (
+                    min(255, max(0, int(round((r0 * (1.0 - fx) + r1 * fx) / oa)))),
+                    min(255, max(0, int(round((g0 * (1.0 - fx) + g1 * fx) / oa)))),
+                    min(255, max(0, int(round((b0 * (1.0 - fx) + b1 * fx) / oa)))),
+                    min(255, max(0, int(round(oa * 255.0)))),
+                )
+        buf = BytesIO()
+        out.save(buf, "PNG", compress_level=6)
+        return buf.getvalue()
+
+
+def _measure_font_max_width(font_bytes: bytes | None, pixel_size: int, samples: tuple[str, ...] = ("-28°", "100°", "-10°")) -> float:
+    if not font_bytes or pixel_size <= 0:
+        return -1.0
+    try:
+        font = ImageFont.truetype(BytesIO(font_bytes), pixel_size)
+        draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        max_w = 0.0
+        for s in samples:
+            bb = draw.textbbox((0, 0), s, font=font)
+            w = max(float(bb[2] - bb[0]), float(font.getlength(s)))
+            if w > max_w:
+                max_w = w
+        return max_w if max_w > 0 else -1.0
+    except OSError:
+        return -1.0
+
+
+def _has_visible_color(argb_hex: str | None) -> bool:
+    return bool(argb_hex) and len(argb_hex) == 9 and argb_hex.startswith("#") and argb_hex[1:3].upper() != "00"
 
 
 def _hex_to_rgb_int(argb_hex: str) -> int:
@@ -286,8 +360,8 @@ def _composite_weather_pill(base: Image.Image, size: int, inset: int, meta: dict
     od = ImageDraw.Draw(overlay)
     cx = (inset + side * 0.50) * ss
     cy = (inset + side * cy_ratio) * ss
-    pill_w = side * 0.56 * ss
-    pill_h = side * 0.23 * ss
+    pill_w = max(side * 0.56, size * 0.44) * ss
+    pill_h = max(side * 0.23, size * 0.19) * ss
     x0, y0 = cx - pill_w / 2.0, cy - pill_h / 2.0
     x1, y1 = cx + pill_w / 2.0, cy + pill_h / 2.0
     radius = min(pill_h / 2.0, max(0.0, float(meta["weatherPillRadius"]) * (side / 182.0)) * ss)
@@ -357,11 +431,18 @@ def use_styled_calendar(apk: ZipFile, meta: dict) -> bool:
     return bool(meta.get("calendarUseBg")) or not has_full_calendar_sprites(apk)
 
 
-def render_styled_calendar_png(apk: ZipFile, day: int, size: int, inset: int, meta: dict,
-                               bg_key: str = CALENDAR_BG, text_color_override: str | None = None) -> bytes:
-    """Render a single styled calendar day PNG using calendar_bg + digits.ttf + meta typography."""
-    raw_bg = _read_asset_bytes(apk, bg_key)
-    font_bytes = _read_asset_bytes(apk, DIGITS_FONT)
+def render_styled_calendar_png_from_dir(dynamic_src: Path, day: int, size: int, inset: int = 0,
+                                        meta: dict | None = None) -> bytes:
+    """Render a styled calendar day PNG directly from an assets/dynamic/ directory (used by build.py staging)."""
+    if meta is None:
+        meta = _load_meta_from_dir(dynamic_src)
+    raw_bg = (dynamic_src / "calendar_bg.png").read_bytes()
+    font_bytes = (dynamic_src / "digits.ttf").read_bytes()
+    return _render_styled_calendar_bytes(raw_bg, font_bytes, day, size, inset, meta)
+
+
+def _render_styled_calendar_bytes(raw_bg: bytes, font_bytes: bytes, day: int, size: int, inset: int,
+                                  meta: dict, text_color_override: str | None = None) -> bytes:
     aa = bool(meta.get("calendarAntiAlias", True))
     resample = Image.Resampling.LANCZOS if aa else Image.Resampling.NEAREST
     side = size - 2 * inset
@@ -410,6 +491,14 @@ def render_styled_calendar_png(apk: ZipFile, day: int, size: int, inset: int, me
     buf = BytesIO()
     canvas.save(buf, "PNG", compress_level=6)
     return buf.getvalue()
+
+
+def render_styled_calendar_png(apk: ZipFile, day: int, size: int, inset: int, meta: dict,
+                               bg_key: str = CALENDAR_BG, text_color_override: str | None = None) -> bytes:
+    """Render a single styled calendar day PNG using calendar_bg + digits.ttf + meta typography."""
+    raw_bg = _read_asset_bytes(apk, bg_key)
+    font_bytes = _read_asset_bytes(apk, DIGITS_FONT)
+    return _render_styled_calendar_bytes(raw_bg, font_bytes, day, size, inset, meta, text_color_override)
 
 
 def needs_huawei_honor_launcher(apk: ZipFile, fmt: str) -> bool:
@@ -494,11 +583,13 @@ def _clock_manifest(size: int, include_miui_extra: bool, has_bg: bool, has_secon
     half = size // 2
     extra = f" {MIUI_EXTRA_RES}" if include_miui_extra else ""
     updater = "DateTime.Second" if has_second else "DateTime.Minute"
+    frame_rate = "1" if has_second else "0"
+    min_expr = "#minute*6+#second/10" if has_second else "#minute*6"
     lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
-        f'<Icon version="1" frameRate="1" width="{size}" height="{size}" resDensity="480"{extra} useVariableUpdater="{updater}">',
+        f'<Icon version="1" frameRate="{frame_rate}" width="{size}" height="{size}" resDensity="480"{extra} useVariableUpdater="{updater}">',
         '  <Var name="hour_angle_raw" expression="#hour12*30+#minute/2"/>',
-        '  <Var name="minute_angle_raw" expression="#minute*6+#second/10"/>',
+        f'  <Var name="minute_angle_raw" expression="{min_expr}"/>',
     ]
     if has_second:
         lines.append('  <Var name="second_angle" expression="#second*6"/>')
@@ -522,7 +613,28 @@ def _clock_manifest(size: int, include_miui_extra: bool, has_bg: bool, has_secon
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def _weather_manifest(meta: dict, has_font: bool = False) -> bytes:
+def _color_clock_manifest(size: int) -> bytes:
+    """ColorOS .theme clock manifest matching real Minma/OneUI samples (images/drawable-xxhdpi/, angle/centerX/centerY, no second)."""
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        f'<Icon version="1" frameRate="0" width="{size}" height="{size}" screenWidth="1080" useVariableUpdater="DateTime.Minute">\n'
+        f'  <Var name="icon_width" expression="{size}" type="int" const="true"/>\n'
+        f'  <Var name="icon_height" expression="{size}" type="int" const="true"/>\n'
+        '  <Var name="icon_aspect_ratio" expression="1.0*#icon_width/#icon_height" type="float" const="true"/>\n'
+        '  <Var name="hour_angle_raw" expression="#hour12*30+#minute/2"/>\n'
+        '  <Var name="minute_angle_raw" expression="#minute*6"/>\n'
+        "  <Group>\n"
+        '    <Image w="#icon_width" h="#icon_height" x="#icon_width/2" y="#icon_height/2" align="center" alignV="center" src="clock_day_bg.png"/>\n'
+        '    <Image w="#icon_width" h="#icon_height" x="#icon_width/2" y="#icon_height/2" align="center" alignV="center" angle="#minute_angle_raw" centerX="#icon_width/2" centerY="#icon_height/2" src="clock_day_minute.png"/>\n'
+        '    <Image w="#icon_width" h="#icon_height" x="#icon_width/2" y="#icon_height/2" align="center" alignV="center" angle="#hour_angle_raw" centerX="#icon_width/2" centerY="#icon_height/2" src="clock_day_hour.png"/>\n'
+        "  </Group>\n"
+        "</Icon>\n"
+    ).encode("utf-8")
+
+
+def _weather_manifest(meta: dict, has_font: bool = False, font_bytes: bytes | None = None) -> bytes:
+    import math
+
     text_size = max(16, int(round(MIUI_SIZE * float(meta["weatherTextSize"]))))
     text_y = int(round(MIUI_SIZE * float(meta["weatherPillY"])))
     font_attr = ' fontPath="digits.ttf"' if has_font else ""
@@ -530,15 +642,19 @@ def _weather_manifest(meta: dict, has_font: bool = False) -> bytes:
     pill_fill = meta.get("weatherPillFill", "")
     if pill_fill:
         pill_h = max(36, text_size + 14)
-        pill_w = max(74, int(round(text_size * 3.0)))
+        measured = _measure_font_max_width(font_bytes, text_size) if has_font else -1.0
+        raw_w = math.ceil(measured + text_size * 0.6) if measured > 0 else int(round(text_size * 3.0))
+        pill_w = min(MIUI_SIZE - 8, max(74, raw_w))
         rad = _fmt_float(max(0.0, float(meta["weatherPillRadius"])))
-        border = meta.get("weatherPillBorder") or "#00000000"
-        bw = _fmt_float(max(0.0, float(meta["weatherPillBorderWidth"])))
+        border = meta.get("weatherPillBorder") or ""
+        bw_val = float(meta["weatherPillBorderWidth"])
+        stroke_attr = ""
+        if _has_visible_color(border) and bw_val > 0.0:
+            stroke_attr = f' strokeColor="{border}" weight="{_fmt_float(bw_val)}" strokeAlign="inner"'
         pill_xml = (
             f'  <Rectangle x="91" y="{text_y}" w="{pill_w}" h="{pill_h}" '
             f'align="center" alignV="center" cornerRadius="{rad},{rad}" '
-            f'fillColor="{pill_fill}" strokeColor="{border}" weight="{bw}" '
-            'strokeAlign="inner" visibility="#has_weather"/>\n'
+            f'fillColor="{pill_fill}"{stroke_attr} visibility="#has_weather"/>\n'
         )
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -553,7 +669,7 @@ def _weather_manifest(meta: dict, has_font: bool = False) -> bytes:
         '    <ContentProviderBinder name="weather" uri="content://weather/actualWeatherData/1" '
         'columns="city_name,description,temperature,weather_type" countName="has_weather">\n'
         '      <Variable name="weather_type" type="int" column="weather_type"/>\n'
-        '      <Variable name="weather_temp" type="string" column="temperature"/>\n'
+        '      <Variable name="weather_temp" type="int" column="temperature"/>\n'
         "    </ContentProviderBinder>\n"
         "  </VariableBinders>\n"
         f'  <Var name="weather_pic" expression="{MAML_WEATHER_EXPR}"/>\n'
@@ -598,55 +714,64 @@ def _render_fancy_calendar_files(apk: ZipFile, size: int,
     return None
 
 
-def _write_fancy_calendar(apk: ZipFile, inner, directory: str, size: int,
-                          include_miui_extra: bool, meta: dict, inset: int = 0) -> bool:
-    payload = _render_fancy_calendar_files(apk, size, include_miui_extra, meta, inset=inset)
-    if not payload:
-        return False
-    return _put_all(inner, [(f"{directory}/{rel}", raw) for rel, raw in payload])
-
-
-def _write_fancy_clock(apk: ZipFile, inner, directory: str, size: int, include_miui_extra: bool,
-                       bg_name: str = "icon_bg.png", hour_name: str = "clock_hour.png",
-                       minute_name: str = "clock_minute.png", inset: int = 0) -> bool:
+def _render_fancy_clock_files(apk: ZipFile, size: int, include_miui_extra: bool,
+                              bg_name: str = "icon_bg.png", hour_name: str = "clock_hour.png",
+                              minute_name: str = "clock_minute.png", inset: int = 0) -> list[tuple[str, bytes]] | None:
     if not has_clock_assets(apk):
-        return False
+        return None
     has_bg = has_asset(apk, CLOCK_BG)
     has_second = has_asset(apk, CLOCK_SECOND)
     files: list[tuple[str, bytes]] = [
-        (f"{directory}/{bg_name}", _render_asset_png(apk, CLOCK_BG if has_bg else CLOCK_DIAL, size, inset)),
+        (bg_name, _render_asset_png(apk, CLOCK_BG if has_bg else CLOCK_DIAL, size, inset)),
     ]
     if has_bg:
-        files.append((f"{directory}/clock_dial.png", _render_asset_png(apk, CLOCK_DIAL, size, inset)))
-    files.append((f"{directory}/{hour_name}", _render_asset_png(apk, CLOCK_HOUR, size, inset)))
-    files.append((f"{directory}/{minute_name}", _render_asset_png(apk, CLOCK_MINUTE, size, inset)))
+        files.append(("clock_dial.png", _render_asset_png(apk, CLOCK_DIAL, size, inset)))
+    files.append((hour_name, _render_asset_png(apk, CLOCK_HOUR, size, inset)))
+    files.append((minute_name, _render_asset_png(apk, CLOCK_MINUTE, size, inset)))
     if has_second:
-        files.append((f"{directory}/clock_second.png", _render_asset_png(apk, CLOCK_SECOND, size, inset)))
-    files.append((f"{directory}/manifest.xml", _clock_manifest(size, include_miui_extra, has_bg, has_second, bg_name, hour_name, minute_name)))
+        files.append(("clock_second.png", _render_asset_png(apk, CLOCK_SECOND, size, inset)))
+    files.append(("manifest.xml", _clock_manifest(size, include_miui_extra, has_bg, has_second, bg_name, hour_name, minute_name)))
+    return files
+
+
+def _write_color_clock(apk: ZipFile, inner, directory: str, size: int, inset: int = 0) -> bool:
+    if not has_clock_assets(apk):
+        return False
+    img_dir = f"{directory}/images/drawable-xxhdpi/"
+    dial_png = _render_asset_png(apk, CLOCK_DIAL, size, inset)
+    bg_png = _alpha_composite_pngs(_render_asset_png(apk, CLOCK_BG, size, inset), dial_png) if has_asset(apk, CLOCK_BG) else dial_png
+    files = [
+        (img_dir + "clock_day_bg.png", bg_png),
+        (img_dir + "clock_day_hour.png", _render_asset_png(apk, CLOCK_HOUR, size, inset)),
+        (img_dir + "clock_day_minute.png", _render_asset_png(apk, CLOCK_MINUTE, size, inset)),
+        (f"{directory}/manifest.xml", _color_clock_manifest(size)),
+    ]
     return _put_all(inner, files)
 
 
 def _write_miui_weather(apk: ZipFile, inner, meta: dict, inset: int = 0) -> bool:
     if not has_asset(apk, WEATHER_KEYS[0]):
         return False
-    files: list[tuple[str, bytes]] = []
+    payload: list[tuple[str, bytes]] = []
     for idx, key in enumerate(WEATHER_KEYS):
         chosen = key if has_asset(apk, key) else WEATHER_KEYS[0]
-        files.append((f"fancy_icons/com.miui.weather2/weather_{idx}.png", _render_asset_png(apk, chosen, MIUI_SIZE, inset)))
-    has_font = has_dynamic_font(apk)
-    if has_font:
-        font_bytes = _read_asset_bytes(apk, DIGITS_FONT)
-        if font_bytes:
-            files.append(("fancy_icons/com.miui.weather2/digits.ttf", font_bytes))
-        else:
-            has_font = False
-    files.append(("fancy_icons/com.miui.weather2/manifest.xml", _weather_manifest(meta, has_font)))
+        payload.append((f"weather_{idx}.png", _render_asset_png(apk, chosen, MIUI_SIZE, inset)))
+    font_bytes = _read_asset_bytes(apk, DIGITS_FONT) if has_dynamic_font(apk) else None
+    has_font = bool(font_bytes)
+    if has_font and font_bytes is not None:
+        payload.append(("digits.ttf", font_bytes))
+    payload.append(("manifest.xml", _weather_manifest(meta, has_font, font_bytes)))
+    files = [
+        (f"fancy_icons/{pkg}/{rel}", raw)
+        for pkg in ("com.miui.weather2", "com.miui.weather")
+        for rel, raw in payload
+    ]
     return _put_all(inner, files)
 
 
-def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
+def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_legacy_1x1_hands: bool = True) -> int:
     if fmt == "magisk" and vivo_style is True:
-        return 0
+        return _write_vivo_dynamic_to_prefix(apk, inner, "dynamic_icon/", 240, vivo_legacy_1x1_hands=vivo_legacy_1x1_hands)
     meta = load_meta(apk)
     groups = 0
 
@@ -660,8 +785,15 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
             ]
             if _put_all(inner, cal_files):
                 groups += 1
-        if _write_fancy_clock(apk, inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, True, inset=MIUI_INSET):
-            groups += 1
+        clk_payload = _render_fancy_clock_files(apk, MIUI_SIZE, True, inset=MIUI_INSET)
+        if clk_payload:
+            clk_files = [
+                (f"fancy_icons/{pkg}/{rel}", raw)
+                for pkg in ("com.android.deskclock", "com.miui.deskclock")
+                for rel, raw in clk_payload
+            ]
+            if _put_all(inner, clk_files):
+                groups += 1
         if _write_miui_weather(apk, inner, meta, inset=MIUI_INSET):
             groups += 1
         return groups
@@ -676,11 +808,7 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
             ]
             if _put_all(inner, cal_files):
                 groups += 1
-        if _write_fancy_clock(
-            apk, inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, False,
-            bg_name="clock_day_bg.png", hour_name="clock_day_hour.png", minute_name="clock_day_minute.png",
-            inset=COLOR_INSET,
-        ):
+        if _write_color_clock(apk, inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, inset=COLOR_INSET):
             groups += 1
         return groups
 
@@ -689,19 +817,23 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
         hw_inset = 10 if is_honor else 2
         cal_pkg = "com.hihonor.calendar" if is_honor else "com.huawei.calendar"
         clock_pkg = "com.hihonor.deskclock" if is_honor else "com.huawei.deskclock"
+        clock_fallback_pkg = "com.huawei.deskclock" if is_honor else "com.android.deskclock"
         weather_pkg = "com.hihonor.android.totemweather" if is_honor else "com.huawei.android.totemweather"
 
         cal_payload: list[tuple[str, bytes]] = []
+        sprite_calendar_mode = False
         if use_styled_calendar(apk, meta):
             cal_payload = [
                 (f"calendar{day}.png", render_styled_calendar_png(apk, day, HW_SIZE, hw_inset, meta))
                 for day in range(1, 32)
             ]
+            sprite_calendar_mode = True
         elif has_full_calendar_sprites(apk):
             cal_payload = [
                 (f"calendar{day}.png", _render_asset_png(apk, f"calendar_d{day}", HW_SIZE, hw_inset))
                 for day in range(1, 32)
             ]
+            sprite_calendar_mode = True
         elif has_asset(apk, CALENDAR_BG):
             bg = _render_asset_png(apk, CALENDAR_BG, HW_SIZE, hw_inset)
             cal_payload = [
@@ -709,6 +841,12 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
                 ("calendar_background.png", bg),
             ]
         if cal_payload:
+            if sprite_calendar_mode:
+                # Match smartisan173.hwt: 14 transparent weekday masks stop EMUI/MagicOS from drawing weekday text over pre-baked cards.
+                blank = _transparent_png_bytes(HW_SIZE)
+                for lang in ("ch", "en"):
+                    for wd in range(1, 8):
+                        cal_payload.append((f"day{wd}_{lang}.png", blank))
             cal_files = [
                 (f"dynamic_icons/{pkg}/{rel}", raw)
                 for pkg in ("com.android.calendar", cal_pkg)
@@ -718,28 +856,30 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
                 groups += 1
 
         if has_clock_assets(apk):
-            d = f"dynamic_icons/{clock_pkg}"
-            clk_files: list[tuple[str, bytes]] = []
-            has_clk_bg = has_asset(apk, CLOCK_BG)
-            bg_png = _render_asset_png(apk, CLOCK_BG, HW_SIZE, hw_inset) if has_clk_bg else None
-            dial_png = _render_asset_png(apk, CLOCK_DIAL, HW_SIZE, hw_inset)
+            clk_payload: list[tuple[str, bytes]] = []
+            if has_asset(apk, CLOCK_BG):
+                clk_payload.append(("ic_deskclock_background.png", _render_asset_png(apk, CLOCK_BG, HW_SIZE, hw_inset)))
+            clk_payload.append(("ic_deskclock_dial.png", _render_asset_png(apk, CLOCK_DIAL, HW_SIZE, hw_inset)))
             hour_png = _render_asset_png(apk, CLOCK_HOUR, HW_SIZE, hw_inset)
             min_png = _render_asset_png(apk, CLOCK_MINUTE, HW_SIZE, hw_inset)
-            if bg_png is not None:
-                clk_files.append((f"{d}/ic_deskclock_background.png", bg_png))
-            clk_files.append((f"{d}/ic_deskclock_dial.png", dial_png))
+            sec_png = _render_asset_png(apk, CLOCK_SECOND, HW_SIZE, hw_inset) if has_asset(apk, CLOCK_SECOND) else None
             if is_honor:
-                clk_files.append((f"{d}/ic_deskclock_hour.png", hour_png))
-                clk_files.append((f"{d}/ic_deskclock_minute.png", min_png))
-                if has_asset(apk, CLOCK_SECOND):
-                    clk_files.append((f"{d}/ic_deskclock_second.png", _render_asset_png(apk, CLOCK_SECOND, HW_SIZE, hw_inset)))
+                # Per dh27sc/glaze: Honor MagicOS uses full 192x192 clock hands and mirrors com.huawei.deskclock.
+                clk_payload.append(("ic_deskclock_hour.png", hour_png))
+                clk_payload.append(("ic_deskclock_minute.png", min_png))
+                if sec_png is not None:
+                    clk_payload.append(("ic_deskclock_second.png", sec_png))
             else:
-                clk_files.append((f"{d}/ic_deskclock_hour.png", _crop_center_strip_png(hour_png, HW_CLOCK_HAND_W)))
-                clk_files.append((f"{d}/ic_deskclock_minute.png", _crop_center_strip_png(min_png, HW_CLOCK_HAND_W)))
-                if has_asset(apk, CLOCK_SECOND):
-                    sec_png = _render_asset_png(apk, CLOCK_SECOND, HW_SIZE, hw_inset)
-                    clk_files.append((f"{d}/ic_deskclock_second.png", _crop_center_strip_png(sec_png, HW_CLOCK_HAND_W)))
-                clk_files.append(("dynamic_icons/com.android.deskclock/deskclock_bg.png", bg_png if bg_png is not None else dial_png))
+                # Per smartisan173.hwt: EMUI uses 18x192 hand strips; fit horizontally without clipping silhouettes.
+                clk_payload.append(("ic_deskclock_hour.png", _fit_clock_hand_strip_png(hour_png, HW_CLOCK_HAND_W)))
+                clk_payload.append(("ic_deskclock_minute.png", _fit_clock_hand_strip_png(min_png, HW_CLOCK_HAND_W)))
+                if sec_png is not None:
+                    clk_payload.append(("ic_deskclock_second.png", _fit_clock_hand_strip_png(sec_png, HW_CLOCK_HAND_W)))
+            clk_files = [
+                (f"dynamic_icons/{pkg}/{rel}", raw)
+                for pkg in (clock_pkg, clock_fallback_pkg)
+                for rel, raw in clk_payload
+            ]
             if _put_all(inner, clk_files):
                 groups += 1
 
@@ -747,14 +887,11 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
         has_w_sunny = has_asset(apk, WEATHER_KEYS[0])
         if has_w_bg or has_w_sunny:
             d = f"dynamic_icons/{weather_pkg}"
-            hw_weather_bg = (
-                _transparent_png_bytes(HW_SIZE)
-                if (meta.get("weatherBgTransparent") and has_w_sunny)
-                else _render_asset_png(apk, WEATHER_BG if has_w_bg else WEATHER_KEYS[0], HW_SIZE, hw_inset)
-            )
-            w_files = [
-                (f"{d}/ic_weather_background.png", hw_weather_bg),
-            ]
+            w_files: list[tuple[str, bytes]] = []
+            # Omit ic_weather_background.png for weatherBgTransparent packs (matching smartisan173.hwt, never emit a blank stub).
+            if not (meta.get("weatherBgTransparent") and has_w_sunny):
+                hw_weather_bg = _render_asset_png(apk, WEATHER_BG if has_w_bg else WEATHER_KEYS[0], HW_SIZE, hw_inset)
+                w_files.append((f"{d}/ic_weather_background.png", hw_weather_bg))
             if has_w_sunny:
                 rendered_cache: dict[str, bytes] = {}
                 for src_key, hw_name in WEATHER_HW_MAP:
@@ -762,7 +899,7 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None) -> int:
                     if chosen not in rendered_cache:
                         rendered_cache[chosen] = _render_asset_png(apk, chosen, HW_SIZE, hw_inset)
                     w_files.append((f"{d}/{hw_name}", rendered_cache[chosen]))
-            if _put_all(inner, w_files):
+            if w_files and _put_all(inner, w_files):
                 groups += 1
         return groups
 
@@ -794,22 +931,46 @@ def write_launcher_module(apk: ZipFile, outer, fmt: str, work_dir: Path, zip_cls
     return True
 
 
-def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
+def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int, vivo_legacy_1x1_hands: bool = True) -> int:
+    return _write_vivo_dynamic_to_prefix(apk, outer, "icons/dynamic_icon/", size, vivo_legacy_1x1_hands=vivo_legacy_1x1_hands)
+
+
+def _vivo_calendar_bg_files(apk: ZipFile, cal_dir: str, size: int, dyn_inset: int) -> list[tuple[str, bytes]]:
+    light = _render_asset_png(apk, CALENDAR_BG, size, dyn_inset)
+    dark = _render_asset_png(apk, CALENDAR_BG_DARK, size, dyn_inset) if has_asset(apk, CALENDAR_BG_DARK) else light
+    # Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
+    return [
+        (cal_dir + "calendar_bg.png", light),
+        (cal_dir + "calendar_bg_update.png", light),
+        (cal_dir + "calendar_bg_0.png", light),
+        (cal_dir + "calendar_bg_1.png", light),
+        (cal_dir + "calendar_bg_1x1_0.png", light),
+        (cal_dir + "calendar_bg_1x1_1.png", light),
+        (cal_dir + "dark/calendar_bg_1x1_0.png", dark),
+        (cal_dir + "dark/calendar_bg_1x1_1.png", dark),
+    ]
+
+
+def _write_vivo_dynamic_to_prefix(apk: ZipFile, outer, base_prefix: str, size: int,
+                                  vivo_legacy_1x1_hands: bool = True) -> int:
     meta = load_meta(apk)
     groups = 0
     # Match normalized static icon fill inside OriginOS dynamic cells (320->4px, 240->3px, 192->2px).
     dyn_inset = 4 if size >= 300 else (3 if size >= 240 else 2)
-    # DynamicClockIcon scales manifest offsets by 4/3 (320/240) and draws full 320x320 hand bitmaps
-    # starting from the dial center, so shift left/top by -(size * 3 // 8) = -120 (-> -160 px).
+    # BBKLauncher2 n0/c.java (OS4) & n1/c.java (OS7) scale clock manifest offsets by screen-resolution
+    # factor (1.0 at 1080p, 1.1667 at 1260p, 1.3333 at 1440p), not icon canvas size; keep -120 for 240/320.
     clock_offset = -(size * 3 // 8) if size >= 300 else -(size // 2)
 
-    # 1. Live calendar: styled dynamic sprites or 31-day sprites mode takes precedence over background mode.
-    cal_dir = "icons/dynamic_icon/com.bbk.calendar/"
+    # 1. Live calendar: styled dynamic sprites or 31-day sprites take precedence for OS4 (<dateimage>true</dateimage>),
+    #    AND whenever CALENDAR_BG exists we always also emit blank OS7 calendar_bg_* + dark/ layers (OS7 ignores dateimage).
+    cal_dir = base_prefix + "com.bbk.calendar/"
     if use_styled_calendar(apk, meta):
         cal_files = [
             (f"{cal_dir}{day}.png", render_styled_calendar_png(apk, day, size, dyn_inset, meta))
             for day in range(1, 32)
         ]
+        if has_asset(apk, CALENDAR_BG):
+            cal_files.extend(_vivo_calendar_bg_files(apk, cal_dir, size, dyn_inset))
         manifest = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             '<ICON Version="3">\n'
@@ -830,6 +991,8 @@ def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
             (f"{cal_dir}{day}.png", _render_asset_png(apk, f"calendar_d{day}", size, dyn_inset))
             for day in range(1, 32)
         ]
+        if has_asset(apk, CALENDAR_BG):
+            cal_files.extend(_vivo_calendar_bg_files(apk, cal_dir, size, dyn_inset))
         manifest = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             '<ICON Version="3">\n'
@@ -846,8 +1009,6 @@ def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
         if _put_all(outer, cal_files):
             groups += 1
     elif has_asset(apk, CALENDAR_BG):
-        light = _render_asset_png(apk, CALENDAR_BG, size, dyn_inset)
-        dark = _render_asset_png(apk, CALENDAR_BG_DARK, size, dyn_inset) if has_asset(apk, CALENDAR_BG_DARK) else light
         week_rgb = _hex_to_rgb_int(meta["calendarWeekdayColor"])
         date_rgb = _hex_to_rgb_int(meta["calendarDateColor"])
         manifest = (
@@ -862,33 +1023,59 @@ def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
             f"  <datetextcolor>{date_rgb}</datetextcolor>\n"
             "</ICON>\n"
         ).encode("utf-8")
-        cal_files = [
-            (cal_dir + "calendar_bg.png", light),
-            (cal_dir + "calendar_bg_1x1_0.png", light),
-            (cal_dir + "calendar_bg_1x1_1.png", light),
-            (cal_dir + "dark/calendar_bg_1x1_0.png", dark),
-            (cal_dir + "dark/calendar_bg_1x1_1.png", dark),
-            (cal_dir + "manifest.xml", manifest),
-        ]
+        cal_files = _vivo_calendar_bg_files(apk, cal_dir, size, dyn_inset)
+        cal_files.append((cal_dir + "manifest.xml", manifest))
         if _put_all(outer, cal_files):
             groups += 1
 
-    # 2. Live clock: OriginOS hands point to 6 o'clock, so rotate 12 o'clock hands by 180°.
+    # 2. Live clock: both OS4 & OS7 disable all clock paths when <enableClock> is false.
+    #    - OS7 framed styles (1,2,5,6,7 incl. Fold 6 default style/1) & morph load *_2x2*.png (+ dark/) at +180/0/0.
+    #    - 1x1 clock_{hour,minute,dial_center}.png conflict: OS4 non-explore uses +180/+180/+180 while OS7 open styles (3,4,8)
+    #      use +180/0/0 — controlled by vivo_legacy_1x1_hands.
+    #    - OS7 q3/a.java:863 requires all 4 bitmaps incl. clock_dial_center*; emit transparent stub when !has_second.
     if has_clock_assets(apk):
-        clk_dir = "icons/dynamic_icon/com.android.BBKClock/"
+        clk_dir = base_prefix + "com.android.BBKClock/"
         has_second = has_asset(apk, CLOCK_SECOND)
-        clk_files = [
-            (clk_dir + "clock_dial.png", _render_asset_png(apk, CLOCK_DIAL, size, dyn_inset, 0)),
-            (clk_dir + "clock_hour.png", _render_asset_png(apk, CLOCK_HOUR, size, dyn_inset, 180)),
-            (clk_dir + "clock_minute.png", _render_asset_png(apk, CLOCK_MINUTE, size, dyn_inset, 180)),
-        ]
+        hand_1x1_angle = 180 if vivo_legacy_1x1_hands else 0
+        dial_png = _render_asset_png(apk, CLOCK_DIAL, size, dyn_inset, 0)
+        if has_asset(apk, CLOCK_BG):
+            dial_png = _alpha_composite_pngs(_render_asset_png(apk, CLOCK_BG, size, dyn_inset, 0), dial_png)
+        hour_180 = _render_asset_png(apk, CLOCK_HOUR, size, dyn_inset, 180)
+        min_1x1 = _render_asset_png(apk, CLOCK_MINUTE, size, dyn_inset, hand_1x1_angle)
+        min_0 = min_1x1 if hand_1x1_angle == 0 else _render_asset_png(apk, CLOCK_MINUTE, size, dyn_inset, 0)
         if has_second:
-            clk_files.append((clk_dir + "clock_dial_center.png", _render_asset_png(apk, CLOCK_SECOND, size, dyn_inset, 180)))
+            center_1x1 = _render_asset_png(apk, CLOCK_SECOND, size, dyn_inset, hand_1x1_angle)
+            center_0 = center_1x1 if hand_1x1_angle == 0 else _render_asset_png(apk, CLOCK_SECOND, size, dyn_inset, 0)
+        else:
+            stub = _transparent_png_bytes(size)
+            center_1x1 = stub
+            center_0 = stub
+        clk_files = [
+            # OS4 legacy + OS7 open styles (3,4,8) 1x1
+            (clk_dir + "clock_dial.png", dial_png),
+            (clk_dir + "clock_dial_update.png", dial_png),
+            (clk_dir + "clock_dial_0.png", dial_png),
+            (clk_dir + "clock_dial_1.png", dial_png),
+            (clk_dir + "clock_hour.png", hour_180),
+            (clk_dir + "clock_minute.png", min_1x1),
+            (clk_dir + "clock_dial_center.png", center_1x1),
+            # OS7 framed styles (1,2,5,6,7) & morph (+ dark/) — always +180/0/0
+            (clk_dir + "clock_dial_2x2_0.png", dial_png),
+            (clk_dir + "clock_dial_2x2_1.png", dial_png),
+            (clk_dir + "clock_hour_2x2.png", hour_180),
+            (clk_dir + "clock_minute_2x2.png", min_0),
+            (clk_dir + "clock_dial_center_2x2.png", center_0),
+            (clk_dir + "dark/clock_dial_2x2_0.png", dial_png),
+            (clk_dir + "dark/clock_dial_2x2_1.png", dial_png),
+            (clk_dir + "dark/clock_hour_2x2.png", hour_180),
+            (clk_dir + "dark/clock_minute_2x2.png", min_0),
+            (clk_dir + "dark/clock_dial_center_2x2.png", center_0),
+        ]
         sec_flag = "true" if has_second else "false"
         manifest = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             '<ICON Version="3">\n'
-            "  <enableClock>false</enableClock>\n"
+            "  <enableClock>true</enableClock>\n"
             f"  <enableSecond>{sec_flag}</enableSecond>\n"
             f"  <hourleftoffset>{clock_offset}</hourleftoffset>\n"
             f"  <hourtopoffset>{clock_offset}</hourtopoffset>\n"
@@ -902,14 +1089,18 @@ def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int) -> int:
         if _put_all(outer, clk_files):
             groups += 1
 
-    # 3. Live weather: Vivo OriginOS v3 spec aligned with BBKLauncher2 j0(3) defaults (white #FFFFFF, offset 0, size 48/44)
-    #    plus centered high-contrast capsule baked into the 8 state sprites (dynamic_weather_bg.png stays clean).
+    # 3. Live weather: Vivo OriginOS v3 spec aligned with BBKLauncher2 j0(3) defaults (white #FFFFFF, offset 0, size 48/44).
+    #    Also emit CN OS7 framed-style filenames dynamic_weather_<state>_1x1.png + dark/dynamic_weather_<state>_1x1.png.
     if has_asset(apk, WEATHER_KEYS[0]):
-        w_dir = "icons/dynamic_icon/com.vivo.weather/"
+        w_dir = base_prefix + "com.vivo.weather/"
         w_files: list[tuple[str, bytes]] = []
         for src_key, dst_name in VIVO_WEATHER_MAP:
             if has_asset(apk, src_key):
-                w_files.append((w_dir + dst_name, _render_vivo_weather_png(apk, src_key, size, dyn_inset, meta)))
+                sprite_bytes = _render_vivo_weather_png(apk, src_key, size, dyn_inset, meta)
+                name_1x1 = dst_name.replace(".png", "_1x1.png")
+                w_files.append((w_dir + dst_name, sprite_bytes))
+                w_files.append((w_dir + name_1x1, sprite_bytes))
+                w_files.append((w_dir + "dark/" + name_1x1, sprite_bytes))
         bg_key = WEATHER_BG if has_asset(apk, WEATHER_BG) else WEATHER_KEYS[0]
         vivo_weather_bg = (
             _transparent_png_bytes(size)
@@ -991,8 +1182,21 @@ def stage_apk_dynamic_resources(dynamic_src: Path, res_dir: Path) -> int:
     cal_bg = dynamic_src / "calendar_bg.png"
     if cal_bg.is_file() and not cal_bg.is_symlink():
         _save_drawable("calendar_bg.png", "ic_dynamic_calendar")
+        cal_dark = dynamic_src / "calendar_bg_dark.png"
+        if cal_dark.is_file() and not cal_dark.is_symlink() and cal_dark.read_bytes() != cal_bg.read_bytes():
+            night_dir = res_dir / "drawable-night-xxhdpi"
+            night_dir.mkdir(parents=True, exist_ok=True)
+            _open_192("calendar_bg_dark.png").save(night_dir / "ic_dynamic_calendar.png", "PNG", compress_level=6)
+        cal_off_x = int(round((float(meta["calendarDateX"]) - 0.5) * 60))
         cal_off_y = int(round((float(meta["calendarDateY"]) - 0.5) * 60))
         cal_size = max(16, min(26, int(round(float(meta["calendarDateSize"]) * 60))))
+        cal_font = "sans-serif"
+        digits_ttf = dynamic_src / "digits.ttf"
+        if digits_ttf.is_file() and not digits_ttf.is_symlink():
+            font_dir = res_dir / "font"
+            font_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(digits_ttf, font_dir / "dynamic_digits.ttf")
+            cal_font = "dynamic_digits"
         raw_dir.mkdir(parents=True, exist_ok=True)
         (raw_dir / "calendar.xml").write_text(
             '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -1000,8 +1204,8 @@ def stage_apk_dynamic_resources(dynamic_src: Path, res_dir: Path) -> int:
             '  <item type="drawable" key="background">\n'
             '    <drawable value="" res="ic_dynamic_calendar"/>\n'
             "  </item>\n"
-            f'  <item type="text" key="day" alignX="center" alignY="center" offsetX="0dp" offsetY="{cal_off_y}dp" '
-            f'textSize="{cal_size}dp" font="sans-serif" font_typeface="BOLD" color="{meta["calendarDateColor"]}"/>\n'
+            f'  <item type="text" key="day" alignX="center" alignY="center" offsetX="{cal_off_x}dp" offsetY="{cal_off_y}dp" '
+            f'textSize="{cal_size}dp" font="{cal_font}" font_typeface="BOLD" color="{meta["calendarDateColor"]}"/>\n'
             "</resources>\n",
             encoding="utf-8",
         )
@@ -1089,6 +1293,11 @@ def stage_apk_dynamic_resources(dynamic_src: Path, res_dir: Path) -> int:
             ("1021", _pick("weather_night_cloudy.png")),
             ("9999", _pick("weather_sunny.png")),
         )
+        w_text_size = max(10, min(18, int(round(float(meta["weatherTextSize"]) * 86))))
+        w_raw_rgba = _parse_argb_rgba(meta["weatherTextColor"])
+        w_lum = 0.2126 * w_raw_rgba[0] + 0.7152 * w_raw_rgba[1] + 0.0722 * w_raw_rgba[2]
+        # Capsule is always normalized to a high-contrast dark fill, so keep light text only when clearly readable.
+        w_text_color = meta["weatherTextColor"] if w_lum > 140.0 else "#FFFFFFFF"
         lines = [
             '<?xml version="1.0" encoding="utf-8"?>',
             "<resources>",
@@ -1096,7 +1305,7 @@ def stage_apk_dynamic_resources(dynamic_src: Path, res_dir: Path) -> int:
             *(f'    <drawable value="{code}" res="{stem}"/>' for code, stem in code_entries),
             "  </item>",
             f'  <item type="text" key="temp" alignX="center" alignY="center" offsetX="0dp" offsetY="{w_off_y}dp" '
-            'textSize="12dp" font="sans-serif" font_typeface="BOLD" color="#FFFFFFFF"/>',
+            f'textSize="{w_text_size}dp" font="sans-serif" font_typeface="BOLD" color="{w_text_color}"/>',
             "</resources>",
         ]
         raw_dir.mkdir(parents=True, exist_ok=True)
