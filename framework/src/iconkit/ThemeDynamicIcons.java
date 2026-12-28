@@ -156,7 +156,8 @@ final class ThemeDynamicIcons {
                 readColor(text, "weatherPillFill", ""),
                 readColor(text, "weatherPillBorder", "#00000000"),
                 readFloat(text, "weatherPillBorderWidth", 1.5f),
-                readFloat(text, "weatherPillRadius", 16.0f)
+                readFloat(text, "weatherPillRadius", 16.0f),
+                readBool(text, "weatherBgTransparent", false)
         );
     }
 
@@ -240,6 +241,7 @@ final class ThemeDynamicIcons {
 
     static boolean needsHuaweiHonorLauncher(ThemeArchive.Format format, ThemeArchive.Renderer renderer) {
         if (format != ThemeArchive.Format.HWT && format != ThemeArchive.Format.HNT) return false;
+        if (!renderer.allowDynamicSlot("calendar")) return false;
         ThemeArchive.DynamicMeta meta;
         try {
             meta = parseMeta(renderer.readDynamicMeta());
@@ -679,39 +681,46 @@ final class ThemeDynamicIcons {
         boolean needsLauncher = false;
 
         if (format == ThemeArchive.Format.MTZ || format == ThemeArchive.Format.MAGISK) {
-            List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(MIUI_SIZE, MIUI_INSET, true, renderer, meta, cancelled);
-            if (calPayload != null) {
-                List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
-                for (String pkg : new String[]{"com.android.calendar", "com.xiaomi.calendar"}) {
-                    for (Map.Entry<String, byte[]> entry : calPayload) {
-                        calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                                "fancy_icons/" + pkg + "/" + entry.getKey(), entry.getValue()));
+            if (renderer.allowDynamicSlot("calendar")) {
+                List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(MIUI_SIZE, MIUI_INSET, true, renderer, meta, cancelled);
+                if (calPayload != null) {
+                    List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
+                    for (String pkg : new String[]{"com.android.calendar", "com.xiaomi.calendar"}) {
+                        for (Map.Entry<String, byte[]> entry : calPayload) {
+                            calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
+                                    "fancy_icons/" + pkg + "/" + entry.getKey(), entry.getValue()));
+                        }
                     }
+                    if (putAllOrStop(inner, calFiles, cancelled)) groups++;
                 }
-                if (putAllOrStop(inner, calFiles, cancelled)) groups++;
             }
-            if (writeFancyClock(inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, MIUI_INSET, true, renderer, cancelled)) {
+            if (renderer.allowDynamicSlot("clock")
+                    && writeFancyClock(inner, "fancy_icons/com.android.deskclock", MIUI_SIZE, MIUI_INSET, true, renderer, cancelled)) {
                 groups++;
             }
-            if (writeMiuiWeather(inner, MIUI_INSET, renderer, meta, cancelled)) {
+            if (renderer.allowDynamicSlot("weather")
+                    && writeMiuiWeather(inner, MIUI_INSET, renderer, meta, cancelled)) {
                 groups++;
             }
             return new Outcome(groups, false);
         }
 
         if (format == ThemeArchive.Format.COLOR) {
-            List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(COLOR_SIZE, COLOR_INSET, false, renderer, meta, cancelled);
-            if (calPayload != null) {
-                List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
-                for (String calDir : new String[]{"ic_launcher_calender", "ic_launcher_calendar"}) {
-                    for (Map.Entry<String, byte[]> entry : calPayload) {
-                        calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                                "fancy_icons/" + calDir + "/" + entry.getKey(), entry.getValue()));
+            if (renderer.allowDynamicSlot("calendar")) {
+                List<Map.Entry<String, byte[]>> calPayload = renderFancyCalendarFiles(COLOR_SIZE, COLOR_INSET, false, renderer, meta, cancelled);
+                if (calPayload != null) {
+                    List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
+                    for (String calDir : new String[]{"ic_launcher_calender", "ic_launcher_calendar"}) {
+                        for (Map.Entry<String, byte[]> entry : calPayload) {
+                            calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
+                                    "fancy_icons/" + calDir + "/" + entry.getKey(), entry.getValue()));
+                        }
                     }
+                    if (putAllOrStop(inner, calFiles, cancelled)) groups++;
                 }
-                if (putAllOrStop(inner, calFiles, cancelled)) groups++;
             }
-            if (writeFancyClock(inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, COLOR_INSET, false, renderer, cancelled,
+            if (renderer.allowDynamicSlot("clock")
+                    && writeFancyClock(inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, COLOR_INSET, false, renderer, cancelled,
                     "clock_day_bg.png", "clock_day_hour.png", "clock_day_minute.png")) {
                 groups++;
             }
@@ -727,25 +736,27 @@ final class ThemeDynamicIcons {
                     ? "com.hihonor.android.totemweather" : "com.huawei.android.totemweather";
 
             List<Map.Entry<String, byte[]>> calPayload = null;
-            if (useStyledCalendar(renderer, meta)) {
-                calPayload = renderStyledCalendarFiles("calendar", ".png", HW_SIZE, hwInset, renderer, cancelled);
-            }
-            if (calPayload == null && hasFullCalendarSprites(renderer)) {
-                calPayload = new ArrayList<>(31);
-                for (int day = 1; day <= 31; day++) {
-                    checkCancel(cancelled);
-                    calPayload.add(new AbstractMap.SimpleImmutableEntry<>(
-                            "calendar" + day + ".png",
-                            render(renderer, calendarSpriteKey(day), HW_SIZE, hwInset)));
+            if (renderer.allowDynamicSlot("calendar")) {
+                if (useStyledCalendar(renderer, meta)) {
+                    calPayload = renderStyledCalendarFiles("calendar", ".png", HW_SIZE, hwInset, renderer, cancelled);
                 }
-            } else if (calPayload == null && renderer.hasDynamicAsset(CALENDAR_BG)) {
-                checkCancel(cancelled);
-                byte[] bg = render(renderer, CALENDAR_BG, HW_SIZE, hwInset);
-                calPayload = Arrays.asList(
-                        new AbstractMap.SimpleImmutableEntry<>("ic_calendar_background.png", bg),
-                        new AbstractMap.SimpleImmutableEntry<>("calendar_background.png", bg)
-                );
-                needsLauncher = true;
+                if (calPayload == null && hasFullCalendarSprites(renderer)) {
+                    calPayload = new ArrayList<>(31);
+                    for (int day = 1; day <= 31; day++) {
+                        checkCancel(cancelled);
+                        calPayload.add(new AbstractMap.SimpleImmutableEntry<>(
+                                "calendar" + day + ".png",
+                                render(renderer, calendarSpriteKey(day), HW_SIZE, hwInset)));
+                    }
+                } else if (calPayload == null && renderer.hasDynamicAsset(CALENDAR_BG)) {
+                    checkCancel(cancelled);
+                    byte[] bg = render(renderer, CALENDAR_BG, HW_SIZE, hwInset);
+                    calPayload = Arrays.asList(
+                            new AbstractMap.SimpleImmutableEntry<>("ic_calendar_background.png", bg),
+                            new AbstractMap.SimpleImmutableEntry<>("calendar_background.png", bg)
+                    );
+                    needsLauncher = true;
+                }
             }
             if (calPayload != null) {
                 List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>(calPayload.size() * 2);
@@ -758,7 +769,7 @@ final class ThemeDynamicIcons {
                 if (putAllOrStop(inner, calFiles, cancelled)) groups++;
             }
 
-            if (hasClockAssets(renderer)) {
+            if (renderer.allowDynamicSlot("clock") && hasClockAssets(renderer)) {
                 String dir = "dynamic_icons/" + clockPkg;
                 List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>();
                 boolean hasClkBg = renderer.hasDynamicAsset(CLOCK_BG);
@@ -802,13 +813,15 @@ final class ThemeDynamicIcons {
 
             boolean hasWeatherBg = renderer.hasDynamicAsset(WEATHER_BG);
             boolean hasWeatherSunny = renderer.hasDynamicAsset(WEATHER_KEYS[0]);
-            if (hasWeatherBg || hasWeatherSunny) {
+            if (renderer.allowDynamicSlot("weather") && (hasWeatherBg || hasWeatherSunny)) {
                 String dir = "dynamic_icons/" + weatherPkg;
                 List<Map.Entry<String, byte[]>> wFiles = new ArrayList<>();
                 checkCancel(cancelled);
+                byte[] hwWeatherBg = (meta.weatherBgTransparent && hasWeatherSunny)
+                        ? ThemeFullPack.encodeTransparentPng(HW_SIZE, HW_SIZE)
+                        : render(renderer, hasWeatherBg ? WEATHER_BG : WEATHER_KEYS[0], HW_SIZE, hwInset);
                 wFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                        dir + "/ic_weather_background.png",
-                        render(renderer, hasWeatherBg ? WEATHER_BG : WEATHER_KEYS[0], HW_SIZE, hwInset)));
+                        dir + "/ic_weather_background.png", hwWeatherBg));
                 if (hasWeatherSunny) {
                     Map<String, byte[]> renderedCache = new HashMap<>();
                     for (String[] pair : WEATHER_HW_MAP) {
@@ -892,7 +905,7 @@ final class ThemeDynamicIcons {
         // 1. Live calendar: styled dynamic sprites or 31-day sprites take precedence over background mode.
         String calDir = "icons/dynamic_icon/com.bbk.calendar/";
         boolean vivoCalDone = false;
-        if (useStyledCalendar(renderer, meta)) {
+        if (renderer.allowDynamicSlot("calendar") && useStyledCalendar(renderer, meta)) {
             List<Map.Entry<String, byte[]>> calFiles = renderStyledCalendarFiles(
                     calDir, ".png", size, dynInset, renderer, cancelled);
             if (calFiles != null) {
@@ -914,7 +927,7 @@ final class ThemeDynamicIcons {
                 }
             }
         }
-        if (!vivoCalDone && hasFullCalendarSprites(renderer)) {
+        if (renderer.allowDynamicSlot("calendar") && !vivoCalDone && hasFullCalendarSprites(renderer)) {
             List<Map.Entry<String, byte[]>> calFiles = new ArrayList<>();
             for (int day = 1; day <= 31; day++) {
                 checkCancel(cancelled);
@@ -935,7 +948,7 @@ final class ThemeDynamicIcons {
             calFiles.add(new AbstractMap.SimpleImmutableEntry<>(
                     calDir + "manifest.xml", manifest.getBytes(StandardCharsets.UTF_8)));
             if (putAllOrStop(outer, calFiles, cancelled)) groups++;
-        } else if (!vivoCalDone && renderer.hasDynamicAsset(CALENDAR_BG)) {
+        } else if (renderer.allowDynamicSlot("calendar") && !vivoCalDone && renderer.hasDynamicAsset(CALENDAR_BG)) {
             checkCancel(cancelled);
             byte[] light = render(renderer, CALENDAR_BG, size, dynInset);
             byte[] dark = renderer.hasDynamicAsset(CALENDAR_BG_DARK)
@@ -964,7 +977,7 @@ final class ThemeDynamicIcons {
         }
 
         // 2. Live clock: OriginOS hands point to 6 o'clock, so rotate 12 o'clock hands by 180°.
-        if (hasClockAssets(renderer)) {
+        if (renderer.allowDynamicSlot("clock") && hasClockAssets(renderer)) {
             String clkDir = "icons/dynamic_icon/com.android.BBKClock/";
             boolean hasSecond = renderer.hasDynamicAsset(CLOCK_SECOND);
             List<Map.Entry<String, byte[]>> clkFiles = new ArrayList<>();
@@ -1000,7 +1013,7 @@ final class ThemeDynamicIcons {
 
         // 3. Live weather: Vivo OriginOS v3 spec aligned with BBKLauncher2 j0(3) defaults (white #FFFFFF, offset 0, size 48/44)
         //    plus centered high-contrast capsule rendered by renderVivoWeatherSprite (dynamic_weather_bg.png stays clean).
-        if (renderer.hasDynamicAsset(WEATHER_KEYS[0])) {
+        if (renderer.allowDynamicSlot("weather") && renderer.hasDynamicAsset(WEATHER_KEYS[0])) {
             String wDir = "icons/dynamic_icon/com.vivo.weather/";
             List<Map.Entry<String, byte[]>> wFiles = new ArrayList<>();
             for (String[] pair : VIVO_WEATHER_MAP) {
@@ -1014,8 +1027,11 @@ final class ThemeDynamicIcons {
             }
             checkCancel(cancelled);
             String bgKey = renderer.hasDynamicAsset(WEATHER_BG) ? WEATHER_BG : WEATHER_KEYS[0];
+            byte[] vivoWeatherBg = meta.weatherBgTransparent
+                    ? ThemeFullPack.encodeTransparentPng(size, size)
+                    : render(renderer, bgKey, size, dynInset, 0);
             wFiles.add(new AbstractMap.SimpleImmutableEntry<>(
-                    wDir + "dynamic_weather_bg.png", render(renderer, bgKey, size, dynInset, 0)));
+                    wDir + "dynamic_weather_bg.png", vivoWeatherBg));
             wFiles.add(new AbstractMap.SimpleImmutableEntry<>(
                     wDir + "dynamic_weather_degree.png", VIVO_WEATHER_DEGREE_PNG));
             wFiles.add(new AbstractMap.SimpleImmutableEntry<>(

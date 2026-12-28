@@ -465,7 +465,6 @@ def render_full_preview(apk: ZipFile, samples: list[bytes], meta: dict, kind: st
 
 def _vivo_iconsize_xml(m: dict, xxxhdpi: bool) -> bytes:
     rad = 14 if m["folderCornerRadius"] <= 8 else (66 if m["folderCornerRadius"] >= 28 else 48)
-    fixed_square = m.get("style") in ("fangwu", "ios6")
     folder_hex = "#" + m["folderBgLight"][1:].lower() if len(m["folderBgLight"]) == 9 else "#80f7f7f7"
     title_hex = "#e6" + m["folderTextLight"][3:].lower() if len(m["folderTextLight"]) == 9 else "#e6261e18"
     if xxxhdpi:
@@ -481,7 +480,7 @@ def _vivo_iconsize_xml(m: dict, xxxhdpi: bool) -> bytes:
             "  <variableiconradiusthemenum>1</variableiconradiusthemenum>\n"
             f"  <defaultvariableiconradius>{r3}</defaultvariableiconradius>\n"
             "  <variableiconminradius>12</variableiconminradius>\n  <variableiconmaxradius>132</variableiconmaxradius>\n"
-            f"  <roundiconradius>132</roundiconradius>\n  <shape>{1 if fixed_square else 0}</shape>\n  <folder_color>{folder_hex}</folder_color>\n"
+            f"  <roundiconradius>132</roundiconradius>\n  <shape>0</shape>\n  <folder_color>{folder_hex}</folder_color>\n"
             f"  <folder_title_color>{title_hex}</folder_title_color>\n"
             "  <originostheme>1</originostheme>\n</ICONSIZE>\n"
         ).encode("utf-8")
