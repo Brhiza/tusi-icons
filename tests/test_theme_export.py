@@ -677,12 +677,23 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             td.write_vivo_dynamic(az, mem_vivo, 240, 2, vivo_legacy_1x1_hands=False)
         self.assertEqual(
             mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png"],
-            td._render_asset_png(ZipFile(vivo_cal_apk), "dynamic/calendar_bg_vivo.png", 240, 3),
+            td._fill_os7_calendar_full_bleed(td._render_asset_png(ZipFile(vivo_cal_apk), "dynamic/calendar_bg_vivo.png", 240, 3)),
         )
         self.assertEqual(
             mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/dark/calendar_bg_1x1_0.png"],
-            td._render_asset_png(ZipFile(vivo_cal_apk), "dynamic/calendar_bg_vivo_dark.png", 240, 3),
+            td._fill_os7_calendar_full_bleed(td._render_asset_png(ZipFile(vivo_cal_apk), "dynamic/calendar_bg_vivo_dark.png", 240, 3)),
         )
+        with Image.open(BytesIO(mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png"])) as cal_im:
+            cal_rgba = cal_im.convert("RGBA")
+            self.assertEqual(cal_rgba.size, (240, 240))
+            self.assertEqual(cal_rgba.getpixel((0, 0))[3], 255)
+            self.assertEqual(cal_rgba.getpixel((239, 239))[3], 255)
+        with ZipFile(self.outputs["itz"]) as zf:
+            self.assertIn("launcher/icon_mask.png", zf.namelist())
+            with Image.open(BytesIO(zf.read("launcher/icon_mask.png"))) as mask_im:
+                m_bb = mask_im.convert("RGBA").split()[3].getbbox()
+                self.assertEqual(mask_im.size, (168, 168))
+                self.assertGreaterEqual(m_bb[2] - m_bb[0], 136)
         self.assertNotEqual(
             mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg.png"],
             mem_vivo.files["icons/dynamic_icon/com.bbk.calendar/calendar_bg_1x1_0.png"],

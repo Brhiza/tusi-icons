@@ -1036,8 +1036,21 @@ class CheckThemes {
         check(lightWeekLum >= 175.0
                 && lwR > lwG + 50
                 && lwR > lwB + 50
-                && ((cornerRgb >>> 24) & 0xFF) == 0,
-                "OS7 浅色日历适配异常：weekLum=" + lightWeekLum + ", rgb=" + lwR + "," + lwG + "," + lwB);
+                && ((cornerRgb >>> 24) & 0xFF) == 255,
+                "OS7 浅色日历适配异常：weekLum=" + lightWeekLum + ", rgb=" + lwR + "," + lwG + "," + lwB + ", cornerA=" + ((cornerRgb >>> 24) & 0xFF));
+        java.awt.image.BufferedImage itzMask = javax.imageio.ImageIO.read(
+                new ByteArrayInputStream(calItzMap.get("launcher/icon_mask.png")));
+        check(itzMask != null && itzMask.getWidth() == 168 && itzMask.getHeight() == 168,
+                "纯图标 ITZ 须携带 168x168 launcher/icon_mask.png");
+        int maskMinX = 168, maskMaxX = -1;
+        for (int mx = 0; mx < 168; mx++) {
+            if (((itzMask.getRGB(mx, 84) >>> 24) & 0xFF) > 0) {
+                if (mx < maskMinX) maskMinX = mx;
+                if (mx > maskMaxX) maskMaxX = mx;
+            }
+        }
+        check((maskMaxX - maskMinX + 1) >= 136,
+                "launcher/icon_mask.png 占幅须 >= 80%，实际=" + (maskMaxX - maskMinX + 1) + "/168");
         int dwRgb = adaptedDark.getRGB(32, 14);
         int ddRgb = adaptedDark.getRGB(32, 36);
         double darkWeekLum = 0.2126 * ((dwRgb >> 16) & 0xFF) + 0.7152 * ((dwRgb >> 8) & 0xFF) + 0.0722 * (dwRgb & 0xFF);
