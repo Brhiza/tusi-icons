@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+import math
 from pathlib import Path
 import re
 import shutil
@@ -14,6 +15,7 @@ MIUI_INSET = 2
 HW_SIZE = 192
 HW_CLOCK_HAND_W = 18
 COLOR_SIZE = 192
+COLOR_CALENDAR_SIZE = 190
 COLOR_CLOCK_SIZE = 190
 COLOR_INSET = 2
 
@@ -389,8 +391,55 @@ def _composite_weather_pill(base: Image.Image, size: int, inset: int, meta: dict
     return out
 
 
-def _render_vivo_weather_png(apk: ZipFile, rel_path: str, size: int, inset: int, meta: dict) -> bytes:
-    """Render a Vivo OriginOS weather sprite with a centered high-contrast dark capsule behind white temp text."""
+def _adapt_vivo_weather_top_left_scrim(png_bytes: bytes) -> bytes:
+    """Add an invisible feathered radial scrim at top-left of bright Vivo weather sprites."""
+    try:
+        im = Image.open(BytesIO(png_bytes)).convert("RGBA")
+    except Exception:
+        return png_bytes
+    w, h = im.size
+    if w < 32 or h < 32:
+        return png_bytes
+    px = bytearray(im.tobytes())
+    x0, x1 = int(w * 0.10), int(w * 0.52)
+    y0, y1 = int(h * 0.10), int(h * 0.38)
+    lum_sum = 0.0
+    cnt = 0
+    for y in range(y0, y1):
+        row = y * w * 4
+        for x in range(x0, x1):
+            o = row + x * 4
+            if px[o + 3] >= 200:
+                lum_sum += _rgb_lum(px[o], px[o + 1], px[o + 2])
+                cnt += 1
+    if cnt == 0 or (lum_sum / cnt) <= 155.0:
+        return png_bytes
+    cx, cy, rad = w * 0.14, h * 0.14, w * 0.48
+    for y in range(h):
+        dy = y - cy
+        if abs(dy) >= rad:
+            continue
+        row = y * w * 4
+        for x in range(w):
+            o = row + x * 4
+            if px[o + 3] < 16:
+                continue
+            d = math.hypot(x - cx, dy) / rad
+            if d >= 1.0:
+                continue
+            falloff = 0.5 * (1.0 + math.cos(math.pi * d))
+            a = 0.34 * falloff * falloff
+            px[o] = min(255, max(0, _round_half_up(px[o] * (1.0 - a) + 18.0 * a)))
+            px[o + 1] = min(255, max(0, _round_half_up(px[o + 1] * (1.0 - a) + 34.0 * a)))
+            px[o + 2] = min(255, max(0, _round_half_up(px[o + 2] * (1.0 - a) + 62.0 * a)))
+    out_im = Image.frombytes("RGBA", (w, h), bytes(px))
+    buf = BytesIO()
+    out_im.save(buf, "PNG", compress_level=6)
+    return buf.getvalue()
+
+
+def _render_vivo_weather_png(apk: ZipFile, rel_path: str, size: int, inset: int) -> bytes:
+    """Render a clean Vivo OriginOS weather sprite without a center pill (feathered top-left scrim if bright)."""
     raw = _read_asset_bytes(apk, rel_path)
     with Image.open(BytesIO(raw)) as im:
         if im.format not in ("PNG", "WEBP") or im.width != im.height or im.width > 2048:
@@ -399,10 +448,9 @@ def _render_vivo_weather_png(apk: ZipFile, rel_path: str, size: int, inset: int,
         layer = im.convert("RGBA").resize((side, side), Image.Resampling.LANCZOS)
         canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         canvas.alpha_composite(layer, (inset, inset))
-    composed = _composite_weather_pill(canvas, size, inset, meta, 0.475)
     buf = BytesIO()
-    composed.save(buf, "PNG", compress_level=6)
-    return buf.getvalue()
+    canvas.save(buf, "PNG", compress_level=6)
+    return _adapt_vivo_weather_top_left_scrim(buf.getvalue())
 
 
 def has_full_calendar_sprites(apk: ZipFile) -> bool:
@@ -534,8 +582,16 @@ def miui_transform_config(use_dynamic: bool, legacy_miui: bool = False) -> bytes
     return "".join(parts).encode("utf-8")
 
 
-def _calendar_sprite_manifest(size: int, include_miui_extra: bool) -> bytes:
+def _calendar_sprite_manifest(size: int, include_miui_extra: bool, is_color_os: bool = False) -> bytes:
     half = size // 2
+    if is_color_os:
+        return (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            f'<Icon version="1" frameRate="0" width="{size}" height="{size}" '
+            'screenWidth="1080" useVariableUpdater="DateTime.Hour">\n'
+            f'  <Image x="{half}" y="{half}" align="center" alignV="center" src="calendar_d.png" srcid="#date"/>\n'
+            "</Icon>\n"
+        ).encode("utf-8")
     extra = f" {MIUI_EXTRA_RES}" if include_miui_extra else ""
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -550,9 +606,9 @@ def _calendar_sprite_manifest(size: int, include_miui_extra: bool) -> bytes:
     ).encode("utf-8")
 
 
-def _calendar_bg_manifest(size: int, include_miui_extra: bool, has_digits: bool, meta: dict[str, str]) -> bytes:
+def _calendar_bg_manifest(size: int, include_miui_extra: bool, has_digits: bool, meta: dict[str, str],
+                          is_color_os: bool = False) -> bytes:
     half = size // 2
-    extra = f" {MIUI_EXTRA_RES}" if include_miui_extra else ""
     if has_digits:
         dy = half + (6 if size >= 192 else 5)
         num_node = f'  <ImageNumber x="{half}" y="{dy}" align="center" alignV="center" src="date.png" number="#date"/>\n'
@@ -563,6 +619,16 @@ def _calendar_bg_manifest(size: int, include_miui_extra: bool, has_digits: bool,
             f'  <DateTime x="{half}" y="{dy}" align="center" alignV="center" '
             f'size="{font_size}" color="{meta["calendarDateColor"]}" format="d"/>\n'
         )
+    if is_color_os:
+        return (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            f'<Icon version="1" frameRate="0" width="{size}" height="{size}" '
+            'screenWidth="1080" useVariableUpdater="DateTime.Hour">\n'
+            f'  <Image x="{half}" y="{half}" align="center" alignV="center" src="icon_bg.png"/>\n'
+            f"{num_node}"
+            "</Icon>\n"
+        ).encode("utf-8")
+    extra = f" {MIUI_EXTRA_RES}" if include_miui_extra else ""
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         f'<Icon version="1" frameRate="0" width="{size}" height="{size}" '
@@ -689,27 +755,52 @@ def _put_all(archive, files: list[tuple[str, bytes]]) -> bool:
     return True
 
 
+def _build_hw_weather_backing_card(sunny_png: bytes) -> bytes | None:
+    try:
+        with Image.open(BytesIO(sunny_png)) as im:
+            px = im.convert("RGBA").tobytes()
+    except Exception:
+        return None
+    lum_sum = 0.0
+    count = 0
+    for i in range(0, len(px), 4):
+        if px[i + 3] > 32:
+            lum_sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]
+            count += 1
+    if count == 0:
+        return None
+    avg_lum = lum_sum / count
+    fill_hex = "#EB252A34" if avg_lum >= 140.0 else "#F2F5F2ED"
+    border_hex = "#24FFFFFF" if avg_lum >= 140.0 else "#1C1F2937"
+    try:
+        from theme_full_huawei_honor import render_rounded_card_png
+    except ImportError:
+        from .theme_full_huawei_honor import render_rounded_card_png
+    return render_rounded_card_png(HW_SIZE, 10, 38.0, fill_hex, border_hex)
+
+
 def _render_fancy_calendar_files(apk: ZipFile, size: int,
                                  include_miui_extra: bool, meta: dict,
-                                 inset: int = 0) -> list[tuple[str, bytes]] | None:
+                                 inset: int = 0, is_color_os: bool = False) -> list[tuple[str, bytes]] | None:
+    img_subdir = "images/drawable-xxhdpi/" if is_color_os else ""
     files: list[tuple[str, bytes]] = []
     if use_styled_calendar(apk, meta):
         for day in range(1, 32):
-            files.append((f"calendar_d_{day}.png", render_styled_calendar_png(apk, day, size, inset, meta)))
-        files.append(("manifest.xml", _calendar_sprite_manifest(size, include_miui_extra)))
+            files.append((f"{img_subdir}calendar_d_{day}.png", render_styled_calendar_png(apk, day, size, inset, meta)))
+        files.append(("manifest.xml", _calendar_sprite_manifest(size, include_miui_extra, is_color_os)))
         return files
     if has_full_calendar_sprites(apk):
         for day in range(1, 32):
-            files.append((f"calendar_d_{day}.png", _render_asset_png(apk, f"calendar_d{day}", size, inset)))
-        files.append(("manifest.xml", _calendar_sprite_manifest(size, include_miui_extra)))
+            files.append((f"{img_subdir}calendar_d_{day}.png", _render_asset_png(apk, f"calendar_d{day}", size, inset)))
+        files.append(("manifest.xml", _calendar_sprite_manifest(size, include_miui_extra, is_color_os)))
         return files
     if has_asset(apk, CALENDAR_BG):
-        files.append(("icon_bg.png", _render_asset_png(apk, CALENDAR_BG, size, inset)))
+        files.append((f"{img_subdir}icon_bg.png", _render_asset_png(apk, CALENDAR_BG, size, inset)))
         has_digits = has_all_calendar_digits(apk)
         if has_digits:
             for d in range(10):
-                files.append((f"date_{d}.png", _render_asset_png(apk, f"dynamic/calendar_digit_{d}.png", size, inset)))
-        files.append(("manifest.xml", _calendar_bg_manifest(size, include_miui_extra, has_digits, meta)))
+                files.append((f"{img_subdir}date_{d}.png", _render_asset_png(apk, f"dynamic/calendar_digit_{d}.png", size, inset)))
+        files.append(("manifest.xml", _calendar_bg_manifest(size, include_miui_extra, has_digits, meta, is_color_os)))
         return files
     return None
 
@@ -799,13 +890,12 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_leg
         return groups
 
     if fmt == "theme":
-        cal_payload = _render_fancy_calendar_files(apk, COLOR_SIZE, False, meta, inset=COLOR_INSET)
+        cal_payload = _render_fancy_calendar_files(
+            apk, COLOR_CALENDAR_SIZE, False, meta, inset=COLOR_INSET, is_color_os=True
+        )
         if cal_payload:
-            cal_files = [
-                (f"fancy_icons/{cal_dir}/{rel}", raw)
-                for cal_dir in ("ic_launcher_calender", "ic_launcher_calendar")
-                for rel, raw in cal_payload
-            ]
+            # HeyTap 6.3.5 only scans fancy_icons/ic_launcher_calender/images/drawable-xxhdpi/.
+            cal_files = [(f"fancy_icons/ic_launcher_calender/{rel}", raw) for rel, raw in cal_payload]
             if _put_all(inner, cal_files):
                 groups += 1
         if _write_color_clock(apk, inner, "fancy_icons/ic_launcher_clock", COLOR_CLOCK_SIZE, inset=COLOR_INSET):
@@ -814,10 +904,10 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_leg
 
     if fmt in ("hwt", "hnt"):
         is_honor = fmt == "hnt"
-        hw_inset = 10 if is_honor else 2
+        hw_inset = 2
         cal_pkg = "com.hihonor.calendar" if is_honor else "com.huawei.calendar"
         clock_pkg = "com.hihonor.deskclock" if is_honor else "com.huawei.deskclock"
-        clock_fallback_pkg = "com.huawei.deskclock" if is_honor else "com.android.deskclock"
+        clock_pkgs = (clock_pkg, "com.huawei.deskclock") if is_honor else (clock_pkg,)
         weather_pkg = "com.hihonor.android.totemweather" if is_honor else "com.huawei.android.totemweather"
 
         cal_payload: list[tuple[str, bytes]] = []
@@ -857,9 +947,10 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_leg
 
         if has_clock_assets(apk):
             clk_payload: list[tuple[str, bytes]] = []
+            dial_png = _render_asset_png(apk, CLOCK_DIAL, HW_SIZE, hw_inset)
             if has_asset(apk, CLOCK_BG):
-                clk_payload.append(("ic_deskclock_background.png", _render_asset_png(apk, CLOCK_BG, HW_SIZE, hw_inset)))
-            clk_payload.append(("ic_deskclock_dial.png", _render_asset_png(apk, CLOCK_DIAL, HW_SIZE, hw_inset)))
+                dial_png = _alpha_composite_pngs(_render_asset_png(apk, CLOCK_BG, HW_SIZE, hw_inset), dial_png)
+            clk_payload.append(("ic_deskclock_dial.png", dial_png))
             hour_png = _render_asset_png(apk, CLOCK_HOUR, HW_SIZE, hw_inset)
             min_png = _render_asset_png(apk, CLOCK_MINUTE, HW_SIZE, hw_inset)
             sec_png = _render_asset_png(apk, CLOCK_SECOND, HW_SIZE, hw_inset) if has_asset(apk, CLOCK_SECOND) else None
@@ -870,14 +961,15 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_leg
                 if sec_png is not None:
                     clk_payload.append(("ic_deskclock_second.png", sec_png))
             else:
-                # Per smartisan173.hwt: EMUI uses 18x192 hand strips; fit horizontally without clipping silhouettes.
+                # Per Theme Studio 10-12 spec: EMUI uses 18x192 hand strips; fit horizontally without clipping silhouettes.
                 clk_payload.append(("ic_deskclock_hour.png", _fit_clock_hand_strip_png(hour_png, HW_CLOCK_HAND_W)))
                 clk_payload.append(("ic_deskclock_minute.png", _fit_clock_hand_strip_png(min_png, HW_CLOCK_HAND_W)))
                 if sec_png is not None:
                     clk_payload.append(("ic_deskclock_second.png", _fit_clock_hand_strip_png(sec_png, HW_CLOCK_HAND_W)))
+            # HWT emits analog clock only in com.huawei.deskclock/ (com.android.deskclock/ is digital-only).
             clk_files = [
                 (f"dynamic_icons/{pkg}/{rel}", raw)
-                for pkg in (clock_pkg, clock_fallback_pkg)
+                for pkg in clock_pkgs
                 for rel, raw in clk_payload
             ]
             if _put_all(inner, clk_files):
@@ -888,16 +980,26 @@ def write_inner_dynamic(apk: ZipFile, inner, fmt: str, vivo_style=None, vivo_leg
         if has_w_bg or has_w_sunny:
             d = f"dynamic_icons/{weather_pkg}"
             w_files: list[tuple[str, bytes]] = []
-            # Omit ic_weather_background.png for weatherBgTransparent packs (matching smartisan173.hwt, never emit a blank stub).
-            if not (meta.get("weatherBgTransparent") and has_w_sunny):
+            # Official HWT 10-12 never ships ic_weather_background.png; keep HNT only when opaque bg is used.
+            if is_honor and not (meta.get("weatherBgTransparent") and has_w_sunny):
                 hw_weather_bg = _render_asset_png(apk, WEATHER_BG if has_w_bg else WEATHER_KEYS[0], HW_SIZE, hw_inset)
                 w_files.append((f"{d}/ic_weather_background.png", hw_weather_bg))
             if has_w_sunny:
+                backing_card = None
                 rendered_cache: dict[str, bytes] = {}
+                if meta.get("weatherBgTransparent"):
+                    sunny_probe = _render_asset_png(apk, WEATHER_KEYS[0], HW_SIZE, hw_inset)
+                    backing_card = _build_hw_weather_backing_card(sunny_probe)
+                    rendered_cache[WEATHER_KEYS[0]] = (
+                        _alpha_composite_pngs(backing_card, sunny_probe) if backing_card is not None else sunny_probe
+                    )
                 for src_key, hw_name in WEATHER_HW_MAP:
                     chosen = src_key if has_asset(apk, src_key) else WEATHER_KEYS[0]
                     if chosen not in rendered_cache:
-                        rendered_cache[chosen] = _render_asset_png(apk, chosen, HW_SIZE, hw_inset)
+                        raw = _render_asset_png(apk, chosen, HW_SIZE, hw_inset)
+                        rendered_cache[chosen] = (
+                            _alpha_composite_pngs(backing_card, raw) if backing_card is not None else raw
+                        )
                     w_files.append((f"{d}/{hw_name}", rendered_cache[chosen]))
             if w_files and _put_all(inner, w_files):
                 groups += 1
@@ -935,19 +1037,183 @@ def write_vivo_dynamic(apk: ZipFile, outer, size: int, inset: int, vivo_legacy_1
     return _write_vivo_dynamic_to_prefix(apk, outer, "icons/dynamic_icon/", size, vivo_legacy_1x1_hands=vivo_legacy_1x1_hands)
 
 
+def _rgb_lum(r: int, g: int, b: int) -> float:
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _round_half_up(val: float) -> int:
+    return int(val + 0.5)
+
+
+def _adapt_os7_calendar_bg_png(png_bytes: bytes, dark_mode: bool) -> bytes:
+    """Adapt OS7 framed calendar_bg_1x1_*.png for hardcoded black (light) / near-white (dark) text."""
+    try:
+        im = Image.open(BytesIO(png_bytes)).convert("RGBA")
+    except Exception:
+        return png_bytes
+    w, h = im.size
+    if w < 32 or h < 32:
+        return png_bytes
+    px = bytearray(im.tobytes())
+    x_start, x_end = int(w * 0.22), int(w * 0.78)
+    wy_start, wy_end = int(h * 0.14), int(h * 0.30)
+    dy_start, dy_end = int(h * 0.38), int(h * 0.74)
+
+    week_lum_sum = 0.0
+    week_count = 0
+    for y in range(wy_start, wy_end):
+        row = y * w * 4
+        for x in range(x_start, x_end):
+            o = row + x * 4
+            if px[o + 3] >= 200:
+                week_lum_sum += _rgb_lum(px[o], px[o + 1], px[o + 2])
+                week_count += 1
+    date_lum_sum = date_r_sum = date_g_sum = date_b_sum = 0.0
+    date_count = 0
+    for y in range(dy_start, dy_end):
+        row = y * w * 4
+        for x in range(x_start, x_end):
+            o = row + x * 4
+            if px[o + 3] >= 200:
+                r, g, b = px[o], px[o + 1], px[o + 2]
+                date_lum_sum += _rgb_lum(r, g, b)
+                date_r_sum += r
+                date_g_sum += g
+                date_b_sum += b
+                date_count += 1
+    if week_count == 0 or date_count == 0:
+        return png_bytes
+    week_lum = week_lum_sum / week_count
+    date_lum = date_lum_sum / date_count
+    if not dark_mode and week_lum >= 175.0 and date_lum >= 175.0:
+        return png_bytes
+    if dark_mode and week_lum <= 95.0 and date_lum <= 95.0:
+        return png_bytes
+
+    row_min_x = [w] * h
+    row_max_x = [-1] * h
+    col_min_y = [h] * w
+    col_max_y = [-1] * w
+    min_y, max_y = h, -1
+    for y in range(h):
+        row = y * w * 4
+        for x in range(w):
+            if px[row + x * 4 + 3] >= 180:
+                if x < row_min_x[y]:
+                    row_min_x[y] = x
+                if x > row_max_x[y]:
+                    row_max_x[y] = x
+                if y < col_min_y[x]:
+                    col_min_y[x] = y
+                if y > col_max_y[x]:
+                    col_max_y[x] = y
+                if y < min_y:
+                    min_y = y
+                if y > max_y:
+                    max_y = y
+    card_h = (max_y - min_y + 1) if max_y >= min_y else h
+
+    header_only_light = (not dark_mode) and date_lum >= 175.0 and week_lum < 175.0
+    src_px = bytes(px)
+    if header_only_light and max_y >= min_y:
+        scan_start = min(max_y, min_y + _round_half_up(card_h * 0.16))
+        scan_end = min(max_y, min_y + _round_half_up(card_h * 0.44))
+        mx0, mx1 = int(w * 0.25), int(w * 0.75)
+        light_thresh = min(205.0, date_lum - 22.0)
+        first_light_y = -1
+        for y in range(scan_start, scan_end + 1):
+            row = y * w * 4
+            s = 0.0
+            c = 0
+            for x in range(mx0, mx1):
+                o = row + x * 4
+                if src_px[o + 3] >= 200:
+                    s += _rgb_lum(src_px[o], src_px[o + 1], src_px[o + 2])
+                    c += 1
+            if c > 0 and (s / c) >= light_thresh:
+                first_light_y = y
+                break
+        header_end_y = min(max_y, first_light_y + 2) if first_light_y > 0 else min(max_y, min_y + _round_half_up(card_h * 0.36))
+        strip_end = min(min_y + max(3, _round_half_up(card_h * 0.085)), _round_half_up(h * 0.115))
+        ref_y = max(0, min(max_y - 2, header_end_y + max(3, _round_half_up(card_h * 0.03))))
+        while ref_y < max_y and row_max_x[ref_y] < row_min_x[ref_y]:
+            ref_y += 1
+        if row_max_x[ref_y] < row_min_x[ref_y]:
+            ref_y = min(h - 1, header_end_y)
+        ref_row_min, ref_row_max = row_min_x[ref_y], row_max_x[ref_y]
+        if ref_row_max >= ref_row_min:
+            ref_row = ref_y * w * 4
+            for y in range(strip_end, header_end_y):
+                if row_max_x[y] < row_min_x[y]:
+                    continue
+                row = y * w * 4
+                is_seam = (y == strip_end)
+                for x in range(row_min_x[y], row_max_x[y] + 1):
+                    o = row + x * 4
+                    if src_px[o + 3] < 16:
+                        continue
+                    ref_x = max(ref_row_min, min(ref_row_max, x))
+                    ro = ref_row + ref_x * 4
+                    rr, rg, rb = src_px[ro], src_px[ro + 1], src_px[ro + 2]
+                    if is_seam:
+                        px[o] = min(255, max(0, _round_half_up(rr * 0.80 + src_px[o] * 0.20)))
+                        px[o + 1] = min(255, max(0, _round_half_up(rg * 0.80 + src_px[o + 1] * 0.20)))
+                        px[o + 2] = min(255, max(0, _round_half_up(rb * 0.80 + src_px[o + 2] * 0.20)))
+                    else:
+                        px[o] = rr
+                        px[o + 1] = rg
+                        px[o + 2] = rb
+        out_im = Image.frombytes("RGBA", (w, h), bytes(px))
+        buf = BytesIO()
+        out_im.save(buf, "PNG", compress_level=6)
+        return buf.getvalue()
+
+    border = max(2, _round_half_up(w * 0.055))
+    strip_end = _round_half_up(h * 0.10)
+    for y in range(h):
+        if row_max_x[y] < row_min_x[y]:
+            continue
+        row = y * w * 4
+        for x in range(w):
+            o = row + x * 4
+            if px[o + 3] < 16:
+                continue
+            if (x - row_min_x[y] < border or row_max_x[y] - x < border
+                    or y - col_min_y[x] < border or col_max_y[x] - y < border):
+                continue
+            r, g, b = px[o], px[o + 1], px[o + 2]
+            if not dark_mode:
+                t = 0.88
+                tr, tg, tb = 246, 246, 248
+            else:
+                sat = max(r, g, b) - min(r, g, b)
+                t = 0.45 if (y < strip_end and sat >= 45) else 0.88
+                tr, tg, tb = 30, 32, 38
+            px[o] = min(255, max(0, _round_half_up(r * (1.0 - t) + tr * t)))
+            px[o + 1] = min(255, max(0, _round_half_up(g * (1.0 - t) + tg * t)))
+            px[o + 2] = min(255, max(0, _round_half_up(b * (1.0 - t) + tb * t)))
+
+    out_im = Image.frombytes("RGBA", (w, h), bytes(px))
+    buf = BytesIO()
+    out_im.save(buf, "PNG", compress_level=6)
+    return buf.getvalue()
+
+
 def _vivo_calendar_bg_files(apk: ZipFile, cal_dir: str, size: int, dyn_inset: int) -> list[tuple[str, bytes]]:
     light = _render_asset_png(apk, CALENDAR_BG, size, dyn_inset)
     dark = _render_asset_png(apk, CALENDAR_BG_DARK, size, dyn_inset) if has_asset(apk, CALENDAR_BG_DARK) else light
+    os7_light = _adapt_os7_calendar_bg_png(light, False)
+    os7_dark = _adapt_os7_calendar_bg_png(dark, True)
     # Include OS4 legacy (calendar_bg, calendar_bg_update, calendar_bg_0/1) and OS7 (calendar_bg_1x1_0/1 + dark/).
     return [
         (cal_dir + "calendar_bg.png", light),
         (cal_dir + "calendar_bg_update.png", light),
         (cal_dir + "calendar_bg_0.png", light),
         (cal_dir + "calendar_bg_1.png", light),
-        (cal_dir + "calendar_bg_1x1_0.png", light),
-        (cal_dir + "calendar_bg_1x1_1.png", light),
-        (cal_dir + "dark/calendar_bg_1x1_0.png", dark),
-        (cal_dir + "dark/calendar_bg_1x1_1.png", dark),
+        (cal_dir + "calendar_bg_1x1_0.png", os7_light),
+        (cal_dir + "calendar_bg_1x1_1.png", os7_light),
+        (cal_dir + "dark/calendar_bg_1x1_0.png", os7_dark),
+        (cal_dir + "dark/calendar_bg_1x1_1.png", os7_dark),
     ]
 
 
@@ -980,7 +1246,7 @@ def _write_vivo_dynamic_to_prefix(apk: ZipFile, outer, base_prefix: str, size: i
             "  <calendartweek>false</calendartweek>\n"
             "  <weektextsize>0</weektextsize>\n"
             "  <weektopoffset>-300</weektopoffset>\n"
-            "  <calendardate>false</calendardate>\n"
+            "  <calendardate>true</calendardate>\n"
             "</ICON>\n"
         ).encode("utf-8")
         cal_files.append((cal_dir + "manifest.xml", manifest))
@@ -1002,7 +1268,7 @@ def _write_vivo_dynamic_to_prefix(apk: ZipFile, outer, base_prefix: str, size: i
             "  <calendartweek>false</calendartweek>\n"
             "  <weektextsize>0</weektextsize>\n"
             "  <weektopoffset>-300</weektopoffset>\n"
-            "  <calendardate>false</calendardate>\n"
+            "  <calendardate>true</calendardate>\n"
             "</ICON>\n"
         ).encode("utf-8")
         cal_files.append((cal_dir + "manifest.xml", manifest))
@@ -1072,10 +1338,13 @@ def _write_vivo_dynamic_to_prefix(apk: ZipFile, outer, base_prefix: str, size: i
             (clk_dir + "dark/clock_dial_center_2x2.png", center_0),
         ]
         sec_flag = "true" if has_second else "false"
+        # OS4–6 (SDK<=36) loads custom clock hands from /data/bbkcore/theme/ and ticks;
+        # OS7+ (SDK>=37) hardcodes /system/etc/theme/style/1/ and freezes hands on third-party themes.
+        enable_clock = "true" if vivo_legacy_1x1_hands else "false"
         manifest = (
             '<?xml version="1.0" encoding="utf-8"?>\n'
             '<ICON Version="3">\n'
-            "  <enableClock>true</enableClock>\n"
+            f"  <enableClock>{enable_clock}</enableClock>\n"
             f"  <enableSecond>{sec_flag}</enableSecond>\n"
             f"  <hourleftoffset>{clock_offset}</hourleftoffset>\n"
             f"  <hourtopoffset>{clock_offset}</hourtopoffset>\n"
@@ -1096,7 +1365,7 @@ def _write_vivo_dynamic_to_prefix(apk: ZipFile, outer, base_prefix: str, size: i
         w_files: list[tuple[str, bytes]] = []
         for src_key, dst_name in VIVO_WEATHER_MAP:
             if has_asset(apk, src_key):
-                sprite_bytes = _render_vivo_weather_png(apk, src_key, size, dyn_inset, meta)
+                sprite_bytes = _render_vivo_weather_png(apk, src_key, size, dyn_inset)
                 name_1x1 = dst_name.replace(".png", "_1x1.png")
                 w_files.append((w_dir + dst_name, sprite_bytes))
                 w_files.append((w_dir + name_1x1, sprite_bytes))
@@ -1129,21 +1398,21 @@ def _write_vivo_dynamic_to_prefix(apk: ZipFile, outer, base_prefix: str, size: i
             "  <weathertopoffset>0</weathertopoffset>\n"
             "  <degreeleftoffset>4</degreeleftoffset>\n"
             "  <degreetopoffset>2</degreetopoffset>\n"
-            "  <temperatureleftoffset>0</temperatureleftoffset>\n"
-            "  <temperaturetopoffset>0</temperaturetopoffset>\n"
-            "  <tempnumtextsize>48</tempnumtextsize>\n"
-            "  <tempoctextsize>44</tempoctextsize>\n"
+            "  <temperatureleftoffset>-23</temperatureleftoffset>\n"
+            "  <temperaturetopoffset>-48</temperaturetopoffset>\n"
+            "  <tempnumtextsize>54</tempnumtextsize>\n"
+            "  <tempoctextsize>30</tempoctextsize>\n"
             "  <tempnumfontweight>60</tempnumfontweight>\n"
-            "  <tempocfontweight>50</tempocfontweight>\n"
+            "  <tempocfontweight>280</tempocfontweight>\n"
             "  <tempnumandcoffset>2</tempnumandcoffset>\n"
-            "  <tempctopoffset>4</tempctopoffset>\n"
+            "  <tempctopoffset>0</tempctopoffset>\n"
             "  <tempoctopdelta>0</tempoctopdelta>\n"
-            "  <temperatureleftoffset_46>0</temperatureleftoffset_46>\n"
-            "  <temperaturetopoffset_46>0</temperaturetopoffset_46>\n"
-            "  <tempnumtextsize_46>48</tempnumtextsize_46>\n"
-            "  <tempoctextsize_46>44</tempoctextsize_46>\n"
-            "  <tempctopoffset_46>4</tempctopoffset_46>\n"
-            "  <tempoctopdelta_46>0</tempoctopdelta_46>\n"
+            "  <temperatureleftoffset_46>-21</temperatureleftoffset_46>\n"
+            "  <temperaturetopoffset_46>-50</temperaturetopoffset_46>\n"
+            "  <tempnumtextsize_46>55</tempnumtextsize_46>\n"
+            "  <tempoctextsize_46>33</tempoctextsize_46>\n"
+            "  <tempctopoffset_46>2</tempctopoffset_46>\n"
+            "  <tempoctopdelta_46>2</tempoctopdelta_46>\n"
             "  <tempnumandcoffset_46>2</tempnumandcoffset_46>\n"
             "  <background>dynamic_weather_bg.png</background>\n"
             "</ICON>\n"

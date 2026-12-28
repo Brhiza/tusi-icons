@@ -1172,7 +1172,8 @@ def _encode_mask_168() -> bytes:
 
 def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                      work_dir: Path, zip_cls, dyn_meta: dict | None = None,
-                     legacy_sw360_nptc: bool = False) -> int:
+                     legacy_sw360_nptc: bool = False,
+                     color_editor_version: str = "16000") -> int:
     m = load_meta(apk)
     if fmt in ("hwt", "hnt"):
         try:
@@ -1195,7 +1196,10 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             from theme_full_coloros import write_coloros_full
         except ImportError:
             from .theme_full_coloros import write_coloros_full
-        return write_coloros_full(apk, outer, m, samples, work_dir, zip_cls)
+        return write_coloros_full(
+            apk, outer, m, samples, work_dir, zip_cls,
+            color_editor_version=color_editor_version,
+        )
 
     modules = 0
     if fmt == "itz":

@@ -396,10 +396,27 @@ final class ThemeFullColorOs {
         return true;
     }
 
+    private static int parseEditorVersion(String raw) {
+        if (raw == null) return 16000;
+        String s = raw.trim();
+        if (s.isEmpty()) return 16000;
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException ignored) {
+            return 16000;
+        }
+    }
+
     /** Write ColorOS 14-17 wallpaper, previews, and 22 official/system child modules (returns 23). */
     static int write(ThemeArchive.Renderer r, ThemeZip outer, ThemeArchive.FullThemeMeta m,
                      File tempDir, BooleanSupplier cancelled) throws IOException {
+        return write(r, outer, m, tempDir, cancelled, ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION);
+    }
+
+    static int write(ThemeArchive.Renderer r, ThemeZip outer, ThemeArchive.FullThemeMeta m,
+                     File tempDir, BooleanSupplier cancelled, String colorEditorVersion) throws IOException {
         int modules = 0;
+        int editorVer = parseEditorVersion(colorEditorVersion);
         String bg = m.surfaceLight;
         String card = m.surfaceCardLight;
         String txt = m.textPrimaryLight;
@@ -417,7 +434,8 @@ final class ThemeFullColorOs {
         String volSfx = darkSurface ? "dark" : "light";
         String closeSrc = darkSurface ? "theme/dialog_close_dark.png" : "theme/dialog_close_light.png";
         String dialKeySrc = darkSurface ? "theme/dial_btn_dark.png" : "theme/dial_btn.png";
-        LinkedHashMap<String, Integer> battInts = horizontalBatteryIntegers();
+        // HeyTap HORIZONTAL_BATTERY_MIN_OS_VERSION = 15000.
+        LinkedHashMap<String, Integer> battInts = editorVer >= 15000 ? horizontalBatteryIntegers() : null;
         byte[] solidWindow9 = ThemeFullPack.renderSolidNinePatchPair(64, 96, bg, ThemeFullPack.withAlphaHex(txt, "14"), null)[1];
         byte[] dialogCard9 = ThemeFullPack.renderCardNinePatchPair(120, 96, card, borderHex, cardR, variant, 2, 20, 16)[1];
         byte[] tooltipCard9 = ThemeFullPack.renderCardNinePatchPair(96, 72, card, borderHex, Math.min(cardR, 18), variant, 2, 16, 12)[1];
@@ -457,9 +475,9 @@ final class ThemeFullColorOs {
         requireOuterBytes(outer, "picture/res/drawable-xxhdpi/thumbnail.png",
                 ThemeFullPack.renderFullPreviewBytes(r, "home", 540, 720, true), false);
 
-        // 2. assets (global immersive flags + 79 semantic coui_*/oplus_* colors + day/night compiled npTc .9.png + COUI controls)
+        // 2. assets (official HeyTap rule: assets module puts colors.xml at ZIP root, not assets/colors.xml)
         LinkedHashMap<String, byte[]> assetsMod = new LinkedHashMap<>();
-        assetsMod.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), battInts, allSemanticColors(m)));
+        assetsMod.put("colors.xml", resourcesXml(immersiveBools(darkSurface), battInts, allSemanticColors(m)));
         assetsMod.put("res/drawable-xxhdpi/color_tool_tips_background.9.png", tooltipCard9);
         assetsMod.put("res/drawable-xxhdpi/coui_window_background.9.png",
                 ThemeFullPack.renderImageCompiledNinePatch(r, ThemeFullPack.UI_BG_LIGHT, 720, 1600, bg));
@@ -753,7 +771,7 @@ final class ThemeFullColorOs {
         ThemeFullPack.putNestedZip(outer, "com.coloros.alarmclock", tempDir, alarm, cancelled);
         modules++;
 
-        // 10. lockscreen (official ColorOS <Lockscreen version="1"> across 4 screen ratios)
+        // 10. lockscreen (official ColorOS <Lockscreen version="1"> across 10 official aspect ratios)
         boolean hasFrame = ThemeFullPack.hasAsset(r, "theme/lock_clock_frame.png");
         boolean hasBadge = ThemeFullPack.hasAsset(r, "theme/lock_badge.png");
         boolean hasDial = ThemeFullPack.hasAsset(r, "theme/clock_dial_day.png")
@@ -764,9 +782,13 @@ final class ThemeFullColorOs {
         boolean hasUnlockInd = ThemeFullPack.hasAsset(r, "theme/lock_unlock_indicator_white.png");
         LinkedHashMap<String, byte[]> lock = new LinkedHashMap<>();
         lock.put("advance/manifest.xml", colorOsLockscreenXml(m, 2340, hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, hasFpIcon, hasFpRing));
-        lock.put("advance/19x9/manifest.xml", colorOsLockscreenXml(m, 2280, hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, hasFpIcon, hasFpRing));
-        lock.put("advance/20x9/manifest.xml", colorOsLockscreenXml(m, 2400, hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, hasFpIcon, hasFpRing));
-        lock.put("advance/11x5/manifest.xml", colorOsLockscreenXml(m, 2480, hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, hasFpIcon, hasFpRing));
+        // Official HeyTap lockstyle.zip ratios (including foldable unfolded/flex screens); weather provider URI deferred until lockstyle renders weather text.
+        String[] ratioNames = {"19x9", "20x9", "11x5", "2x1", "7x3", "13x6", "67x30", "301x135", "403x180", "693x310"};
+        int[] ratioHeights = {2280, 2400, 2480, 2160, 2520, 2340, 2412, 2408, 2418, 2414};
+        for (int i = 0; i < ratioNames.length; i++) {
+            lock.put("advance/" + ratioNames[i] + "/manifest.xml",
+                    colorOsLockscreenXml(m, ratioHeights[i], hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, hasFpIcon, hasFpRing));
+        }
         lock.put("advance/default_lock_wallpaper.png",
                 ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LOCK, 1080, 2400, true));
         if (hasFrame) {
