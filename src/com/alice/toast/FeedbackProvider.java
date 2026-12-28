@@ -18,7 +18,8 @@ public final class FeedbackProvider extends ContentProvider {
     public String getType(Uri uri) { return "application/zip"; }
     private File file(Uri uri) throws FileNotFoundException {
         String path=uri.getPath();
-        if(path==null || !path.matches("/feedback-[A-Za-z0-9]+\\.zip")) throw new FileNotFoundException();
+        if(path==null || !(path.matches("/feedback-[A-Za-z0-9]+\\.zip")
+                || path.matches("/community-[A-Za-z0-9]+\\.zip"))) throw new FileNotFoundException();
         File target=new File(directory(getContext()),path.substring(1));
         if(!target.isFile()) throw new FileNotFoundException();
         return target;
@@ -30,10 +31,12 @@ public final class FeedbackProvider extends ContentProvider {
     public Cursor query(Uri uri,String[] projection,String selection,String[] args,String order) {
         try {
             File f=file(uri);
+            String displayName=f.getName().startsWith("community-")
+                    ?"toast-community-submission.zip":"toast-feedback.zip";
             String[] cols=projection==null?new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE}:projection;
             MatrixCursor cursor=new MatrixCursor(cols);
             MatrixCursor.RowBuilder row=cursor.newRow();
-            for(String col:cols) row.add(OpenableColumns.DISPLAY_NAME.equals(col)?"toast-feedback.zip":OpenableColumns.SIZE.equals(col)?f.length():null);
+            for(String col:cols) row.add(OpenableColumns.DISPLAY_NAME.equals(col)?displayName:OpenableColumns.SIZE.equals(col)?f.length():null);
             return cursor;
         } catch(FileNotFoundException e) {return null;}
     }

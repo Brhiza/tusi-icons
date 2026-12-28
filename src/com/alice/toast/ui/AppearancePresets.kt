@@ -990,7 +990,7 @@ internal val CORNER_PRESETS = listOf(
     BackdropShape("正圆", 50),
 )
 
-internal val SIZE_QUICK_PRESETS = listOf(80, 90, 100, 110, 120)
+internal val SIZE_QUICK_PRESETS = listOf(70, 80, 90, 95, 100)
 
 internal enum class GlassLookCategory(val label: String) {
     ALL("全部"),
