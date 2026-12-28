@@ -68,7 +68,7 @@ internal fun AboutPage(
     }
 
     val footerText = buildString {
-        append("MIT 开源 · 各应用商标归各自权利人所有")
+        append("框架代码 MIT 开源 · 社区投稿图标版权归原作者所有 · 各应用商标归各自权利人所有")
         if (Product.SMARTISAN) {
             append('\n')
             append(TOAST_COPYRIGHT)
@@ -115,7 +115,7 @@ internal fun AboutPage(
                     diagram = { CustomExportIllustration(state = state) },
                 ) {
                     val appearanceTip = if (Product.BACKDROP) "「底板」「大小」「调色」「系列」" else "「大小」「调色」「系列」"
-                    TutorialBulletLine("①", "全局调整：", "在首页顶部快捷栏点击 $appearanceTip 即可实时预览；大小范围 70%–120%，不满意可随时点「重置」。")
+                    TutorialBulletLine("①", "全局调整：", "在首页顶部快捷栏点击 $appearanceTip 即可实时预览；大小范围 70%–100%（默认已接近满画布，可按需调小），不满意可随时点「重置」。")
                     TutorialBulletLine("②", "单枚定制：", "在「本机应用」点开任意应用，可改用本套备选图、系列图、相册/原图或其他图标包，也可单独微调这一枚的大小和色彩。")
                     TutorialBulletLine("③", "一键导出安装：", "推荐保持「仅本机应用」（只打包已装应用并自动压缩至 192px，体积很小）。点底部「导出并安装」，首次按提示开启「安装未知应用」权限。")
                     TutorialBulletLine("④", "启用新图标：", "自选包安装完成后，回到桌面图标包设置，改选「${Product.CUSTOM}」即可生效；以后改配置再点「安装生效」覆盖安装。")
@@ -170,6 +170,13 @@ internal fun AboutPage(
                     summary = "@$AUTHOR_COOLAPK_NICKNAME · coolapk.com/u/813779",
                     value = "打开",
                     onClick = { openExternalUrl(ctx, state, "酷安主页", AUTHOR_COOLAPK_URL) },
+                )
+                OrangePreferenceDivider()
+                OrangeTextPreference(
+                    title = "开源仓库",
+                    summary = "github.com/Brhiza/tusi-icons · MIT 协议",
+                    value = "打开",
+                    onClick = { openExternalUrl(ctx, state, "开源仓库", CommunityPolicy.REPO_URL) },
                 )
                 OrangePreferenceDivider()
                 OrangeTextPreference(

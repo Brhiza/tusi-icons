@@ -252,6 +252,20 @@ internal fun AppDetailPanel(
                         },
                     )
                 }
+                if (saved && key != null && key.startsWith("u/")) {
+                    if (needsDivider) OrangeDivider(startIndent = 52.dp)
+                    needsDivider = true
+                    OrangeListItem(
+                        title = "投稿此图标到社区",
+                        subtitle = "打包上传审核，过审后展示在「用户上传」",
+                        leading = { ToastUploadIcon(size = 20.dp, tint = colors.primary) },
+                        showChevron = true,
+                        onClick = {
+                            onDismiss?.invoke()
+                            state.openCommunitySubmit(app, key)
+                        },
+                    )
+                }
                 if (saved) {
                     if (needsDivider) OrangeDivider(startIndent = 52.dp)
                     OrangeListItem(
