@@ -442,7 +442,7 @@ icon426b6c4f	企鹅FM	娱乐	com.tencent.radio	s_0a02ebbf9538b1015862ba73e3d3623
 icon3c4f8e8d	快报	新闻阅读	com.tencent.reading	s_0ef79a136fac7618d7cbfe31d199bef1
 icon16c578f3	QQ影音	娱乐	com.tencent.research.drop	s_0c60714e9c8b3187859d0673566a5157
 icon644e958e	QQ安全中心	社交	com.tencent.token	s_7f69a604e6bd89d029f9f0c5aa1b7f7c
-icone89c6a71	企业微信	办公	com.tencent.wework	s_3eb91188cb5476cd4f8a6677406f6983
+icone89c6a71	企业微信	办公	com.tencent.wework com.tencent.weworkenterprise	s_3eb91188cb5476cd4f8a6677406f6983
 iconfa0d051b	换机助手	工具	com.tencent.transfer	s_cfd33691dda7ade5243c5ca090384e79
 icon2a21b9dc	街头篮球	运动健康	com.tencent.freestyle	
 icon513a34b2	王者人生	社交	com.tencent.igame	
@@ -1779,7 +1779,7 @@ rank_2f8b6a071b	逃跑吧！少年	游戏	com.bairimeng.dmmdzz.mi com.bairimeng.
 rank_1264bdf02c	汤姆猫跑酷	游戏	com.outfit7.talkingtomgoldrun.mi com.outfit7.talkingtomgoldrun.wdj com.tencent.tmgp.com.outfit7.talkingtomgoldrun	
 rank_2752b13213	作业帮口算	教育	com.zybang.parent	
 rank_60a3af3974	biubiu加速器	工具	com.njh.biubiu	
-rank_de51e21ee1	疯狂动物园	游戏	com.yodo1.rodeo.WANDOUJIA com.yodo1.rodeo.TXYYB	
+rank_de51e21ee1	疯狂动物园	游戏	com.yodo1.rodeo.WANDOUJIA com.yodo1.rodeo.TXYYB com.yodo1.rodeo.safari	
 rank_555cca8f01	密室逃脱13秘密任务	游戏	com.martian.RoomEscape13.wdj	
 rank_6ee6d5a82f	龙之神途	游戏	com.yuetu.shentu.longzhi	
 rank_3b52a434cc	王者传奇	游戏	com.ShengHe.wzcq.aligames	
@@ -7593,7 +7593,7 @@ app_stelliberty_android	Stelliberty	工具	com.stelliberty.android
 app_termux_x11	Termux:X11	玩机工具	com.termux.x11	
 app_walkcolor_android	WalkColor	个性化	com.walkcolor.android	
 app_xiaomi_cadlauncher	中望CAD	办公	com.xiaomi.cadlauncher	
-app_xiaomi_cajlauncher	CAJViewer PC	阅读	com.xiaomi.cajlauncher	
+app_xiaomi_cajlauncher	CAJViewer PC	阅读	com.xiaomi.cajlauncher com.cnki.android.cajviewer	
 app_xmader_aria_ng_gui	AriaNgGUI	工具	com.xmader.aria_ng_gui_android	
 app_xuncorp_saltaudioanalyzer	椒盐音频分析	音乐	com.xuncorp.saltaudioanalyzer	
 app_yantu_ytvip	研途考研	教育	com.yantu.ytvip	
@@ -7609,3 +7609,98 @@ app_yindong_music	新音动音乐	音乐	me.yindong.music
 app_mikun_fcztk_theme	凡尘主题库	个性化	mikun.fcztk.theme	
 app_dpdns_mfsky_first	澎湃First	个性化	org.dpdns.mfsky.first	
 app_vv_screentest	屏幕测试专家	工具	org.vv.screentest	
+app_bv_videoapp	睛小豆	影音播放	com.bv.videoapp	
+app_x_grok_bot	Grok Bot	效率办公	ai.x.grok.bot	
+app_cn_igxe	IGXE	购物消费	cn.igxe	
+app_mucang_smart_drive	驾考宝典智慧驾校版	出行导航	cn.mucang.android.smart	
+app_sakx_education_gx	广西餐安	教育学习	com.SAKX.EducationGX	
+app_zhixingpai_zhiqi	智骑	出行导航	com.ZhiXingPai.PowerFunUnity	
+app_arjun_gander	Gander	工具	com.arjun.gander	
+app_asiainfo_cm10085	实名认证	工具	com.asiainfo.cm10085	
+app_best_deskclock	时钟	工具	com.best.deskclock	
+app_bestssr_client	BestSSR	工具	com.bestssr.client	
+app_boyaa_ynqujing	博雅曲靖棋牌	游戏	com.boyaa.ynqujing.main	
+app_chmouel_liseur	Liseur	新闻阅读	com.chmouel.liseur	
+app_cimoc_haleydu	Cimoc	新闻阅读	com.cimoc.haleydu	
+app_databackup_version	数据备份	工具	com.databackup.version	
+app_warframe_companion	Warframe	游戏	com.digitalextremes.warframemobile	
+app_dji_store	大疆商城	购物消费	com.dji.store	
+app_dk_encyclopedia	DK百科	教育学习	com.drpanda.dk001	
+app_aswear_global	Aswear Global	购物消费	com.elecspn.sxsb.inter	
+app_hungry_shark_evo	Hungry Shark	游戏	com.fgol.HungrySharkEvolution	
+app_hill_climb_racing	登山赛车	游戏	com.fingersoft.hillclimb.noncmcc	
+app_shanke_game	闪氪	游戏	com.flashkrypton	
+app_dengta_party	灯塔党建在线	新闻阅读	com.fosung.lighthouse	
+app_investing_com	Investing.com	金融理财	com.fusionmedia.investing	
+app_wuyou_clone	无忧分身双开	工具	com.gna.weif	
+app_google_stardroid	星空地图	工具	com.google.android.stardroid	
+app_hbcmcc_bee	湖北移动网格通	效率办公	com.hbcmcc.bee	
+app_hikvision_cloud	海康云眸	工具	com.hikvision.ivms87a0new	
+app_hjmore_video	边缘视频	影音播放	com.hjmore.wallpaper	
+app_igwgame_playspace	畅玩空间	游戏	com.igwgame.playspace	
+app_imbastar_c5game	C5GAME	购物消费	com.imbastar.c5game	
+app_immersive_translate	沉浸式翻译	工具	com.immersivetranslate.transtify	
+app_inspur_playwork	云上协同	效率办公	com.inspur.playwork.internet	
+app_inulute_freedium	Freedium	工具	com.inulute.mediumunlocker	
+app_iris_music	IRIS Music	影音播放	com.iris.music	
+app_jinke_community	大社区	生活服务	com.jinke.community	
+app_jooan_cowelf	牛精灵	工具	com.jooan.cowelf	
+app_jooan_fingertip	指尖看看	工具	com.jooan.fingertip	
+app_juss_sports	久事体育	运动健康	com.juss.sports.app	
+app_kakaogames_gdts	Guardian Tales	游戏	com.kakaogames.gdts	
+app_kingsoft_xiezuo	WPS协作	效率办公	com.kingsoft.xiezuo	
+app_koodo_reader	Koodo Reader	新闻阅读	com.koodoreader.expo	
+app_ligo_geely_drive	吉利行车助手	出行导航	com.ligo.avf112014a	
+app_viper4android	ViPER4Android	工具	com.llsl.viper4android	
+app_luoyu_color	柒号色卡	个性化	com.luoyu.color	
+app_kt_cfmoto	CFMOTO	出行导航	com.lxt.cfmoto	
+app_melody_cantonese	粤童年	影音播放	com.melody.audio_player_sd	
+app_microblink_photomath	Photomath	教育学习	com.microblink.photomath	
+app_moiseum_dailyart	DailyArt	教育学习	com.moiseum.dailyart2	
+app_naaammme_bbspace	bbspace	社交聊天	com.naaammme.bbspace	
+app_navitime_japan	NAVITIME	出行导航	com.navitime.inbound.walk	
+app_tfd_companion	TFD Companion	游戏	com.nexon.tfdc	
+app_photon_camera	PhotonCamera	摄影美化	com.particlesdevs.photoncamera.app	
+app_piaoxingqiu	票星球	生活服务	com.piaoyou.piaoxingqiu	
+app_ps_remote_play	PS Remote Play	游戏	com.playstation.remoteplay	
+app_qinghe_academy	青禾学堂	教育学习	com.pornshop.player	
+app_camera_lab	相机实验室	摄影美化	com.prometheus.camera.mod	
+app_qiyou_booster	奇游加速器	工具	com.qeeyou.app.accelerator	
+app_rawsmusic	RawSMusic	影音播放	com.rawsmusic	
+app_shuyuan_campus	数苑校园	教育学习	com.sciyardcampus	
+app_qitian_net	七天网络	教育学习	com.sepnet.teacher	
+app_sibyl_music	SIBYL MUSIC	影音播放	com.sibyl.app	
+app_heysound	HeySound	工具	com.spark.sound	
+app_steamdt	SteamDT	游戏	com.steamdt.app.steamdt	
+app_watermark_frame	水印相框软件	摄影美化	com.top.thankful.watermark.andorid	
+app_xiangxing_card	湘行一卡通	出行导航	com.txmpay.csewallet	
+app_hungry_dragon	饥饿龙	游戏	com.ubisoft.hungrydragon	
+app_uniview_cloud	宇视云	工具	com.uniview.unvlink	
+app_tail_era	尾巴纪元	游戏	com.wayxtech.peta	
+app_wand_wemod	Wand (WeMod)	游戏	com.wemod.remote	
+app_weishang_zuotu	微商做图	摄影美化	com.xindihe.zgjt2	
+app_ymm_consignor	运满满货主	效率办公	com.xiwei.logistics.consignor	
+app_tongyu_cantonese	童鱼宝宝学粤语	教育学习	com.yiyou.babycantonese	
+app_workouts_powerfun	运动地球 Workouts	运动健康	com.zhixingpai.powerfun	
+app_ebird_cornell	eBird	工具	edu.cornell.birds.ebird	
+app_dustland_sudoku	Sudoku	游戏	ee.dustland.android.dustlandsudoku	
+app_fengguang_go	风光Go	摄影美化	foto.go.apk	
+app_offline_games	离线小游戏	游戏	games.qkabi.offlinegames	
+app_musicolet	Musicolet	影音播放	in.krosbits.musicolet	
+app_localsend_kotlin	LocalSend Kotlin	工具	io.github.mouse233.localsendkotlin	
+app_musicone_player	MusicOne	影音播放	io.github.shuyunr.musicone	
+app_nfc_card_ctrl	NFC 卡片控制	工具	io.github.tinelese.nfccardcontrol	
+app_xmillet_tool	XMillet	工具	io.github.univers629.millet	
+app_xiaoai_ime_clean	超级小爱输入法净化	工具	io.mo.xatype	
+app_zteplus_toolbox	ZTEPlus 工具箱	工具	io.zteplus.companion	
+app_voicetra_nict	VoiceTra	工具	jp.go.nict.voicetra	
+app_kingsoft_koa	金山KOA	效率办公	koa.android.demo	
+app_anju_cloud	安居云	生活服务	net.ajcloud.universal	
+app_oolong_chat	Oolong	社交聊天	oolong.client	
+app_ppsspp_gold	PPSSPP Gold	游戏	org.ppsspp.ppssppgold	
+app_tor_browser	Tor Browser	工具	org.torproject.torbrowser	
+app_iptv_free	IPTV	影音播放	ru.iptvremote.android.iptv	
+app_taxin_im	他信	社交聊天	taxin.app	
+app_xmpro_music	XMPro	工具	teikengstudio.xmpro	
+app_fig_drama_tv	无花果短剧 TV	影音播放	top.mrking.wuhuaguo.shortplay.tv	
+app_shihuatong	石化通	效率办公	zb.s20190614095159591	
