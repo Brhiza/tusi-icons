@@ -1225,3 +1225,7 @@ app_radiohub_app	music	音乐	series_app_radiohub_app
 app_xuncorp_saltaudioanalyzer	music	音乐	series_app_xuncorp_saltaudioanalyzer
 app_james_dsp	music	音乐	series_app_james_dsp
 app_yindong_music	music	音乐	series_app_yindong_music
+app_hjmore_video	video	影视	series_app_hjmore_video
+app_fig_drama_tv	video	影视	series_app_fig_drama_tv
+app_musicolet	music	音乐	series_app_musicolet
+app_tor_browser	browser	浏览器	series_app_tor_browser
