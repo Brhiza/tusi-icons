@@ -12597,4 +12597,26 @@
     <item component="ComponentInfo{com.q9uo11.nread/com.q9uo11.nread.MainActivity}" drawable="toast_mail_547ddfd942" />
     <item component="ComponentInfo{com.snda.lantern.wifilocating/com.wifitutu.ui.launcher.LauncherActivity}" drawable="icon17383278" />
     <item component="ComponentInfo{net.apex_designs.pb3/com.newzhizhuang.MainActivity}" drawable="app_apexdesigns_pb3" />
+    <item component="ComponentInfo{cn.yesww.myapp/io.dcloud.PandoraEntry}" drawable="app_yesww_english" />
+    <item component="ComponentInfo{com.JindoBlu.TwoPlayerGamesChallenge/com.unity3d.player.UnityPlayerActivity}" drawable="app_two_player_games" />
+    <item component="ComponentInfo{com.fobwifi.transocks/com.fobwifi.transocks.ui.main.MainActivity}" drawable="app_fobwifi_transocks" />
+    <item component="ComponentInfo{com.founder.reader/com.founder.product.welcome.ui.SplashActivity}" drawable="app_macao_daily" />
+    <item component="ComponentInfo{com.hprt.familyprint.release/com.hprt.familyprint.release.ui.splash.SplashActivity}" drawable="app_hprt_familyprint" />
+    <item component="ComponentInfo{com.iflytek.elpmobile.student/com.iflytek.elpmobile.student.ui.SplashActivity}" drawable="app_zhixuewang_student" />
+    <item component="ComponentInfo{com.lanxin.zgbqgyjt/com.lite.lanxin.startuppage.DefaultActivity}" drawable="app_lanxin_zgbqgyjt" />
+    <item component="ComponentInfo{com.macaupass.rechargeEasy/com.macaupass.mvp.common.v.ActivityPermissionUtil}" drawable="app_macaupass_mpay" />
+    <item component="ComponentInfo{com.moodle.moodlemobile/com.moodle.moodlemobile.MainActivity}" drawable="app_moodle_mobile" />
+    <item component="ComponentInfo{com.netigen.bestclassicmetronome/com.zipoapps.premiumhelper.ui.splash.PHSplashActivity}" drawable="app_classic_metronome" />
+    <item component="ComponentInfo{com.soundcorset.client.android/com.soundcorset.client.android.MainActivity}" drawable="app_soundcorset_tuner" />
+    <item component="ComponentInfo{com.t2ksports.myteam2k26v2/com.t2ksports.myteam2k26v2.gameactivity}" drawable="app_nba_2k26_myteam" />
+    <item component="ComponentInfo{com.wildcaly.b5.hmt/com.wildcaly.b5.hmt.InitActivity}" drawable="app_nba_peak_duel" />
+    <item component="ComponentInfo{com.yodo1.skisafarigp/com.yodo1.android.sdk.view.SplashActivity}" drawable="app_yodo1_skisafari" />
+    <item component="ComponentInfo{dispy.tool.cangjiedict/dispy.tool.cangjiedict.activity.MainActivity}" drawable="app_cangjie_dict" />
+    <item component="ComponentInfo{mo.gov.dsat.bis/com.gov.dsat.activity.WelcomeActivity}" drawable="app_macao_dsat_bus" />
+    <item component="ComponentInfo{mo.gov.dscc/mo.gov.dscc.mapguide.MainActivity}" drawable="app_macao_dscc_map" />
+    <item component="ComponentInfo{mo.gov.dsmg.weather/com.dsmgapp.MainActivity}" drawable="app_macao_dsmg_weather" />
+    <item component="ComponentInfo{mo.gov.safp.portal/com.alibaba.yihutong.SplashActivity}" drawable="app_macao_yihutong" />
+    <item component="ComponentInfo{mo.gov.sport.sportapp/com.sportapp.MainActivity}" drawable="app_macao_sport" />
+    <item component="ComponentInfo{movie.free.hd.asia/b.B}" drawable="app_full_drama" />
+    <item component="ComponentInfo{no.mobitroll.kahoot.android/no.mobitroll.kahoot.android.Default}" drawable="app_kahoot_quiz" />
 </resources>
