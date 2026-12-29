@@ -229,13 +229,8 @@ def _save_webp(img: Image.Image, target_dir: Path, stem_prefix: str, edge: int, 
         rgba = rgba.crop((left, top, left + side, top + side))
         rgba = rgba.resize((edge, edge), Image.Resampling.LANCZOS)
     else:
-        longest = max(rgba.width, rgba.height)
-        if longest > edge:
-            scale = edge / longest
-            rgba = rgba.resize(
-                (max(1, round(rgba.width * scale)), max(1, round(rgba.height * scale))),
-                Image.Resampling.LANCZOS,
-            )
+        import icon_trim
+        rgba, _ = icon_trim.trim_rgba(rgba, canvas_size=edge)
     buf = io.BytesIO()
     rgba.save(buf, format='WEBP', quality=92, method=6)
     payload = buf.getvalue()

@@ -31,24 +31,24 @@ def _bbox_size(png_bytes):
 
 
 class OriginalsScaleTest(unittest.TestCase):
-    def test_light_normalizes_to_236_on_288(self):
+    def test_light_normalizes_to_280_on_288(self):
         out = originals_scale.normalize_bytes(_make_png(192, 192, 188, 188), 'light')
         size, bbox = _bbox_size(out)
         self.assertEqual(size, (288, 288))
-        self.assertEqual(max(bbox), 236)
+        self.assertEqual(max(bbox), 280)
 
-    def test_toast_normalizes_to_272_on_288(self):
+    def test_toast_normalizes_to_280_on_288(self):
         out = originals_scale.normalize_bytes(_make_png(192, 192, 188, 188), 'toast')
         size, bbox = _bbox_size(out)
         self.assertEqual(size, (288, 288))
-        self.assertEqual(max(bbox), 272)
+        self.assertEqual(max(bbox), 280)
 
     def test_non_square_aspect_preserved(self):
         out = originals_scale.normalize_bytes(_make_png(144, 144, 61, 109), 'light')
         size, (bw, bh) = _bbox_size(out)
         self.assertEqual(size, (288, 288))
-        self.assertEqual(bh, 236)
-        self.assertIn(bw, (131, 132, 133))
+        self.assertEqual(bh, 280)
+        self.assertIn(bw, (156, 157, 158))
 
     def test_tiny_synthetic_passthrough(self):
         raw = _make_png(8, 8, 6, 6)

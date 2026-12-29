@@ -1778,9 +1778,9 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 dst.writestr("assets/theme/theme.json", json.dumps({"style": style, "displayName": style}).encode("utf-8"))
             return apk
 
-        toast_apk = _build_styled_apk("toast", 272)
-        sugar_apk = _build_styled_apk("sugar", 262)
-        glass_apk = _build_styled_apk("glass", 236)
+        toast_apk = _build_styled_apk("toast", 280)
+        sugar_apk = _build_styled_apk("sugar", 280)
+        glass_apk = _build_styled_apk("glass", 280)
         specs = [
             ("itz", "icons/com.example.uni.png", False, (210, 214)),
             ("mtz", "res/drawable-xxhdpi/com.example.uni.png", True, (210, 214)),
