@@ -585,6 +585,7 @@ private fun SeriesVisualTab(
     val darkBg = primaryMeta?.needsDarkBg == true
 
     var viewMode by remember { mutableIntStateOf(0) } // 0=系列开关, 1=效果对比
+    var detailSeriesId by remember { mutableStateOf<String?>(null) } // "__region__" or group.id
     val hasRegion = mapping.regionByPackage.isNotEmpty()
     val groups = catalog.seriesGroups
     val styleSeries = recipe.enabledSeriesFor()
@@ -592,18 +593,34 @@ private fun SeriesVisualTab(
         groups.all { it.id in styleSeries } &&
         (!hasRegion || recipe.enableRegionBadge)
 
-    // Precompute preview stems and installed app hits per series group
-    val groupPreviews = remember(catalog, recipe.primaryStyleId) {
-        val map = LinkedHashMap<String, List<String>>()
-        catalog.items.forEach { item ->
+    // Preview strips on series cards ONLY show apps actually installed on this phone.
+    val installedGroupPreviews = remember(hub.installedApps, catalog, mapping, primaryBit) {
+        val map = LinkedHashMap<String, MutableList<Pair<String, String>>>()
+        val seen = HashSet<String>()
+        hub.installedApps.forEach { app ->
+            val did = mapping.resolveDrawable(app.flatComponent, app.packageName) ?: return@forEach
+            val item = catalog.itemById[did] ?: catalog.itemById[mapping.resolveBaseDrawable(did)] ?: return@forEach
             val ref = item.series ?: return@forEach
             if (!item.hasSeriesIn(primaryBit)) return@forEach
-            val list = map.getOrPut(ref.groupId) { mutableListOf() } as MutableList<String>
-            if (list.size < 5) list.add(ref.stem)
+            val list = map.getOrPut(ref.groupId) { mutableListOf() }
+            if (list.size < 6 && seen.add("${ref.groupId}:${ref.stem}")) {
+                list.add(ref.stem to app.label)
+            }
         }
         map
     }
-    val deviceSeriesHits = remember(hub.installedApps, catalog, mapping) {
+    val installedRegionRules = remember(hub.installedApps, mapping) {
+        val list = mutableListOf<Pair<com.alice.tusi.catalog.RegionSeriesRule, String>>()
+        val seen = HashSet<String>()
+        hub.installedApps.forEach { app ->
+            val rule = mapping.regionByPackage[app.packageName] ?: return@forEach
+            if (list.size < 6 && seen.add("${rule.baseDrawableId}:${rule.badge}")) {
+                list.add(rule to app.label)
+            }
+        }
+        list
+    }
+    val deviceSeriesHits = remember(hub.installedApps, catalog, mapping, primaryBit) {
         val map = LinkedHashMap<String, Int>()
         hub.installedApps.forEach { app ->
             val did = mapping.resolveDrawable(app.flatComponent, app.packageName) ?: return@forEach
@@ -618,6 +635,12 @@ private fun SeriesVisualTab(
             }
         }
         map
+    }
+    val sortedGroups = remember(groups, deviceSeriesHits) {
+        groups.withIndex().sortedWith(
+            compareByDescending<IndexedValue<com.alice.tusi.catalog.SeriesGroupMeta>> { (deviceSeriesHits[it.value.id] ?: 0) > 0 }
+                .thenBy { it.index },
+        ).map { it.value }
     }
 
     val diffEntries = remember(hub.installedApps, recipe, catalog, mapping) {
@@ -688,13 +711,10 @@ private fun SeriesVisualTab(
                     item(key = "series_region") {
                         val checked = recipe.enableRegionBadge
                         val devCnt = deviceSeriesHits["__region__"] ?: 0
-                        val sampleRules = remember(mapping) {
-                            mapping.regionByPackage.values.distinctBy { it.badge }.take(5)
-                        }
                         OrangeCard(
                             containerColor = if (checked) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
                             contentPadding = PaddingValues(12.dp),
-                            onClick = { hub.updateActiveRecipe { it.copy(enableRegionBadge = !checked) } },
+                            onClick = { detailSeriesId = "__region__" },
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -720,23 +740,31 @@ private fun SeriesVisualTab(
                                         maxLines = 1,
                                     )
                                     Spacer(Modifier.height(7.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        sampleRules.forEach { rule ->
-                                            TransformedPreviewIcon(
-                                                assetStore = hub.assetStore,
-                                                studioRepo = hub.studioRepo,
-                                                styleId = recipe.primaryStyleId,
-                                                iconId = rule.baseDrawableId,
-                                                tone = StudioToneConfig(),
-                                                backdrop = StudioBackdropConfig(),
-                                                brandHex = mapping.brandColors[rule.baseDrawableId],
-                                                regionBadge = rule.badge,
-                                                size = 36.dp,
-                                                outputSize = 96,
-                                                fallbackText = rule.badge,
-                                                darkPlate = darkBg,
-                                            )
+                                    if (installedRegionRules.isNotEmpty()) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            installedRegionRules.forEach { (rule, appLabel) ->
+                                                TransformedPreviewIcon(
+                                                    assetStore = hub.assetStore,
+                                                    studioRepo = hub.studioRepo,
+                                                    styleId = recipe.primaryStyleId,
+                                                    iconId = rule.baseDrawableId,
+                                                    tone = StudioToneConfig(),
+                                                    backdrop = StudioBackdropConfig(),
+                                                    brandHex = mapping.brandColors[rule.baseDrawableId],
+                                                    regionBadge = rule.badge,
+                                                    size = 36.dp,
+                                                    outputSize = 96,
+                                                    fallbackText = appLabel,
+                                                    darkPlate = darkBg,
+                                                )
+                                            }
                                         }
+                                    } else {
+                                        OrangeText(
+                                            text = "本机未安装 · 点此查看全部 ${mapping.regionByPackage.size}",
+                                            fontSize = 11.sp,
+                                            color = colors.textTertiary,
+                                        )
                                     }
                                 }
                                 Spacer(Modifier.width(8.dp))
@@ -749,14 +777,14 @@ private fun SeriesVisualTab(
                     }
                 }
 
-                items(groups, key = { "sg_${it.id}" }) { group ->
+                items(sortedGroups, key = { "sg_${it.id}" }) { group ->
                     val checked = group.id in styleSeries
                     val devCnt = deviceSeriesHits[group.id] ?: 0
-                    val stems = groupPreviews[group.id].orEmpty()
+                    val installedPreviews = installedGroupPreviews[group.id].orEmpty()
                     OrangeCard(
                         containerColor = if (checked) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
                         contentPadding = PaddingValues(12.dp),
-                        onClick = { hub.toggleSeriesGroup(group.id) },
+                        onClick = { detailSeriesId = group.id },
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -775,26 +803,26 @@ private fun SeriesVisualTab(
                                     )
                                 }
                                 Spacer(Modifier.height(7.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (stems.isNotEmpty()) {
-                                        stems.forEach { stem ->
+                                if (installedPreviews.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        installedPreviews.forEach { (stem, appLabel) ->
                                             HybridIconImage(
                                                 assetStore = hub.assetStore,
                                                 styleId = recipe.primaryStyleId,
                                                 iconId = stem,
                                                 kind = IconAssetKind.SERIES,
                                                 size = 36.dp,
-                                                fallbackText = group.name,
+                                                fallbackText = appLabel,
                                                 darkPlate = darkBg,
                                             )
                                         }
-                                    } else {
-                                        OrangeText(
-                                            text = "当前风格暂无该系列变体",
-                                            fontSize = 11.sp,
-                                            color = colors.textTertiary,
-                                        )
                                     }
+                                } else {
+                                    OrangeText(
+                                        text = "本机未安装 · 点此查看全部 ${group.count}",
+                                        fontSize = 11.sp,
+                                        color = colors.textTertiary,
+                                    )
                                 }
                             }
                             Spacer(Modifier.width(8.dp))
@@ -881,6 +909,209 @@ private fun SeriesVisualTab(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    detailSeriesId?.let { sid ->
+        SeriesDetailSheet(
+            hub = hub,
+            seriesId = sid,
+            darkBg = darkBg,
+            onDismiss = { detailSeriesId = null },
+        )
+    }
+}
+
+private data class SeriesDetailRow(
+    val key: String,
+    val label: String,
+    val iconId: String,
+    val badge: String?,
+    val brandHex: String?,
+    val installed: Boolean,
+)
+
+@Composable
+private fun SeriesDetailSheet(
+    hub: HubState,
+    seriesId: String,
+    darkBg: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val catalog = hub.catalogData ?: return
+    val mapping = hub.mappingBundle ?: return
+    val recipe = hub.activeRecipe
+    val primaryBit = catalog.packBitIndex(recipe.primaryStyleId)
+    val isRegion = seriesId == "__region__"
+    val groupMeta = if (isRegion) null else catalog.seriesGroups.firstOrNull { it.id == seriesId }
+    val title = if (isRegion) "地区系列" else (groupMeta?.name ?: seriesId)
+    val enabled = if (isRegion) recipe.enableRegionBadge else seriesId in recipe.enabledSeriesFor()
+
+    val installedPkgs = remember(hub.installedApps) { hub.installedApps.map { it.packageName }.toSet() }
+    val installedDrawableIds = remember(hub.installedApps, catalog, mapping) {
+        hub.installedApps.mapNotNull { app ->
+            val did = mapping.resolveDrawable(app.flatComponent, app.packageName) ?: return@mapNotNull null
+            mapping.resolveBaseDrawable(did)
+        }.toSet()
+    }
+
+    val allRows = remember(seriesId, catalog, mapping, installedPkgs, installedDrawableIds, primaryBit) {
+        if (isRegion) {
+            mapping.regionByPackage.values.map { rule ->
+                SeriesDetailRow(
+                    key = "r_${rule.packageName}",
+                    label = rule.displayName.ifBlank { rule.packageName },
+                    iconId = rule.baseDrawableId,
+                    badge = rule.badge,
+                    brandHex = mapping.brandColors[rule.baseDrawableId],
+                    installed = rule.packageName in installedPkgs,
+                )
+            }.sortedByDescending { it.installed }
+        } else {
+            catalog.items.mapNotNull { item ->
+                val ref = item.series ?: return@mapNotNull null
+                if (ref.groupId != seriesId || !item.hasSeriesIn(primaryBit)) return@mapNotNull null
+                SeriesDetailRow(
+                    key = "s_${item.id}",
+                    label = item.name,
+                    iconId = ref.stem,
+                    badge = null,
+                    brandHex = null,
+                    installed = item.id in installedDrawableIds,
+                )
+            }.sortedByDescending { it.installed }
+        }
+    }
+
+    val installedCount = remember(allRows) { allRows.count { it.installed } }
+    var scopeTab by remember { mutableIntStateOf(0) } // 0=全部, 1=本机已装
+    var query by remember { mutableStateOf("") }
+
+    val visible = remember(allRows, scopeTab, query) {
+        val q = query.trim()
+        allRows.filter { row ->
+            (scopeTab == 0 || row.installed) &&
+                (q.isEmpty() || row.label.contains(q, ignoreCase = true) || row.iconId.contains(q, ignoreCase = true))
+        }
+    }
+
+    OrangeBottomSheet(
+        visible = true,
+        onDismissRequest = onDismiss,
+        title = title,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OrangeText(
+                    text = "共 ${allRows.size} 枚 · 本机已装 $installedCount",
+                    fontSize = 12.sp,
+                    color = colors.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                OrangeButton(
+                    text = if (enabled) "已启用 · 关闭" else "启用该系列",
+                    style = if (enabled) OrangeButtonStyle.Secondary else OrangeButtonStyle.Primary,
+                    minHeight = 30.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    onClick = {
+                        if (isRegion) hub.updateActiveRecipe { it.copy(enableRegionBadge = !enabled) }
+                        else hub.toggleSeriesGroup(seriesId)
+                    },
+                )
+            }
+            OrangeSegmentedTabRow(
+                tabs = listOf("全部 ${allRows.size}", "本机已装 $installedCount"),
+                selectedIndex = scopeTab,
+                onTabSelected = { scopeTab = it },
+                height = 32.dp,
+                cornerRadius = 10.dp,
+                accentSelected = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OrangeTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "搜索系列图标",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (visible.isEmpty()) {
+                OrangeEmptyState(
+                    title = if (scopeTab == 1 && installedCount == 0) "本机未安装该系列应用" else "无匹配图标",
+                    actionText = if (scopeTab == 1) "查看全部" else null,
+                    onAction = if (scopeTab == 1) ({ scopeTab = 0 }) else null,
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 74.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).orangeOverScroll(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(visible, key = { it.key }) { row ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                if (isRegion && row.badge != null) {
+                                    TransformedPreviewIcon(
+                                        assetStore = hub.assetStore,
+                                        studioRepo = hub.studioRepo,
+                                        styleId = recipe.primaryStyleId,
+                                        iconId = row.iconId,
+                                        tone = StudioToneConfig(),
+                                        backdrop = StudioBackdropConfig(),
+                                        brandHex = row.brandHex,
+                                        regionBadge = row.badge,
+                                        size = 48.dp,
+                                        outputSize = 96,
+                                        fallbackText = row.label,
+                                        darkPlate = darkBg,
+                                    )
+                                } else {
+                                    HybridIconImage(
+                                        assetStore = hub.assetStore,
+                                        styleId = recipe.primaryStyleId,
+                                        iconId = row.iconId,
+                                        kind = IconAssetKind.SERIES,
+                                        size = 48.dp,
+                                        fallbackText = row.label,
+                                        darkPlate = darkBg,
+                                    )
+                                }
+                                if (row.installed) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.primary),
+                                    )
+                                }
+                            }
+                            OrangeText(
+                                text = row.label,
+                                fontSize = 10.5.sp,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
