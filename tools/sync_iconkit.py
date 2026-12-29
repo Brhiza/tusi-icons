@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Sync canonical framework/src/iconkit/*.java into sibling toast-theme-assistant/iconkit/.
 
-Excludes ApkV2Signer.java (only used by tusi-icons standalone APK builder).
 Usage:
   python3 tools/sync_iconkit.py --check
   python3 tools/sync_iconkit.py --apply
@@ -16,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "framework" / "src" / "iconkit"
 DEFAULT_DST_DIR = ROOT.parent / "toast-theme-assistant" / "iconkit" / "src" / "main" / "java" / "iconkit"
-EXCLUDED = frozenset({"ApkV2Signer.java"})
+EXCLUDED: frozenset[str] = frozenset()
 
 
 def list_canonical_files(src_dir: Path) -> dict[str, Path]:

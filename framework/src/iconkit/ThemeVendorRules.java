@@ -453,14 +453,14 @@ public final class ThemeVendorRules {
 
     static int inset(ThemeArchive.Format format) {
         switch (format) {
-            case ITZ: return 22;
+            case ITZ: return 14;
             case ITZ_COMPAT: return 0;
             case MTZ: return 0;
             case HWT: return 0;
-            case HNT: return 10;
+            case HNT: return 6;
             case COLOR: return 0;
             case MAGISK: return 0;
-            case MAGISK_VIVO: return 22;
+            case MAGISK_VIVO: return 14;
             default: return 0;
         }
     }
@@ -484,26 +484,28 @@ public final class ThemeVendorRules {
             sourceFill = 1.0;
         } else if ("toast".equals(packStyle)) {
             sourceFill = 272.0 / 288.0;
-        } else {
+        } else if ("glass".equals(packStyle) || "line".equals(packStyle)) {
             sourceFill = 236.0 / 288.0;
+        } else {
+            sourceFill = 262.0 / 288.0;
         }
         int targetContent;
         switch (format) {
             case ITZ:
             case MAGISK_VIVO:
-                targetContent = 196;
+                targetContent = 212;
                 break;
             case ITZ_COMPAT:
             case HWT:
             case COLOR:
-                targetContent = 178;
+                targetContent = 182;
                 break;
             case HNT:
-                targetContent = 162;
+                targetContent = 174;
                 break;
             case MTZ:
             case MAGISK:
-                targetContent = 208;
+                targetContent = 212;
                 break;
             default:
                 return canvas(format) - 2 * inset(format);

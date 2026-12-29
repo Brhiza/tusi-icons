@@ -248,12 +248,12 @@ class CheckThemes {
                 out.write(new byte[]{13, 14, 15, 16});
             }
         };
-        check(ThemeArchive.Format.ITZ.canvas() == 240 && ThemeArchive.Format.ITZ.inset() == 22, "ITZ 画布异常");
+        check(ThemeArchive.Format.ITZ.canvas() == 240 && ThemeArchive.Format.ITZ.inset() == 14, "ITZ 画布异常");
         check(ThemeArchive.Format.ITZ_COMPAT.canvas() == 192 && ThemeArchive.Format.ITZ_COMPAT.inset() == 0, "ITZ_COMPAT 画布异常");
         check(ThemeArchive.Format.MTZ.canvas() == 224 && ThemeArchive.Format.MTZ.supportsActivityNames(), "MTZ 参数异常");
         check(ThemeArchive.Format.MAGISK.canvas() == 224 && ThemeArchive.Format.MAGISK.inset() == 0
                 && ThemeArchive.Format.MAGISK.magisk() && ThemeArchive.Format.MAGISK.supportsActivityNames(), "MAGISK 参数异常");
-        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 240 && ThemeArchive.Format.MAGISK_VIVO.inset() == 22
+        check(ThemeArchive.Format.MAGISK_VIVO.canvas() == 240 && ThemeArchive.Format.MAGISK_VIVO.inset() == 14
                 && ThemeArchive.Format.MAGISK_VIVO.magisk() && ThemeArchive.Format.MAGISK_VIVO.supportsActivityNames(), "MAGISK_VIVO 参数异常");
         check(iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.ITZ) == 8
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MAGISK_VIVO) == 8
@@ -262,21 +262,22 @@ class CheckThemes {
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.MTZ) == 0
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.COLOR) == 0,
                 "plateInset 异常");
-        check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 196
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 208
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 239
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 239
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 178
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 188
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 217
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 208
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 220
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 254
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 162
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 172
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 198
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 178
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 217,
+        check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 212
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 224
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 233
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "glass") == 259
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 233
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 182
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 193
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 200
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 212
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 224
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 233
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 174
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 184
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 191
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 182
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 200,
                 "packDrawSide 归一化尺寸异常");
         check(!ThemeArchive.Format.COLOR.supportsActivityNames() && !ThemeArchive.Format.ZIP.supportsActivityNames(),
                 "COLOR/ZIP 不应启用 Activity 名导出");
@@ -1304,7 +1305,9 @@ class CheckThemes {
                 "theme/mms_bubble_out.png", "theme/mms_bubble_in.png",
                 "theme/settings/wifi.png", "theme/settings/bt.png", "theme/settings/display.png",
                 "theme/settings/sound.png", "theme/settings/battery.png", "theme/settings/storage.png",
-                "theme/settings/security.png", "theme/settings/about.png"
+                "theme/settings/security.png", "theme/settings/about.png",
+                "theme/settings/fan.png", "theme/settings/jovi.png", "theme/settings/accessibility.png",
+                "theme/camera_packet_icon.png"
         ));
         for (int i = 0; i <= 4; i++) {
             fullThemeFiles.add("theme/status_wifi_" + i + ".png");
@@ -1985,6 +1988,42 @@ class CheckThemes {
             check(aodXml.contains("<Aod ") && aodXml.contains("</Aod>") && !aodXml.contains("<AOD"),
                     "MTZ AOD 根节点须为 <Aod>: " + aodXml);
         }
+        Map<String, byte[]> settingsV17 = entries(mtzV17Outer.get("com.android.settings"), "MTZ-V17:settings");
+        for (String name : new String[]{
+                "ic_my_device.png", "ic_settings_dualsim.png", "ic_hyper_ai.png",
+                "ic_accessibility_function.png", "ic_cooling_fan.png",
+                "device_description_cpu.png", "device_description_camera.png", "device_description_model.png"}) {
+            check(settingsV17.containsKey("res/drawable-xxhdpi/" + name)
+                    && settingsV17.containsKey("nightmode/res/drawable-xxhdpi/" + name),
+                    "MTZ com.android.settings 缺少新增 HyperOS 设置图标: " + name);
+        }
+
+        // Single-icon multi-alias package (e.g. BYD Dynasty/Sea icon switcher) emits unambiguous sibling classes.
+        String aliasXml = "<resources>"
+                + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.LaunchActivity}' drawable='icondd7cdd81'/>"
+                + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity}' drawable='icondd7cdd81'/>"
+                + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity}' drawable='icondd7cdd81'/>"
+                + "<item component='ComponentInfo{a.b/a.b.Main}' drawable='ico_ab'/>"
+                + "<item component='ComponentInfo{com.game.a/com.unity3d.player.UnityPlayerActivity}' drawable='ico_ga'/>"
+                + "<item component='ComponentInfo{com.game.b/com.unity3d.player.UnityPlayerActivity}' drawable='ico_gb'/>"
+                + "</resources>";
+        PackMapping aliasRules = new PackMapping(
+                new ByteArrayInputStream(aliasXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), Set.of());
+        Map<String, String> fullAliasMap = aliasRules.themeEntries(null, true, new TreeSet<>());
+        check("icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.caranywhere"))
+                && "icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.splash.module_splash.activity.LaunchActivity"))
+                && "icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity"))
+                && "icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity"))
+                && !fullAliasMap.containsKey("a.b.Main")
+                && !fullAliasMap.containsKey("com.unity3d.player.UnityPlayerActivity"),
+                "完整图库应补写单图标多别名 Activity 且排除单入口与撞名 SDK 类: " + fullAliasMap);
+        Set<String> bydVis = Set.of("com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.LaunchActivity");
+        Set<String> bydInst = Set.of("com.byd.aeri.caranywhere");
+        Map<String, String> devAliasMap = aliasRules.themeEntries(bydVis, bydInst, true, new TreeSet<>());
+        check("icondd7cdd81".equals(devAliasMap.get("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity"))
+                && "icondd7cdd81".equals(devAliasMap.get("com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity")),
+                "仅本机模式下已装多别名单图标包也应保留全部同图标切换别名: " + devAliasMap);
 
         // #58 OS auto-detection helpers + explicit miuiUiVersion overload.
         check(ThemeArchive.detectVivoLegacy1x1ClockHands("OriginOS 5", "15.0.1.462", true, 35), "Vivo OS5 应返回 legacy=true");
@@ -2029,6 +2068,51 @@ class CheckThemes {
                 "显式 miuiUiVersion=14 应输出 uiVersion=14 与 miuiAdapterVersion=2.0");
         check(new String(entries(m14Outer.get("icons"), "MTZ-M14:icons").get("transform_config.xml"), StandardCharsets.UTF_8)
                 .contains("<PointsMapping>"), "显式 miuiUiVersion=14 应启用经典 MIUI PointsMapping");
+
+        // Verify unadapted static mask layers stay absent when disabled and emit cleanly per vendor when enabled.
+        byte[] dummyMask = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 42};
+        ThemeArchive.Renderer maskedRenderer = new ThemeArchive.Renderer() {
+            @Override public void icon(String key, OutputStream out) throws IOException { out.write(new byte[]{1, 2, 3, 4, 5, 6, 7, 8}); }
+            @Override public void preview(int o, int c, int r, int w, int h, boolean p, OutputStream out) throws IOException { out.write(new byte[]{9, 10, 11, 12}); }
+            @Override public byte[] renderUnadaptedMaskAsset(String slot, int size) { return dummyMask; }
+        };
+        check(!entries(m14Outer.get("icons"), "MTZ-M14:no-mask").containsKey("res/drawable-xxhdpi/icon_mask.png"),
+                "关闭遮罩时 MTZ 不应写入 icon_mask.png");
+        ByteArrayOutputStream maskedMtz = new ByteArrayOutputStream();
+        ThemeArchive.write(maskedMtz, ThemeArchive.Format.MTZ, "MM", "MM", "Brhiza", "1.0",
+                "16000", sampleIcons, maskedRenderer, null);
+        Map<String, byte[]> mmInner = entries(entries(maskedMtz.toByteArray(), "MM-out").get("icons"), "MM-in");
+        check(mmInner.containsKey("res/drawable-xxhdpi/icon_mask.png")
+                && mmInner.containsKey("res/drawable-xxhdpi/icon_background.png")
+                && mmInner.containsKey("res/drawable-xxhdpi/icon_border.png"),
+                "开启遮罩时 MTZ 应写入 mask/background/border");
+        ByteArrayOutputStream maskedColor = new ByteArrayOutputStream();
+        ThemeArchive.write(maskedColor, ThemeArchive.Format.COLOR, "MC", "MC", "Brhiza", "1.0",
+                "16000", sampleIcons, maskedRenderer, null);
+        Map<String, byte[]> mcInner = entries(entries(maskedColor.toByteArray(), "MC-out").get("icons"), "MC-in");
+        check(mcInner.containsKey("res/drawable-xxhdpi/icon_mask.png")
+                && mcInner.containsKey("res/drawable-xxhdpi/icon_bg.png")
+                && mcInner.containsKey("res/drawable-xxhdpi/icon_border.png"),
+                "开启遮罩时 ColorOS 应写入 mask/bg/border");
+        String mcAppsXml = new String(mcInner.get("allApps.xml"), StandardCharsets.UTF_8);
+        check(!mcAppsXml.contains("icon_mask") && !mcAppsXml.contains("icon_border") && !mcAppsXml.contains("icon_bg"),
+                "ColorOS allApps.xml 不应混入遮罩文件名");
+        ByteArrayOutputStream maskedHnt = new ByteArrayOutputStream();
+        ThemeArchive.write(maskedHnt, ThemeArchive.Format.HNT, "MH", "MH", "Brhiza", "1.0",
+                "16000", sampleIcons, maskedRenderer, null);
+        Map<String, byte[]> mhInner = entries(entries(maskedHnt.toByteArray(), "MH-out").get("icons"), "MH-in");
+        check(mhInner.containsKey("icon_mask.png")
+                && mhInner.containsKey("icon_background.png")
+                && mhInner.containsKey("icon_border.png"),
+                "开启遮罩时 HNT 应写入根目录 mask/background/border");
+        ByteArrayOutputStream maskedItz = new ByteArrayOutputStream();
+        ThemeArchive.write(maskedItz, ThemeArchive.Format.ITZ, "MI", "MI", "Brhiza", "1.0",
+                "16000", sampleIcons, maskedRenderer, null);
+        Map<String, byte[]> miOuter = entries(maskedItz.toByteArray(), "MI-out");
+        check(Arrays.equals(miOuter.get("launcher/icon_mask.png"), dummyMask)
+                && Arrays.equals(miOuter.get("launcher/icon_bg_default.png"), dummyMask)
+                && Arrays.equals(miOuter.get("launcher/icon_cover.png"), dummyMask),
+                "开启遮罩时 ITZ 应写入 launcher/icon_mask、icon_bg_default、icon_cover");
 
         System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心、紧凑状态栏与上限校验通过");
     }

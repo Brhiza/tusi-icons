@@ -10,14 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -27,10 +25,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.orange.core.motion.orangeEdgeFade
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -107,193 +105,12 @@ internal val HARMONY_VISUAL_SPECS = listOf(
     HarmonyVisualSpec(IconTone.HARMONY_WALLPAPER, "跟随壁纸", listOf(0xFF3B82F6.toInt(), 0xFF60A5FA.toInt(), 0xFF93C5FD.toInt())),
 )
 
-/**
- * Interactive 3-layer stack status pill bar (`底板 · 本体 · 上层` or `配色 · 本体 · 上层`).
- * Supports one-tap jump, optional lock toggle (to pin layers during preset/remix browsing), and clear.
- */
-@Composable
-internal fun StudioLayerStatusBar(
-    backdrop: IconBackdrop,
-    tone: IconTone,
-    showBackdropLayer: Boolean,
-    activeTabIndex: Int,
-    onJumpTab: (Int) -> Unit,
-    onClearBackdrop: () -> Unit,
-    onClearOverlay: () -> Unit,
-    lockedTabs: Set<Int> = emptySet(),
-    onToggleLock: ((Int) -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    val ovLabel = if (backdrop.hasOverlay()) backdrop.overlayName() else "无叠加"
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showBackdropLayer) {
-            val bdLabel = if (backdrop.hasPlate()) backdrop.styleName() else "无底"
-            val bodyLabel = tone.foregroundTag().ifEmpty { "原彩" }
-            LayerStatusPill(
-                layerName = "底板",
-                valueLabel = bdLabel,
-                selected = activeTabIndex == 1,
-                active = backdrop.hasPlate(),
-                locked = 1 in lockedTabs,
-                onClick = { onJumpTab(1) },
-                onToggleLock = onToggleLock?.let { fn -> { fn(1) } },
-                onClear = if (backdrop.hasPlate() && 1 !in lockedTabs) onClearBackdrop else null,
-                modifier = Modifier.weight(1f),
-            )
-            LayerStatusPill(
-                layerName = "本体",
-                valueLabel = bodyLabel,
-                selected = activeTabIndex == 2,
-                active = tone.hasColorOrFx(),
-                locked = 2 in lockedTabs,
-                onClick = { onJumpTab(2) },
-                onToggleLock = onToggleLock?.let { fn -> { fn(2) } },
-                onClear = null,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            val harmonyActive = tone.colorHarmony != IconTone.HARMONY_NONE && tone.colorHarmonyStrength > 0
-            val colorActive = harmonyActive || !tone.isColorDefault
-            val colorLabel = when {
-                harmonyActive -> tone.harmonyShortName()
-                !tone.isColorDefault -> "已调色"
-                else -> "原色"
-            }
-            val bodyCustom = (tone.fgStyle != IconTone.FG_AUTO && tone.fgStyle != IconTone.FG_ORIGINAL) ||
-                tone.fgEmboss > 0 || tone.fgGlow > 0 || tone.fgOpacity != IconTone.DEFAULT_FG_OPACITY
-            val bodyLabel = if (tone.fgStyle == IconTone.FG_AUTO || tone.fgStyle == IconTone.FG_ORIGINAL) "原彩" else tone.fgStyleName()
-            LayerStatusPill(
-                layerName = "配色",
-                valueLabel = colorLabel,
-                selected = activeTabIndex == 1,
-                active = colorActive,
-                locked = 1 in lockedTabs,
-                onClick = { onJumpTab(1) },
-                onToggleLock = onToggleLock?.let { fn -> { fn(1) } },
-                onClear = null,
-                modifier = Modifier.weight(1f),
-            )
-            LayerStatusPill(
-                layerName = "本体",
-                valueLabel = bodyLabel,
-                selected = activeTabIndex == 2,
-                active = bodyCustom,
-                locked = 2 in lockedTabs,
-                onClick = { onJumpTab(2) },
-                onToggleLock = onToggleLock?.let { fn -> { fn(2) } },
-                onClear = null,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        LayerStatusPill(
-            layerName = "上层",
-            valueLabel = ovLabel,
-            selected = activeTabIndex == 3,
-            active = backdrop.hasOverlay(),
-            locked = 3 in lockedTabs,
-            onClick = { onJumpTab(3) },
-            onToggleLock = onToggleLock?.let { fn -> { fn(3) } },
-            onClear = if (backdrop.hasOverlay() && 3 !in lockedTabs) onClearOverlay else null,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun LayerStatusPill(
-    layerName: String,
-    valueLabel: String,
-    selected: Boolean,
-    active: Boolean,
-    locked: Boolean,
-    onClick: () -> Unit,
-    onToggleLock: (() -> Unit)?,
-    onClear: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    val colors = OrangeTheme.colors
-    val shape = G2RoundedCornerShape(12.dp)
-    val bg = when {
-        selected -> colors.primary.copy(alpha = 0.14f)
-        locked -> colors.primary.copy(alpha = 0.08f)
-        active -> colors.cardSurface
-        else -> colors.buttonGrayFill
-    }
-    val stroke = when {
-        selected -> colors.primary
-        locked -> colors.primary.copy(alpha = 0.55f)
-        active -> colors.divider
-        else -> Color.Transparent
-    }
-    Row(
-        modifier = modifier
-            .height(34.dp)
-            .clip(shape)
-            .background(bg)
-            .border(if (selected) 1.5.dp else 1.dp, stroke, shape)
-            .clickable(onClick = onClick)
-            .padding(start = 7.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OrangeText(
-            text = layerName,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (selected || locked) colors.primary else colors.textTertiary,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(3.dp))
-        OrangeText(
-            text = valueLabel,
-            fontSize = 11.sp,
-            fontWeight = if (active || selected || locked) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (active || selected || locked) colors.textPrimary else colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (onClear != null) {
-            OrangeText(
-                text = "×",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.textTertiary,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onClear)
-                    .padding(horizontal = 3.dp),
-            )
-        }
-        if (onToggleLock != null) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleLock),
-                contentAlignment = Alignment.Center,
-            ) {
-                ToastLockIcon(
-                    locked = locked,
-                    size = 12.dp,
-                    tint = if (locked) colors.primary else colors.textTertiary.copy(alpha = 0.65f),
-                )
-            }
-        }
-    }
-}
-
 /** Shared fine controls for Wallpaper Harmony, Split-Tone dual colors, and Hue Shift angle. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColorHarmonyFineControls(
     state: ToastAppState,
     tone: IconTone,
-    fadeColor: Color,
     onUpdateTone: (IconTone) -> Unit,
 ) {
     if (tone.colorHarmony == IconTone.HARMONY_NONE) return
@@ -319,7 +136,6 @@ internal fun ColorHarmonyFineControls(
             MonetQuickColorStrip(
                 selected = tone.fgCustomColor,
                 wallpaperColors = state.wallpaperPaletteColors,
-                fadeColor = fadeColor,
                 onSelect = { color -> onUpdateTone(tone.copy(fgCustomColor = color)) },
             )
         }
@@ -329,7 +145,6 @@ internal fun ColorHarmonyFineControls(
             DuotonePaletteStrip(
                 selectedStart = tone.fgCustomColor,
                 selectedEnd = tone.fgSecondaryColor,
-                fadeColor = fadeColor,
                 palettes = SPLIT_TONE_PALETTES,
                 onSelect = { pal ->
                     onUpdateTone(tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor))
@@ -339,9 +154,10 @@ internal fun ColorHarmonyFineControls(
             FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OrangeChip(label = "暗部色", selected = !editHigh, minHeight = 28.dp, onClick = { editHigh = false })
-                OrangeChip(label = "亮部色", selected = editHigh, minHeight = 28.dp, onClick = { editHigh = true })
+                OrangeChip(label = "暗部色", selected = !editHigh, minHeight = UiHeight.ChipCompact, onClick = { editHigh = false })
+                OrangeChip(label = "亮部色", selected = editHigh, minHeight = UiHeight.ChipCompact, onClick = { editHigh = true })
             }
             BackdropColorPicker(
                 selected = if (editHigh) tone.fgSecondaryColor else tone.fgCustomColor,
@@ -405,7 +221,6 @@ internal fun ProceduralBackdropVisualGrid(
 internal fun BuiltinPlateVisualGrid(
     state: ToastAppState,
     backdrop: IconBackdrop,
-    fadeColor: Color,
     onSelectBuiltin: (Int) -> Unit,
     onSelectCustom: (BackdropImageStore.CustomPlateInfo) -> Unit,
     onPickBackdropImage: () -> Unit,
@@ -420,28 +235,26 @@ internal fun BuiltinPlateVisualGrid(
         }
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(end = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            items(PlateVisualCategory.entries, key = { it.name }) { cat ->
-                OrangeChip(
-                    label = cat.label,
-                    selected = selectedCat == cat,
-                    minHeight = 28.dp,
-                    onClick = { selectedCat = cat },
-                )
-            }
+    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyRow(
+        state = rowState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .orangeEdgeFade(
+                fadeStart = rowState.canScrollBackward,
+                fadeEnd = rowState.canScrollForward,
+                fadeWidth = 20.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items(PlateVisualCategory.entries, key = { it.name }) { cat ->
+            OrangeChip(
+                label = cat.label,
+                selected = selectedCat == cat,
+                minHeight = UiHeight.ChipCompact,
+                onClick = { selectedCat = cat },
+            )
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(18.dp)
-                .height(28.dp)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, fadeColor))),
-        )
     }
     Spacer(Modifier.height(8.dp))
 
@@ -471,23 +284,24 @@ internal fun BuiltinPlateVisualGrid(
     }
 
     Spacer(Modifier.height(8.dp))
-    Row(
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         state.customBackdropPlates.forEach { item ->
             OrangeChip(
                 label = item.label,
                 selected = backdrop.plateImageKey == item.key,
-                minHeight = 30.dp,
+                minHeight = UiHeight.ChipCompact,
                 onClick = { onSelectCustom(item) },
             )
         }
         OrangeChip(
             label = "+ 上传底板",
             selected = false,
-            minHeight = 30.dp,
+            minHeight = UiHeight.ChipCompact,
             onClick = onPickBackdropImage,
         )
         if (backdrop.plateImageKey.startsWith(BackdropImageStore.CUSTOM_KEY_PREFIX)) {
@@ -495,7 +309,7 @@ internal fun BuiltinPlateVisualGrid(
             OrangeChip(
                 label = "删除当前",
                 selected = false,
-                minHeight = 30.dp,
+                minHeight = UiHeight.ChipCompact,
                 onClick = { state.deleteCustomBackdrop(selectedId) },
             )
         }
@@ -515,13 +329,13 @@ private fun BuiltinPlateThumbCard(
     val bmp by produceState<Bitmap?>(initialValue = null, variant) {
         value = withContext(Dispatchers.IO) { BackdropImageStore.loadBuiltinPreview(variant) }
     }
-    val cardShape = G2RoundedCornerShape(14.dp)
-    val stageShape = G2RoundedCornerShape(10.dp)
+    val cardShape = G2RoundedCornerShape(UiRadius.Card)
+    val stageShape = G2RoundedCornerShape(UiRadius.Inner)
     Column(
         modifier = modifier
             .clip(cardShape)
-            .background(if (selected) colors.primary.copy(alpha = 0.09f) else colors.cardSurface)
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.divider, cardShape)
+            .background(if (selected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) colors.primary else colors.divider, cardShape)
             .clickable(onClick = onClick)
             .padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -799,8 +613,8 @@ private fun VisualMiniIconCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = OrangeTheme.colors
-    val cardShape = G2RoundedCornerShape(14.dp)
-    val stageShape = G2RoundedCornerShape(10.dp)
+    val cardShape = G2RoundedCornerShape(UiRadius.Card)
+    val stageShape = G2RoundedCornerShape(UiRadius.Inner)
     val brandHint = remember(sampleKey, brandColors) {
         if (!brandColors.isEmpty()) brandColors.colorForKey(sampleKey) else 0
     }
@@ -816,8 +630,8 @@ private fun VisualMiniIconCard(
     Column(
         modifier = modifier
             .clip(cardShape)
-            .background(if (selected) colors.primary.copy(alpha = 0.09f) else colors.cardSurface)
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.divider, cardShape)
+            .background(if (selected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) colors.primary else colors.divider, cardShape)
             .clickable(onClick = onClick)
             .padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
