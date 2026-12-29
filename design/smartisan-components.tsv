@@ -771,9 +771,6 @@ com.thinkernote.ThinkerNote	com.thinkernote.ThinkerNote.Activity.TNSplashAct	apk
 com.thundersoft.hz.selfportrait	com.thundersoft.hz.selfportrait.MainActivity	apk
 com.tianming	com.tianming.view.GuideViewActivity	apk
 com.tiantianmini.android.browser	com.tiantianmini.android.browser.ui.main.MainActivity	apk
-com.tiantonglaw.readlaw	com.tiantonglaw.readlaw.LaunchActivity	xml_3499604262,xml_9bf1e5f454
-com.tiantonglaw.readlaw	com.tiantonglaw.readlaw.main.LoadingActivity	xml_9bf1e5f454
-com.tiantonglaw.readlaw	com.tiantonglaw.readlaw.ui.LoadingActivity	apk
 com.tiexue.ms	com.tiexue.ms.StartLogoActivity	apk
 com.tongbanjie.android	com.tongbanjie.android.TBJWelcomeActivity	apk
 com.tortoisekungfu.shoudiantong	com.tortoisekungfu.shoudiantong.FlashLightActivity	apk
