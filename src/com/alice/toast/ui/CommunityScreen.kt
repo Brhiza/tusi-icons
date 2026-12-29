@@ -176,7 +176,7 @@ internal fun CommunityContent(
         else {
             catalog.authors[authorFilter]
                 ?: catalog.icons.firstOrNull { it.authorId == authorFilter }?.let {
-                    CommunityStore.Author(it.authorId, it.authorName, it.authorAvatar, "", "", 0, 0)
+                    CommunityStore.Author(it.authorId, it.authorName, it.authorAvatar, "", "", 0, 0, "")
                 }
         }
     }
@@ -189,29 +189,46 @@ internal fun CommunityContent(
                 }
             }
             filteredIcons.isEmpty() -> {
+                val ctx = LocalContext.current
+                val syncedOnce = remember(catalog, state.communityRefreshing) {
+                    CommunityStore.hasSyncedOnce(ctx)
+                }
+                val needsInitialSync = catalog.icons.isEmpty() && !syncedOnce
                 val emptyTitle = when {
+                    needsInitialSync -> "尚未同步社区广场"
                     catalog.icons.isEmpty() -> "暂无审核收录的社区图标"
                     state.communityQuery.isNotBlank() -> "没有匹配的社区图标"
                     else -> "当前筛选暂无图标"
                 }
-                val emptyDesc = if (catalog.icons.isEmpty()) {
-                    "选择相册图标或导入压缩包，发邮件上传后展示在此处。"
-                } else {
-                    "可切换为「全部风格」或清空搜索词。"
+                val emptyDesc = when {
+                    needsInitialSync -> "联网加载创作者上传的社区图标与榜单（已缓存图片支持离线查看）。"
+                    catalog.icons.isEmpty() -> "选择相册图标或导入压缩包，发邮件上传后展示在此处。"
+                    else -> "可切换为「全部风格」或清空搜索词。"
+                }
+                val actionLabel = when {
+                    needsInitialSync -> if (state.communityRefreshing) "正在同步…" else "联网加载广场"
+                    catalog.icons.isEmpty() -> "上传图标"
+                    else -> "查看全部风格"
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     OrangeEmptyState(
                         title = emptyTitle,
                         description = emptyDesc,
                         icon = { ToastUploadIcon(size = 28.dp, tint = colors.textTertiary) },
-                        actionText = if (catalog.icons.isEmpty()) "上传图标" else "查看全部风格",
+                        actionText = actionLabel,
                         onAction = {
-                            if (catalog.icons.isEmpty()) {
-                                state.openCommunitySubmit()
-                            } else {
-                                state.communityStyleFilter = null
-                                state.communityAuthorFilterId = null
-                                state.communityQuery = ""
+                            when {
+                                needsInitialSync -> {
+                                    if (!state.communityRefreshing) {
+                                        state.refreshCommunityRemote()
+                                    }
+                                }
+                                catalog.icons.isEmpty() -> state.openCommunitySubmit()
+                                else -> {
+                                    state.communityStyleFilter = null
+                                    state.communityAuthorFilterId = null
+                                    state.communityQuery = ""
+                                }
                             }
                         },
                     )

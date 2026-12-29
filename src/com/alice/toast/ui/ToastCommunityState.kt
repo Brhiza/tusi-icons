@@ -18,18 +18,25 @@ internal fun ToastAppState.ensureCommunityLoaded() {
         communityCatalog = local
         communityLoadedLocal = true
         communityLoading = false
+        if (CommunityStore.isAutoRefreshDue(appContext)) {
+            refreshCommunityRemote(silent = true)
+        }
     }
 }
 
-internal fun ToastAppState.refreshCommunityRemote() {
+internal fun ToastAppState.refreshCommunityRemote(silent: Boolean = false) {
     if (communityRefreshing) return
     communityRefreshing = true
     appScope.launch {
         val result = withContext(Dispatchers.IO) { CommunityStore.refreshFromRemote(appContext) }
-        communityCatalog = result.catalog
+        if (!silent || result.updated) {
+            communityCatalog = result.catalog
+        }
         communityLoadedLocal = true
         communityRefreshing = false
-        toast(result.message)
+        if (!silent) {
+            toast(result.message)
+        }
     }
 }
 

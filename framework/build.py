@@ -50,7 +50,7 @@ def checks(work):
         'src/com/alice/toast/UpdatePolicy.java', 'src/com/alice/toast/UpdateFile.java', 'tests/CheckUpdates.java')
     run('java', '-ea', '-cp', out, 'com.alice.toast.CheckUpdates')
     run('javac', '--release', '11', '-encoding', 'UTF-8', '-d', out,
-        'src/com/alice/toast/CommunityPolicy.java', 'tests/CheckCommunity.java')
+        'src/com/alice/toast/UpdatePolicy.java', 'src/com/alice/toast/CommunityPolicy.java', 'tests/CheckCommunity.java')
     run('java', '-ea', '-cp', out, 'com.alice.toast.CheckCommunity')
 
 
@@ -222,29 +222,6 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
                 copied_theme += 1
         if copied_theme:
             print(f'打包完整主题素材 {copied_theme} 项', flush=True)
-    community_dir = ROOT / 'assets/community'
-    community_index = community_dir / 'index.json'
-    if community_index.is_file():
-        community_out = assets / 'community'
-        community_out.mkdir(exist_ok=True)
-        shutil.copyfile(community_index, community_out / 'index.json')
-        copied_community = 0
-        avatars_dir = community_dir / 'avatars'
-        if avatars_dir.is_dir():
-            for item in sorted(avatars_dir.iterdir()):
-                if item.is_file() and not item.is_symlink() and item.suffix.lower() in ('.webp', '.png'):
-                    (community_out / 'avatars').mkdir(exist_ok=True)
-                    shutil.copyfile(item, community_out / 'avatars' / item.name)
-                    copied_community += 1
-        style_icons_dir = community_dir / 'icons' / product.style
-        if style_icons_dir.is_dir():
-            for item in sorted(style_icons_dir.iterdir()):
-                if item.is_file() and not item.is_symlink() and item.suffix.lower() in ('.webp', '.png'):
-                    (community_out / 'icons' / product.style).mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(item, community_out / 'icons' / product.style / item.name)
-                    copied_community += 1
-        if copied_community:
-            print(f'打包社区素材 {copied_community} 项（当前风格 {product.style}）', flush=True)
     mat = materialize(ROOT, product, require_complete=(release and not product.on_demand))
     write_staged_assets(mat, assets)
     if mat.is_sparse:

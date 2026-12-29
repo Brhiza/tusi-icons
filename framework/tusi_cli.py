@@ -511,7 +511,13 @@ def _cmd_adapt(args):
 
 def _cmd_community(args):
     import community
-    root = Path(args.root).resolve() if getattr(args, 'root', None) else ROOT
+    root = Path(args.root).resolve() if getattr(args, 'root', None) else (ROOT.parent / 'tusi-community').resolve()
+    if args.action == 'review':
+        inbox = Path(args.inbox_dir).resolve()
+        out = Path(args.out).resolve() if args.out else None
+        report = community.review_inbox(root, inbox, preview_out=out)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
     if args.action == 'inspect':
         report = community.inspect_zip(Path(args.zip_path), root=root)
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -531,9 +537,38 @@ def _cmd_community(args):
         )
         print(f'已收录 {len(res["approved"])} 枚（作者 {res["authorId"]}，累计 {res["totalIcons"]} 枚）')
         return
+    if args.action == 'revoke':
+        res = community.revoke(
+            root,
+            entry_id=args.entry,
+            author_id=args.author,
+            remove_avatar=args.remove_avatar,
+        )
+        print(f'已撤稿 {res["removedIcons"]} 枚（删头像={res["removedAvatar"]}，删作者={res["removedAuthor"]}，剩余 {res["totalIcons"]} 枚）')
+        return
+    if args.action == 'edit-author':
+        res = community.edit_author(
+            root,
+            args.author_id,
+            name=args.name,
+            bio=args.bio,
+            bonus=args.bonus,
+            clear_avatar=args.clear_avatar,
+        )
+        print(f'已更新作者 {res["id"]}（{res["name"]}，加分={res["bonus"]}）')
+        return
+    if args.action == 'set-icon':
+        feat = True if args.featured else (False if args.unfeatured else None)
+        res = community.set_icon(root, args.entry_id, featured=feat, popularity=args.popularity)
+        print(f'已更新图标 {res["id"]}（精选={res["featured"]}，热度={res["popularity"]}）')
+        return
     if args.action == 'rebuild':
         doc = community.rebuild_index(root)
         print(f'已重建社区索引：{len(doc["authors"])} 位作者，{len(doc["icons"])} 枚图标')
+        return
+    if args.action == 'publish':
+        res = community.publish(root, message=args.message, push=args.push)
+        print(f'发布完成：提交={res["committed"]}，推送={res["pushed"]}（{res["totalAuthors"]} 位作者，{res["totalIcons"]} 枚图标）')
         return
     if args.action == 'export-site':
         out = community.export_site(root, Path(args.site_dir).resolve())
@@ -636,9 +671,13 @@ def build_parser():
 
     pad.set_defaults(func=_cmd_adapt)
 
-    pcm = sub.add_parser('community', help='审核、收录并导出用户投稿社区图标')
-    pcm.add_argument('--root', help='可选指定仓库根目录（默认当前主库）')
+    pcm = sub.add_parser('community', help='审核、收录、撤稿并发布用户投稿社区图标')
+    pcm.add_argument('--root', help='社区仓库根目录（默认同级 ../tusi-community）')
     csub = pcm.add_subparsers(dest='action', required=True)
+
+    cr = csub.add_parser('review', help='扫描收件箱投稿包并生成审核拼图预览板')
+    cr.add_argument('inbox_dir', nargs='?', default=str(Path.home() / 'Library/Application Support/Toast Icon Pack/feedback/community_inbox'))
+    cr.add_argument('--out', help='可选自定义预览图输出路径')
 
     ci = csub.add_parser('inspect', help='检查投稿压缩包结构、分辨率与重复项')
     ci.add_argument('zip_path')
@@ -651,7 +690,30 @@ def build_parser():
     ca.add_argument('--popularity', type=int, default=1, help='初始热度分（默认 1）')
     ca.add_argument('--skip-consent-check', action='store_true', help='跳过 licenseConsent.agreed 校验（仅限人工确认授权后）')
 
-    csub.add_parser('rebuild', help='从 TSV 重建 assets/community/index.json')
+    cv = csub.add_parser('revoke', help='撤稿下架单条图标或整位作者作品')
+    cv.add_argument('--entry', help='条目 ID')
+    cv.add_argument('--author', help='作者 ID')
+    cv.add_argument('--remove-avatar', action='store_true', help='同时删除作者头像（无剩余作品时移除作者行）')
+
+    cea = csub.add_parser('edit-author', help='修改作者昵称、简介、加分或清除头像')
+    cea.add_argument('author_id')
+    cea.add_argument('--name', help='新昵称')
+    cea.add_argument('--bio', help='新简介')
+    cea.add_argument('--bonus', type=int, help='热度加分')
+    cea.add_argument('--clear-avatar', action='store_true', help='清除作者头像')
+
+    csi = csub.add_parser('set-icon', help='设置图标精选状态或热度')
+    csi.add_argument('entry_id')
+    fg = csi.add_mutually_exclusive_group()
+    fg.add_argument('--featured', action='store_true', help='设为精选')
+    fg.add_argument('--unfeatured', action='store_true', help='取消精选')
+    csi.add_argument('--popularity', type=int, help='热度分')
+
+    csub.add_parser('rebuild', help='从 TSV 重建 index.json')
+
+    cpub = csub.add_parser('publish', help='重建索引并提交社区仓库（默认仅本地 commit）')
+    cpub.add_argument('-m', '--message', help='提交说明')
+    cpub.add_argument('--push', action='store_true', help='提交后执行 git push')
 
     ce = csub.add_parser('export-site', help='导出静态资源到官网 public/community/')
     ce.add_argument('site_dir', nargs='?', default=str(ROOT.parent / 'tusi-site'))
