@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,7 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.motion.orangeOverScroll
@@ -26,6 +25,7 @@ import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
+import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeText
 
@@ -44,7 +44,7 @@ internal fun OverridesSheet(state: ToastAppState) {
                 OrangeChip(
                     label = "全部恢复",
                     onClick = { state.clearAllSingleTones() },
-                    minHeight = 30.dp,
+                    minHeight = UiHeight.Chip,
                 )
             }
         } else {
@@ -55,60 +55,75 @@ internal fun OverridesSheet(state: ToastAppState) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 32.dp),
+                    .padding(vertical = 28.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                OrangeText(
-                    "还没有单独微调的图标。\n点开任意图标即可单独调整。",
-                    fontSize = 13.sp,
-                    color = colors.textSecondary,
-                    textAlign = TextAlign.Center,
+                OrangeEmptyState(
+                    title = "还没有单独微调的图标",
+                    description = "点开任意图标即可单独调整。",
                 )
             }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .weight(1f, fill = false)
                     .orangeOverScroll(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
             ) {
                 items(overrides, key = { it }) { key ->
                     val name = state.labelForKey(key)
-                    OrangeCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                    val tone = state.toneProfile.resolve(key)
+                    val bd = state.toneProfile.resolveBackdrop(key)
+                    OrangeCard(contentPadding = UiSpace.CardPadding) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            ToastIconImage(
-                                state.iconLoader,
-                                key,
-                                state.toneProfile.resolve(key),
-                                44.dp,
-                                backdrop = state.toneProfile.resolveBackdrop(key),
+                            ToastIconShowcaseBox(
+                                state = state,
+                                key = key,
+                                size = 44.dp,
+                                iconSize = 38.dp,
+                                cornerRadius = UiRadius.Inner,
+                                tone = tone,
+                                backdrop = bd,
                             )
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                OrangeText(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                OrangeText(state.toneProfile.overrideSummary(key), fontSize = 11.sp, color = colors.textSecondary)
+                                OrangeText(
+                                    name,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                OrangeText(
+                                    state.toneProfile.overrideSummary(key),
+                                    fontSize = 11.sp,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             OrangeButton(
                                 onClick = {
-                                    state.showOverridesSheet = false
-                                    state.singleToneTarget = SingleToneTarget(key, name)
+                                    state.openSingleIconStudio(SingleToneTarget(key, name))
                                 },
                                 style = OrangeButtonStyle.Secondary,
-                                minHeight = 32.dp,
+                                minHeight = UiHeight.Chip,
+                                cornerRadius = UiRadius.Inner,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             ) {
                                 OrangeText("编辑", fontSize = 12.sp, color = colors.buttonGrayText)
                             }
                             Spacer(Modifier.width(6.dp))
                             OrangeIconButton(
-                                onClick = { state.clearSingleTone(key) },
-                                size = 34.dp,
+                                onClick = { state.clearSingleToneLive(key, showToast = true) },
+                                size = UiHeight.Chip,
                                 useGlass = false,
                                 containerColor = colors.destructive.copy(alpha = 0.12f),
                             ) {
-                                ToastTrashIcon(size = 16.dp, tint = colors.destructive)
+                                ToastTrashIcon(size = 15.dp, tint = colors.destructive)
                             }
                         }
                     }

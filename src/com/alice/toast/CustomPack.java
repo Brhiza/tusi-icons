@@ -208,7 +208,8 @@ final class CustomPack {
 
     private static int buildAndSign(Context context,OutputStream destination,boolean deviceOnly,
             boolean smartisanFirst,Map<String,String> seriesOverrides,Map<String,String> choices,
-            IconTone.Profile tone,Consumer<String> onProgress,AtomicBoolean cancelled) throws Exception {
+            IconTone.Profile tone,UnadaptedIconMask.Mode maskMode,Consumer<String> onProgress,
+            AtomicBoolean cancelled) throws Exception {
         Consumer<String> progress=onProgress!=null?onProgress:ignored->{};
         cleanupTempFiles(context.getCacheDir());
         progress.accept("正在核对本机应用入口");
@@ -244,9 +245,55 @@ final class CustomPack {
                     base.recycle();
                 }
             };
+            UnadaptedIconMask.Mode effMask=maskMode==null?UnadaptedIconMask.Mode.OFF:maskMode;
+            PackWriter.MaskSpec maskSpec=null;
+            if(effMask!=UnadaptedIconMask.Mode.OFF) {
+                IconBackdrop globalBg=(Product.BACKDROP && tone!=null)?tone.backdrop:null;
+                IconTone globalTone=tone==null?null:tone.global;
+                int accent=0;
+                UnadaptedIconMask.StaticLayers staticLayers=effMask.includesStatic()
+                        ? UnadaptedIconMask.renderStaticLayers(context,IconTone.CUSTOM_PACK_SIZE,Product.STYLE,globalBg,globalTone,accent)
+                        : null;
+                java.util.Set<String> unadapted=null;
+                PackWriter.UnadaptedRenderer unadaptedRenderer=null;
+                if(effMask.includesLocal()) {
+                    String selfPkg=context.getPackageName();
+                    String customPkg=packageName(context);
+                    unadapted=new java.util.LinkedHashSet<>();
+                    for(String flat:labels.entries.keySet()) {
+                        int sl=flat.indexOf('/');
+                        String p=sl>0?flat.substring(0,sl):flat;
+                        if(selfPkg.equals(p) || customPkg.equals(p)) continue;
+                        unadapted.add(flat);
+                    }
+                    final PackageManager pm=context.getPackageManager();
+                    unadaptedRenderer=(flatComp,out)->{
+                        android.content.ComponentName cn=android.content.ComponentName.unflattenFromString(flatComp);
+                        if(cn==null) return false;
+                        android.graphics.Bitmap raw=UnadaptedIconMask.loadAppIconBitmap(pm,cn,IconTone.CUSTOM_PACK_SIZE);
+                        if(raw==null) return false;
+                        android.graphics.Bitmap styled=null;
+                        try {
+                            styled=UnadaptedIconMask.stylizeAppIcon(context,raw,IconTone.CUSTOM_PACK_SIZE,0,Product.STYLE,globalBg,globalTone,accent);
+                            if(styled==null) return false;
+                            return styled.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+                        } finally {
+                            if(styled!=null && styled!=raw && !styled.isRecycled()) styled.recycle();
+                            if(!raw.isRecycled()) raw.recycle();
+                        }
+                    };
+                }
+                maskSpec=new PackWriter.MaskSpec(
+                        staticLayers!=null?staticLayers.backPng:null,
+                        staticLayers!=null?staticLayers.maskPng:null,
+                        staticLayers!=null?staticLayers.uponPng:null,
+                        staticLayers!=null?staticLayers.scaleFactorString():null,
+                        unadapted,
+                        unadaptedRenderer);
+            }
             int iconCount=new PackWriter(labels).build(context.getApplicationInfo().sourceDir,tmp,useOriginals,
                     seriesOverrides,safeChoices,labels.entries.keySet(),progress,IconTone.Profile.forCustomExport(tone),
-                    LocalIcons.directory(context),cancelled,deviceOnly,regionRenderer);
+                    LocalIcons.directory(context),cancelled,deviceOnly,regionRenderer,maskSpec);
             if(cancelled!=null && cancelled.get()) throw new InterruptedIOException("已取消导出");
             progress.accept("正在使用本机密钥签名并保存");
             try(OutputStream out=new BufferedOutputStream(destination,131072)) {
@@ -268,10 +315,17 @@ final class CustomPack {
     static synchronized int export(Context context,Uri destination,boolean deviceOnly,boolean smartisanFirst,
             Map<String,String> seriesOverrides,Map<String,String> choices,IconTone.Profile tone,
             Consumer<String> onProgress,AtomicBoolean cancelled) throws Exception {
+        return export(context,destination,deviceOnly,smartisanFirst,seriesOverrides,choices,tone,
+                UnadaptedIconMask.Mode.OFF,onProgress,cancelled);
+    }
+
+    static synchronized int export(Context context,Uri destination,boolean deviceOnly,boolean smartisanFirst,
+            Map<String,String> seriesOverrides,Map<String,String> choices,IconTone.Profile tone,
+            UnadaptedIconMask.Mode maskMode,Consumer<String> onProgress,AtomicBoolean cancelled) throws Exception {
         boolean saved=false;
         try(OutputStream stream=context.getContentResolver().openOutputStream(destination,"wt")) {
             if(stream==null) throw new IOException("无法写入，请选择其他保存位置");
-            int count=buildAndSign(context,stream,deviceOnly,smartisanFirst,seriesOverrides,choices,tone,onProgress,cancelled);
+            int count=buildAndSign(context,stream,deviceOnly,smartisanFirst,seriesOverrides,choices,tone,maskMode,onProgress,cancelled);
             saved=true;
             return count;
         } finally {
@@ -282,6 +336,13 @@ final class CustomPack {
     static synchronized int exportToFile(Context context,File destination,boolean deviceOnly,boolean smartisanFirst,
             Map<String,String> seriesOverrides,Map<String,String> choices,IconTone.Profile tone,
             Consumer<String> onProgress,AtomicBoolean cancelled) throws Exception {
+        return exportToFile(context,destination,deviceOnly,smartisanFirst,seriesOverrides,choices,tone,
+                UnadaptedIconMask.Mode.OFF,onProgress,cancelled);
+    }
+
+    static synchronized int exportToFile(Context context,File destination,boolean deviceOnly,boolean smartisanFirst,
+            Map<String,String> seriesOverrides,Map<String,String> choices,IconTone.Profile tone,
+            UnadaptedIconMask.Mode maskMode,Consumer<String> onProgress,AtomicBoolean cancelled) throws Exception {
         File parent=destination.getParentFile();
         if(parent!=null && !parent.isDirectory() && !parent.mkdirs())
             throw new IOException("无法创建缓存目录，请检查存储空间");
@@ -290,7 +351,7 @@ final class CustomPack {
         try {
             int count;
             try(java.io.FileOutputStream dest=new java.io.FileOutputStream(tmpSigned)) {
-                count=buildAndSign(context,dest,deviceOnly,smartisanFirst,seriesOverrides,choices,tone,onProgress,cancelled);
+                count=buildAndSign(context,dest,deviceOnly,smartisanFirst,seriesOverrides,choices,tone,maskMode,onProgress,cancelled);
             }
             if(tmpSigned.renameTo(destination)) {
                 moved=true;

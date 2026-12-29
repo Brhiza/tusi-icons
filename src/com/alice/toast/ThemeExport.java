@@ -103,6 +103,10 @@ final class ThemeExport implements ThemeArchive.Renderer {
     private static final int PNG_CACHE_LIMIT=16*1024*1024;
     private final PackWriter catalog;
     private final Map<String,File> local=new HashMap<>();
+    private final Map<String,android.content.ComponentName> unadaptedComponents=new HashMap<>();
+    private final Map<String,byte[]> staticMaskCache=new HashMap<>();
+    private final Context appContext;
+    private final UnadaptedIconMask.Mode maskMode;
     private final ZipFile source;
     private final IconTone.Profile tone;
     private final Consumer<String> progress;
@@ -146,8 +150,11 @@ final class ThemeExport implements ThemeArchive.Renderer {
         }
     }
 
-    private ThemeExport(PackMapping.Labels labels,ZipFile source,IconTone.Profile tone,
-                        Consumer<String> progress,ThemeArchive.Format format,AtomicBoolean cancelled,File tmpDir) {
+    private ThemeExport(Context appContext,PackMapping.Labels labels,ZipFile source,IconTone.Profile tone,
+                        UnadaptedIconMask.Mode maskMode,Consumer<String> progress,ThemeArchive.Format format,
+                        AtomicBoolean cancelled,File tmpDir) {
+        this.appContext=appContext;
+        this.maskMode=maskMode==null?UnadaptedIconMask.Mode.OFF:maskMode;
         catalog=new PackWriter(labels);
         this.source=source;
         this.tone=tone;
@@ -241,6 +248,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
     private static LinkedHashMap<String,String> prioritize(Map<String,String> icons,
                                                           Map<String,String> choices,
                                                           Set<String> visible,
+                                                          Set<String> packageKeys,
                                                           ThemeArchive.Format format) {
         LinkedHashMap<String,String> ordered=new LinkedHashMap<>();
         Set<String> chosenKeys=new HashSet<>();
@@ -265,6 +273,12 @@ final class ThemeExport implements ThemeArchive.Renderer {
         for(Map.Entry<String,String> e:icons.entrySet()) {
             if(!ordered.containsKey(e.getKey()) && ThemeArchive.isVendorSystemKey(format,e.getKey()))
                 ordered.put(e.getKey(),e.getValue());
+        }
+        if(packageKeys!=null && !packageKeys.isEmpty()) {
+            for(Map.Entry<String,String> e:icons.entrySet()) {
+                if(!ordered.containsKey(e.getKey()) && packageKeys.contains(e.getKey()))
+                    ordered.put(e.getKey(),e.getValue());
+            }
         }
         for(Map.Entry<String,String> e:icons.entrySet()) {
             ordered.putIfAbsent(e.getKey(),e.getValue());
@@ -304,7 +318,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
             case ITZ:
             case ITZ_COMPAT:
                 return (fullTheme
-                        ? "已打包为完整全局主题。推荐直接用「吐司主题助手」按模块一键热替换应用（支持勾选图标/壁纸/锁屏/桌面/系统与界面）。"
+                        ? "已打包为完整全局主题。推荐直接用「吐司图标助手」按模块一键热替换应用（支持勾选图标/壁纸/锁屏/桌面/系统与界面）。"
                         : "已打包为完整主题壳（兼容 VFont / zTheme）。新版 i主题不支持直接导入本地 ITZ，请使用 VFont（配合 Shizuku）或兼容工具应用。")
                         + THIRD_PARTY_THEME_NOTICE;
             case MAGISK:
@@ -472,7 +486,17 @@ final class ThemeExport implements ThemeArchive.Renderer {
                        boolean originals,Map<String,String> seriesOverrides,Map<String,String> choices,
                        IconTone.Profile tone,boolean includeDynamicIcons,boolean fullTheme,
                        Consumer<String> progress,AtomicBoolean cancelled) throws Exception {
+        return save(app,uri,format,deviceOnly,originals,seriesOverrides,choices,tone,
+                includeDynamicIcons,fullTheme,UnadaptedIconMask.Mode.OFF,progress,cancelled);
+    }
+
+    static String save(Context app,Uri uri,ThemeArchive.Format format,boolean deviceOnly,
+                       boolean originals,Map<String,String> seriesOverrides,Map<String,String> choices,
+                       IconTone.Profile tone,boolean includeDynamicIcons,boolean fullTheme,
+                       UnadaptedIconMask.Mode maskMode,
+                       Consumer<String> progress,AtomicBoolean cancelled) throws Exception {
         if(format==ThemeArchive.Format.MAGISK && isVivoDevice()) format=ThemeArchive.Format.MAGISK_VIVO;
+        UnadaptedIconMask.Mode effMask=maskMode==null?UnadaptedIconMask.Mode.OFF:maskMode;
         boolean useOriginals=Product.SMARTISAN && originals;
         Map<String,String> safeChoices=new LinkedHashMap<>();
         if(choices!=null) {
@@ -492,7 +516,7 @@ final class ThemeExport implements ThemeArchive.Renderer {
         boolean saved=false;
         ThemeExport export=null;
         try(ZipFile source=new ZipFile(app.getApplicationInfo().sourceDir)) {
-            export=new ThemeExport(labels,source,tone,progress,format,cancelled,tmpDir);
+            export=new ThemeExport(app,labels,source,tone,effMask,progress,format,cancelled,tmpDir);
             PackMapping rules=export.catalog.prepare(source,useOriginals,seriesOverrides,choices,visible,LocalIcons.directory(app),export.local);
             Set<String> rawInstalledPackages=null;
             if(deviceOnly) {
@@ -517,11 +541,35 @@ final class ThemeExport implements ThemeArchive.Renderer {
             LinkedHashMap<String,String> supplemented=ThemeArchive.supplementSystemSlots(
                     format,resolved,export.catalog::availableDrawable,installedPackages);
             LinkedHashMap<String,String> expanded=ThemeArchive.expandAliases(format,supplemented);
-            if(deviceOnly && !visible.isEmpty()) {
+            if(deviceOnly && !visible.isEmpty() && format.vivo()) {
                 expanded=ThemeVendorRules.deduplicateDeviceEntries(format,expanded,visible,installedPackages);
             }
-            LinkedHashMap<String,String> icons=prioritize(expanded,choices,visible,format);
+            LinkedHashMap<String,String> icons=prioritize(expanded,choices,visible,rules.packageKeys(),format);
             conflicts.removeIf(icons::containsKey);
+            int unadaptedCount=0;
+            if(effMask.includesLocal()) {
+                String selfPkg=app.getPackageName();
+                String customPkg=CustomPack.packageName(app);
+                int idx=0;
+                for(String flat:visible) {
+                    String pkg=entryPackage(flat);
+                    String cls=entryClass(flat);
+                    if(pkg.isEmpty() || selfPkg.equals(pkg) || customPkg.equals(pkg)) continue;
+                    boolean hasPkg=icons.containsKey(pkg);
+                    boolean hasCls=!cls.isEmpty() && icons.containsKey(cls);
+                    if(hasPkg || hasCls) continue;
+                    String synthKey="u_mask/"+(idx++);
+                    android.content.ComponentName cn=cls.isEmpty()
+                            ? new android.content.ComponentName(pkg,pkg)
+                            : new android.content.ComponentName(pkg,cls);
+                    export.unadaptedComponents.put(synthKey,cn);
+                    if(!hasPkg) icons.put(pkg,synthKey);
+                    if(format.supportsActivityNames() && !cls.isEmpty() && !icons.containsKey(cls)) {
+                        icons.put(cls,synthKey);
+                    }
+                    unadaptedCount++;
+                }
+            }
             if(icons.isEmpty()) throw new IOException("没有可导出的图标，请手选图标或切换到完整图库");
             export.resolveDynamicSelectionKeys(icons, choices, useOriginals, seriesOverrides);
             export.total=Math.min(icons.size(),format.maxIcons());
@@ -533,12 +581,18 @@ final class ThemeExport implements ThemeArchive.Renderer {
                 String cls=entryClass(entry);
                 String key=!cls.isEmpty()?icons.get(cls):null;
                 if(key==null) key=icons.get(entryPackage(entry));
-                if(key!=null) sampleSet.add(key);
+                if(key!=null && !key.startsWith("u_mask/")) sampleSet.add(key);
                 if(sampleSet.size()==64) break;
             }
             for(String key:icons.values()) {
                 if(sampleSet.size()==64) break;
-                sampleSet.add(key);
+                if(!key.startsWith("u_mask/")) sampleSet.add(key);
+            }
+            if(sampleSet.isEmpty()) {
+                for(String key:icons.values()) {
+                    if(sampleSet.size()==64) break;
+                    sampleSet.add(key);
+                }
             }
             export.sample.addAll(sampleSet);
             String version=app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName;
@@ -591,6 +645,12 @@ final class ThemeExport implements ThemeArchive.Renderer {
             }
             if(stats.dynamicWritten>0) {
                 result.append("（含 ").append(stats.dynamicWritten).append(" 组动态图标）");
+            }
+            if(unadaptedCount>0) {
+                result.append("（含 ").append(unadaptedCount).append(" 枚未适配精修）");
+            }
+            if(effMask.includesStatic() && format!=ThemeArchive.Format.ZIP) {
+                result.append(" · 已启用桌面遮罩");
             }
             if(stats.limitSkipped>0) {
                 result.append("\n已按厂商单包上限优先打包本机应用，省略了 ").append(stats.limitSkipped).append(" 枚未安装图标。");
@@ -738,6 +798,31 @@ final class ThemeExport implements ThemeArchive.Renderer {
     }
 
     private void draw(Canvas canvas,String key,Rect area,Paint localPaint,boolean applyFormatScale) throws IOException {
+        if(key!=null && key.startsWith("u_mask/")) {
+            android.content.ComponentName cn=unadaptedComponents.get(key);
+            if(cn==null || appContext==null) return;
+            int targetSize=applyFormatScale?size:Math.max(area.width(),area.height());
+            int targetInset=applyFormatScale?inset:0;
+            Bitmap rawApp=UnadaptedIconMask.loadAppIconBitmap(appContext.getPackageManager(),cn,288);
+            if(rawApp==null) return;
+            Bitmap styled=null;
+            try {
+                styled=UnadaptedIconMask.stylizeAppIcon(
+                        appContext,rawApp,targetSize,targetInset,Product.STYLE,
+                        resolveGlobalStyleBackdrop(),resolveGlobalStyleTone(),themeAccentColor());
+                if(styled!=null) {
+                    localPaint.setColorFilter(null);
+                    canvas.save();
+                    canvas.clipRect(area);
+                    canvas.drawBitmap(styled,null,new RectF(area),localPaint);
+                    canvas.restore();
+                }
+            } finally {
+                if(styled!=null && styled!=rawApp && !styled.isRecycled()) styled.recycle();
+                if(!rawApp.isRecycled()) rawApp.recycle();
+            }
+            return;
+        }
         File file=local.get(key);
         RegionSeries.Spec regionSpec=file==null?RegionSeries.parseSynthetic(key):null;
         String openKey=regionSpec!=null?regionSpec.baseDrawableId:key;
@@ -955,6 +1040,20 @@ final class ThemeExport implements ThemeArchive.Renderer {
             if(!page.compress(png?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,png?100:90,out))
                 throw new IOException("预览图写入失败");
         } finally { page.recycle(); }
+    }
+
+    @Override public byte[] renderUnadaptedMaskAsset(String slot, int targetSize) throws IOException {
+        if(!maskMode.includesStatic() || slot==null || targetSize<=0) return null;
+        String cacheKey=slot+"@"+targetSize;
+        synchronized(staticMaskCache) {
+            if(staticMaskCache.containsKey(cacheKey)) return staticMaskCache.get(cacheKey);
+        }
+        byte[] rendered=UnadaptedIconMask.renderVendorSlot(
+                appContext,slot,targetSize,Product.STYLE,resolveGlobalStyleBackdrop(),resolveGlobalStyleTone(),themeAccentColor());
+        synchronized(staticMaskCache) {
+            staticMaskCache.put(cacheKey,rendered);
+        }
+        return rendered;
     }
 
     @Override public boolean hasDynamicAsset(String relPath) {
