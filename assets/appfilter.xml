@@ -12981,7 +12981,7 @@
   <item component="ComponentInfo{com.dengziwl.bk/com.dengziwl.bk.MainActivity}" drawable="toast_mail_84ceaa7635" />
   <item component="ComponentInfo{com.editbook.audioeditor/o.Q}" drawable="app_editbook_audioeditor_a4ca52" />
   <item component="ComponentInfo{com.editbook.vocalseditor/dd.G}" drawable="app_editbook_vocalseditor_debe05" />
-  <item component="ComponentInfo{com.huawei.hidisk/com.huawei.android.hicloud.ui.activity.NewHiSyncSettingAliasActivity}" drawable="icon4bd10688" />
+  <item component="ComponentInfo{com.huawei.hidisk/com.huawei.android.hicloud.ui.activity.NewHiSyncSettingAliasActivity}" drawable="icon4bd10688_9f712ae" />
   <item component="ComponentInfo{com.iss.shenzhenmetro/com.pingan.smt.ui.activity.SplashActivity}" drawable="icon488606d5" />
   <item component="ComponentInfo{com.md3music.md3music/com.md3music.md3music.MainActivity}" drawable="app_md3music_md3music" />
   <item component="ComponentInfo{com.meizu.voiceassistant/com.flyme.agentos.app.phone.MainActivity}" drawable="icon2e75b84c" />
@@ -12996,8 +12996,8 @@
   <item component="ComponentInfo{com.apkpure.appp/com.app.apkpure.activities.ActivitySplash}" drawable="icone0e3528d" />
   <item component="ComponentInfo{com.dingfeng_sf92.app/com.dingfeng_sf92.app.MainActivity}" drawable="icon71dd7d19" />
   <item component="ComponentInfo{com.feiyu.carrot3/com.u8.sdk.permission.U8PermissionActivity}" drawable="app_feiyu_carrot3_nearme_g_297093" />
-  <item component="ComponentInfo{com.getmodpc.telegram/org.telegram.messenger.AquaIcon}" drawable="icon5bda38a0" />
-  <item component="ComponentInfo{com.hf21a4d081.cc69c82153.f770adcff420261117.rt45/com.o41c07c0a5.j5c12e6655.ui.page.splash.SplashActivity}" drawable="icon217138ee" />
+  <item component="ComponentInfo{com.getmodpc.telegram/org.telegram.messenger.AquaIcon}" drawable="icon5bda38a0_5589f54" />
+  <item component="ComponentInfo{com.hf21a4d081.cc69c82153.f770adcff420261117.rt45/com.o41c07c0a5.j5c12e6655.ui.page.splash.SplashActivity}" drawable="toast_mail_323c7b0f70" />
   <item component="ComponentInfo{com.hhk.hh10/com.salmon.film.main.ui.SplashActivity}" drawable="toast_mail_fc8c4b7d15" />
   <item component="ComponentInfo{com.hkanC300000V261116.T090042/com.salmon.film.main.ui.SplashActivity}" drawable="toast_mail_fc8c4b7d15" />
   <item component="ComponentInfo{com.look.mbox20261204/com.look.avbox.MainActivity}" drawable="app_look_mbox20261218" />
