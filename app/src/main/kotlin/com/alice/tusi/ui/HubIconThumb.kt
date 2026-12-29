@@ -31,6 +31,7 @@ import com.alice.tusi.catalog.HybridIconAssetStore
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.studio.IconTransformEngine
+import com.alice.tusi.studio.StudioAssetsStore
 import com.alice.tusi.studio.StudioBackdropConfig
 import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.studio.StudioToneConfig
@@ -431,5 +432,33 @@ internal fun CommunityIconImage(
                 color = colors.textTertiary,
             )
         }
+    }
+}
+
+/**
+ * Displays a thumbnail for any migrated real-texture WebP backplate or custom uploaded plate.
+ */
+@Composable
+internal fun BuiltinPlateThumbImage(
+    plateAssetId: String,
+    contentDescription: String,
+    size: Dp = 46.dp,
+) {
+    var bitmap by remember(plateAssetId) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(plateAssetId) {
+        bitmap = withContext(Dispatchers.IO) {
+            StudioAssetsStore.loadBackdrop(plateAssetId)?.bitmap
+        }
+    }
+    val bmp = bitmap
+    if (bmp != null && !bmp.isRecycled) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(size),
+            contentScale = ContentScale.Fit,
+        )
+    } else {
+        Box(modifier = Modifier.size(size))
     }
 }

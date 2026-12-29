@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alice.tusi.BuildConfig
+import com.alice.tusi.catalog.styleOrderIndex
 import com.alice.tusi.feedback.AppAdaptBucket
 import com.alice.tusi.updater.PackInstallStatus
 import com.orange.core.motion.orangeOverScroll
@@ -257,7 +258,8 @@ internal fun AboutToolsSheet(
 @Composable
 internal fun OfflinePacksSheet(hub: HubState) {
     val colors = OrangeTheme.colors
-    val packs = hub.remoteIndex?.packs.orEmpty()
+    val rawPacks = hub.remoteIndex?.packs.orEmpty()
+    val packs = remember(rawPacks) { rawPacks.sortedBy { styleOrderIndex(it.styleId) } }
 
     OrangeBottomSheet(
         visible = true,

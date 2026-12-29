@@ -37,20 +37,30 @@ class MixRecipeStoreTest {
                         harmonyStrength = 80,
                     ),
                     backdrop = StudioBackdropConfig(
-                        preset = StudioBackdropPreset.LIQUID_GLASS,
+                        preset = StudioBackdropPreset.IMAGE_PLATE,
                         foregroundScalePercent = 78,
                         shape = StudioPlateShape.TEARDROP,
                         cornerPercent = 30,
                         customColorArgb = 0xFF0EA5E9.toInt(),
+                        plateAssetId = "blue_porcelain",
                         overlay = StudioPlateOverlay.WATER_DROPLET,
                         overlayStrength = 84,
                     ),
                     unadaptedMask = true,
-                    overrides = mapOf(
-                        "com.tencent.mm/.LauncherUI" to IconOverride.StyleIcon("toast", "icon_wechat", useSeries = true),
-                        "com.example.app/.Main" to IconOverride.LocalImage("local_abc.png"),
-                        "com.example.mask/.Main" to IconOverride.MaskedOriginal,
-                        "com.other.app/.Main" to IconOverride.KeepOriginal,
+                    overridesByStyle = mapOf(
+                        "glass" to mapOf(
+                            "com.tencent.mm/.LauncherUI" to IconOverride.StyleIcon("toast", "icon_wechat", useSeries = true),
+                            "com.example.app/.Main" to IconOverride.LocalImage("local_abc.png"),
+                            "com.example.mask/.Main" to IconOverride.MaskedOriginal,
+                            "com.other.app/.Main" to IconOverride.KeepOriginal,
+                        ),
+                        "toast" to mapOf(
+                            "com.other.app/.Main" to IconOverride.StyleIcon("sugar", "icon_other", useSeries = false),
+                        ),
+                    ),
+                    enabledSeriesByStyle = mapOf(
+                        "glass" to setOf("bank", "video"),
+                        "toast" to setOf("music"),
                     ),
                 ),
             )
@@ -61,10 +71,12 @@ class MixRecipeStoreTest {
             val imported = importedRes.getOrThrow()
             assertEquals("夜间玻璃", imported.name)
             assertEquals("glass", imported.primaryStyleId)
-            assertEquals(setOf("bank", "video"), imported.enabledSeries)
+            assertEquals(setOf("bank", "video"), imported.enabledSeriesFor("glass"))
+            assertEquals(setOf("music"), imported.enabledSeriesFor("toast"))
             assertTrue(imported.enableRegionBadge)
             assertTrue(imported.unadaptedMask)
-            assertEquals(StudioBackdropPreset.LIQUID_GLASS, imported.backdrop.preset)
+            assertEquals(StudioBackdropPreset.IMAGE_PLATE, imported.backdrop.preset)
+            assertEquals("blue_porcelain", imported.backdrop.plateAssetId)
             assertEquals(StudioPlateShape.TEARDROP, imported.backdrop.shape)
             assertEquals(StudioPlateOverlay.WATER_DROPLET, imported.backdrop.overlay)
             assertEquals(30, imported.backdrop.cornerPercent)
@@ -75,9 +87,10 @@ class MixRecipeStoreTest {
             assertEquals(StudioColorHarmony.FUJI, imported.tone.harmony)
             assertEquals(36, imported.tone.emboss)
             assertEquals(28, imported.tone.glow)
-            assertEquals(IconOverride.StyleIcon("toast", "icon_wechat", true), imported.overrides["com.tencent.mm/.LauncherUI"])
-            assertEquals(IconOverride.MaskedOriginal, imported.overrides["com.example.mask/.Main"])
-            assertEquals(IconOverride.KeepOriginal, imported.overrides["com.other.app/.Main"])
+            assertEquals(IconOverride.StyleIcon("toast", "icon_wechat", true), imported.overridesFor("glass")["com.tencent.mm/.LauncherUI"])
+            assertEquals(IconOverride.MaskedOriginal, imported.overridesFor("glass")["com.example.mask/.Main"])
+            assertEquals(IconOverride.KeepOriginal, imported.overridesFor("glass")["com.other.app/.Main"])
+            assertEquals(IconOverride.StyleIcon("sugar", "icon_other", false), imported.overridesFor("toast")["com.other.app/.Main"])
         } finally {
             dir.deleteRecursively()
         }

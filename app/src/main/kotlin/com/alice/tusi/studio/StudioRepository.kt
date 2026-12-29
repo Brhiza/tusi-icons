@@ -104,6 +104,13 @@ class StudioRepository(
         saveRecipe(parsed.copy(id = newId))
     }
 
+    fun listCustomBackdropIds(): List<String> =
+        localIconsDir.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("plate_") && it.name.endsWith(".png") }
+            ?.sortedByDescending { it.lastModified() }
+            ?.map { "custom:${it.name}" }
+            .orEmpty()
+
     fun localIconFile(fileName: String): File? {
         if (fileName.isBlank() || fileName.contains('/') || fileName.contains('\\') || fileName.contains("..")) {
             return null

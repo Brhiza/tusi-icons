@@ -93,9 +93,10 @@ object OneClickAdaptEngine {
         var genericMatchCount = 0
         var remainingUnadaptedCount = 0
 
+        val currentOverrides = recipe.overridesFor(primaryStyle)
         for (app in installedApps) {
-            // Never overwrite an explicit user override.
-            if (recipe.overrides.containsKey(app.flatComponent)) continue
+            // Never overwrite an explicit user override in this style.
+            if (currentOverrides.containsKey(app.flatComponent)) continue
             val resolved = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
             if (resolved !is ResolvedIconSource.Unadapted) continue
 
@@ -141,7 +142,7 @@ object OneClickAdaptEngine {
             crossStyleCount = crossStyleCount,
             genericMatchCount = genericMatchCount,
             remainingUnadaptedCount = remainingUnadaptedCount,
-            shouldEnableMask = remainingUnadaptedCount > 0,
+            shouldEnableMask = false, // Never auto-enable mask during smart matching.
         )
     }
 

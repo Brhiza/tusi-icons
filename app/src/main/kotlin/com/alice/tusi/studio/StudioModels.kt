@@ -1,5 +1,6 @@
 package com.alice.tusi.studio
 
+import com.alice.tusi.catalog.normalizeStyleId
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,19 +16,28 @@ enum class StudioPlateShape(val id: String, val label: String) {
     }
 }
 
-enum class StudioPlateOverlay(val id: String, val label: String) {
+enum class StudioPlateOverlay(val id: String, val label: String, val assetName: String? = null) {
     NONE("none", "无"),
-    GLOSS_ARC("gloss_arc", "高光弧"),
-    GLASS_RIM("glass_rim", "细玻描边"),
-    WATER_DROPLET("droplet", "露珠穹顶"),
-    PRISM("prism", "棱镜色散"),
-    SUN_WINDOW("sun_window", "暖阳窗棂"),
-    LIQUID_CHROME("chrome", "液银流框"),
-    GOLD_FRAME("gold_frame", "鎏金细框");
+    RAINDROPS("raindrops", "雨滴水珠", "raindrops"),
+    GOLD_FLAKES("gold_flakes", "洒金箔片", "gold_flakes"),
+    FROST_RIM("frost_rim", "霜白冰边", "frost_rim"),
+    VINTAGE_FILM("vintage_film", "复古胶片", "vintage_film"),
+    WATER_DROPLET("dew_dome", "露珠穹顶", "dew_dome"),
+    PRISM("prism_crystal", "棱镜色散", "prism_crystal"),
+    SUN_WINDOW("sun_window", "暖阳窗棂", "sun_window"),
+    LIQUID_CHROME("liquid_chrome", "液银流框", "liquid_chrome"),
+    OPAL_PEARL("opal_pearl", "贝母流光", "opal_pearl"),
+    AMBER_CAUSTIC("amber_caustic", "琥珀流金", "amber_caustic"),
+    GLOSS_ARC("gloss_arc", "经典高光弧"),
+    GLASS_RIM("glass_rim", "细玻描边");
 
     companion object {
-        fun fromId(id: String?): StudioPlateOverlay =
-            entries.firstOrNull { it.id == id } ?: NONE
+        fun fromId(id: String?): StudioPlateOverlay = when (id) {
+            "droplet" -> WATER_DROPLET
+            "prism" -> PRISM
+            "chrome" -> LIQUID_CHROME
+            else -> entries.firstOrNull { it.id == id } ?: NONE
+        }
     }
 }
 
@@ -72,6 +82,7 @@ enum class StudioBackdropPreset(
     val borderArgb: Int,
 ) {
     NONE("none", "透明原样", 0x00000000, 0x00000000),
+    IMAGE_PLATE("image_plate", "实拍材质", 0x00000000, 0x00000000),
     CERAMIC_WHITE("ceramic_white", "浅瓷白", 0xFFFBF9F6.toInt(), 0x1A000000),
     WARM_CREAM("warm_cream", "暖米白", 0xFFF4EDE2.toInt(), 0x1F5D4028),
     FROST_GRAY("frost_gray", "磨砂灰", 0xFFE6E9EE.toInt(), 0x1C0F172A),
@@ -127,10 +138,12 @@ data class StudioBackdropConfig(
     val shape: StudioPlateShape = StudioPlateShape.SQUIRCLE,
     val cornerPercent: Int = 26, // 8..50
     val customColorArgb: Int = 0xFF3B6DF6.toInt(),
+    val plateAssetId: String = "",
     val overlay: StudioPlateOverlay = StudioPlateOverlay.NONE,
     val overlayStrength: Int = 72, // 0..100
 ) {
-    val isEnabled: Boolean get() = preset != StudioBackdropPreset.NONE
+    val isEnabled: Boolean get() = preset != StudioBackdropPreset.NONE &&
+        (preset != StudioBackdropPreset.IMAGE_PLATE || plateAssetId.isNotBlank())
     val hasVisualEffect: Boolean get() = isEnabled || overlay != StudioPlateOverlay.NONE
 }
 
@@ -199,23 +212,89 @@ sealed class IconOverride {
     }
 }
 
+/**
+ * Recipe storing global DIY appearance plus strictly isolated per-style icon overrides & series.
+ * Legacy top-level `overrides` and `enabledSeries` remain supported as fallback for `primaryStyleId`.
+ */
 data class MixRecipe(
     val id: String,
     val name: String,
     val primaryStyleId: String = "toast",
     val overrides: Map<String, IconOverride> = emptyMap(),
     val enabledSeries: Set<String> = emptySet(),
+    val overridesByStyle: Map<String, Map<String, IconOverride>> = emptyMap(),
+    val enabledSeriesByStyle: Map<String, Set<String>> = emptyMap(),
     val enableRegionBadge: Boolean = false,
     val tone: StudioToneConfig = StudioToneConfig(),
     val backdrop: StudioBackdropConfig = StudioBackdropConfig(),
     val unadaptedMask: Boolean = false,
     val updatedAtMs: Long = System.currentTimeMillis(),
 ) {
+    fun overridesFor(styleId: String = primaryStyleId): Map<String, IconOverride> {
+        val norm = normalizeStyleId(styleId)
+        val scoped = overridesByStyle[norm]
+        if (scoped != null) return scoped
+        return if (norm == normalizeStyleId(primaryStyleId)) overrides else emptyMap()
+    }
+
+    fun enabledSeriesFor(styleId: String = primaryStyleId): Set<String> {
+        val norm = normalizeStyleId(styleId)
+        val scoped = enabledSeriesByStyle[norm]
+        if (scoped != null) return scoped
+        return if (norm == normalizeStyleId(primaryStyleId)) enabledSeries else emptySet()
+    }
+
+    fun withOverridesFor(styleId: String, next: Map<String, IconOverride>): MixRecipe {
+        val norm = normalizeStyleId(styleId)
+        val nextMap = LinkedHashMap(overridesByStyle)
+        nextMap[norm] = LinkedHashMap(next)
+        return copy(
+            overridesByStyle = nextMap,
+            overrides = if (norm == normalizeStyleId(primaryStyleId)) emptyMap() else overrides,
+        )
+    }
+
+    fun withEnabledSeriesFor(styleId: String, next: Set<String>): MixRecipe {
+        val norm = normalizeStyleId(styleId)
+        val nextMap = LinkedHashMap(enabledSeriesByStyle)
+        nextMap[norm] = LinkedHashSet(next)
+        return copy(
+            enabledSeriesByStyle = nextMap,
+            enabledSeries = if (norm == normalizeStyleId(primaryStyleId)) emptySet() else enabledSeries,
+        )
+    }
+
     fun toJsonString(): String {
-        val ovObj = JSONObject()
-        overrides.forEach { (k, v) -> ovObj.put(k, v.toJson()) }
-        val seriesArr = JSONArray()
-        enabledSeries.sorted().forEach { seriesArr.put(it) }
+        val normPrimary = normalizeStyleId(primaryStyleId)
+        val mergedOvByStyle = LinkedHashMap<String, Map<String, IconOverride>>()
+        overridesByStyle.forEach { (k, v) -> mergedOvByStyle[normalizeStyleId(k)] = v }
+        if (!mergedOvByStyle.containsKey(normPrimary) && overrides.isNotEmpty()) {
+            mergedOvByStyle[normPrimary] = overrides
+        }
+        val ovByStyleObj = JSONObject()
+        mergedOvByStyle.forEach { (sid, map) ->
+            val inner = JSONObject()
+            map.forEach { (comp, ov) -> inner.put(comp, ov.toJson()) }
+            ovByStyleObj.put(sid, inner)
+        }
+
+        val mergedSeriesByStyle = LinkedHashMap<String, Set<String>>()
+        enabledSeriesByStyle.forEach { (k, v) -> mergedSeriesByStyle[normalizeStyleId(k)] = v }
+        if (!mergedSeriesByStyle.containsKey(normPrimary) && enabledSeries.isNotEmpty()) {
+            mergedSeriesByStyle[normPrimary] = enabledSeries
+        }
+        val seriesByStyleObj = JSONObject()
+        mergedSeriesByStyle.forEach { (sid, set) ->
+            val arr = JSONArray()
+            set.sorted().forEach { arr.put(it) }
+            seriesByStyleObj.put(sid, arr)
+        }
+
+        val activeOvObj = JSONObject()
+        overridesFor(normPrimary).forEach { (k, v) -> activeOvObj.put(k, v.toJson()) }
+        val activeSeriesArr = JSONArray()
+        enabledSeriesFor(normPrimary).sorted().forEach { activeSeriesArr.put(it) }
+
         val toneObj = JSONObject()
             .put("scalePercent", tone.scalePercent)
             .put("brightness", tone.brightness)
@@ -237,15 +316,18 @@ data class MixRecipe(
             .put("shape", backdrop.shape.id)
             .put("cornerPercent", backdrop.cornerPercent)
             .put("customColorArgb", backdrop.customColorArgb)
+            .put("plateAssetId", backdrop.plateAssetId)
             .put("overlay", backdrop.overlay.id)
             .put("overlayStrength", backdrop.overlayStrength)
         return JSONObject()
-            .put("schemaVersion", 1)
+            .put("schemaVersion", 2)
             .put("id", id)
             .put("name", name)
             .put("primaryStyleId", primaryStyleId)
-            .put("overrides", ovObj)
-            .put("enabledSeries", seriesArr)
+            .put("overrides", activeOvObj)
+            .put("enabledSeries", activeSeriesArr)
+            .put("overridesByStyle", ovByStyleObj)
+            .put("enabledSeriesByStyle", seriesByStyleObj)
             .put("enableRegionBadge", enableRegionBadge)
             .put("tone", toneObj)
             .put("backdrop", bgObj)
@@ -255,15 +337,20 @@ data class MixRecipe(
     }
 
     fun fingerprint(): String {
-        val raw = "${primaryStyleId}|${overrides.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }}|" +
-            "${enabledSeries.sorted().joinToString(",")}|$enableRegionBadge|$tone|$backdrop|$unadaptedMask"
+        val ov = overridesFor(primaryStyleId)
+        val sr = enabledSeriesFor(primaryStyleId)
+        val raw = "${primaryStyleId}|${ov.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }}|" +
+            "${sr.sorted().joinToString(",")}|$enableRegionBadge|$tone|$backdrop|$unadaptedMask"
         return raw.hashCode().toString(16)
     }
 
     companion object {
         fun fromJsonString(jsonText: String, fallbackId: String = "default"): MixRecipe {
             val obj = JSONObject(jsonText)
-            val ovMap = LinkedHashMap<String, IconOverride>()
+            val primary = obj.optString("primaryStyleId").trim().ifEmpty { "toast" }
+            val normPrimary = normalizeStyleId(primary)
+
+            val legacyOv = LinkedHashMap<String, IconOverride>()
             val ovObj = obj.optJSONObject("overrides")
             if (ovObj != null) {
                 val keys = ovObj.keys()
@@ -271,17 +358,61 @@ data class MixRecipe(
                     val k = keys.next()
                     val vObj = ovObj.optJSONObject(k) ?: continue
                     val parsed = IconOverride.fromJson(vObj) ?: continue
-                    ovMap[k] = parsed
+                    legacyOv[k] = parsed
                 }
             }
-            val series = LinkedHashSet<String>()
+            val legacySeries = LinkedHashSet<String>()
             val seriesArr = obj.optJSONArray("enabledSeries")
             if (seriesArr != null) {
                 for (i in 0 until seriesArr.length()) {
                     val s = seriesArr.optString(i).trim()
-                    if (s.isNotEmpty()) series.add(s)
+                    if (s.isNotEmpty()) legacySeries.add(s)
                 }
             }
+
+            val ovByStyle = LinkedHashMap<String, Map<String, IconOverride>>()
+            val ovByStyleObj = obj.optJSONObject("overridesByStyle")
+            if (ovByStyleObj != null) {
+                val sKeys = ovByStyleObj.keys()
+                while (sKeys.hasNext()) {
+                    val rawKey = sKeys.next()
+                    val sid = normalizeStyleId(rawKey)
+                    val innerObj = ovByStyleObj.optJSONObject(rawKey) ?: continue
+                    val map = LinkedHashMap<String, IconOverride>()
+                    val iKeys = innerObj.keys()
+                    while (iKeys.hasNext()) {
+                        val comp = iKeys.next()
+                        val vObj = innerObj.optJSONObject(comp) ?: continue
+                        val parsed = IconOverride.fromJson(vObj) ?: continue
+                        map[comp] = parsed
+                    }
+                    ovByStyle[sid] = map
+                }
+            }
+            if (!ovByStyle.containsKey(normPrimary) && legacyOv.isNotEmpty()) {
+                ovByStyle[normPrimary] = legacyOv
+            }
+
+            val seriesByStyle = LinkedHashMap<String, Set<String>>()
+            val seriesByStyleObj = obj.optJSONObject("enabledSeriesByStyle")
+            if (seriesByStyleObj != null) {
+                val sKeys = seriesByStyleObj.keys()
+                while (sKeys.hasNext()) {
+                    val rawKey = sKeys.next()
+                    val sid = normalizeStyleId(rawKey)
+                    val arr = seriesByStyleObj.optJSONArray(rawKey) ?: continue
+                    val set = LinkedHashSet<String>()
+                    for (i in 0 until arr.length()) {
+                        val s = arr.optString(i).trim()
+                        if (s.isNotEmpty()) set.add(s)
+                    }
+                    seriesByStyle[sid] = set
+                }
+            }
+            if (!seriesByStyle.containsKey(normPrimary) && legacySeries.isNotEmpty()) {
+                seriesByStyle[normPrimary] = legacySeries
+            }
+
             val toneObj = obj.optJSONObject("tone")
             val tone = if (toneObj != null) {
                 StudioToneConfig(
@@ -311,6 +442,7 @@ data class MixRecipe(
                     shape = StudioPlateShape.fromId(bgObj.optString("shape")),
                     cornerPercent = bgObj.optInt("cornerPercent", 26).coerceIn(8, 50),
                     customColorArgb = bgObj.optInt("customColorArgb", 0xFF3B6DF6.toInt()),
+                    plateAssetId = bgObj.optString("plateAssetId", "").trim(),
                     overlay = StudioPlateOverlay.fromId(bgObj.optString("overlay")),
                     overlayStrength = bgObj.optInt("overlayStrength", 72).coerceIn(0, 100),
                 )
@@ -320,13 +452,12 @@ data class MixRecipe(
             val id = obj.optString("id").trim().ifEmpty { fallbackId }
                 .replace(Regex("[^a-zA-Z0-9_-]"), "_")
             val name = obj.optString("name").trim().ifEmpty { "默认方案" }
-            val primary = obj.optString("primaryStyleId").trim().ifEmpty { "toast" }
             return MixRecipe(
                 id = id,
                 name = name,
                 primaryStyleId = primary,
-                overrides = ovMap,
-                enabledSeries = series,
+                overridesByStyle = ovByStyle,
+                enabledSeriesByStyle = seriesByStyle,
                 enableRegionBadge = obj.optBoolean("enableRegionBadge", false),
                 tone = tone,
                 backdrop = bg,

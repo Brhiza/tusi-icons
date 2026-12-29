@@ -4,6 +4,7 @@ import kotlin.random.Random
 
 enum class DiyPresetCategory(val label: String) {
     ALL("全部"),
+    REAL_PLATE("实拍"),
     FILTER("滤镜"),
     PLATE("底板"),
     CRAFT("质感"),
@@ -34,6 +35,19 @@ val DIY_SWATCH_COLORS: List<Int> = listOf(
     0xFFF4EDE2.toInt(),
 )
 
+val HARMONY_SWATCH_DOTS: Map<StudioColorHarmony, List<Int>> = mapOf(
+    StudioColorHarmony.NONE to listOf(0xFF34D399.toInt(), 0xFF3B82F6.toInt(), 0xFFF43F5E.toInt()),
+    StudioColorHarmony.FILM to listOf(0xFF2F586E.toInt(), 0xFFB8A793.toInt(), 0xFFF6E7C8.toInt()),
+    StudioColorHarmony.MORANDI to listOf(0xFF8C97A4.toInt(), 0xFFBFA99E.toInt(), 0xFFE3DDD6.toInt()),
+    StudioColorHarmony.FUJI to listOf(0xFF284654.toInt(), 0xFF6B8A7A.toInt(), 0xFFDFDFD6.toInt()),
+    StudioColorHarmony.KODAK to listOf(0xFF6E431E.toInt(), 0xFFD9933D.toInt(), 0xFFFFEAB5.toInt()),
+    StudioColorHarmony.CYBER to listOf(0xFF0EA5E9.toInt(), 0xFF8B5CF6.toInt(), 0xFF22D3EE.toInt()),
+    StudioColorHarmony.MATCHA to listOf(0xFF6C8B69.toInt(), 0xFFBDD1B2.toInt(), 0xFFF4F1E5.toInt()),
+    StudioColorHarmony.NOIR to listOf(0xFF1E293B.toInt(), 0xFF64748B.toInt(), 0xFFE2E8F0.toInt()),
+    StudioColorHarmony.VAPOR to listOf(0xFF22D3EE.toInt(), 0xFFA855F7.toInt(), 0xFFF472B6.toInt()),
+    StudioColorHarmony.NOTHING_RED to listOf(0xFF141820.toInt(), 0xFFFF3B30.toInt(), 0xFFF8FAFC.toInt()),
+)
+
 val DIY_LOOK_PRESETS: List<DiyLookPreset> = listOf(
     DiyLookPreset(
         id = "default",
@@ -42,6 +56,75 @@ val DIY_LOOK_PRESETS: List<DiyLookPreset> = listOf(
         tone = StudioToneConfig(),
         backdrop = StudioBackdropConfig(),
     ),
+    // Real-texture migrated WebP presets
+    DiyLookPreset(
+        id = "rp_porcelain",
+        name = "青花瓷釉",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(shadow = 16),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "blue_porcelain", foregroundScalePercent = 72),
+    ),
+    DiyLookPreset(
+        id = "rp_wool",
+        name = "羊毛毡",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(shadow = 14),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "wool_felt", foregroundScalePercent = 74),
+    ),
+    DiyLookPreset(
+        id = "rp_carbon",
+        name = "锻造碳纤",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(shadow = 24),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "forged_carbon", foregroundScalePercent = 74),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "rp_pcb",
+        name = "透明拆机",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(glow = 18, shadow = 20),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "transparent_pcb", foregroundScalePercent = 72),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "rp_floppy",
+        name = "3.5寸软盘",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(shadow = 14),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "floppy_disk", foregroundScalePercent = 66),
+    ),
+    DiyLookPreset(
+        id = "rp_xuan",
+        name = "洒金红宣",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(fgEffect = StudioFgEffect.DUOTONE_GOLD, shadow = 22),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "festive_xuan", foregroundScalePercent = 74),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "rp_cat_ear",
+        name = "猫耳果冻",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(shadow = 12),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "cat_ear_jelly", foregroundScalePercent = 66),
+    ),
+    DiyLookPreset(
+        id = "rp_resin",
+        name = "干花滴胶",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(shadow = 16),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "resin_flower", foregroundScalePercent = 72),
+    ),
+    DiyLookPreset(
+        id = "rp_wax",
+        name = "火漆蜡封",
+        category = DiyPresetCategory.REAL_PLATE,
+        tone = StudioToneConfig(fgEffect = StudioFgEffect.DUOTONE_GOLD, shadow = 20),
+        backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.IMAGE_PLATE, plateAssetId = "wax_seal", foregroundScalePercent = 64),
+        preferDarkStage = true,
+    ),
+    // Procedural & Glass plates
     DiyLookPreset(
         id = "liquid_glass",
         name = "液态玻璃",
@@ -75,7 +158,7 @@ val DIY_LOOK_PRESETS: List<DiyLookPreset> = listOf(
         backdrop = StudioBackdropConfig(
             preset = StudioBackdropPreset.OBSIDIAN_GOLD,
             foregroundScalePercent = 74,
-            overlay = StudioPlateOverlay.GOLD_FRAME,
+            overlay = StudioPlateOverlay.GOLD_FLAKES,
             overlayStrength = 60,
         ),
         preferDarkStage = true,
@@ -116,6 +199,100 @@ val DIY_LOOK_PRESETS: List<DiyLookPreset> = listOf(
         ),
         preferDarkStage = true,
     ),
+    // Real Optical Overlays & Craft
+    DiyLookPreset(
+        id = "droplet",
+        name = "露珠穹顶",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(brightness = 2, contrast = 6, emboss = 26),
+        backdrop = StudioBackdropConfig(
+            preset = StudioBackdropPreset.LIQUID_GLASS,
+            foregroundScalePercent = 74,
+            overlay = StudioPlateOverlay.WATER_DROPLET,
+            overlayStrength = 88,
+        ),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "raindrops",
+        name = "雨滴玻璃",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(shadow = 18),
+        backdrop = StudioBackdropConfig(
+            preset = StudioBackdropPreset.DARK_CHARCOAL,
+            foregroundScalePercent = 74,
+            overlay = StudioPlateOverlay.RAINDROPS,
+            overlayStrength = 90,
+        ),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "prism",
+        name = "棱镜色散",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(saturation = 112, emboss = 22),
+        backdrop = StudioBackdropConfig(
+            preset = StudioBackdropPreset.DARK_CHARCOAL,
+            foregroundScalePercent = 74,
+            overlay = StudioPlateOverlay.PRISM,
+            overlayStrength = 88,
+        ),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "opal",
+        name = "贝母流光",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(brightness = 2),
+        backdrop = StudioBackdropConfig(
+            preset = StudioBackdropPreset.CERAMIC_WHITE,
+            foregroundScalePercent = 74,
+            overlay = StudioPlateOverlay.OPAL_PEARL,
+            overlayStrength = 88,
+        ),
+    ),
+    DiyLookPreset(
+        id = "amber",
+        name = "琥珀流金",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(warmth = 8, emboss = 18),
+        backdrop = StudioBackdropConfig(
+            preset = StudioBackdropPreset.DARK_CHARCOAL,
+            foregroundScalePercent = 74,
+            overlay = StudioPlateOverlay.AMBER_CAUSTIC,
+            overlayStrength = 88,
+        ),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "chrome_rim",
+        name = "液银流框",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(contrast = 6, emboss = 20),
+        backdrop = StudioBackdropConfig(
+            preset = StudioBackdropPreset.DARK_CHARCOAL,
+            foregroundScalePercent = 74,
+            overlay = StudioPlateOverlay.LIQUID_CHROME,
+            overlayStrength = 90,
+        ),
+        preferDarkStage = true,
+    ),
+    DiyLookPreset(
+        id = "ink_outline",
+        name = "漫画描边",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(fgEffect = StudioFgEffect.INK_OUTLINE, contrast = 8),
+        backdrop = StudioBackdropConfig(),
+    ),
+    DiyLookPreset(
+        id = "sticker",
+        name = "贴纸白边",
+        category = DiyPresetCategory.CRAFT,
+        tone = StudioToneConfig(fgEffect = StudioFgEffect.STICKER, shadow = 28),
+        backdrop = StudioBackdropConfig(),
+        preferDarkStage = true,
+    ),
+    // Filters
     DiyLookPreset(
         id = "film",
         name = "暖阳胶片",
@@ -160,14 +337,6 @@ val DIY_LOOK_PRESETS: List<DiyLookPreset> = listOf(
         backdrop = StudioBackdropConfig(),
     ),
     DiyLookPreset(
-        id = "vapor",
-        name = "蒸汽波",
-        category = DiyPresetCategory.FILTER,
-        tone = StudioToneConfig(harmony = StudioColorHarmony.VAPOR, harmonyStrength = 80, glow = 32),
-        backdrop = StudioBackdropConfig(),
-        preferDarkStage = true,
-    ),
-    DiyLookPreset(
         id = "nothing_red",
         name = "Nothing红白",
         category = DiyPresetCategory.FILTER,
@@ -175,47 +344,7 @@ val DIY_LOOK_PRESETS: List<DiyLookPreset> = listOf(
         backdrop = StudioBackdropConfig(preset = StudioBackdropPreset.DARK_CHARCOAL, foregroundScalePercent = 78),
         preferDarkStage = true,
     ),
-    DiyLookPreset(
-        id = "droplet",
-        name = "露珠穹顶",
-        category = DiyPresetCategory.CRAFT,
-        tone = StudioToneConfig(brightness = 2, contrast = 6, emboss = 28),
-        backdrop = StudioBackdropConfig(
-            preset = StudioBackdropPreset.LIQUID_GLASS,
-            foregroundScalePercent = 76,
-            overlay = StudioPlateOverlay.WATER_DROPLET,
-            overlayStrength = 88,
-        ),
-        preferDarkStage = true,
-    ),
-    DiyLookPreset(
-        id = "prism",
-        name = "棱镜色散",
-        category = DiyPresetCategory.CRAFT,
-        tone = StudioToneConfig(saturation = 112, emboss = 24),
-        backdrop = StudioBackdropConfig(
-            preset = StudioBackdropPreset.DARK_CHARCOAL,
-            foregroundScalePercent = 76,
-            overlay = StudioPlateOverlay.PRISM,
-            overlayStrength = 85,
-        ),
-        preferDarkStage = true,
-    ),
-    DiyLookPreset(
-        id = "ink_outline",
-        name = "漫画描边",
-        category = DiyPresetCategory.CRAFT,
-        tone = StudioToneConfig(fgEffect = StudioFgEffect.INK_OUTLINE, contrast = 8),
-        backdrop = StudioBackdropConfig(),
-    ),
-    DiyLookPreset(
-        id = "sticker",
-        name = "贴纸白边",
-        category = DiyPresetCategory.CRAFT,
-        tone = StudioToneConfig(fgEffect = StudioFgEffect.STICKER, shadow = 28),
-        backdrop = StudioBackdropConfig(),
-        preferDarkStage = true,
-    ),
+    // Mono
     DiyLookPreset(
         id = "gold",
         name = "香槟鎏金",
@@ -244,15 +373,14 @@ val DIY_LOOK_PRESETS: List<DiyLookPreset> = listOf(
 fun generateRandomLook(rng: Random = Random.Default): DiyLookPreset {
     val nonDefault = DIY_LOOK_PRESETS.filter { it.id != "default" }
     val base = nonDefault[rng.nextInt(nonDefault.size)]
-    val randomShape = StudioPlateShape.entries[rng.nextInt(StudioPlateShape.entries.size)]
     val randomSwatch = DIY_SWATCH_COLORS[rng.nextInt(DIY_SWATCH_COLORS.size)]
     return base.copy(
         tone = base.tone.copy(
-            hueShift = if (rng.nextBoolean()) rng.nextInt(-30, 31) else 0,
+            hueShift = if (rng.nextBoolean()) rng.nextInt(-25, 26) else 0,
             fgAccentArgb = randomSwatch,
         ),
-        backdrop = if (base.backdrop.isEnabled) {
-            base.backdrop.copy(shape = randomShape, customColorArgb = randomSwatch)
+        backdrop = if (base.backdrop.preset == StudioBackdropPreset.CUSTOM_COLOR) {
+            base.backdrop.copy(customColorArgb = randomSwatch)
         } else {
             base.backdrop
         },

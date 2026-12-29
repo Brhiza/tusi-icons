@@ -80,6 +80,39 @@ object IconTransformEngine {
         backdrop: StudioBackdropConfig,
         outputSize: Int = DEFAULT_OUTPUT_SIZE,
     ): Bitmap {
+        // Use the migrated real 3-layer per-style mask when no custom DIY plate overrides it.
+        if (!backdrop.isEnabled) {
+            val maskBundle = StudioAssetsStore.loadStyleMask(primaryStyleId)
+            if (maskBundle != null) {
+                val result = Bitmap.createBitmap(outputSize, outputSize, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(result)
+                val full = RectF(0f, 0f, outputSize.toFloat(), outputSize.toFloat())
+                val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                canvas.drawBitmap(maskBundle.back, null, full, p)
+
+                val layer = canvas.saveLayer(full, null)
+                val pad = outputSize * maskBundle.innerPad
+                val drawRect = RectF(pad, pad, outputSize - pad, outputSize - pad)
+                val fgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                buildColorMatrix(tone)?.let { fgPaint.colorFilter = ColorMatrixColorFilter(it) }
+                val ratio = maxOf(drawRect.width() / src.width.coerceAtLeast(1), drawRect.height() / src.height.coerceAtLeast(1))
+                val rw = src.width * ratio
+                val rh = src.height * ratio
+                canvas.drawBitmap(src, null, RectF(drawRect.centerX() - rw / 2f, drawRect.centerY() - rh / 2f, drawRect.centerX() + rw / 2f, drawRect.centerY() + rh / 2f), fgPaint)
+                if (maskBundle.cut != null && !maskBundle.cut.isRecycled) {
+                    val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+                    }
+                    canvas.drawBitmap(maskBundle.cut, null, full, maskPaint)
+                }
+                canvas.restoreToCount(layer)
+                if (maskBundle.upon != null && !maskBundle.upon.isRecycled) {
+                    canvas.drawBitmap(maskBundle.upon, null, full, p)
+                }
+                return result
+            }
+        }
+
         val effectiveBackdrop = if (backdrop.isEnabled) {
             backdrop
         } else {
@@ -298,6 +331,19 @@ object IconTransformEngine {
 
         when (backdrop.preset) {
             StudioBackdropPreset.NONE -> return
+            StudioBackdropPreset.IMAGE_PLATE -> {
+                val loaded = StudioAssetsStore.loadBackdrop(backdrop.plateAssetId) ?: return
+                val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                if (loaded.hasNativeAlpha) {
+                    canvas.drawBitmap(loaded.bitmap, null, RectF(0f, 0f, size, size), imgPaint)
+                } else {
+                    val save = canvas.save()
+                    canvas.clipPath(path)
+                    val rect = RectF(pad, pad, size - pad, size - pad)
+                    canvas.drawBitmap(loaded.bitmap, null, rect, imgPaint)
+                    canvas.restoreToCount(save)
+                }
+            }
             StudioBackdropPreset.LIQUID_GLASS -> {
                 fillPaint.shader = LinearGradient(
                     pad, pad, size - pad, size - pad,
@@ -421,8 +467,24 @@ object IconTransformEngine {
         val k = (strength / 100f).coerceIn(0f, 1f)
         val save = canvas.save()
         canvas.clipPath(clipPath)
+        val realOverlay = StudioAssetsStore.loadOverlay(overlay)
+        if (realOverlay != null && !realOverlay.isRecycled) {
+            val ovPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = (255 * k).toInt().coerceIn(0, 255)
+            }
+            canvas.drawBitmap(realOverlay, null, RectF(0f, 0f, size, size), ovPaint)
+            canvas.restoreToCount(save)
+            return
+        }
         when (overlay) {
-            StudioPlateOverlay.NONE -> Unit
+            StudioPlateOverlay.NONE,
+            StudioPlateOverlay.RAINDROPS,
+            StudioPlateOverlay.GOLD_FLAKES,
+            StudioPlateOverlay.FROST_RIM,
+            StudioPlateOverlay.VINTAGE_FILM,
+            StudioPlateOverlay.OPAL_PEARL,
+            StudioPlateOverlay.AMBER_CAUSTIC,
+            -> Unit
             StudioPlateOverlay.GLOSS_ARC -> {
                 val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = LinearGradient(
@@ -514,23 +576,6 @@ object IconTransformEngine {
                     )
                 }
                 canvas.drawPath(clipPath, chrome)
-            }
-            StudioPlateOverlay.GOLD_FRAME -> {
-                val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = size * 0.036f
-                    shader = LinearGradient(
-                        0f, 0f, size, size,
-                        intArrayOf(
-                            Color.argb((235 * k).toInt(), 248, 220, 146),
-                            Color.argb((200 * k).toInt(), 166, 118, 44),
-                            Color.argb((230 * k).toInt(), 240, 200, 114),
-                        ),
-                        null,
-                        Shader.TileMode.CLAMP,
-                    )
-                }
-                canvas.drawPath(clipPath, gold)
             }
         }
         canvas.restoreToCount(save)

@@ -146,6 +146,21 @@ data class PackCoverageStats(
     val percent: Int,
 )
 
+val STYLE_CREATION_ORDER = listOf(
+    "toast", "sugar", "voxel", "light", "fangwu", "glass",
+    "liuli", "crystal", "ios6", "kcute", "dotmatrix", "sketch", "sticker",
+    "line", "spatial", "minimal", "plush", "blackgold", "origami",
+    "win95", "mac84", "braun", "clearvoxel", "push", "nook", "doodle", "irasutoya",
+)
+
+fun styleOrderIndex(styleId: String): Int {
+    val norm = normalizeStyleId(styleId)
+    val idx = STYLE_CREATION_ORDER.indexOf(norm)
+    if (idx >= 0) return idx
+    val rawIdx = STYLE_CREATION_ORDER.indexOf(styleId.lowercase())
+    return if (rawIdx >= 0) rawIdx else Int.MAX_VALUE
+}
+
 /**
  * Normalizes internal branch/package identifiers (e.g., "ios6") to public CDN style IDs ("crystal").
  */

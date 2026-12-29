@@ -34,7 +34,9 @@ import com.alice.tusi.provider.FeedbackFileProvider
 import com.alice.tusi.studio.IconOverride
 import com.alice.tusi.studio.MixRecipe
 import com.alice.tusi.studio.OneClickAdaptEngine
+import com.alice.tusi.studio.StudioAssetsStore
 import com.alice.tusi.studio.StudioBackdropConfig
+import com.alice.tusi.studio.StudioBackdropPreset
 import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.studio.StudioToneConfig
 import com.alice.tusi.updater.InstallOutcome
@@ -138,10 +140,13 @@ class HubState(
 
     var needsUnknownSourcePrompt by mutableStateOf(false)
     var pendingCompareApp by mutableStateOf<InstalledAppEntry?>(null)
+    var pendingReplaceInitialTab by mutableIntStateOf(-1)
     var pendingLocalIconTarget by mutableStateOf<InstalledAppEntry?>(null)
     var pendingSingleExportIcon by mutableStateOf<Triple<String, String, IconAssetKind>?>(null)
     var pendingCommunityApply by mutableStateOf<CommunityIconEntry?>(null)
     var lastAutoAdaptBackup by mutableStateOf<MixRecipe?>(null)
+        private set
+    var customBackdropIds by mutableStateOf<List<String>>(studioRepo.listCustomBackdropIds())
         private set
     var showAboutSheet by mutableStateOf(false)
     var showFeedbackSheet by mutableStateOf(false)
@@ -167,6 +172,7 @@ class HubState(
         )
 
     init {
+        StudioAssetsStore.init(appContext, studioRepo)
         refreshLocalState()
         refreshAll(forceRemote = true, quiet = true)
     }
@@ -341,32 +347,33 @@ class HubState(
 
     fun setPrimaryStyle(styleId: String) {
         if (activeRecipe.primaryStyleId == styleId) return
+        lastAutoAdaptBackup = null
         updateActiveRecipe { it.copy(primaryStyleId = styleId) }
     }
 
     fun setAppOverride(flatComponent: String, override: IconOverride?) {
         updateActiveRecipe { r ->
-            val next = LinkedHashMap(r.overrides)
+            val sid = r.primaryStyleId
+            val next = LinkedHashMap(r.overridesFor(sid))
             if (override == null) next.remove(flatComponent) else next[flatComponent] = override
-            r.copy(overrides = next)
+            r.withOverridesFor(sid, next)
         }
     }
 
     fun toggleSeriesGroup(groupId: String) {
         updateActiveRecipe { r ->
-            val next = LinkedHashSet(r.enabledSeries)
+            val sid = r.primaryStyleId
+            val next = LinkedHashSet(r.enabledSeriesFor(sid))
             if (!next.add(groupId)) next.remove(groupId)
-            r.copy(enabledSeries = next)
+            r.withEnabledSeriesFor(sid, next)
         }
     }
 
     fun toggleAllSeries(enableAll: Boolean) {
         val allIds = catalogData?.seriesGroups?.map { it.id }.orEmpty().toSet()
         updateActiveRecipe { r ->
-            r.copy(
-                enabledSeries = if (enableAll) allIds else emptySet(),
-                enableRegionBadge = enableAll && (mappingBundle?.regionByPackage?.isNotEmpty() == true),
-            )
+            r.withEnabledSeriesFor(r.primaryStyleId, if (enableAll) allIds else emptySet())
+                .copy(enableRegionBadge = enableAll && (mappingBundle?.regionByPackage?.isNotEmpty() == true))
         }
     }
 
@@ -375,15 +382,34 @@ class HubState(
         toast("已为「${app.label}」应用遮罩")
     }
 
-    fun applyMaskChoicesBatch(apps: List<InstalledAppEntry>) {
-        if (apps.isEmpty()) return
-        lastAutoAdaptBackup = activeRecipe
-        updateActiveRecipe { r ->
-            val next = LinkedHashMap(r.overrides)
-            apps.forEach { next[it.flatComponent] = IconOverride.MaskedOriginal }
-            r.copy(overrides = next)
+    fun importCustomBackdropFromUri(uri: Uri) {
+        scope.launch {
+            val bytesRes = withContext(Dispatchers.IO) {
+                runCatching {
+                    appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("无法读取图片")
+                }
+            }
+            val bytes = bytesRes.getOrElse { e ->
+                toast("导入失败：${e.message ?: "请检查图片"}")
+                return@launch
+            }
+            studioRepo.importLocalIconBytes(bytes, prefix = "plate")
+                .onSuccess { fileName ->
+                    val assetId = "${StudioAssetsStore.CUSTOM_PREFIX}$fileName"
+                    customBackdropIds = (customBackdropIds + assetId).distinct()
+                    updateBackdrop(
+                        activeRecipe.backdrop.copy(
+                            preset = StudioBackdropPreset.IMAGE_PLATE,
+                            plateAssetId = assetId,
+                        ),
+                    )
+                    toast("已应用自定义底板")
+                }
+                .onFailure { e ->
+                    toast("导入失败：${e.message ?: "图片无效"}")
+                }
         }
-        toast("已为 ${apps.size} 款应用套用遮罩")
     }
 
     fun refreshCommunity(force: Boolean = true) {
@@ -437,25 +463,23 @@ class HubState(
         }
         val backup = activeRecipe
         val plan = OneClickAdaptEngine.planAutoAdapt(installedApps, backup, cat, map)
-        if (plan.newOverrides.isEmpty() && (!plan.shouldEnableMask || backup.unadaptedMask)) {
-            toast("暂无可自动补全的应用")
+        if (plan.newOverrides.isEmpty()) {
+            toast("暂无可自动匹配项，建议申请适配或在「通用 / 图库」挑选")
             return
         }
         lastAutoAdaptBackup = backup
         updateActiveRecipe { r ->
-            val merged = LinkedHashMap(r.overrides)
+            val sid = r.primaryStyleId
+            val merged = LinkedHashMap(r.overridesFor(sid))
             merged.putAll(plan.newOverrides)
-            r.copy(
-                overrides = merged,
-                unadaptedMask = if (plan.shouldEnableMask) true else r.unadaptedMask,
-            )
+            r.withOverridesFor(sid, merged)
         }
         val parts = buildList {
-            if (plan.crossStyleCount > 0) add("跨风格补齐 ${plan.crossStyleCount}")
-            if (plan.genericMatchCount > 0) add("通用匹配 ${plan.genericMatchCount}")
-            if (plan.remainingUnadaptedCount > 0) add("其余 ${plan.remainingUnadaptedCount} 已启遮罩")
+            if (plan.crossStyleCount > 0) add("跨风格 ${plan.crossStyleCount}")
+            if (plan.genericMatchCount > 0) add("通用 ${plan.genericMatchCount}")
         }
-        toast(parts.joinToString(" · "))
+        val tail = if (plan.remainingUnadaptedCount > 0) "，剩余 ${plan.remainingUnadaptedCount} 款可申请适配" else ""
+        toast("已智能匹配：${parts.joinToString(" · ")}$tail")
     }
 
     fun undoLastAutoAdapt() {

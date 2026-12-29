@@ -108,7 +108,11 @@ class CustomApkPacker(
             val regionRule = if (recipe.enableRegionBadge) mapping.regionByPackage[app.packageName] else null
             val badge = regionRule?.badge
 
-            when (val override = recipe.overrides[app.flatComponent]) {
+            val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
+            val styleOverrides = recipe.overridesFor(primaryStyle)
+            val styleSeries = recipe.enabledSeriesFor(primaryStyle)
+
+            when (val override = styleOverrides[app.flatComponent]) {
                 IconOverride.KeepOriginal -> return ResolvedIconSource.KeepOriginal
                 IconOverride.MaskedOriginal -> return ResolvedIconSource.MaskedOriginal(brandHex, badge)
                 is IconOverride.LocalImage -> return ResolvedIconSource.LocalFile(override.fileName, brandHex, badge)
@@ -138,7 +142,6 @@ class CustomApkPacker(
             }
 
             if (brandDrawable == null) return ResolvedIconSource.Unadapted
-            val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
             val primaryBit = catalog.packBitIndex(primaryStyle)
             val item = catalog.itemById[brandDrawable] ?: catalog.itemById[mapping.resolveBaseDrawable(brandDrawable)]
             if (item == null) {
@@ -156,9 +159,9 @@ class CustomApkPacker(
                     badge,
                 )
             }
-            // 13-group brand series when toggled on.
+            // 13-group brand series when toggled on for this style.
             val series = item.series
-            if (series != null && series.groupId in recipe.enabledSeries && item.hasSeriesIn(primaryBit)) {
+            if (series != null && series.groupId in styleSeries && item.hasSeriesIn(primaryBit)) {
                 return ResolvedIconSource.RemoteAsset(
                     IconAssetKey(primaryStyle, IconAssetKind.SERIES, series.stem),
                     brandHex,

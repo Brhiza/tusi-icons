@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.alice.tusi.catalog.CatalogData
 import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.catalog.styleOrderIndex
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.ResolvedIconSource
 import com.orange.core.motion.orangeOverScroll
@@ -88,7 +89,10 @@ internal fun StyleSelectStep(
     val catalog = hub.catalogData
     val mapping = hub.mappingBundle
     val recipe = hub.activeRecipe
-    val packs = hub.remoteIndex?.packs.orEmpty()
+    val rawPacks = hub.remoteIndex?.packs.orEmpty()
+    val packs = remember(rawPacks) {
+        rawPacks.sortedBy { styleOrderIndex(it.styleId) }
+    }
     val startPad = contentPadding.calculateStartPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
     val endPad = contentPadding.calculateEndPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
 

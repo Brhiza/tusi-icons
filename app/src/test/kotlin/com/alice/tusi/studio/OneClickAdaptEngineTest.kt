@@ -7,7 +7,6 @@ import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OneClickAdaptEngineTest {
@@ -99,7 +98,7 @@ class OneClickAdaptEngineTest {
         assertEquals(1, plan.crossStyleCount)
         assertEquals(1, plan.genericMatchCount)
         assertEquals(1, plan.remainingUnadaptedCount)
-        assertTrue(plan.shouldEnableMask)
+        assertFalse(plan.shouldEnableMask)
         assertEquals(
             IconOverride.StyleIcon("toast", "app_only_toast", useSeries = false),
             plan.newOverrides["com.example.onlytoast/.Main"],

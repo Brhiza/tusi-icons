@@ -97,6 +97,12 @@ class MainActivity : ComponentActivity() {
                     if (uri != null) hubState.importLocalIconForTarget(uri)
                 }
 
+                val pickBackdropImageLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenDocument(),
+                ) { uri ->
+                    if (uri != null) hubState.importCustomBackdropFromUri(uri)
+                }
+
                 val exportRecipeLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.CreateDocument("application/json"),
                 ) { uri ->
@@ -231,6 +237,7 @@ class MainActivity : ComponentActivity() {
                                     2 -> DiyStudioStep(
                                         hub = hubState,
                                         contentPadding = contentPadding,
+                                        onPickBackdropImage = { pickBackdropImageLauncher.launch(arrayOf("image/*")) },
                                         onPrev = { hubState.currentStep = 1 },
                                         onNext = { hubState.currentStep = 3 },
                                     )

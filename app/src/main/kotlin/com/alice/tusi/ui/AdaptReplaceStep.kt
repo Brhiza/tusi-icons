@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.alice.tusi.catalog.CommunityIconEntry
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.InstalledAppEntry
+import com.alice.tusi.catalog.styleOrderIndex
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.ResolvedIconSource
 import com.alice.tusi.studio.IconOverride
@@ -201,11 +202,12 @@ private fun AppsReplaceTab(
     val recipe = hub.activeRecipe
 
     val counts = remember(hub.installedApps, recipe, catalog, mapping) {
+        val ov = recipe.overridesFor()
         var adapted = 0
         var unadapted = 0
         var replaced = 0
         hub.installedApps.forEach { app ->
-            if (recipe.overrides.containsKey(app.flatComponent)) replaced++
+            if (ov.containsKey(app.flatComponent)) replaced++
             val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
             if (src is ResolvedIconSource.Unadapted) unadapted++ else adapted++
         }
@@ -222,6 +224,7 @@ private fun AppsReplaceTab(
 
     val displayedApps = remember(hub.installedApps, recipe, catalog, mapping, search, filterIdx) {
         val q = search.trim()
+        val ov = recipe.overridesFor()
         hub.installedApps.filter { app ->
             val matchSearch = q.isEmpty() ||
                 app.label.contains(q, ignoreCase = true) ||
@@ -230,7 +233,7 @@ private fun AppsReplaceTab(
             when (filterIdx) {
                 0 -> CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping) is ResolvedIconSource.Unadapted
                 2 -> CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping) !is ResolvedIconSource.Unadapted
-                3 -> recipe.overrides.containsKey(app.flatComponent)
+                3 -> ov.containsKey(app.flatComponent)
                 else -> true
             }
         }
@@ -349,29 +352,22 @@ private fun AppsReplaceTab(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 OrangeButton(
-                                    text = "一键适配",
+                                    text = "申请适配",
                                     minHeight = 32.dp,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                     modifier = Modifier.weight(1f),
-                                    onClick = { hub.oneClickAdaptUnadapted() },
+                                    onClick = { hub.showFeedbackSheet = true },
                                 )
                                 OrangeButton(
-                                    text = "全部套遮罩",
+                                    text = "智能匹配",
                                     style = OrangeButtonStyle.Secondary,
                                     minHeight = 32.dp,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                     modifier = Modifier.weight(1f),
-                                    onClick = { hub.applyMaskChoicesBatch(displayedApps) },
-                                )
-                                OrangeButton(
-                                    text = "申请适配",
-                                    style = OrangeButtonStyle.Ghost,
-                                    minHeight = 32.dp,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                    onClick = { hub.showFeedbackSheet = true },
+                                    onClick = { hub.oneClickAdaptUnadapted() },
                                 )
                             }
                         }
@@ -379,14 +375,23 @@ private fun AppsReplaceTab(
                 }
 
                 items(displayedApps, key = { it.flatComponent }) { app ->
-                    PendingAppMaskRow(
-                        hub = hub,
+                    PendingAppRow(
                         app = app,
-                        onSelectMask = { hub.applyMaskChoice(app) },
-                        onOpenPicker = { hub.pendingCompareApp = app },
+                        onOpenGeneric = {
+                            hub.pendingReplaceInitialTab = 2
+                            hub.pendingCompareApp = app
+                        },
+                        onOpenLibrary = {
+                            hub.pendingReplaceInitialTab = 1
+                            hub.pendingCompareApp = app
+                        },
                         onPickAlbum = {
                             hub.pendingLocalIconTarget = app
                             onPickLocalIcon()
+                        },
+                        onRowClick = {
+                            hub.pendingReplaceInitialTab = -1
+                            hub.pendingCompareApp = app
                         },
                     )
                 }
@@ -406,7 +411,7 @@ private fun AppsReplaceTab(
             ) {
                 items(displayedApps, key = { it.flatComponent }) { app ->
                     val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
-                    val hasOverride = recipe.overrides.containsKey(app.flatComponent)
+                    val hasOverride = recipe.overridesFor().containsKey(app.flatComponent)
                     val unadapted = src is ResolvedIconSource.Unadapted
                     Column(
                         modifier = Modifier
@@ -476,20 +481,18 @@ private fun AppsReplaceTab(
 }
 
 @Composable
-private fun PendingAppMaskRow(
-    hub: HubState,
+private fun PendingAppRow(
     app: InstalledAppEntry,
-    onSelectMask: () -> Unit,
-    onOpenPicker: () -> Unit,
+    onOpenGeneric: () -> Unit,
+    onOpenLibrary: () -> Unit,
     onPickAlbum: () -> Unit,
+    onRowClick: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    val recipe = hub.activeRecipe
-    val capsuleShape = G2RoundedCornerShape(10.dp)
     OrangeCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpenPicker),
+            .clickable(onClick = onRowClick),
         containerColor = colors.cardSurface,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
     ) {
@@ -523,36 +526,16 @@ private fun PendingAppMaskRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .clip(capsuleShape)
-                        .background(colors.primary.copy(alpha = 0.08f))
-                        .border(1.dp, colors.primary.copy(alpha = 0.28f), capsuleShape)
-                        .clickable(onClick = onSelectMask)
-                        .padding(start = 3.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    MaskedAppPreviewImage(
-                        packageName = app.packageName,
-                        primaryStyleId = recipe.primaryStyleId,
-                        tone = recipe.tone,
-                        backdrop = recipe.backdrop,
-                        size = 24.dp,
-                    )
-                    OrangeText(
-                        text = "遮罩",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.primary,
-                        maxLines = 1,
-                    )
-                }
                 OrangeChip(
-                    label = "选图",
+                    label = "通用",
+                    selected = true,
                     minHeight = 30.dp,
-                    onClick = onOpenPicker,
+                    onClick = onOpenGeneric,
+                )
+                OrangeChip(
+                    label = "图库",
+                    minHeight = 30.dp,
+                    onClick = onOpenLibrary,
                 )
                 OrangeChip(
                     label = "相册",
@@ -581,8 +564,9 @@ private fun SeriesVisualTab(
     var viewMode by remember { mutableIntStateOf(0) } // 0=系列开关, 1=效果对比
     val hasRegion = mapping.regionByPackage.isNotEmpty()
     val groups = catalog.seriesGroups
+    val styleSeries = recipe.enabledSeriesFor()
     val allSelected = groups.isNotEmpty() &&
-        groups.all { it.id in recipe.enabledSeries } &&
+        groups.all { it.id in styleSeries } &&
         (!hasRegion || recipe.enableRegionBadge)
 
     // Precompute preview stems and installed app hits per series group
@@ -618,7 +602,7 @@ private fun SeriesVisualTab(
             val did = mapping.resolveDrawable(app.flatComponent, app.packageName) ?: return@mapNotNull null
             val item = catalog.itemById[did] ?: catalog.itemById[mapping.resolveBaseDrawable(did)] ?: return@mapNotNull null
             val regionRule = if (recipe.enableRegionBadge) mapping.regionByPackage[app.packageName] else null
-            val seriesRef = item.series?.takeIf { it.groupId in recipe.enabledSeries && item.hasSeriesIn(primaryBit) }
+            val seriesRef = item.series?.takeIf { it.groupId in styleSeries && item.hasSeriesIn(primaryBit) }
             if (regionRule == null && seriesRef == null) return@mapNotNull null
             val brandHex = mapping.brandColors[item.id]
             Triple(
@@ -643,7 +627,7 @@ private fun SeriesVisualTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OrangeText(
-                    text = "本机命中 $totalDeviceHits 款 · 已选 ${recipe.enabledSeries.size + if (recipe.enableRegionBadge) 1 else 0} 类",
+                    text = "本机命中 $totalDeviceHits 款 · 已选 ${styleSeries.size + if (recipe.enableRegionBadge) 1 else 0} 类",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.primary,
@@ -743,7 +727,7 @@ private fun SeriesVisualTab(
                 }
 
                 items(groups, key = { "sg_${it.id}" }) { group ->
-                    val checked = group.id in recipe.enabledSeries
+                    val checked = group.id in styleSeries
                     val devCnt = deviceSeriesHits[group.id] ?: 0
                     val stems = groupPreviews[group.id].orEmpty()
                     OrangeCard(
@@ -816,7 +800,7 @@ private fun SeriesVisualTab(
                     items(diffEntries, key = { "df_${it.first.flatComponent}" }) { (app, itemAndRegion, seriesRef) ->
                         val (item, regionAndBrand) = itemAndRegion
                         val (badge, brandHex) = regionAndBrand
-                        val manualKept = recipe.overrides.containsKey(app.flatComponent)
+                        val manualKept = recipe.overridesFor().containsKey(app.flatComponent)
                         OrangeCard(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         ) {
@@ -1132,17 +1116,23 @@ private fun AppIconReplaceSheet(
     val item = drawableId?.let { catalog.itemById[it] ?: catalog.itemById[mapping.resolveBaseDrawable(it)] }
     val currentSrc = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
 
-    var sheetTab by remember(app.flatComponent, item != null) {
-        mutableIntStateOf(if (item != null) 0 else 1)
+    val initialTab = if (hub.pendingReplaceInitialTab in 0..3) hub.pendingReplaceInitialTab
+    else if (item != null) 0 else 2
+    var sheetTab by remember(app.flatComponent, initialTab) {
+        mutableIntStateOf(initialTab)
     }
     var libraryStyleId by remember(recipe.primaryStyleId) { mutableStateOf(recipe.primaryStyleId) }
     var libraryQuery by remember { mutableStateOf("") }
     var genericQuery by remember { mutableStateOf("") }
     var communityQuery by remember { mutableStateOf("") }
+    val orderedPacks = remember(catalog.packs) { catalog.packs.sortedBy { styleOrderIndex(it.id) } }
 
     OrangeBottomSheet(
         visible = true,
-        onDismissRequest = { hub.pendingCompareApp = null },
+        onDismissRequest = {
+            hub.pendingReplaceInitialTab = -1
+            hub.pendingCompareApp = null
+        },
         title = app.label,
     ) {
         Column(
@@ -1229,7 +1219,7 @@ private fun AppIconReplaceSheet(
                         },
                     )
                 }
-                if (recipe.overrides.containsKey(app.flatComponent)) {
+                if (recipe.overridesFor().containsKey(app.flatComponent)) {
                     OrangeChip(
                         label = "恢复默认",
                         selected = true,
@@ -1274,7 +1264,7 @@ private fun AppIconReplaceSheet(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                catalog.packs.forEach { p ->
+                                orderedPacks.forEach { p ->
                                     if (item.hasMainIn(p.bitIndex)) {
                                         val isActive = currentSrc is ResolvedIconSource.RemoteAsset &&
                                             currentSrc.key.styleId == p.id &&
@@ -1365,7 +1355,7 @@ private fun AppIconReplaceSheet(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(catalog.packs, key = { it.id }) { p ->
+                            items(orderedPacks, key = { it.id }) { p ->
                                 OrangeChip(
                                     label = p.shortName,
                                     selected = p.id == libraryStyleId,

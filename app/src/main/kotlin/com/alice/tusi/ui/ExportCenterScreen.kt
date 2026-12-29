@@ -117,8 +117,9 @@ internal fun ExportCenterScreen(
         if (cov != null && cov.totalApps > 0) {
             append(" · ${cov.adaptedCount}/${cov.totalApps}")
         }
-        if (recipe.overrides.isNotEmpty()) {
-            append(" · 替换 ${recipe.overrides.size}")
+        val activeOvCount = recipe.overridesFor().size
+        if (activeOvCount > 0) {
+            append(" · 替换 $activeOvCount")
         }
     }
 
