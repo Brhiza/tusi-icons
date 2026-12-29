@@ -382,7 +382,7 @@ iconbf396d1b	com.didi.es.psngr	com.didi.es.biz.common.login.PrivacyActivity	反�
 iconbfed4a90	com.samsung.android.sm_cn	com.samsung.android.sm.ui.ShortcutIconLauncher	反馈 18.0.02.11，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
 iconc0a3f582	com.smartisanos.launcher	com.smartisanos.launcher.LauncherAlias	反馈 1.6.2，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
 icond5d6f462	moe.shizuku.privileged.api	moe.shizuku.manager.LauncherDefault	反馈 2.1.0_Next，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
-icondd7cdd81	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity	反馈 9.18.1，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
+app_byd_sea	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity	反馈 9.18.1，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
 toast_feedback_legado	io.legato.kazusa	io.legado.app.ui.main.Launcher5	反馈 3.26.34，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
 toast_mail_037b3d3fb9	com.kyrin.timegear.iconpack	cn.ommiao.iconpacktemplate.SplashActivity	反馈 1.0.4，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
 toast_mail_047d72eb76	com.liangze.magicwidget	com.liangze.magicwidget.ui.activity.WelcomeActivity	反馈 1.3.2.7，按反馈名称、包名、启动类与附图适配；未独立核验 APK 或设备
@@ -4129,7 +4129,7 @@ app_xyz_akimlc_fontkit_1f40a9	xyz.akimlc.fontkit	xyz.akimlc.fontkit.MainActivity
 app_xyz_jmir_tachiyomi_ce9a84	xyz.jmir.tachiyomi.mi	eu.kanade.tachiyomi.ui.main.MainActivity	反馈 0.18.1.2（maildec25c 新增适配）
 app_kuwo_kwmusiccar	cn.kuwo.kwmusiccar	cn.kuwo.kwmusiccar.ui.WelcomeActivity	反馈 7.7.4.21（maildec25d 可补入口复用）
 app_aurora_cleanup	com.aurora.cleanup	com.aurora.cleanup.launcher.CLASSIC	反馈 Aurora（maildec25d 可补入口复用）
-icondd7cdd81	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity	反馈 9.18.1（maildec25d 可补入口复用）
+app_byd_dynasty	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity	反馈 9.18.1（maildec25d 可补入口复用）
 toast_feedback_dongman	com.shizi.tool.p3	com.yy.myuko.app.MainActivityTinker	反馈 1.0.0（maildec25d 可补入口复用）
 toast_root_sukisu_nova	com.sukisu.nova	com.sukisu.nova.ui.pfzetlargkdActivityAliasDefaultStatic	反馈 v3.0.1（maildec25d 可补入口复用）
 os_secretshoot	com.weixikeji.secretshoot.googleV2	com.tencent.a.SetupInfoActivity	反馈 4.4.2（maildec25d 可补入口复用）
