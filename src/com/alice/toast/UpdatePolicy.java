@@ -1,13 +1,10 @@
 package com.alice.toast;
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 final class UpdatePolicy {
@@ -24,9 +21,6 @@ final class UpdatePolicy {
     }
 
     private static final Pattern MIRROR_PREFIX = Pattern.compile("^https://[a-z0-9.-]+/$");
-    private static final Pattern FALLBACK_BASE = Pattern.compile(
-        "^https://github\\.com/Brhiza/[A-Za-z0-9_.-]+/releases/download/[A-Za-z0-9_.-]+/([A-Za-z0-9_][A-Za-z0-9_.-]*\\.apk)$"
-    );
 
     static boolean due(boolean automatic,int pending,int installed,long last,long now) {
         return (automatic || pending>=installed) && (last==0 || now<last || now-last>=86400000L);
@@ -44,8 +38,16 @@ final class UpdatePolicy {
             && url.equals(endpoint(id)+version+"/"+file);
     }
 
+    static boolean validMetadata(long size, String hash) {
+        return size > 0 && size <= Integer.MAX_VALUE && hash != null && hash.matches("[0-9a-f]{64}");
+    }
+
     static String endpoint(String id) {
         return "https://download.tusi.cc/apps/"+id+"/android/";
+    }
+
+    static String downloadPageUrl(String id) {
+        return "https://tusi.cc/download/" + id;
     }
 
     static List<String> manifestEndpoints(String id) {
@@ -122,50 +124,6 @@ final class UpdatePolicy {
         } catch (IllegalArgumentException e) {
             return false;
         }
-    }
-
-    static boolean validFallbackUrl(String fallbackUrl, String file) {
-        if (fallbackUrl == null || file == null || file.isEmpty()) return false;
-        if (fallbackUrl.contains("?") || fallbackUrl.contains("#") || fallbackUrl.contains("..")) return false;
-        java.util.regex.Matcher matcher = FALLBACK_BASE.matcher(fallbackUrl);
-        if (!matcher.matches() || !file.equals(matcher.group(1))) return false;
-        try {
-            URI uri = URI.create(fallbackUrl);
-            return "https".equals(uri.getScheme())
-                && "github.com".equals(uri.getHost())
-                && uri.getRawUserInfo() == null
-                && uri.getPort() == -1
-                && uri.getRawQuery() == null
-                && uri.getRawFragment() == null;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-    }
-
-    static List<Source> candidateSources(String apkUrl, String fallbackUrl, String file, List<Source> remoteMirrors) {
-        List<Source> result = new ArrayList<>();
-        Set<String> seen = new LinkedHashSet<>();
-        if (validFallbackUrl(fallbackUrl, file)) {
-            if (remoteMirrors != null) {
-                for (Source m : remoteMirrors) {
-                    if (m != null && m.name != null && !m.name.trim().isEmpty() && validMirrorPrefix(m.url)) {
-                        String full = m.url + fallbackUrl;
-                        if (seen.add(full)) {
-                            result.add(new Source(m.name.trim(), full, true));
-                        }
-                    }
-                }
-            }
-            if (apkUrl != null && !apkUrl.isEmpty() && seen.add(apkUrl)) {
-                result.add(new Source("吐司主线路", apkUrl, false));
-            }
-            if (seen.add(fallbackUrl)) {
-                result.add(new Source("GitHub 直连", fallbackUrl, true));
-            }
-        } else if (apkUrl != null && !apkUrl.isEmpty()) {
-            result.add(new Source("吐司主线路", apkUrl, false));
-        }
-        return result;
     }
 
     static String resolveSafeRedirect(String currentUrl, String location, boolean allowLocalHttp) {

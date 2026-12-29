@@ -237,6 +237,16 @@ internal fun ToastAppState.openFeedbackZipToUri(uri: Uri) {
 }
 
 internal fun ToastAppState.launchUpdateDownload(data: JSONObject, ctx: Context) {
-    val activity = ctx as? android.app.Activity ?: return
-    UpdateActivity.start(activity, data)
+    val url = UpdatePolicy.downloadPageUrl(Product.UPDATES)
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))
+    if (ctx !is android.app.Activity) {
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        ctx.startActivity(intent)
+    } catch (_: android.content.ActivityNotFoundException) {
+        toast("未找到浏览器，请手动访问 $url 下载")
+    } catch (_: SecurityException) {
+        toast("无法打开浏览器，请手动访问 $url 下载")
+    }
 }

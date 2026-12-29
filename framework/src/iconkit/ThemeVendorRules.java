@@ -482,12 +482,8 @@ public final class ThemeVendorRules {
         double sourceFill;
         if (packStyle == null || packStyle.isEmpty()) {
             sourceFill = 1.0;
-        } else if ("toast".equals(packStyle)) {
-            sourceFill = 272.0 / 288.0;
-        } else if ("glass".equals(packStyle) || "line".equals(packStyle)) {
-            sourceFill = 236.0 / 288.0;
         } else {
-            sourceFill = 262.0 / 288.0;
+            sourceFill = 280.0 / 288.0;
         }
         int targetContent;
         switch (format) {
