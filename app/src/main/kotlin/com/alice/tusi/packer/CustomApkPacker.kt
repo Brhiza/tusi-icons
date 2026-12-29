@@ -1,0 +1,619 @@
+package com.alice.tusi.packer
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import com.alice.tusi.catalog.CatalogData
+import com.alice.tusi.catalog.HybridIconAssetStore
+import com.alice.tusi.catalog.IconAssetKind
+import com.alice.tusi.catalog.IconAssetKey
+import com.alice.tusi.catalog.InstalledAppEntry
+import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.catalog.normalizeStyleId
+import com.alice.tusi.provider.ApkInstallProvider
+import com.alice.tusi.studio.IconOverride
+import com.alice.tusi.studio.IconTransformEngine
+import com.alice.tusi.studio.MixRecipe
+import com.alice.tusi.studio.StudioRepository
+import iconkit.ApkV2Signer
+import iconkit.PackMapping
+import java.io.ByteArrayInputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.math.BigInteger
+import java.nio.charset.StandardCharsets
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.SecureRandom
+import java.security.cert.Certificate
+import java.util.Calendar
+import java.util.Date
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.Deflater
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.security.auth.x500.X500Principal
+
+data class CustomPackBuildResult(
+    val ok: Boolean,
+    val outputFile: File,
+    val iconCount: Int,
+    val skippedCount: Int,
+    val outputBytes: Long,
+    val message: String,
+)
+
+data class CustomPackSnapshot(
+    val recipeId: String,
+    val recipeFingerprint: String,
+    val catalogUpdatedAt: String,
+    val packedComponents: Set<String>,
+    val iconCount: Int,
+    val builtAtMs: Long,
+)
+
+/**
+ * Resolves the effective icon asset for a single installed app under a MixRecipe.
+ */
+sealed class ResolvedIconSource {
+    data class RemoteAsset(val key: IconAssetKey, val brandHex: String?, val regionBadge: String?) : ResolvedIconSource()
+    data class LocalFile(val fileName: String, val brandHex: String?, val regionBadge: String?) : ResolvedIconSource()
+    data object KeepOriginal : ResolvedIconSource()
+    data object Unadapted : ResolvedIconSource()
+}
+
+/**
+ * Synthesizes and APK-v2-signs a lightweight custom icon pack APK (com.alice.tusi.custom)
+ * directly from the bundled TPL1 skeleton template (custom_tusi.dat, 1,024 slots).
+ */
+class CustomApkPacker(
+    private val context: Context? = null,
+) {
+    private val snapshotFile: File? = context?.applicationContext?.let {
+        File(File(it.filesDir, "hub").apply { mkdirs() }, "custom_pack_snapshot.json")
+    }
+
+    companion object {
+        const val TEMPLATE_ASSET = "custom_tusi.dat"
+        private const val KEYSTORE_ALIAS = "tusi-custom-v1"
+        private const val DRAWABLE_PREFIX = "res/drawable-nodpi-v4/"
+        private val TEMPLATE_MAGIC = byteArrayOf('T'.code.toByte(), 'P'.code.toByte(), 'L'.code.toByte(), '1'.code.toByte())
+
+        fun resolveSourceForApp(
+            app: InstalledAppEntry,
+            recipe: MixRecipe,
+            catalog: CatalogData,
+            mapping: MappingBundle,
+        ): ResolvedIconSource {
+            val brandDrawable = mapping.resolveDrawable(app.flatComponent, app.packageName)
+            val brandHex = brandDrawable?.let { mapping.brandColors[it] }
+            val regionRule = if (recipe.enableRegionBadge) mapping.regionByPackage[app.packageName] else null
+            val badge = regionRule?.badge
+
+            when (val override = recipe.overrides[app.flatComponent]) {
+                IconOverride.KeepOriginal -> return ResolvedIconSource.KeepOriginal
+                is IconOverride.LocalImage -> return ResolvedIconSource.LocalFile(override.fileName, brandHex, badge)
+                is IconOverride.GenericIcon -> return ResolvedIconSource.RemoteAsset(
+                    IconAssetKey(override.styleId, IconAssetKind.MAIN, override.genericId),
+                    brandHex,
+                    badge,
+                )
+                is IconOverride.StyleIcon -> {
+                    val item = catalog.itemById[override.iconId]
+                    val targetStyle = normalizeStyleId(override.styleId)
+                    val bitIdx = catalog.packBitIndex(targetStyle)
+                    if (override.useSeries && item?.series != null && item.hasSeriesIn(bitIdx)) {
+                        return ResolvedIconSource.RemoteAsset(
+                            IconAssetKey(targetStyle, IconAssetKind.SERIES, item.series.stem),
+                            brandHex,
+                            badge,
+                        )
+                    }
+                    return ResolvedIconSource.RemoteAsset(
+                        IconAssetKey(targetStyle, IconAssetKind.MAIN, override.iconId),
+                        brandHex,
+                        badge,
+                    )
+                }
+                null -> Unit
+            }
+
+            if (brandDrawable == null) return ResolvedIconSource.Unadapted
+            val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
+            val primaryBit = catalog.packBitIndex(primaryStyle)
+            val item = catalog.itemById[brandDrawable] ?: catalog.itemById[mapping.resolveBaseDrawable(brandDrawable)]
+            if (item == null) {
+                return ResolvedIconSource.RemoteAsset(
+                    IconAssetKey(primaryStyle, IconAssetKind.MAIN, brandDrawable),
+                    brandHex,
+                    badge,
+                )
+            }
+            // Region rule prefers base icon + compact corner badge.
+            if (regionRule != null && (item.hasMainIn(primaryBit) || primaryBit < 0)) {
+                return ResolvedIconSource.RemoteAsset(
+                    IconAssetKey(primaryStyle, IconAssetKind.MAIN, regionRule.baseDrawableId),
+                    brandHex,
+                    badge,
+                )
+            }
+            // 13-group brand series when toggled on.
+            val series = item.series
+            if (series != null && series.groupId in recipe.enabledSeries && item.hasSeriesIn(primaryBit)) {
+                return ResolvedIconSource.RemoteAsset(
+                    IconAssetKey(primaryStyle, IconAssetKind.SERIES, series.stem),
+                    brandHex,
+                    badge,
+                )
+            }
+            if (item.hasMainIn(primaryBit)) {
+                return ResolvedIconSource.RemoteAsset(
+                    IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id),
+                    brandHex,
+                    badge,
+                )
+            }
+            // Fallback to another pack only if primary on-demand pack does not have this icon.
+            return ResolvedIconSource.Unadapted
+        }
+
+        /**
+         * Pure JVM builder: assembles an unsigned custom icon pack APK from a TPL1 template stream.
+         * Returns the number of mapped icon slots written.
+         */
+        fun writeUnsignedApkFromTemplate(
+            templateStream: InputStream,
+            unsignedOut: File,
+            launcherIconPng: ByteArray?,
+            componentToPng: Map<String, ByteArray>,
+            cancelled: AtomicBoolean = AtomicBoolean(false),
+        ): Int {
+            val magic = ByteArray(4)
+            DataInputStream(templateStream).use { header ->
+                header.readFully(magic)
+                if (!magic.contentEquals(TEMPLATE_MAGIC)) {
+                    throw IOException("自选包模板格式无效")
+                }
+            }
+            // Re-open is not possible on arbitrary InputStream; callers should use readTemplateBundle().
+            throw UnsupportedOperationException("Use writeUnsignedApk(bundle, ...)")
+        }
+
+        data class TemplateBundle(
+            val entries: List<Pair<String, ByteArray>>,
+            val placeholderCount: Int,
+            val placeholderPng: ByteArray,
+        )
+
+        fun readTemplateBundle(stream: InputStream): TemplateBundle {
+            val magic = ByteArray(4)
+            val buffered = stream.buffered()
+            var read = 0
+            while (read < 4) {
+                val n = buffered.read(magic, read, 4 - read)
+                if (n <= 0) throw IOException("自选包模板已损坏")
+                read += n
+            }
+            if (!magic.contentEquals(TEMPLATE_MAGIC)) {
+                throw IOException("自选包模板标识无效")
+            }
+            val inflater = Inflater(true)
+            return try {
+                DataInputStream(InflaterInputStream(buffered, inflater)).use { dis ->
+                    val count = dis.readInt()
+                    if (count <= 0 || count > 32) throw IOException("模板条目数量异常")
+                    val entries = ArrayList<Pair<String, ByteArray>>(count)
+                    for (i in 0 until count) {
+                        val nameLen = dis.readUnsignedShort()
+                        val nameBytes = ByteArray(nameLen)
+                        dis.readFully(nameBytes)
+                        val dataLen = dis.readInt()
+                        if (dataLen < 0 || dataLen > 32 * 1024 * 1024) throw IOException("模板条目体积异常")
+                        val data = ByteArray(dataLen)
+                        dis.readFully(data)
+                        entries.add(String(nameBytes, StandardCharsets.UTF_8) to data)
+                    }
+                    val placeholderCount = dis.readInt()
+                    val placeholderLen = dis.readInt()
+                    if (placeholderCount <= 0 || placeholderLen <= 0 || placeholderLen > 65536) {
+                        throw IOException("模板占位槽位异常")
+                    }
+                    val placeholder = ByteArray(placeholderLen)
+                    dis.readFully(placeholder)
+                    TemplateBundle(entries, placeholderCount, placeholder)
+                }
+            } finally {
+                inflater.end()
+            }
+        }
+
+        fun writeUnsignedApk(
+            bundle: TemplateBundle,
+            unsignedOut: File,
+            launcherIconPng: ByteArray?,
+            componentToPng: Map<String, ByteArray>,
+            scaleFactor: String = "1.0",
+            cancelled: AtomicBoolean = AtomicBoolean(false),
+        ): Int {
+            val maxSlots = bundle.placeholderCount
+            val items = componentToPng.entries.take(maxSlots)
+            val slotNames = ArrayList<String>(items.size)
+            val slotBytes = ArrayList<ByteArray>(items.size)
+            items.forEachIndexed { idx, (_, pngBytes) ->
+                slotNames.add("toast_local_$idx")
+                slotBytes.add(pngBytes)
+            }
+
+            val appfilterText = buildAppFilterText(scaleFactor, items.mapIndexed { idx, e -> e.key to "toast_local_$idx" })
+            val drawableText = buildDrawableText(slotNames)
+            val appfilterBin = PackMapping(
+                ByteArrayInputStream(appfilterText),
+                emptyMap(),
+                emptyMap(),
+                emptySet(),
+            ).binaryXml()
+            val drawableBin = PackMapping.drawableBinaryXml(slotNames)
+
+            unsignedOut.parentFile?.mkdirs()
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(unsignedOut), 65536)).use { zos ->
+                zos.setLevel(Deflater.DEFAULT_COMPRESSION)
+                for ((name, bytes) in bundle.entries) {
+                    if (cancelled.get()) throw IOException("已取消打包")
+                    putBytes(zos, name, bytes)
+                }
+                putBytes(zos, "assets/appfilter.xml", appfilterText)
+                putBytes(zos, "res/xml/appfilter.xml", appfilterBin)
+                putBytes(zos, "assets/drawable.xml", drawableText)
+                putBytes(zos, "res/xml/drawable.xml", drawableBin)
+
+                // Store already-compressed images without re-deflating.
+                zos.setLevel(0)
+                putBytes(zos, "res/mipmap-xxhdpi-v4/ic_launcher.png", launcherIconPng ?: bundle.placeholderPng)
+                putBytes(zos, "${DRAWABLE_PREFIX}toast_mask_back.png", bundle.placeholderPng)
+                putBytes(zos, "${DRAWABLE_PREFIX}toast_mask_cut.png", bundle.placeholderPng)
+                putBytes(zos, "${DRAWABLE_PREFIX}toast_mask_upon.png", bundle.placeholderPng)
+                for (i in 0 until maxSlots) {
+                    if (cancelled.get()) throw IOException("已取消打包")
+                    val bytes = if (i < slotBytes.size) slotBytes[i] else bundle.placeholderPng
+                    putBytes(zos, "${DRAWABLE_PREFIX}toast_local_$i.png", bytes)
+                }
+            }
+            return items.size
+        }
+
+        fun signApk(
+            unsignedApk: File,
+            signedOut: File,
+            privateKey: PrivateKey,
+            x509Cert: ByteArray,
+            cancelled: AtomicBoolean = AtomicBoolean(false),
+        ) {
+            val tmp = File(signedOut.parentFile, "${signedOut.name}.signing")
+            try {
+                FileOutputStream(tmp).use { fos ->
+                    ApkV2Signer.sign(unsignedApk, fos, privateKey, x509Cert) { cancelled.get() }
+                    fos.fd.sync()
+                }
+                if (!tmp.renameTo(signedOut)) {
+                    tmp.copyTo(signedOut, overwrite = true)
+                    tmp.delete()
+                }
+            } finally {
+                if (tmp.exists()) tmp.delete()
+            }
+        }
+
+        private fun putBytes(zos: ZipOutputStream, name: String, data: ByteArray) {
+            val entry = ZipEntry(name)
+            zos.putNextEntry(entry)
+            zos.write(data)
+            zos.closeEntry()
+        }
+
+        private fun escapeXml(raw: String): String = buildString(raw.length) {
+            for (c in raw) {
+                when (c) {
+                    '&' -> append("&amp;")
+                    '"' -> append("&quot;")
+                    '<' -> append("&lt;")
+                    '>' -> append("&gt;")
+                    else -> if (c.code >= 0x20) append(c)
+                }
+            }
+        }
+
+        private fun buildAppFilterText(scale: String, items: List<Pair<String, String>>): ByteArray {
+            val sb = StringBuilder(items.size * 96 + 96)
+            sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+            sb.append("    <scale factor=\"").append(escapeXml(scale)).append("\" />\n")
+            for ((comp, slot) in items) {
+                sb.append("    <item component=\"ComponentInfo{").append(escapeXml(comp))
+                    .append("}\" drawable=\"").append(escapeXml(slot)).append("\" />\n")
+            }
+            sb.append("</resources>\n")
+            return sb.toString().toByteArray(StandardCharsets.UTF_8)
+        }
+
+        private fun buildDrawableText(slots: List<String>): ByteArray {
+            val sb = StringBuilder(slots.size * 42 + 64)
+            sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+            for (slot in slots) {
+                sb.append("    <item drawable=\"").append(escapeXml(slot)).append("\" />\n")
+            }
+            sb.append("</resources>\n")
+            return sb.toString().toByteArray(StandardCharsets.UTF_8)
+        }
+    }
+
+    fun loadSnapshot(): CustomPackSnapshot? {
+        val f = snapshotFile ?: return null
+        if (!f.isFile) return null
+        return runCatching {
+            val obj = JSONObject(f.readText(StandardCharsets.UTF_8))
+            val comps = LinkedHashSet<String>()
+            val arr = obj.optJSONArray("packedComponents")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotEmpty()) comps.add(v)
+                }
+            }
+            CustomPackSnapshot(
+                recipeId = obj.optString("recipeId"),
+                recipeFingerprint = obj.optString("recipeFingerprint"),
+                catalogUpdatedAt = obj.optString("catalogUpdatedAt"),
+                packedComponents = comps,
+                iconCount = obj.optInt("iconCount", 0),
+                builtAtMs = obj.optLong("builtAtMs", 0L),
+            )
+        }.getOrNull()
+    }
+
+    fun saveSnapshot(snap: CustomPackSnapshot) {
+        val f = snapshotFile ?: return
+        val arr = JSONArray()
+        snap.packedComponents.forEach { arr.put(it) }
+        val json = JSONObject()
+            .put("recipeId", snap.recipeId)
+            .put("recipeFingerprint", snap.recipeFingerprint)
+            .put("catalogUpdatedAt", snap.catalogUpdatedAt)
+            .put("packedComponents", arr)
+            .put("iconCount", snap.iconCount)
+            .put("builtAtMs", snap.builtAtMs)
+            .toString()
+        f.writeText(json, StandardCharsets.UTF_8)
+    }
+
+    /**
+     * Counts how many newly installed or newly adapted apps could be added by rebuilding the custom APK.
+     */
+    fun countPendingRefreshApps(
+        installedApps: List<InstalledAppEntry>,
+        recipe: MixRecipe,
+        catalog: CatalogData,
+        mapping: MappingBundle,
+    ): Int {
+        val snap = loadSnapshot() ?: return 0
+        var delta = 0
+        for (app in installedApps) {
+            if (app.flatComponent in snap.packedComponents) continue
+            val src = resolveSourceForApp(app, recipe, catalog, mapping)
+            if (src is ResolvedIconSource.RemoteAsset || src is ResolvedIconSource.LocalFile) {
+                delta++
+            }
+        }
+        return delta
+    }
+
+    suspend fun buildAndSignCustomApk(
+        installedApps: List<InstalledAppEntry>,
+        recipe: MixRecipe,
+        catalog: CatalogData,
+        mapping: MappingBundle,
+        assetStore: HybridIconAssetStore,
+        studioRepo: StudioRepository,
+        cancelled: AtomicBoolean = AtomicBoolean(false),
+        onProgress: (String, Int) -> Unit = { _, _ -> },
+    ): Result<CustomPackBuildResult> = withContext(Dispatchers.IO) {
+        val ctx = context?.applicationContext
+            ?: return@withContext Result.failure(IllegalStateException("Context unavailable"))
+        runCatching {
+            onProgress("正在读取自选包模板…", 5)
+            val bundle = ctx.assets.open(TEMPLATE_ASSET).use { readTemplateBundle(it) }
+
+            val remoteNeeded = mutableListOf<IconAssetKey>()
+            val resolvedEntries = ArrayList<Pair<InstalledAppEntry, ResolvedIconSource>>(installedApps.size)
+            for (app in installedApps) {
+                val src = resolveSourceForApp(app, recipe, catalog, mapping)
+                resolvedEntries.add(app to src)
+                if (src is ResolvedIconSource.RemoteAsset) {
+                    remoteNeeded.add(src.key)
+                }
+            }
+
+            onProgress("正在准备图标资源…", 15)
+            val fetchedAssets = assetStore.prefetch(remoteNeeded) { done, total ->
+                val pct = 15 + ((done * 50f) / total.coerceAtLeast(1)).toInt()
+                onProgress("正在准备图标 $done / $total", pct)
+            }
+
+            val componentToPng = LinkedHashMap<String, ByteArray>()
+            var skipped = 0
+            val totalApps = resolvedEntries.size.coerceAtLeast(1)
+
+            for ((idx, pair) in resolvedEntries.withIndex()) {
+                if (cancelled.get()) throw IOException("已取消打包")
+                if (componentToPng.size >= bundle.placeholderCount) break
+                val (app, src) = pair
+                if (idx % 12 == 0) {
+                    val pct = 65 + ((idx * 25f) / totalApps).toInt()
+                    onProgress("正在合成图标 ${idx + 1} / ${resolvedEntries.size}", pct)
+                }
+                when (src) {
+                    ResolvedIconSource.KeepOriginal -> skipped++
+                    is ResolvedIconSource.LocalFile -> {
+                        val raw = studioRepo.localIconBytes(src.fileName)
+                        if (raw != null) {
+                            val processed = if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
+                                IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge)
+                            } else {
+                                raw
+                            }
+                            componentToPng[app.flatComponent] = processed
+                        } else {
+                            skipped++
+                        }
+                    }
+                    is ResolvedIconSource.RemoteAsset -> {
+                        val raw = fetchedAssets[src.key]
+                        if (raw != null) {
+                            val processed = if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
+                                IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge)
+                            } else {
+                                raw
+                            }
+                            componentToPng[app.flatComponent] = processed
+                        } else {
+                            skipped++
+                        }
+                    }
+                    ResolvedIconSource.Unadapted -> {
+                        if (recipe.unadaptedMask) {
+                            val masked = renderUnadaptedAppIcon(ctx.packageManager, app, recipe)
+                            if (masked != null) {
+                                componentToPng[app.flatComponent] = masked
+                            } else {
+                                skipped++
+                            }
+                        } else {
+                            skipped++
+                        }
+                    }
+                }
+            }
+
+            if (componentToPng.isEmpty()) {
+                throw IOException("当前没有可写入的匹配图标，请先检查网络或切换主风格")
+            }
+
+            val launcherPng = assetStore.loadBytes(IconAssetKey(recipe.primaryStyleId, IconAssetKind.MAIN, "toast_self"))
+                ?.takeIf { HybridIconAssetStore.looksLikeImageBytes(it) }
+
+            onProgress("正在封装并签名自选 APK…", 92)
+            val tmpUnsigned = File.createTempFile("custom_unsigned_", ".apk", ctx.cacheDir)
+            val outputFile = ApkInstallProvider.customApkFile(ctx)
+            try {
+                val written = writeUnsignedApk(
+                    bundle = bundle,
+                    unsignedOut = tmpUnsigned,
+                    launcherIconPng = launcherPng,
+                    componentToPng = componentToPng,
+                    cancelled = cancelled,
+                )
+                val store = obtainSigningKeyStore()
+                val priv = store.getKey(KEYSTORE_ALIAS, null) as PrivateKey
+                val cert = store.getCertificate(KEYSTORE_ALIAS).encoded
+                signApk(tmpUnsigned, outputFile, priv, cert, cancelled)
+                saveSnapshot(
+                    CustomPackSnapshot(
+                        recipeId = recipe.id,
+                        recipeFingerprint = recipe.fingerprint(),
+                        catalogUpdatedAt = catalog.updatedAt,
+                        packedComponents = componentToPng.keys.toSet(),
+                        iconCount = written,
+                        builtAtMs = System.currentTimeMillis(),
+                    ),
+                )
+                onProgress("打包完成", 100)
+                CustomPackBuildResult(
+                    ok = true,
+                    outputFile = outputFile,
+                    iconCount = written,
+                    skippedCount = skipped,
+                    outputBytes = outputFile.length(),
+                    message = "已打包 $written 枚图标（${String.format("%.1f", outputFile.length() / 1048576.0)} MB）",
+                )
+            } finally {
+                tmpUnsigned.delete()
+            }
+        }
+    }
+
+    private fun renderUnadaptedAppIcon(
+        pm: PackageManager,
+        app: InstalledAppEntry,
+        recipe: MixRecipe,
+    ): ByteArray? = runCatching {
+        val drawable: Drawable = pm.getApplicationIcon(app.packageName)
+        val size = IconTransformEngine.DEFAULT_OUTPUT_SIZE
+        val raw = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(raw)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        val styled = IconTransformEngine.renderBitmap(
+            src = raw,
+            tone = recipe.tone,
+            backdrop = recipe.backdrop,
+            brandHex = null,
+            regionBadge = null,
+            forcePlate = true,
+            outputSize = size,
+        )
+        try {
+            val out = ByteArrayOutputStream(24 * 1024)
+            styled.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        } finally {
+            if (styled !== raw && !styled.isRecycled) styled.recycle()
+            if (!raw.isRecycled) raw.recycle()
+        }
+    }.getOrNull()
+
+    private fun obtainSigningKeyStore(): KeyStore {
+        val store = KeyStore.getInstance("AndroidKeyStore")
+        store.load(null)
+        if (!store.containsAlias(KEYSTORE_ALIAS)) {
+            val cal = Calendar.getInstance()
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+            val notBefore: Date = cal.time
+            cal.add(Calendar.YEAR, 31)
+            val notAfter: Date = cal.time
+            val gen = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore")
+            gen.initialize(
+                KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN)
+                    .setCertificateSubject(X500Principal("CN=toast-assistant-custom, O=Toast Icon Pack"))
+                    .setCertificateSerialNumber(BigInteger(64, SecureRandom()).abs().add(BigInteger.ONE))
+                    .setCertificateNotBefore(notBefore)
+                    .setCertificateNotAfter(notAfter)
+                    .setDigests(KeyProperties.DIGEST_SHA256)
+                    .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                    .setKeySize(2048)
+                    .build(),
+            )
+            gen.generateKeyPair()
+        }
+        val key = store.getKey(KEYSTORE_ALIAS, null)
+        val cert: Certificate? = store.getCertificate(KEYSTORE_ALIAS)
+        if (key !is PrivateKey || cert == null) {
+            throw IOException("本机自选包签名密钥不可用，请在系统设置清除应用数据后重试")
+        }
+        return store
+    }
+}
