@@ -1,10 +1,13 @@
 package com.alice.toast;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Pure JDK 11 validation, sanitization, path safety, and leaderboard ranking rules for community submissions. */
@@ -14,10 +17,12 @@ final class CommunityPolicy {
         "https://download.tusi.cc/community/index.json",
     };
     static final String ASSET_BASE_URL = "https://tusi.cc/community/";
+    static final String COMMUNITY_REPO_URL = "https://github.com/Brhiza/tusi-community";
+    static final String DEFAULT_RAW_BASE_URL = "https://raw.githubusercontent.com/Brhiza/tusi-community/main/";
     static final String REPO_URL = "https://github.com/Brhiza/tusi-icons";
     static final String COMMUNITY_LICENSE_ID = "TOAST-COMMUNITY-ATTRIBUTION-v1";
     static final String COMMUNITY_LICENSE_SUMMARY =
-            "本人确认所投稿图标与头像均为原创或已获合法授权，同意作为开源项目 Brhiza/tusi-icons 的社区贡献在公开仓库、吐司图标包客户端与官网（tusi.cc）免费公开分发、署名展示并计入榜单；版权仍归原作者所有，随时可发邮件撤稿。";
+            "本人确认所投稿图标与头像均为原创或已获合法授权，同意作为开源社区仓库 Brhiza/tusi-community 的贡献在公开仓库、吐司图标包客户端与官网（tusi.cc）免费公开分发、署名展示并计入榜单；版权仍归原作者所有，随时可发邮件撤稿。";
     static final int SCHEMA_VERSION = 1;
     static final int MAX_AUTHOR_NAME_LEN = 24;
     static final int MAX_BIO_LEN = 60;
@@ -35,6 +40,10 @@ final class CommunityPolicy {
             Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$");
     private static final Pattern VALID_AUTHOR_ID =
             Pattern.compile("^[a-z0-9][a-z0-9_-]{1,31}$");
+    private static final Pattern SHA256_HEX =
+            Pattern.compile("^[a-f0-9]{64}$");
+    private static final Pattern RAW_BASE_URL =
+            Pattern.compile("^https://raw\\.githubusercontent\\.com/Brhiza/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/$");
 
     enum RankMode {
         CONTRIBUTION("贡献榜"),
@@ -116,6 +125,81 @@ final class CommunityPolicy {
     static boolean isValidAuthorId(String id) {
         if (id == null) return false;
         return VALID_AUTHOR_ID.matcher(id).matches();
+    }
+
+    static boolean isValidSha256(String hex) {
+        return hex != null && SHA256_HEX.matcher(hex).matches();
+    }
+
+    static boolean isValidRawBaseUrl(String rawBaseUrl) {
+        if (rawBaseUrl == null || !RAW_BASE_URL.matcher(rawBaseUrl).matches()) return false;
+        if (rawBaseUrl.contains("..") || rawBaseUrl.contains("?") || rawBaseUrl.contains("#")) return false;
+        try {
+            URI uri = URI.create(rawBaseUrl);
+            return "https".equals(uri.getScheme())
+                    && "raw.githubusercontent.com".equals(uri.getHost())
+                    && uri.getRawUserInfo() == null
+                    && uri.getPort() == -1
+                    && uri.getRawQuery() == null
+                    && uri.getRawFragment() == null;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    static boolean isValidAssetBaseUrl(String assetBaseUrl) {
+        return "https://tusi.cc/community/".equals(assetBaseUrl)
+                || "https://download.tusi.cc/community/".equals(assetBaseUrl);
+    }
+
+    static List<UpdatePolicy.Source> candidateAssetSources(
+            String relPath,
+            String rawBaseUrl,
+            String assetBaseUrl,
+            List<UpdatePolicy.Source> remoteMirrors) {
+        if (!isSafeRelativeAssetPath(relPath)) return Collections.emptyList();
+        String effectiveRaw = isValidRawBaseUrl(rawBaseUrl) ? rawBaseUrl : DEFAULT_RAW_BASE_URL;
+        String effectiveAsset = isValidAssetBaseUrl(assetBaseUrl) ? assetBaseUrl : ASSET_BASE_URL;
+        List<UpdatePolicy.Source> result = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        if (remoteMirrors != null) {
+            for (UpdatePolicy.Source mirror : remoteMirrors) {
+                if (mirror != null
+                        && mirror.name != null
+                        && !mirror.name.trim().isEmpty()
+                        && UpdatePolicy.validMirrorPrefix(mirror.url)) {
+                    String full = mirror.url + effectiveRaw + relPath;
+                    if (seen.add(full)) {
+                        result.add(new UpdatePolicy.Source(mirror.name.trim(), full, true));
+                    }
+                }
+            }
+        }
+        String primaryUrl = effectiveAsset + relPath;
+        if (seen.add(primaryUrl)) {
+            result.add(new UpdatePolicy.Source("吐司主线路", primaryUrl, false));
+        }
+        String rawUrl = effectiveRaw + relPath;
+        if (seen.add(rawUrl)) {
+            result.add(new UpdatePolicy.Source("GitHub 直连", rawUrl, true));
+        }
+        return result;
+    }
+
+    static String mirrorKey(UpdatePolicy.Source source) {
+        if (source == null || source.url == null || source.url.isEmpty()) return "";
+        String url = source.url;
+        int nested = url.indexOf("/https://");
+        if (nested > 8) {
+            return url.substring(0, nested + 1);
+        }
+        try {
+            URI uri = URI.create(url);
+            if (uri.getScheme() == null || uri.getHost() == null) return "";
+            return uri.getScheme().toLowerCase(Locale.ROOT) + "://" + uri.getHost().toLowerCase(Locale.ROOT) + "/";
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
     }
 
     static String sanitizeText(String raw, int maxLen) {
