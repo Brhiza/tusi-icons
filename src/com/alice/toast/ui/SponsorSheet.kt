@@ -1,7 +1,5 @@
 package com.alice.toast
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -44,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeBottomSheet
@@ -68,9 +67,7 @@ internal fun openExternalUrl(
     try {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: Exception) {
-        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText(label, url))
-        state.toast("无法打开浏览器，已复制 $url")
+        copyToClipboard(ctx, label, url, state, "无法打开浏览器，已复制 $url")
     }
 }
 
@@ -82,14 +79,17 @@ internal fun SponsorSheet(state: ToastAppState) {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
 
+    var qrLoadFailed by remember { mutableStateOf(false) }
     val qrBitmap by produceState<Bitmap?>(initialValue = null) {
-        value = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             try {
                 ctx.resources.openRawResource(R.raw.reward_qr).use { BitmapFactory.decodeStream(it) }
             } catch (_: Exception) {
                 null
             }
         }
+        qrLoadFailed = loaded == null
+        value = loaded
     }
 
     val saveDocLauncher = rememberLauncherForActivityResult(
@@ -173,15 +173,17 @@ internal fun SponsorSheet(state: ToastAppState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .orangeOverScroll(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(20.dp))
+                    .clip(G2RoundedCornerShape(UiRadius.Showcase))
                     .background(Color.White)
-                    .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), G2RoundedCornerShape(20.dp))
+                    .border(1.dp, colors.divider, G2RoundedCornerShape(UiRadius.Showcase))
                     .padding(10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -195,7 +197,13 @@ internal fun SponsorSheet(state: ToastAppState) {
                         modifier = Modifier.size(220.dp),
                     )
                 } else {
-                    Box(modifier = Modifier.size(220.dp))
+                    Box(modifier = Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+                        OrangeText(
+                            text = if (qrLoadFailed) "赞赏码暂不可用" else "正在加载…",
+                            fontSize = 12.sp,
+                            color = colors.textSecondary,
+                        )
+                    }
                 }
             }
 
@@ -224,6 +232,7 @@ internal fun SponsorSheet(state: ToastAppState) {
                 OrangeButton(
                     onClick = { saveRewardQr() },
                     style = OrangeButtonStyle.Primary,
+                    cornerRadius = UiRadius.Inner,
                     enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -242,6 +251,7 @@ internal fun SponsorSheet(state: ToastAppState) {
                     OrangeButton(
                         onClick = { openExternalUrl(ctx, state, "作者主页", AUTHOR_SITE_URL) },
                         style = OrangeButtonStyle.Secondary,
+                        cornerRadius = UiRadius.Inner,
                         modifier = Modifier.weight(1f),
                     ) {
                         OrangeText(
@@ -255,6 +265,7 @@ internal fun SponsorSheet(state: ToastAppState) {
                     OrangeButton(
                         onClick = { openExternalUrl(ctx, state, "酷安主页", AUTHOR_COOLAPK_URL) },
                         style = OrangeButtonStyle.Secondary,
+                        cornerRadius = UiRadius.Inner,
                         modifier = Modifier.weight(1f),
                     ) {
                         OrangeText(

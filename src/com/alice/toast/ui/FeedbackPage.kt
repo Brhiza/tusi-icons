@@ -1,7 +1,5 @@
 package com.alice.toast
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -43,8 +41,10 @@ import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeCheckbox
 import com.orange.ui.OrangeChip
-import com.orange.ui.OrangeScrollableTabRow
+import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeSearchBar
+import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeText
 import java.io.File
 import java.util.Locale
@@ -52,11 +52,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 internal fun copyFeedbackEmail(ctx: Context, state: ToastAppState, notify: Boolean = true) {
-    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    if (cm != null) {
-        cm.setPrimaryClip(ClipData.newPlainText("反馈邮箱", Feedback.EMAIL))
-    }
-    if (notify) state.toast("已复制邮箱 ${Feedback.EMAIL}")
+    copyToClipboard(
+        ctx = ctx,
+        label = "反馈邮箱",
+        text = Feedback.EMAIL,
+        state = state,
+        toastMessage = if (notify) "已复制邮箱 ${Feedback.EMAIL}" else null,
+    )
 }
 
 @Composable
@@ -142,7 +144,7 @@ internal fun FeedbackPage(
     val missingCount = remember(allApps) { allApps.count { it.toast == null } }
     val autoCount = remember(allApps) { allApps.count { it.auto } }
     val q = query.trim().lowercase(Locale.ROOT)
-    val tabs = listOf("待适配 $missingCount", "按包名 $autoCount", "重绘 ${allRedraws.size}", "全部 ${allApps.size}")
+    val tabs = listOf("待适配 $missingCount", "模糊 $autoCount", "重绘 ${allRedraws.size}", "全部 ${allApps.size}")
     val totalSelected = selectedApps.size + selectedRedraws.size
     val shownRedraws = remember(allRedraws, q) {
         allRedraws.filter {
@@ -187,7 +189,12 @@ internal fun FeedbackPage(
                     copyFeedbackEmail(ctx, state, notify = false)
                     val intent = Feedback.buildMailIntent(ctx, packed.file, appsSnap.size, redrawSnap.size)
                     try {
-                        state.toast("已复制收件邮箱 ${Feedback.EMAIL}，正在打开邮箱…")
+                        val sizeToast = if (Feedback.isLargeAttachment(packed.sizeBytes)) {
+                            "附件较大（约 ${"%.1f".format(Locale.ROOT, packed.sizeBytes / (1024.0 * 1024.0))} MB），请确认邮箱已带上 .zip，否则请点「导出 ZIP」手动发送"
+                        } else {
+                            "已复制邮箱 ${Feedback.EMAIL}，发件前请确认附件栏含 .zip"
+                        }
+                        state.toast(sizeToast)
                         ctx.startActivity(intent)
                         if (redrawKeySnap.isNotEmpty()) {
                             recentSentRedrawKeys = redrawKeySnap
@@ -216,7 +223,7 @@ internal fun FeedbackPage(
             OrangeChip(
                 label = if (previewDisplay != null) "返回编辑" else "预览",
                 enabled = !busy && (previewDisplay != null || totalSelected > 0),
-                minHeight = 32.dp,
+                minHeight = UiHeight.Chip,
                 onClick = {
                     if (previewDisplay != null) {
                         previewDisplay = null
@@ -256,7 +263,8 @@ internal fun FeedbackPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(G2RoundedCornerShape(14.dp))
+                    .padding(bottom = 16.dp)
+                    .clip(G2RoundedCornerShape(UiRadius.Card))
                     .background(colors.buttonGrayFill)
                     .verticalScroll(rememberScrollState())
                     .padding(12.dp),
@@ -266,33 +274,45 @@ internal fun FeedbackPage(
         } else {
             OrangeCard(
                 containerColor = colors.primary.copy(alpha = 0.08f),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                contentPadding = UiSpace.BannerPadding,
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        OrangeText("反馈邮箱", fontSize = 11.sp, color = colors.textSecondary)
                         OrangeText(
                             text = Feedback.EMAIL,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         OrangeText(
-                            text = "邮箱无法自动打开时，导出 ZIP 手动发至此邮箱",
+                            text = "发件前请确认邮箱已附带 .zip；未自动附带请先「导出 ZIP」后手动添加",
                             fontSize = 11.sp,
                             color = colors.textSecondary,
                         )
                     }
                     OrangeChip(
                         label = "复制邮箱",
-                        minHeight = 30.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = { copyFeedbackEmail(ctx, state) },
+                    )
+                }
+            }
+            if (totalSelected > Feedback.RECOMMENDED_MAX_ENTRIES) {
+                Spacer(Modifier.height(8.dp))
+                OrangeCard(
+                    containerColor = colors.cardSurface,
+                    contentPadding = UiSpace.BannerPadding,
+                ) {
+                    OrangeText(
+                        text = "已选 $totalSelected 项（超过建议单次 ${Feedback.RECOMMENDED_MAX_ENTRIES} 项），部分邮箱可能拦截或丢弃大附件，建议分批发送或改用「导出 ZIP」手动发送。",
+                        fontSize = 11.sp,
+                        color = colors.textSecondary,
                     )
                 }
             }
@@ -300,7 +320,7 @@ internal fun FeedbackPage(
                 Spacer(Modifier.height(8.dp))
                 OrangeCard(
                     containerColor = colors.cardSurface,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                    contentPadding = UiSpace.BannerPadding,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -315,7 +335,7 @@ internal fun FeedbackPage(
                         )
                         OrangeChip(
                             label = "清空已发重绘",
-                            minHeight = 28.dp,
+                            minHeight = UiHeight.ChipCompact,
                             onClick = {
                                 state.removeRedraws(pendingClearRedraws)
                                 selectedRedraws = selectedRedraws - pendingClearRedraws.toSet()
@@ -334,11 +354,13 @@ internal fun FeedbackPage(
                 useGlass = false,
             )
             Spacer(Modifier.height(8.dp))
-            OrangeScrollableTabRow(
+            OrangeSegmentedTabRow(
                 tabs = tabs,
                 selectedIndex = filter,
                 onTabSelected = { filter = it },
-                contentPadding = PaddingValues(0.dp),
+                height = UiHeight.SegmentedTab,
+                cornerRadius = UiRadius.Card,
+                accentSelected = true,
             )
             Spacer(Modifier.height(6.dp))
             Row(
@@ -360,13 +382,13 @@ internal fun FeedbackPage(
                     modifier = Modifier.weight(1f),
                 )
                 OrangeChip(
-                    label = "系统包/启动类",
-                    minHeight = 28.dp,
+                    label = "系统包",
+                    minHeight = UiHeight.ChipCompact,
                     onClick = { state.openSystemPackages(query) },
                 )
                 OrangeChip(
                     label = if (allVisibleSelected) "清空本页" else "全选本页",
-                    minHeight = 28.dp,
+                    minHeight = UiHeight.ChipCompact,
                     enabled = visibleKeys.isNotEmpty(),
                     onClick = {
                         if (filter == 2) {
@@ -387,10 +409,34 @@ internal fun FeedbackPage(
             }
             Spacer(Modifier.height(6.dp))
 
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f).orangeOverScroll(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            if (filter != 2 && state.apps == null && state.appsLoading) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    OrangeText("正在读取手机应用…", fontSize = 14.sp, color = colors.textSecondary)
+                }
+            } else if (filter == 2 && shownRedraws.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    OrangeEmptyState(
+                        title = "暂无待重绘图标",
+                        description = if (q.isNotEmpty()) "试试其他关键词。" else "点开已适配图标即可提交重绘建议。",
+                        icon = { ToastRedrawIcon(size = 28.dp, tint = colors.textTertiary) },
+                    )
+                }
+            } else if (filter != 2 && shownApps.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    OrangeEmptyState(
+                        title = if (filter == 0) "全部应用已适配" else "没有符合条件的应用",
+                        description = if (q.isNotEmpty()) "试试其他关键词，或去系统包查找。" else "切换上方标签查看更多条目。",
+                        icon = { ToastAppsIcon(size = 28.dp, tint = colors.textTertiary) },
+                        actionText = if (q.isNotEmpty()) "去系统包查找" else null,
+                        onAction = if (q.isNotEmpty()) ({ state.openSystemPackages(query) }) else null,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f).orangeOverScroll(),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     if (filter == 2) {
                         items(shownRedraws, key = { it.key() }) { item ->
                             val checked = item.key() in selectedRedraws
@@ -431,7 +477,7 @@ internal fun FeedbackPage(
                                     Column(modifier = Modifier.weight(1f)) {
                                         OrangeText(app.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                                         OrangeText(
-                                            "${Feedback.entryStatus(app)} · ${app.id}",
+                                            Feedback.entryStatus(app),
                                             fontSize = 11.sp,
                                             color = if (app.toast == null) colors.destructive else colors.textSecondary,
                                             maxLines = 1,
@@ -448,15 +494,16 @@ internal fun FeedbackPage(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            OrangeDivider()
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OrangeButton(
                     onClick = { sendFeedback(asZip = true) },
                     enabled = totalSelected > 0 && !busy,
                     style = OrangeButtonStyle.Secondary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1f),
                 ) {
                     OrangeText("导出 ZIP", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
@@ -465,6 +512,7 @@ internal fun FeedbackPage(
                     onClick = { sendFeedback(asZip = false) },
                     enabled = totalSelected > 0 && !busy,
                     style = OrangeButtonStyle.Primary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1.3f),
                 ) {
                     OrangeText(
@@ -480,3 +528,4 @@ internal fun FeedbackPage(
             }
         }
     }
+}

@@ -13,7 +13,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
-import android.provider.Settings
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -24,7 +23,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -32,20 +34,21 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orange.core.theme.OrangeTheme
-import com.orange.ui.OrangeBottomSheet
 import com.orange.ui.OrangeScaffold
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
-import java.io.OutputStream
 
 class ToastAppViewModel(application: android.app.Application) : AndroidViewModel(application) {
     private var holder: ToastAppState? = null
@@ -79,7 +82,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        BackdropImageStore.init(this)
         val action = intent.action
         val picking = Intent.ACTION_PICK == action ||
             Intent.ACTION_GET_CONTENT == action ||
@@ -235,23 +237,21 @@ class MainActivity : ComponentActivity() {
                     }
 
                     BackHandler(
-                        enabled = appState.showSizeDock ||
-                            hasSideDetail ||
-                            appState.activeSubPage != null ||
+                        enabled = hasSideDetail ||
+                            appState.subPageStack.isNotEmpty() ||
                             appState.workbenchView != WorkbenchView.MY_APPS,
                     ) {
                         when {
-                            appState.showSizeDock -> appState.closeSizeDock()
-                            hasSideDetail -> {
-                                appState.selectedApp = null
-                                appState.selectedIcon = null
-                                appState.selectedCommunityIcon = null
-                            }
                             appState.activeSubPage is AppSubPage.InstalledPackPicker && appState.browsingPackIcons != null ->
-                                appState.browsingPackIcons = null
-                            appState.activeSubPage is AppSubPage.GlassStyles || appState.activeSubPage is AppSubPage.ToneStudio ->
+                                appState.cancelOpenPackIcons()
+                            appState.activeSubPage is AppSubPage.AppearanceStudio ->
                                 appState.closeAppearanceStudio()
-                            appState.activeSubPage != null -> appState.closeSubPage()
+                            appState.subPageStack.isNotEmpty() -> appState.closeSubPage()
+                            hasSideDetail -> when (appState.workbenchView) {
+                                WorkbenchView.MY_APPS -> appState.selectedApp = null
+                                WorkbenchView.LIBRARY -> appState.selectedIcon = null
+                                WorkbenchView.COMMUNITY -> appState.selectedCommunityIcon = null
+                            }
                             else -> appState.workbenchView = WorkbenchView.MY_APPS
                         }
                     }
@@ -297,6 +297,10 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    val quickUploadLocal: (List<Pair<CustomUiApps.Entry, String>>) -> Unit = { items ->
+                        appState.quickUploadLocalChoices(items, this, saveCommunityZip)
+                    }
+
                     val launchWallpaperPicker: () -> Unit = {
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
                             .addCategory(Intent.CATEGORY_OPENABLE)
@@ -317,22 +321,20 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val launchCustomInstall: (File, Int) -> Unit = { apkFile, iconCount ->
-                        val installed = CustomPack.inspectInstalled(this)
-                        appState.refreshInstalledCustomPack()
+                    val launchCustomInstall: (File, Int, CustomPack.InstalledInfo?) -> Unit = { apkFile, iconCount, installed ->
                         if (installed != null && installed.conflict != CustomPack.Conflict.NONE) {
                             appState.pendingInstallApk = apkFile
                             appState.pendingConflictUninstall = true
                             val reason = when (installed.conflict) {
                                 CustomPack.Conflict.SIGNATURE_MISMATCH ->
-                                    "本机已安装旧版「${installed.label}」（${installed.versionName}），签名与当前主包不一致（通常因卸载重装主包、换机或安装他人导出的自选包导致）。"
+                                    "本机已安装旧版「${installed.label}」（${installed.versionName}），签名与当前主包不一致（通常因重装主包、换机或安装他人导出的个性版导致）。"
                                 CustomPack.Conflict.VERSION_DOWNGRADE ->
                                     "本机已安装更高版本的「${installed.label}」（${installed.versionName}），无法降级覆盖安装。"
                                 CustomPack.Conflict.NONE -> ""
                             }
                             appState.exportResult = ExportResultState(
                                 failed = false,
-                                message = "已打包 $iconCount 枚图标。$reason\n\n点击「卸载旧自选包」前往系统应用信息页点击卸载，返回本应用后将自动继续安装新自选包。",
+                                message = "已打包 $iconCount 枚图标。$reason\n\n点击「卸载旧个性版」卸载后，返回本应用会自动继续安装。",
                                 installApkFile = apkFile,
                                 needsUninstallConflict = true,
                             )
@@ -352,29 +354,40 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val useLiveWallpaper by remember { derivedStateOf { appState.liveSystemWallpaperActive } }
+                    var workbenchMasterWidth by remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
                     OrangeScaffold(
                         modifier = Modifier.fillMaxSize(),
                         containerColor = if (useLiveWallpaper) Color.Transparent else OrangeTheme.colors.pageBackground,
                         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
                         bottomBar = {
-                            if (appState.activeSubPage == null) {
+                            if (appState.activeSubPage == null &&
+                                appState.workbenchView != WorkbenchView.COMMUNITY &&
+                                !appState.myAppsMultiSelect
+                            ) {
                                 val startSafe = systemSafe.calculateStartPadding(layoutDir)
                                 val endSafe = systemSafe.calculateEndPadding(layoutDir)
                                 val bottomSafe = systemSafe.calculateBottomPadding()
-                                if (appState.showSizeDock) {
-                                    AppearanceLiveDock(
-                                        state = appState,
-                                        startSafePadding = startSafe,
-                                        endSafePadding = endSafe,
-                                        bottomSafePadding = bottomSafe,
+                                val hasSideDetail = useTwoPane && (
+                                    (appState.workbenchView == WorkbenchView.MY_APPS && appState.selectedApp != null) ||
+                                        (appState.workbenchView == WorkbenchView.LIBRARY && appState.selectedIcon != null) ||
+                                        (appState.workbenchView == WorkbenchView.COMMUNITY && appState.selectedCommunityIcon != null)
                                     )
-                                } else {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = if (hasSideDetail) Alignment.BottomStart else Alignment.BottomCenter,
+                                ) {
+                                    val barModifier = if (hasSideDetail) {
+                                        Modifier.widthIn(max = workbenchMasterWidth ?: UiSpace.WorkbenchMasterWidth)
+                                    } else {
+                                        Modifier
+                                    }
                                     ExportActionBar(
                                         state = appState,
                                         startSafePadding = startSafe,
-                                        endSafePadding = endSafe,
+                                        endSafePadding = if (hasSideDetail) 0.dp else endSafe,
+                                        endHorizontalPadding = if (hasSideDetail) 12.dp else UiSpace.ScreenHorizontal,
                                         bottomSafePadding = bottomSafe,
-                                        onOpenSheet = { appState.showExportSheet = true },
+                                        onOpenSheet = { appState.openExportCenter() },
                                         onQuickExport = {
                                             if (appState.preferredExportFormat == ExportDialog.APK) {
                                                 appState.startCustomApkInstall(appState.preferredExportDeviceOnly, launchCustomInstall)
@@ -383,6 +396,7 @@ class MainActivity : ComponentActivity() {
                                                 requestExportFile(fmt, appState.preferredExportDeviceOnly)
                                             }
                                         },
+                                        modifier = barModifier,
                                     )
                                 }
                             }
@@ -417,8 +431,7 @@ class MainActivity : ComponentActivity() {
                             )
                             is AppSubPage.CommunitySubmit -> CommunitySubmitPage(
                                 state = appState,
-                                initialApp = subPage.initialApp,
-                                initialLocalKey = subPage.initialLocalKey,
+                                initialItems = subPage.initialItems,
                                 contentPadding = contentPadding,
                                 onBack = { appState.closeSubPage() },
                                 onRequestSaveZip = saveCommunityZip,
@@ -428,33 +441,52 @@ class MainActivity : ComponentActivity() {
                                 contentPadding = contentPadding,
                                 onBack = { appState.closeSubPage() },
                             )
-                            AppSubPage.GlassStyles -> GlassStylesPage(
+                            is AppSubPage.AppearanceStudio -> AppearanceStudioPage(
                                 state = appState,
+                                initialTab = subPage.initialTab,
                                 contentPadding = contentPadding,
                                 onPickWallpaper = launchWallpaperPicker,
                                 onPickBackdropImage = launchBackdropImagePicker,
                                 onBack = { appState.closeAppearanceStudio() },
                             )
-                            AppSubPage.ToneStudio -> ToneStudioPage(
+                            is AppSubPage.SingleIconStudio -> SingleIconStudioPage(
+                                state = appState,
+                                target = subPage.target,
+                                contentPadding = contentPadding,
+                                onPickBackdropImage = launchBackdropImagePicker,
+                                onBack = { appState.closeSubPage() },
+                            )
+                            AppSubPage.ExportCenter -> ExportCenterPage(
                                 state = appState,
                                 contentPadding = contentPadding,
-                                onPickWallpaper = launchWallpaperPicker,
-                                onBack = { appState.closeAppearanceStudio() },
+                                onInstallApk = { devOnly -> appState.startCustomApkInstall(devOnly, launchCustomInstall) },
+                                onExportFile = requestExportFile,
+                                onUninstallCustomPack = { launchUninstallCustomPack() },
+                                onBack = { appState.closeSubPage() },
+                            )
+                            AppSubPage.SeriesCenter -> SeriesPage(
+                                state = appState,
+                                contentPadding = contentPadding,
+                                onBack = { appState.closeSubPage() },
                             )
                             null -> WorkbenchScreen(
                                 state = appState,
                                 contentPadding = contentPadding,
                                 onPickImageFile = launchImagePicker,
-                                onPickWallpaper = launchWallpaperPicker,
+                                onQuickUploadLocal = quickUploadLocal,
+                                onMasterWidthChanged = { workbenchMasterWidth = it },
                             )
                         }
 
                         // Detail bottom sheets (phone / compact screens)
                         val activeIcon = appState.selectedIcon
-                        OrangeBottomSheet(
+                        DetailBottomSheet(
                             visible = appState.showIconDetailSheet && activeIcon != null && !useTwoPane,
-                            onDismissRequest = { appState.showIconDetailSheet = false },
                             title = activeIcon?.name,
+                            onDismiss = {
+                                appState.showIconDetailSheet = false
+                                appState.selectedIcon = null
+                            },
                         ) {
                             if (activeIcon != null) {
                                 IconDetailPanel(
@@ -466,10 +498,13 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val activeApp = appState.selectedApp
-                        OrangeBottomSheet(
+                        DetailBottomSheet(
                             visible = appState.showAppDetailSheet && activeApp != null && !useTwoPane,
-                            onDismissRequest = { appState.showAppDetailSheet = false },
                             title = activeApp?.label,
+                            onDismiss = {
+                                appState.showAppDetailSheet = false
+                                appState.selectedApp = null
+                            },
                         ) {
                             if (activeApp != null) {
                                 AppDetailPanel(
@@ -482,10 +517,13 @@ class MainActivity : ComponentActivity() {
                         }
 
                         val activeCommunity = appState.selectedCommunityIcon
-                        OrangeBottomSheet(
+                        DetailBottomSheet(
                             visible = appState.showCommunityDetailSheet && activeCommunity != null && !useTwoPane,
-                            onDismissRequest = { appState.showCommunityDetailSheet = false },
                             title = activeCommunity?.appName,
+                            onDismiss = {
+                                appState.showCommunityDetailSheet = false
+                                appState.selectedCommunityIcon = null
+                            },
                         ) {
                             if (activeCommunity != null) {
                                 CommunityIconDetailPanel(
@@ -499,17 +537,9 @@ class MainActivity : ComponentActivity() {
                         CommunityLeaderboardSheet(appState)
                         QuickIconPickerSheet(appState)
                         AssignToAppSheet(appState)
-                        ExportSheet(
-                            state = appState,
-                            onInstallApk = { devOnly -> appState.startCustomApkInstall(devOnly, launchCustomInstall) },
-                            onExportFile = requestExportFile,
-                            onUninstallCustomPack = { launchUninstallCustomPack() },
-                        )
-                        SeriesSheet(appState)
                         SponsorSheet(appState)
                         AppearanceRecipeSheet(appState)
                         OverridesSheet(appState)
-                        SingleToneSheet(appState)
                         RedrawSheet(appState)
                         LocalIconConfirmSheet(appState)
                         AppDialogs(appState)
@@ -566,39 +596,45 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::appState.isInitialized) {
             if (!appState.picking) appState.refreshSystemWallpaperColors()
-            appState.refreshInstalledCustomPack()
             val pending = appState.pendingInstallApk
             if (pending != null && pending.isFile) {
                 if (appState.pendingConflictUninstall) {
-                    val stillInstalled = CustomPack.inspectInstalled(this)
-                    if (stillInstalled == null) {
-                        appState.pendingConflictUninstall = false
-                        if (appState.exportResult?.needsUninstallConflict == true) {
+                    appState.refreshInstalledCustomPack { stillInstalled ->
+                        if (isFinishing || isDestroyed) return@refreshInstalledCustomPack
+                        if (stillInstalled == null) {
+                            appState.pendingConflictUninstall = false
+                            if (appState.exportResult?.needsUninstallConflict == true) {
+                                appState.exportResult = null
+                            }
+                            if (packageManager.canRequestPackageInstalls()) {
+                                appState.pendingInstallApk = null
+                                startApkInstaller(pending)
+                            } else {
+                                appState.exportResult = ExportResultState(
+                                    failed = false,
+                                    message = "旧个性版已卸载。请允许本应用「安装未知应用」，返回后将自动继续安装。",
+                                    installApkFile = pending,
+                                    needsInstallPermission = true,
+                                )
+                            }
+                        } else if (appState.exportResult?.needsUninstallConflict != true) {
+                            appState.pendingConflictUninstall = false
+                            appState.pendingInstallApk = null
+                            appState.toast("旧个性版尚未卸载，卸载后可重新导出安装")
+                        }
+                    }
+                } else {
+                    appState.refreshInstalledCustomPack()
+                    if (packageManager.canRequestPackageInstalls()) {
+                        appState.pendingInstallApk = null
+                        if (appState.exportResult?.needsInstallPermission == true) {
                             appState.exportResult = null
                         }
-                        if (packageManager.canRequestPackageInstalls()) {
-                            appState.pendingInstallApk = null
-                            startApkInstaller(pending)
-                        } else {
-                            appState.exportResult = ExportResultState(
-                                failed = false,
-                                message = "旧自选包已卸载。请允许本应用「安装未知应用」，返回后将自动继续安装。",
-                                installApkFile = pending,
-                                needsInstallPermission = true,
-                            )
-                        }
-                    } else if (appState.exportResult?.needsUninstallConflict != true) {
-                        appState.pendingConflictUninstall = false
-                        appState.pendingInstallApk = null
-                        appState.toast("旧自选包尚未卸载，卸载后可重新导出安装")
+                        startApkInstaller(pending)
                     }
-                } else if (packageManager.canRequestPackageInstalls()) {
-                    appState.pendingInstallApk = null
-                    if (appState.exportResult?.needsInstallPermission == true) {
-                        appState.exportResult = null
-                    }
-                    startApkInstaller(pending)
                 }
+            } else {
+                appState.refreshInstalledCustomPack()
             }
             if (!appState.picking && appState.activeSubPage == null && Updates.shouldAutoCheck(this)) {
                 appState.checkUpdates(manual = false)
@@ -677,7 +713,13 @@ class MainActivity : ComponentActivity() {
             return try {
                 val key = validKey(uri)
                 val ctx = context ?: return null
-                IconLoader.openIconStatic(ctx, key).use {}
+                val regionSpec = if (key.startsWith("r/")) RegionSeries.parseSynthetic(key.substring(2)) else null
+                val baseKey = if (regionSpec != null) {
+                    (if (regionSpec.baseDrawableId.startsWith("series_")) "r/" else "t/") + regionSpec.baseDrawableId
+                } else {
+                    key
+                }
+                IconLoader.openIconStatic(ctx, baseKey).use {}
                 val names = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
                 MatrixCursor(names).apply {
                     newRow().also { row ->

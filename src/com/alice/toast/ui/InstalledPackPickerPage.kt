@@ -30,6 +30,7 @@ import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeCard
+import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeSearchBar
 import com.orange.ui.OrangeText
 import java.util.Locale
@@ -62,7 +63,9 @@ internal fun InstalledPackPickerPage(
                     OrangeText("正在读取「${state.openingPackTitle}」…", fontSize = 13.sp, color = colors.textSecondary)
                 }
             } else if (sorted.isEmpty()) {
-                OrangeText("正在读取已安装的图标包…", fontSize = 13.sp, color = colors.textSecondary, modifier = Modifier.padding(vertical = 24.dp))
+                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    OrangeText("正在读取已安装的图标包…", fontSize = 13.sp, color = colors.textSecondary)
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f).orangeOverScroll(),
@@ -88,23 +91,32 @@ internal fun InstalledPackPickerPage(
             }
             OrangeSearchBar(query = search, onQueryChange = { search = it }, placeholder = "搜索图标资源名", useGlass = false)
             Spacer(Modifier.height(8.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 72.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f).orangeOverScroll(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 16.dp),
-            ) {
-                items(names, key = { it }) { name ->
-                    Column(
-                        modifier = Modifier
-                            .clip(G2RoundedCornerShape(10.dp))
-                            .clickable { state.pickPackIcon(pack, name, targetApp) }
-                            .padding(4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        PackPreviewImage(state.iconLoader, pack, name, 48.dp)
-                        OrangeText(name, fontSize = 10.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (names.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    OrangeEmptyState(
+                        title = "没有找到匹配的图标",
+                        description = "试试更换关键词。",
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 72.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f).orangeOverScroll(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                ) {
+                    items(names, key = { it }) { name ->
+                        Column(
+                            modifier = Modifier
+                                .clip(G2RoundedCornerShape(UiRadius.Inner))
+                                .clickable { state.pickPackIcon(pack, name, targetApp) }
+                                .padding(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            PackPreviewImage(state.iconLoader, pack, name, 48.dp)
+                            OrangeText(name, fontSize = 10.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

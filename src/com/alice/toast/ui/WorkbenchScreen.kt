@@ -1,6 +1,11 @@
 package com.alice.toast
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,16 +31,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,28 +55,29 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
-import com.orange.navigation.OrangeTwoPaneLayout
+import com.orange.glass.OrangeGlassLevel
+import com.orange.glass.orangeGlass
 import com.orange.ui.OrangeBannerTip
 import com.orange.ui.OrangeBannerTone
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
-import com.orange.ui.OrangeCheckbox
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeIconButton
-import com.orange.ui.OrangeScrollableTabRow
 import com.orange.ui.OrangeSearchBar
 import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeTag
@@ -84,90 +91,114 @@ internal fun WorkbenchScreen(
     state: ToastAppState,
     contentPadding: PaddingValues,
     onPickImageFile: (CustomUiApps.Entry) -> Unit,
-    onPickWallpaper: () -> Unit,
+    onQuickUploadLocal: (List<Pair<CustomUiApps.Entry, String>>) -> Unit,
+    onMasterWidthChanged: (Dp) -> Unit = {},
 ) {
     val colors = OrangeTheme.colors
     val isExpanded = OrangeTheme.windowInfo.useTwoPaneLayout
+    val layoutDir = LocalLayoutDirection.current
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val activeApp = state.selectedApp
+    val activeIcon = state.selectedIcon
+    val activeCommunity = state.selectedCommunityIcon
     val hasActiveDetail = isExpanded && (
-        (state.workbenchView == WorkbenchView.MY_APPS && state.selectedApp != null) ||
-            (state.workbenchView == WorkbenchView.LIBRARY && state.selectedIcon != null) ||
-            (state.workbenchView == WorkbenchView.COMMUNITY && state.selectedCommunityIcon != null)
+        (state.workbenchView == WorkbenchView.MY_APPS && activeApp != null) ||
+            (state.workbenchView == WorkbenchView.LIBRARY && activeIcon != null) ||
+            (state.workbenchView == WorkbenchView.COMMUNITY && activeCommunity != null)
         )
 
-    val masterSlot = remember(state, isExpanded, onPickWallpaper) {
+    BackHandler(enabled = hasActiveDetail) {
+        when (state.workbenchView) {
+            WorkbenchView.MY_APPS -> state.selectedApp = null
+            WorkbenchView.LIBRARY -> state.selectedIcon = null
+            WorkbenchView.COMMUNITY -> state.selectedCommunityIcon = null
+        }
+    }
+
+    val masterSlot = remember(state, isExpanded, onPickImageFile, onQuickUploadLocal, onMasterWidthChanged) {
         movableContentOf { showSide: Boolean, pad: PaddingValues ->
             WorkbenchMasterPane(
                 state = state,
                 contentPadding = pad,
                 isExpanded = isExpanded,
                 showSideDetail = showSide,
-                onPickWallpaper = onPickWallpaper,
+                onPickImageFile = onPickImageFile,
+                onQuickUploadLocal = onQuickUploadLocal,
+                onMasterWidthChanged = onMasterWidthChanged,
             )
         }
     }
 
-    if (!hasActiveDetail) {
+    if (!isExpanded) {
         masterSlot(false, contentPadding)
     } else {
-        OrangeTwoPaneLayout(
-            showDetailOnCompact = false,
-            maxMasterWidth = 520.dp,
-            masterPane = {
-                masterSlot(true, contentPadding)
-            },
-            detailPane = {
-                val layoutDir = LocalLayoutDirection.current
-                val activeApp = state.selectedApp
-                val activeIcon = state.selectedIcon
-                val activeCommunity = state.selectedCommunityIcon
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                masterSlot(hasActiveDetail, contentPadding)
+            }
+            AnimatedVisibility(
+                visible = hasActiveDetail,
+                enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
+                exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
+            ) {
                 val detailKey = "${state.workbenchView.name}:${activeApp?.id.orEmpty()}:${activeIcon?.id.orEmpty()}:${activeCommunity?.id.orEmpty()}"
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (state.liveSystemWallpaperActive) Modifier.background(colors.pageBackground.copy(alpha = 0.90f))
-                            else Modifier,
-                        )
-                        .padding(
-                            top = contentPadding.calculateTopPadding(),
-                            end = contentPadding.calculateEndPadding(layoutDir) + 16.dp,
-                            bottom = contentPadding.calculateBottomPadding(),
-                        ),
-                ) {
-                    key(detailKey) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .orangeOverScroll()
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                        ) {
-                            when {
-                                state.workbenchView == WorkbenchView.MY_APPS && activeApp != null -> AppDetailPanel(
-                                    state = state,
-                                    app = activeApp,
-                                    onPickImageFile = onPickImageFile,
-                                    onDismiss = null,
-                                    onCloseDetail = { state.selectedApp = null },
-                                )
-                                state.workbenchView == WorkbenchView.LIBRARY && activeIcon != null -> IconDetailPanel(
-                                    state = state,
-                                    icon = activeIcon,
-                                    onDismiss = null,
-                                    onCloseDetail = { state.selectedIcon = null },
-                                )
-                                state.workbenchView == WorkbenchView.COMMUNITY && activeCommunity != null -> CommunityIconDetailPanel(
-                                    state = state,
-                                    icon = activeCommunity,
-                                    onDismiss = null,
-                                    onCloseDetail = { state.selectedCommunityIcon = null },
-                                )
+                Row(modifier = Modifier.fillMaxHeight()) {
+                    Box(
+                        modifier = Modifier
+                            .width(0.5.dp)
+                            .fillMaxHeight()
+                            .background(colors.divider),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(356.dp)
+                            .fillMaxHeight()
+                            .background(
+                                if (state.liveSystemWallpaperActive) colors.pageBackground.copy(alpha = 0.92f)
+                                else colors.pageBackground,
+                            )
+                            .padding(
+                                top = contentPadding.calculateTopPadding() + 2.dp,
+                                start = 14.dp,
+                                end = contentPadding.calculateEndPadding(layoutDir) + UiSpace.ScreenHorizontal,
+                                bottom = navBottom,
+                            ),
+                    ) {
+                        key(detailKey) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .orangeOverScroll()
+                                    .padding(bottom = 12.dp),
+                            ) {
+                                when {
+                                    state.workbenchView == WorkbenchView.MY_APPS && activeApp != null -> AppDetailPanel(
+                                        state = state,
+                                        app = activeApp,
+                                        onPickImageFile = onPickImageFile,
+                                        onDismiss = null,
+                                        onCloseDetail = { state.selectedApp = null },
+                                    )
+                                    state.workbenchView == WorkbenchView.LIBRARY && activeIcon != null -> IconDetailPanel(
+                                        state = state,
+                                        icon = activeIcon,
+                                        onDismiss = null,
+                                        onCloseDetail = { state.selectedIcon = null },
+                                    )
+                                    state.workbenchView == WorkbenchView.COMMUNITY && activeCommunity != null -> CommunityIconDetailPanel(
+                                        state = state,
+                                        icon = activeCommunity,
+                                        onDismiss = null,
+                                        onCloseDetail = { state.selectedCommunityIcon = null },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -177,19 +208,42 @@ private fun WorkbenchMasterPane(
     contentPadding: PaddingValues,
     isExpanded: Boolean,
     showSideDetail: Boolean,
-    onPickWallpaper: () -> Unit,
+    onPickImageFile: (CustomUiApps.Entry) -> Unit,
+    onQuickUploadLocal: (List<Pair<CustomUiApps.Entry, String>>) -> Unit,
+    onMasterWidthChanged: (Dp) -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val layoutDir = LocalLayoutDirection.current
+    val density = LocalDensity.current
     var searchOpen by remember { mutableStateOf(false) }
 
     val loadedApps = state.apps
     val prefer = Product.SMARTISAN && state.preferOriginals
     val choices = state.choices
-    val pendingCount = remember(loadedApps, prefer, choices) {
-        loadedApps?.entries?.count { it.needsAdaptation(it.id in choices, prefer) } ?: 0
+    val appCounts = remember(loadedApps, prefer, choices) {
+        val entries = loadedApps?.entries.orEmpty()
+        val pending = entries.count { it.needsAdaptation(it.id in choices, prefer) }
+        Triple(entries.size, pending, choices.size)
     }
+    val (allCount, pendingCount, customCount) = appCounts
     val feedbackBadge = pendingCount + state.redrawItems.size
+
+    val origCategories = state.libraryCategories
+    val combinedLibraryTabs = remember(origCategories, state.availableLibraryModes) {
+        libraryCombinedTabs(state)
+    }
+    val libraryTabLabels = remember(combinedLibraryTabs) {
+        combinedLibraryTabs.map { (mode, sec) -> if (mode == LibraryMode.ORIGINAL) sec else mode.label }
+    }
+    val effectiveLibrarySection = if (state.libraryMode == LibraryMode.ORIGINAL) state.librarySection else TOAST_ALL
+    val selectedLibraryTabIdx = combinedLibraryTabs.indexOfFirst { (mode, sec) ->
+        mode == state.libraryMode && (mode != LibraryMode.ORIGINAL || sec == effectiveLibrarySection)
+    }.coerceAtLeast(0)
+
+    val communityStyles = remember(state.communityCatalog) {
+        communityStyleOptions(state.communityCatalog)
+    }
+    val selectedCommunityStyleIdx = communityStyles.indexOfFirst { it.first == state.communityStyleFilter }.coerceAtLeast(0)
 
     BackHandler(enabled = searchOpen) {
         when (state.workbenchView) {
@@ -218,108 +272,82 @@ private fun WorkbenchMasterPane(
         bottom = (contentPadding.calculateBottomPadding() - navBottom).coerceAtLeast(0.dp),
     )
 
+    val startPad = contentPadding.calculateStartPadding(layoutDir) + UiSpace.ScreenHorizontal
+    val endPad = if (showSideDetail) 12.dp else contentPadding.calculateEndPadding(layoutDir) + UiSpace.ScreenHorizontal
+    val liveActive = state.liveSystemWallpaperActive
+    val liveScrim = remember(state.wallpaperPaletteColors) {
+        val valid = state.wallpaperPaletteColors.filter { it != 0 }
+        val avgLum = if (valid.isEmpty()) 0.35 else valid.sumOf { IconBackdrop.relativeLuminance(it) } / valid.size
+        if (avgLum > 0.55) Color(0x660B1426) else Color(0x380B1426)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(
-                top = contentPadding.calculateTopPadding(),
-                start = contentPadding.calculateStartPadding(layoutDir) + 16.dp,
-                end = if (showSideDetail) 12.dp else contentPadding.calculateEndPadding(layoutDir) + 16.dp,
-                bottom = navBottom,
-            ),
+            .then(if (liveActive) Modifier.background(liveScrim) else Modifier)
+            .onSizeChanged { size ->
+                if (showSideDetail) onMasterWidthChanged(with(density) { size.width.toDp() })
+            }
+            .padding(bottom = navBottom),
     ) {
-        val headerContent: @Composable () -> Unit = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Slim 48dp single-row header
+        // Unified flat-bottom header integrating brand, view switch, tonal actions, and sub-tab filters
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (liveActive) colors.pageBackground.copy(alpha = 0.90f) else colors.pageBackground),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        top = contentPadding.calculateTopPadding() + 2.dp,
+                        start = startPad,
+                        end = endPad,
+                    ),
+            ) {
+                // Row 1: Brand & flush circular/pill actions
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(44.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ToastIconImage(
                         loader = state.iconLoader,
                         key = "t/toast_self",
                         tone = null,
-                        size = 28.dp,
+                        size = 26.dp,
                     )
-                    Column(
+                    OrangeText(
+                        text = Product.NAME,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 19.sp,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        OrangeText(
-                            text = Product.NAME,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 19.sp,
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .clip(G2RoundedCornerShape(6.dp))
-                                .clickable { state.openAbout() }
-                                .padding(end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            OrangeText(
-                                text = "v${state.versionName}",
-                                fontSize = 10.5.sp,
-                                lineHeight = 12.sp,
-                                color = colors.textTertiary,
-                                maxLines = 1,
-                            )
-                            if (state.hasPendingUpdateReminder) {
-                                Spacer(Modifier.width(3.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.primary),
-                                )
-                            }
-                        }
-                    }
+                    )
 
-                    OrangeButton(
-                        onClick = { state.showSponsorSheet = true },
-                        style = OrangeButtonStyle.Secondary,
-                        minHeight = 32.dp,
-                        cornerRadius = 10.dp,
-                        containerColor = colors.primary.copy(alpha = 0.12f),
-                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                    ) {
-                        ToastHeartIcon(filled = true, size = 13.dp, tint = colors.primary)
-                        Spacer(Modifier.width(3.dp))
-                        OrangeText(
-                            text = "赞赏",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.primary,
-                            maxLines = 1,
-                        )
-                    }
-
-                    OrangeButton(
-                        onClick = { state.openFeedback(redrawOnly = false) },
-                        enabled = !state.exportBusy,
-                        style = OrangeButtonStyle.Secondary,
-                        minHeight = 32.dp,
-                        cornerRadius = 10.dp,
-                        containerColor = if (feedbackBadge > 0) colors.primary.copy(alpha = 0.12f) else colors.buttonGrayFill,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    Row(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(if (feedbackBadge > 0) colors.primary.copy(alpha = 0.14f) else colors.buttonGrayFill)
+                            .clickable(enabled = !state.exportBusy) { state.openFeedback(redrawOnly = false) }
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         ToastFeedbackIcon(
                             size = 15.dp,
                             tint = if (feedbackBadge > 0) colors.primary else colors.textPrimary,
                         )
                         if (feedbackBadge > 0) {
-                            Spacer(Modifier.width(4.dp))
                             OrangeText(
                                 text = "$feedbackBadge",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.primary,
                                 maxLines = 1,
@@ -327,7 +355,7 @@ private fun WorkbenchMasterPane(
                         }
                     }
 
-                    OrangeIconButton(
+                    FlushIconButton(
                         onClick = {
                             if (searchOpen) {
                                 when (state.workbenchView) {
@@ -340,9 +368,8 @@ private fun WorkbenchMasterPane(
                                 searchOpen = true
                             }
                         },
-                        size = 32.dp,
+                        size = 34.dp,
                         selected = searchOpen,
-                        useGlass = false,
                     ) {
                         if (searchOpen) {
                             ToastCloseIcon(size = 15.dp, tint = colors.primary)
@@ -351,10 +378,10 @@ private fun WorkbenchMasterPane(
                         }
                     }
 
-                    OrangeIconButton(
+                    FlushIconButton(
                         onClick = { state.openAbout() },
-                        size = 32.dp,
-                        useGlass = false,
+                        size = 34.dp,
+                        badgeColor = if (state.hasPendingUpdateReminder) colors.primary else null,
                     ) {
                         ToastInfoIcon(size = 16.dp, tint = colors.textPrimary)
                     }
@@ -362,67 +389,157 @@ private fun WorkbenchMasterPane(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Locked-height view switch
-                OrangeSegmentedTabRow(
-                    tabs = WorkbenchView.entries.map { it.label },
-                    selectedIndex = state.workbenchView.ordinal,
-                    onTabSelected = { state.workbenchView = WorkbenchView.entries[it] },
-                    height = 38.dp,
-                )
+                val wideHeader = isExpanded && !showSideDetail
+                if (wideHeader) {
+                    // Unfolded full-width: keep primary view switch and quick actions side-by-side on one slim row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OrangeSegmentedTabRow(
+                            tabs = WorkbenchView.entries.map { it.label },
+                            selectedIndex = state.workbenchView.ordinal,
+                            onTabSelected = { state.workbenchView = WorkbenchView.entries[it] },
+                            height = 36.dp,
+                            cornerRadius = UiRadius.Card,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (state.workbenchView != WorkbenchView.COMMUNITY) {
+                            AppearanceQuickBar(state = state, modifier = Modifier.weight(1.15f))
+                        } else {
+                            CommunityQuickBar(state = state, modifier = Modifier.weight(1.15f))
+                        }
+                    }
+                    if (searchOpen) {
+                        Spacer(Modifier.height(6.dp))
+                        OrangeSearchBar(
+                            query = when (state.workbenchView) {
+                                WorkbenchView.MY_APPS -> state.appsQuery
+                                WorkbenchView.LIBRARY -> state.libraryQuery
+                                WorkbenchView.COMMUNITY -> state.communityQuery
+                            },
+                            onQueryChange = {
+                                when (state.workbenchView) {
+                                    WorkbenchView.MY_APPS -> state.appsQuery = it
+                                    WorkbenchView.LIBRARY -> state.libraryQuery = it
+                                    WorkbenchView.COMMUNITY -> state.communityQuery = it
+                                }
+                            },
+                            placeholder = when (state.workbenchView) {
+                                WorkbenchView.MY_APPS -> "搜索应用"
+                                WorkbenchView.LIBRARY -> "搜索图标或分类"
+                                WorkbenchView.COMMUNITY -> "搜索社区图标或作者"
+                            },
+                            useGlass = false,
+                        )
+                    }
+                } else {
+                    // Compact / split: single primary segmented switch, then tonal action strip
+                    OrangeSegmentedTabRow(
+                        tabs = WorkbenchView.entries.map { it.label },
+                        selectedIndex = state.workbenchView.ordinal,
+                        onTabSelected = { state.workbenchView = WorkbenchView.entries[it] },
+                        height = 36.dp,
+                        cornerRadius = UiRadius.Card,
+                    )
 
-                if (searchOpen) {
-                    Spacer(Modifier.height(8.dp))
-                    OrangeSearchBar(
-                        query = when (state.workbenchView) {
-                            WorkbenchView.MY_APPS -> state.appsQuery
-                            WorkbenchView.LIBRARY -> state.libraryQuery
-                            WorkbenchView.COMMUNITY -> state.communityQuery
+                    if (searchOpen) {
+                        Spacer(Modifier.height(6.dp))
+                        OrangeSearchBar(
+                            query = when (state.workbenchView) {
+                                WorkbenchView.MY_APPS -> state.appsQuery
+                                WorkbenchView.LIBRARY -> state.libraryQuery
+                                WorkbenchView.COMMUNITY -> state.communityQuery
+                            },
+                            onQueryChange = {
+                                when (state.workbenchView) {
+                                    WorkbenchView.MY_APPS -> state.appsQuery = it
+                                    WorkbenchView.LIBRARY -> state.libraryQuery = it
+                                    WorkbenchView.COMMUNITY -> state.communityQuery = it
+                                }
+                            },
+                            placeholder = when (state.workbenchView) {
+                                WorkbenchView.MY_APPS -> "搜索应用"
+                                WorkbenchView.LIBRARY -> "搜索图标或分类"
+                                WorkbenchView.COMMUNITY -> "搜索社区图标或作者"
+                            },
+                            useGlass = false,
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+
+                    if (state.workbenchView != WorkbenchView.COMMUNITY) {
+                        AppearanceQuickBar(state = state)
+                    } else {
+                        CommunityQuickBar(state = state)
+                    }
+                }
+
+                Spacer(Modifier.height(if (wideHeader) 2.dp else 4.dp))
+
+                // Integrated editorial underline sub-tabs (flush on bottom hairline)
+                when (state.workbenchView) {
+                    WorkbenchView.MY_APPS -> WorkbenchSubTabStrip(
+                        tabs = listOf(
+                            "全部 $allCount",
+                            "待适配 $pendingCount",
+                            "已自选 $customCount",
+                        ),
+                        selectedIndex = state.appsFilter.ordinal,
+                        onTabSelected = { state.appsFilter = AppsFilter.entries[it] },
+                        equalWidth = !wideHeader,
+                    )
+                    WorkbenchView.LIBRARY -> WorkbenchSubTabStrip(
+                        tabs = libraryTabLabels,
+                        selectedIndex = selectedLibraryTabIdx,
+                        onTabSelected = { idx ->
+                            val (mode, sec) = combinedLibraryTabs[idx]
+                            state.libraryMode = mode
+                            state.librarySection = sec
                         },
-                        onQueryChange = {
-                            when (state.workbenchView) {
-                                WorkbenchView.MY_APPS -> state.appsQuery = it
-                                WorkbenchView.LIBRARY -> state.libraryQuery = it
-                                WorkbenchView.COMMUNITY -> state.communityQuery = it
+                        equalWidth = false,
+                    )
+                    WorkbenchView.COMMUNITY -> WorkbenchSubTabStrip(
+                        tabs = communityStyles.map { it.second },
+                        selectedIndex = selectedCommunityStyleIdx,
+                        onTabSelected = { idx ->
+                            val nextStyle = communityStyles[idx].first
+                            state.communityStyleFilter = nextStyle
+                            if (state.communityAuthorFilterId != null &&
+                                state.communityCatalog.icons.none {
+                                    it.authorId == state.communityAuthorFilterId && (nextStyle == null || it.style == nextStyle)
+                                }
+                            ) {
+                                state.communityAuthorFilterId = null
                             }
                         },
-                        placeholder = when (state.workbenchView) {
-                            WorkbenchView.MY_APPS -> "搜索应用名、包名或启动类"
-                            WorkbenchView.LIBRARY -> "搜索应用、分类或包名"
-                            WorkbenchView.COMMUNITY -> "搜索社区应用、包名或作者"
-                        },
-                        useGlass = true,
+                        equalWidth = false,
                     )
                 }
-
-                if (state.workbenchView != WorkbenchView.COMMUNITY) {
-                    Spacer(Modifier.height(8.dp))
-                    StyleQuickBar(state = state, onPickWallpaper = onPickWallpaper)
-                }
             }
-        }
-        if (state.liveSystemWallpaperActive) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .clip(G2RoundedCornerShape(18.dp))
-                    .background(colors.pageBackground.copy(alpha = 0.88f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            ) {
-                headerContent()
-            }
-        } else {
-            headerContent()
+                    .height(0.5.dp)
+                    .background(colors.divider),
+            )
         }
 
-        Spacer(Modifier.height(6.dp))
-
-        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(start = startPad, end = endPad),
+        ) {
             when (state.workbenchView) {
                 WorkbenchView.MY_APPS -> MyAppsContent(
                     state = state,
                     contentPadding = innerContentPadding,
                     isExpanded = isExpanded,
+                    wideGrid = isExpanded && !showSideDetail,
+                    onPickImageFile = onPickImageFile,
                     onSelectApp = { app ->
                         if (state.exportBusy) {
                             state.toast("正在导出中，请先等待完成或取消")
@@ -436,6 +553,7 @@ private fun WorkbenchMasterPane(
                     state = state,
                     contentPadding = innerContentPadding,
                     isExpanded = isExpanded,
+                    wideGrid = isExpanded && !showSideDetail,
                     onIconClick = { icon ->
                         state.selectedIcon = icon
                         if (!isExpanded) state.showIconDetailSheet = true
@@ -445,6 +563,7 @@ private fun WorkbenchMasterPane(
                     state = state,
                     contentPadding = innerContentPadding,
                     isExpanded = isExpanded,
+                    onQuickUploadLocal = onQuickUploadLocal,
                     onIconClick = { icon ->
                         state.selectedCommunityIcon = icon
                         if (!isExpanded) state.showCommunityDetailSheet = true
@@ -456,169 +575,301 @@ private fun WorkbenchMasterPane(
 }
 
 @Composable
-private fun StyleQuickBar(
+private fun AppearanceQuickBar(
     state: ToastAppState,
-    onPickWallpaper: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val colors = OrangeTheme.colors
     val backdrop = state.effectiveBackdrop()
     val global = state.effectiveGlobalTone()
     val overrideCount = state.toneProfile.overrideCount()
-
-    val colors = OrangeTheme.colors
-    Box(modifier = Modifier.fillMaxWidth()) {
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp),
-            contentPadding = PaddingValues(end = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-    if (state.hasBackdropStudio) {
-        item(key = "glass_style") {
-            val styleLabel = shortGlassStyleLabel(backdrop, global)
-            val active = backdrop.isEnabled || global.hasColorOrFx()
-            OrangeChip(
-                label = "风格 · $styleLabel",
-                selected = active,
-                enabled = !state.exportBusy,
-                minHeight = 32.dp,
-                onClick = { state.openGlassStyles() },
-            )
-        }
-        item(key = "size") {
-            val scaleChanged = global.scale != IconTone.DEFAULT_SCALE
-            val active = scaleChanged || state.showSizeDock
-            OrangeChip(
-                label = if (scaleChanged) "大小 · ${global.scale}%" else "大小",
-                selected = active,
-                enabled = !state.exportBusy,
-                minHeight = 32.dp,
-                onClick = {
-                    state.selectedApp = null
-                    state.selectedIcon = null
-                    state.openSizeDock()
-                },
-            )
-        }
-        item(key = "wallpaper") {
-            val shortMode = when (state.previewBackdropMode) {
-                PreviewBackdropMode.SYSTEM -> "系统"
-                PreviewBackdropMode.CUSTOM -> "相册"
-                PreviewBackdropMode.PRESET -> "深蓝"
-                PreviewBackdropMode.LIGHT -> "浅雾"
-            }
-            OrangeChip(
-                label = "壁纸 · $shortMode",
-                selected = state.previewBackdropMode != PreviewBackdropMode.PRESET,
-                minHeight = 32.dp,
-                onClick = {
-                    when (state.previewBackdropMode) {
-                        PreviewBackdropMode.SYSTEM -> {
-                            if (state.customWallpaperBitmap != null) {
-                                state.setPreviewBackdropModeValue(PreviewBackdropMode.CUSTOM)
-                            } else {
-                                state.setPreviewBackdropModeValue(PreviewBackdropMode.PRESET)
-                            }
-                        }
-                        PreviewBackdropMode.CUSTOM -> state.setPreviewBackdropModeValue(PreviewBackdropMode.PRESET)
-                        PreviewBackdropMode.PRESET -> state.setPreviewBackdropModeValue(PreviewBackdropMode.LIGHT)
-                        PreviewBackdropMode.LIGHT -> state.setPreviewBackdropModeValue(PreviewBackdropMode.SYSTEM)
-                    }
-                },
-            )
-        }
-    } else {
-        item(key = "tone") {
-            val toneChanged = global.hasColorOrFx()
-            OrangeChip(
-                label = if (!toneChanged) "调色" else "调色 · ${shortToneLabel(global)}",
-                selected = toneChanged,
-                enabled = !state.exportBusy,
-                minHeight = 32.dp,
-                onClick = { state.openToneStudio() },
-            )
-        }
-        item(key = "size") {
-            val scaleChanged = global.scale != IconTone.DEFAULT_SCALE
-            val active = scaleChanged || state.showSizeDock
-            OrangeChip(
-                label = if (scaleChanged) "大小 · ${global.scale}%" else "大小",
-                selected = active,
-                enabled = !state.exportBusy,
-                minHeight = 32.dp,
-                onClick = {
-                    state.selectedApp = null
-                    state.selectedIcon = null
-                    state.openSizeDock()
-                },
-            )
-        }
-        if (state.effectiveNeedsDarkPreview()) {
-            item(key = "wallpaper") {
-                val shortMode = state.previewBackdropMode.label.removeSuffix("壁纸")
-                OrangeChip(
-                    label = "壁纸 · $shortMode",
-                    selected = state.previewBackdropMode != PreviewBackdropMode.PRESET,
-                    minHeight = 32.dp,
-                    onClick = {
-                        when (state.previewBackdropMode) {
-                            PreviewBackdropMode.SYSTEM -> {
-                                if (state.customWallpaperBitmap != null) {
-                                    state.setPreviewBackdropModeValue(PreviewBackdropMode.CUSTOM)
-                                } else {
-                                    onPickWallpaper()
-                                }
-                            }
-                            PreviewBackdropMode.CUSTOM -> state.setPreviewBackdropModeValue(PreviewBackdropMode.PRESET)
-                            PreviewBackdropMode.PRESET -> state.setPreviewBackdropModeValue(PreviewBackdropMode.LIGHT)
-                            PreviewBackdropMode.LIGHT -> state.setPreviewBackdropModeValue(PreviewBackdropMode.SYSTEM)
-                        }
-                    },
-                )
-            }
+    val customized = (if (state.hasBackdropStudio) backdrop.isEnabled else backdrop.hasOverlay()) ||
+        global.hasColorOrFx() ||
+        global.scale != IconTone.DEFAULT_SCALE ||
+        overrideCount > 0
+    val styleText = shortAppearanceSummary(backdrop, global, state.hasBackdropStudio)
+    val summaryText = buildString {
+        if (!customized) {
+            append("预设 · 调色 · 大小")
+        } else {
+            append(styleText)
+            if (global.scale != IconTone.DEFAULT_SCALE) append(" · ${global.scale}%")
+            if (overrideCount > 0) append(" · 微调 ${overrideCount} 枚")
         }
     }
+    val entryShape = G2RoundedCornerShape(UiRadius.Card)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(UiHeight.QuickBar),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(UiHeight.ActionButton)
+                .clip(entryShape)
+                .background(if (customized) colors.primary.copy(alpha = 0.11f) else colors.inputSurface)
+                .clickable(enabled = !state.exportBusy) { state.openAppearanceStudio() }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ToastTuneIcon(
+                size = 16.dp,
+                tint = if (customized) colors.primary else colors.textPrimary,
+            )
+            OrangeText(
+                text = "外观工坊",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (customized) colors.primary else colors.textPrimary,
+                maxLines = 1,
+            )
+            OrangeText(
+                text = summaryText,
+                fontSize = 11.5.sp,
+                fontWeight = if (customized) FontWeight.Medium else FontWeight.Normal,
+                color = if (customized) colors.primary.copy(alpha = 0.85f) else colors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
+            ToastChevronRightIcon(
+                size = 14.dp,
+                tint = if (customized) colors.primary.copy(alpha = 0.8f) else colors.textTertiary,
+            )
+        }
         if (!state.seriesIcons.isEmpty()) {
-            item(key = "series") {
-                OrangeChip(
-                    label = if (state.enabledSeries.isEmpty()) "系列" else "系列 · ${state.enabledSeries.size}类",
-                    selected = state.enabledSeries.isNotEmpty(),
-                    enabled = !state.exportBusy,
-                    minHeight = 32.dp,
-                    onClick = { state.showSeriesSheet = true },
-                )
-            }
+            OrangeChip(
+                label = if (state.enabledSeries.isEmpty()) "系列" else "系列 ${state.enabledSeries.size}",
+                selected = state.enabledSeries.isNotEmpty(),
+                enabled = !state.exportBusy,
+                minHeight = UiHeight.ActionButton,
+                cornerRadius = UiRadius.Card,
+                onClick = { state.openSeriesCenter() },
+            )
         }
         if (Product.SMARTISAN) {
-            item(key = "smartisan") {
-                OrangeChip(
-                    label = if (state.preferOriginals) "${Product.ORIGINALS_LABEL} · 开" else Product.ORIGINALS_LABEL,
-                    selected = state.preferOriginals,
-                    enabled = !state.exportBusy,
-                    minHeight = 32.dp,
-                    onClick = { state.setPreferOriginalsValue(!state.preferOriginals) },
-                )
-            }
+            OrangeChip(
+                label = if (state.preferOriginals) "原版·开" else "原版",
+                selected = state.preferOriginals,
+                enabled = !state.exportBusy,
+                minHeight = UiHeight.ActionButton,
+                cornerRadius = UiRadius.Card,
+                onClick = { state.setPreferOriginalsValue(!state.preferOriginals) },
+            )
         }
-        if (overrideCount > 0) {
-            item(key = "overrides") {
-                OrangeChip(
-                    label = "单调 $overrideCount",
-                    selected = true,
-                    enabled = !state.exportBusy,
-                    minHeight = 32.dp,
-                    onClick = { state.showOverridesSheet = true },
-                )
-            }
-        }
-        }
-        Box(
+    }
+}
+
+@Composable
+private fun CommunityQuickBar(
+    state: ToastAppState,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OrangeTheme.colors
+    val entryShape = G2RoundedCornerShape(UiRadius.Card)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(UiHeight.QuickBar),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(18.dp)
-                .height(34.dp)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, colors.pageBackground.copy(alpha = 0.88f)))),
+                .weight(1f)
+                .height(UiHeight.ActionButton)
+                .clip(entryShape)
+                .background(colors.primary.copy(alpha = 0.11f))
+                .clickable { state.openCommunitySubmit() }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ToastUploadIcon(size = 16.dp, tint = colors.primary)
+            OrangeText(
+                text = "上传图标",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.primary,
+                maxLines = 1,
+            )
+            OrangeText(
+                text = "投稿适配 · 分享作品",
+                fontSize = 11.5.sp,
+                color = colors.primary.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
+            ToastChevronRightIcon(size = 14.dp, tint = colors.primary.copy(alpha = 0.8f))
+        }
+        OrangeChip(
+            label = "榜单",
+            minHeight = UiHeight.ActionButton,
+            cornerRadius = UiRadius.Card,
+            onClick = { state.showCommunityLeaderboardSheet = true },
+        )
+        FlushIconButton(
+            onClick = { state.refreshCommunityRemote() },
+            enabled = !state.communityRefreshing,
+            size = UiHeight.ActionButton,
+            shape = G2RoundedCornerShape(UiRadius.Card),
+        ) {
+            ToastRefreshIcon(
+                size = 16.dp,
+                tint = if (state.communityRefreshing) colors.textTertiary else colors.textPrimary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WorkbenchStateContainer(
+    liveWallpaper: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (liveWallpaper) {
+            OrangeCard(
+                containerColor = OrangeTheme.colors.cardSurface.copy(alpha = 0.90f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+            ) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    content()
+                }
+            }
+        } else {
+            content()
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DesktopIconCell(
+    state: ToastAppState,
+    label: String,
+    key: String?,
+    fallbackComponent: String? = null,
+    useGlassWall: Boolean,
+    lightText: Boolean,
+    highlighted: Boolean,
+    multiSelect: Boolean = false,
+    checked: Boolean = false,
+    dotColor: Color? = null,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val colors = OrangeTheme.colors
+    val tone = state.effectiveToneFor(key)
+    val rowBackdrop = state.effectiveBackdropFor(key)
+    val cellBg = if (highlighted) {
+        if (useGlassWall && lightText) Color.White.copy(alpha = 0.18f) else colors.primary.copy(alpha = 0.12f)
+    } else {
+        Color.Transparent
+    }
+    Column(
+        modifier = Modifier
+            .clip(G2RoundedCornerShape(UiRadius.Card))
+            .background(cellBg)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
+            .padding(horizontal = 4.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(modifier = Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+            when {
+                key != null && !useGlassWall && useDarkShowcase(rowBackdrop, tone) -> {
+                    GlassShowcaseSurface(
+                        state = state,
+                        allowLiveWindow = false,
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(G2RoundedCornerShape(UiRadius.Inner)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ToastIconImage(
+                            loader = state.iconLoader,
+                            key = key,
+                            tone = tone,
+                            size = 48.dp,
+                            backdrop = rowBackdrop,
+                        )
+                    }
+                }
+                key != null -> ToastIconImage(
+                    loader = state.iconLoader,
+                    key = key,
+                    tone = tone,
+                    size = 54.dp,
+                    backdrop = rowBackdrop,
+                )
+                fallbackComponent != null -> LauncherDrawableImage(
+                    component = fallbackComponent,
+                    size = 52.dp,
+                    loader = state.iconLoader,
+                )
+            }
+
+            if (multiSelect) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (checked) colors.primary
+                            else colors.pageBackground.copy(alpha = 0.72f),
+                        )
+                        .border(
+                            width = 1.2.dp,
+                            color = if (checked) colors.primary else colors.textTertiary,
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (checked) {
+                        OrangeText(
+                            text = "✓",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onPrimary,
+                            lineHeight = 11.sp,
+                        )
+                    }
+                }
+            } else if (dotColor != null) {
+                val dotBorder = if (useGlassWall && lightText) Color(0xCC0B1426) else colors.pageBackground
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                        .border(1.dp, dotBorder, CircleShape),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        OrangeText(
+            text = label,
+            fontSize = 11.5.sp,
+            color = if (useGlassWall && lightText) Color.White else colors.textPrimary,
+            style = if (useGlassWall && lightText) GlassWallpaperLabelStyle else androidx.compose.ui.text.TextStyle.Default,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -626,12 +877,150 @@ private fun StyleQuickBar(
 private data class AppsFilterResult(
     val visible: List<CustomUiApps.Entry>,
     val pendingIds: Set<String>,
-    val byPkgIds: Set<String>,
     val allCount: Int,
     val pendingCount: Int,
     val customCount: Int,
-    val byPkgCount: Int,
 )
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PendingAppMaskRow(
+    state: ToastAppState,
+    app: CustomUiApps.Entry,
+    useGlassWall: Boolean,
+    highlighted: Boolean,
+    multiSelect: Boolean,
+    checked: Boolean,
+    onPickImageFile: (CustomUiApps.Entry) -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val pkgName = remember(app.id) {
+        val slash = app.id.indexOf('/')
+        if (slash > 0) app.id.substring(0, slash) else app.id
+    }
+    val cardColor = when {
+        highlighted -> colors.primary.copy(alpha = 0.12f)
+        useGlassWall -> colors.cardSurface.copy(alpha = 0.90f)
+        else -> colors.cardSurface
+    }
+    val capsuleShape = G2RoundedCornerShape(UiRadius.Inner)
+    OrangeCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (highlighted) Modifier.border(1.2.dp, colors.primary, G2RoundedCornerShape(UiRadius.Card))
+                else Modifier,
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        containerColor = cardColor,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (multiSelect) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(if (checked) colors.primary else Color.Transparent)
+                        .border(
+                            width = 1.2.dp,
+                            color = if (checked) colors.primary else colors.textTertiary,
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (checked) {
+                        OrangeText(
+                            text = "✓",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onPrimary,
+                            lineHeight = 11.sp,
+                        )
+                    }
+                }
+            }
+            LauncherDrawableImage(
+                component = app.id,
+                size = 42.dp,
+                loader = state.iconLoader,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                OrangeText(
+                    text = app.label,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                OrangeText(
+                    text = pkgName,
+                    fontSize = 10.5.sp,
+                    color = colors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(UiHeight.ChipCompact)
+                        .clip(capsuleShape)
+                        .background(colors.primary.copy(alpha = 0.08f))
+                        .border(1.dp, colors.primary.copy(alpha = 0.24f), capsuleShape)
+                        .clickable(enabled = !state.exportBusy) { state.applyMaskChoice(app) }
+                        .padding(start = 3.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    MaskedAppPreviewImage(
+                        component = app.id,
+                        state = state,
+                        size = 24.dp,
+                    )
+                    OrangeText(
+                        text = "遮罩",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                OrangeChip(
+                    label = "选图",
+                    selected = false,
+                    minHeight = UiHeight.ChipCompact,
+                    enabled = !state.exportBusy,
+                    onClick = { state.openQuickPicker(app) },
+                )
+                OrangeChip(
+                    label = "相册",
+                    selected = false,
+                    minHeight = UiHeight.ChipCompact,
+                    enabled = !state.exportBusy,
+                    onClick = { onPickImageFile(app) },
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -639,6 +1028,8 @@ private fun MyAppsContent(
     state: ToastAppState,
     contentPadding: PaddingValues,
     isExpanded: Boolean,
+    wideGrid: Boolean = false,
+    onPickImageFile: (CustomUiApps.Entry) -> Unit,
     onSelectApp: (CustomUiApps.Entry) -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -653,13 +1044,20 @@ private fun MyAppsContent(
     var multiSelect by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
+    LaunchedEffect(multiSelect) {
+        state.myAppsMultiSelect = multiSelect
+    }
+    DisposableEffect(Unit) {
+        onDispose { state.myAppsMultiSelect = false }
+    }
+
     BackHandler(enabled = multiSelect) {
         multiSelect = false
         selectedIds = emptySet()
     }
 
     val filterResult by produceState(
-        initialValue = AppsFilterResult(emptyList(), emptySet(), emptySet(), 0, 0, choices.size, 0),
+        initialValue = AppsFilterResult(emptyList(), emptySet(), 0, 0, choices.size),
         loaded,
         prefer,
         choices,
@@ -667,14 +1065,12 @@ private fun MyAppsContent(
         q,
     ) {
         if (loaded == null) {
-            value = AppsFilterResult(emptyList(), emptySet(), emptySet(), 0, 0, choices.size, 0)
+            value = AppsFilterResult(emptyList(), emptySet(), 0, 0, choices.size)
             return@produceState
         }
         value = withContext(Dispatchers.Default) {
             var pending = 0
-            var automatic = 0
             val pIds = HashSet<String>()
-            val bIds = HashSet<String>()
             val out = ArrayList<CustomUiApps.Entry>()
             for (app in loaded.entries) {
                 val saved = app.id in choices
@@ -683,75 +1079,27 @@ private fun MyAppsContent(
                     pending++
                     pIds.add(app.id)
                 }
-                val byPkg = app.byPackage(prefer) && !saved
-                if (byPkg) {
-                    automatic++
-                    bIds.add(app.id)
-                }
                 val pass = when (state.appsFilter) {
                     AppsFilter.ALL -> true
                     AppsFilter.PENDING -> needs
                     AppsFilter.CUSTOM -> saved
-                    AppsFilter.BY_PACKAGE -> byPkg
                 }
                 if (pass && (q.isEmpty() || app.keywords.contains(q))) out.add(app)
             }
-            AppsFilterResult(out, pIds, bIds, loaded.entries.size, pending, choices.size, automatic)
+            AppsFilterResult(out, pIds, loaded.entries.size, pending, choices.size)
         }
     }
-    val (visible, pendingIds, byPkgIds, allCount, pendingCount, customCount, byPkgCount) = filterResult
-
-    val tabs = listOf(
-        "全部 $allCount",
-        "待适配 $pendingCount",
-        "已自选 $customCount",
-        "按包名 $byPkgCount",
-    )
+    val (visible, pendingIds, _, _, _) = filterResult
 
     Column(modifier = Modifier.fillMaxSize()) {
-        val appsTabRow: @Composable () -> Unit = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    OrangeScrollableTabRow(
-                        tabs = tabs,
-                        selectedIndex = state.appsFilter.ordinal,
-                        onTabSelected = { state.appsFilter = AppsFilter.entries[it] },
-                        contentPadding = PaddingValues(horizontal = 0.dp),
-                    )
-                }
-                OrangeChip(
-                    label = "系统包",
-                    enabled = !state.exportBusy,
-                    minHeight = 32.dp,
-                    onClick = { state.openSystemPackages(state.appsQuery) },
-                )
-            }
-        }
-        if (state.liveSystemWallpaperActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(G2RoundedCornerShape(14.dp))
-                    .background(colors.pageBackground.copy(alpha = 0.88f))
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-            ) { appsTabRow() }
-        } else {
-            appsTabRow()
-        }
-        Spacer(Modifier.height(6.dp))
-
         when {
             state.appsLoading -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WorkbenchStateContainer(state.liveSystemWallpaperActive) {
                     OrangeText("正在读取手机应用…", fontSize = 14.sp, color = colors.textSecondary)
                 }
             }
             state.appsError != null -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WorkbenchStateContainer(state.liveSystemWallpaperActive) {
                     OrangeEmptyState(
                         title = "应用列表读取失败",
                         description = state.appsError,
@@ -761,7 +1109,7 @@ private fun MyAppsContent(
                 }
             }
             visible.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WorkbenchStateContainer(state.liveSystemWallpaperActive) {
                     OrangeEmptyState(
                         title = "没有符合条件的应用",
                         description = if (q.isNotEmpty()) "试试其他关键词。" else "切换筛选标签查看全部应用。",
@@ -773,313 +1121,221 @@ private fun MyAppsContent(
             }
             else -> {
                 val useGlassWall = state.effectiveShowcaseActive()
-                val showcaseShape = G2RoundedCornerShape(22.dp)
+                val lightText = state.showcaseUsesLightText()
+                val boxedGlassWall = useGlassWall && !state.liveSystemWallpaperActive
+                val showcaseShape = G2RoundedCornerShape(UiRadius.Card)
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    val listBody: @Composable () -> Unit = {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 310.dp),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .orangeOverScroll(),
-                            contentPadding = PaddingValues(
-                                start = if (useGlassWall) 8.dp else 0.dp,
-                                end = if (useGlassWall) 8.dp else 0.dp,
-                                top = if (useGlassWall) 8.dp else 2.dp,
-                                bottom = contentPadding.calculateBottomPadding() + (if (multiSelect) 72.dp else 12.dp),
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                        if (state.appsFilter == AppsFilter.PENDING && pendingIds.isNotEmpty() && !multiSelect) {
-                            item(key = "pending_batch_cta", span = { GridItemSpan(maxLineSpan) }, contentType = "cta") {
-                                OrangeCard(
-                                    containerColor = colors.primary.copy(alpha = 0.08f),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        OrangeText(
-                                            text = "发现 ${pendingIds.size} 款待适配应用",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.primary,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        OrangeButton(
-                                            onClick = { state.openFeedback(redrawOnly = false, preselectedAppIds = pendingIds) },
-                                            enabled = !state.exportBusy,
-                                            style = OrangeButtonStyle.Primary,
-                                            minHeight = 32.dp,
-                                            cornerRadius = 10.dp,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    val isPendingList = state.appsFilter == AppsFilter.PENDING
+                    val contentBody: @Composable () -> Unit = {
+                        if (isPendingList) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .orangeOverScroll(),
+                                contentPadding = PaddingValues(
+                                    start = if (boxedGlassWall) 8.dp else 0.dp,
+                                    end = if (boxedGlassWall) 8.dp else 0.dp,
+                                    top = 10.dp,
+                                    bottom = if (boxedGlassWall) 12.dp else contentPadding.calculateBottomPadding() + (if (multiSelect) 84.dp else 20.dp),
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (pendingIds.isNotEmpty() && !multiSelect) {
+                                    item(key = "pending_batch_cta", contentType = "cta") {
+                                        OrangeCard(
+                                            containerColor = if (useGlassWall) colors.cardSurface.copy(alpha = 0.90f) else colors.primary.copy(alpha = 0.08f),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                                         ) {
-                                            OrangeText("一键申请适配", fontSize = 12.sp, color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (state.appsFilter == AppsFilter.BY_PACKAGE && byPkgIds.isNotEmpty() && !multiSelect) {
-                            item(key = "by_pkg_batch_cta", span = { GridItemSpan(maxLineSpan) }, contentType = "cta") {
-                                OrangeCard(
-                                    containerColor = colors.primary.copy(alpha = 0.08f),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        OrangeText(
-                                            text = "${byPkgIds.size} 款仅按包名匹配",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.primary,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        OrangeButton(
-                                            onClick = { state.openFeedback(redrawOnly = false, preselectedAppIds = byPkgIds) },
-                                            enabled = !state.exportBusy,
-                                            style = OrangeButtonStyle.Primary,
-                                            minHeight = 32.dp,
-                                            cornerRadius = 10.dp,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        ) {
-                                            OrangeText("反馈补启动类", fontSize = 12.sp, color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (state.appsFilter == AppsFilter.CUSTOM && choices.isNotEmpty() && !multiSelect) {
-                            item(key = "custom_clear_cta", span = { GridItemSpan(maxLineSpan) }, contentType = "cta") {
-                                OrangeCard(
-                                    containerColor = colors.destructive.copy(alpha = 0.08f),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        OrangeText(
-                                            text = "已自定义 ${choices.size} 款应用图标",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.textPrimary,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        OrangeButton(
-                                            onClick = { state.showClearAllChoicesConfirm = true },
-                                            enabled = !state.exportBusy,
-                                            style = OrangeButtonStyle.Destructive,
-                                            minHeight = 32.dp,
-                                            cornerRadius = 10.dp,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        ) {
-                                            OrangeText("全部恢复默认", fontSize = 12.sp, color = colors.destructive, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        items(visible, key = { it.id }, contentType = { "app_row" }) { app ->
-                            val saved = app.id in choices
-                            val seriesHit = !saved && app.isSeriesReplaced(state.enabledSeries)
-                            val key = if (saved) choices[app.id] else app.key(prefer, state.enabledSeries)
-                            val tone = state.effectiveToneFor(key)
-                            val hasOverride = state.toneProfile.hasOverride(key)
-                            val markedRedraw = key != null && key.startsWith("t/") && state.hasRedraw(key.substring(2))
-                            val isSelected = state.selectedApp?.id == app.id && isExpanded
-                            val isChecked = app.id in selectedIds
-                            val rowBackdrop = state.effectiveBackdropFor(key)
-                            val rowGlass = useGlassWall && key != null && useDarkShowcase(rowBackdrop, tone)
-                            val clickMod = Modifier.combinedClickable(
-                                onClick = {
-                                    if (multiSelect) {
-                                        selectedIds = if (isChecked) selectedIds - app.id else selectedIds + app.id
-                                    } else {
-                                        onSelectApp(app)
-                                    }
-                                },
-                                onLongClick = {
-                                    if (!multiSelect) {
-                                        multiSelect = true
-                                        selectedIds = setOf(app.id)
-                                    }
-                                },
-                            )
-
-                            if (rowGlass) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(G2RoundedCornerShape(16.dp))
-                                        .then(clickMod)
-                                        .padding(horizontal = 2.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(modifier = Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                                        ToastIconImage(
-                                            loader = state.iconLoader,
-                                            key = key,
-                                            tone = tone,
-                                            size = 52.dp,
-                                            backdrop = rowBackdrop,
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                    OrangeCard(
-                                        modifier = Modifier.weight(1f),
-                                        containerColor = when {
-                                            multiSelect && isChecked -> colors.primary.copy(alpha = 0.18f)
-                                            isSelected -> colors.primary.copy(alpha = 0.16f)
-                                            else -> colors.cardSurface.copy(alpha = 0.84f)
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
                                                 OrangeText(
-                                                    text = app.label,
-                                                    fontSize = 15.sp,
+                                                    text = "待适配 ${pendingIds.size} 款",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = colors.primary,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                OrangeButton(
+                                                    onClick = { state.applyMaskChoicesBatch(visible) },
+                                                    enabled = !state.exportBusy && visible.isNotEmpty(),
+                                                    style = OrangeButtonStyle.Secondary,
+                                                    minHeight = 32.dp,
+                                                    cornerRadius = UiRadius.Inner,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                ) {
+                                                    OrangeText("全部套遮罩", fontSize = 12.sp, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                                                }
+                                                OrangeButton(
+                                                    onClick = { state.openFeedback(redrawOnly = false, preselectedAppIds = pendingIds) },
+                                                    enabled = !state.exportBusy,
+                                                    style = OrangeButtonStyle.Primary,
+                                                    minHeight = 32.dp,
+                                                    cornerRadius = UiRadius.Inner,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                ) {
+                                                    OrangeText("申请适配", fontSize = 12.sp, color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                listItems(visible, key = { it.id }, contentType = { "pending_row" }) { app ->
+                                    val isSelected = state.selectedApp?.id == app.id && isExpanded
+                                    val isChecked = app.id in selectedIds
+                                    PendingAppMaskRow(
+                                        state = state,
+                                        app = app,
+                                        useGlassWall = useGlassWall,
+                                        highlighted = (multiSelect && isChecked) || isSelected,
+                                        multiSelect = multiSelect,
+                                        checked = isChecked,
+                                        onPickImageFile = onPickImageFile,
+                                        onClick = {
+                                            if (multiSelect) {
+                                                selectedIds = if (isChecked) selectedIds - app.id else selectedIds + app.id
+                                            } else {
+                                                onSelectApp(app)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            if (!multiSelect) {
+                                                multiSelect = true
+                                                selectedIds = setOf(app.id)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = if (wideGrid) 84.dp else 78.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .orangeOverScroll(),
+                                contentPadding = PaddingValues(
+                                    start = if (boxedGlassWall) 8.dp else 0.dp,
+                                    end = if (boxedGlassWall) 8.dp else 0.dp,
+                                    top = 10.dp,
+                                    bottom = if (boxedGlassWall) 12.dp else contentPadding.calculateBottomPadding() + (if (multiSelect) 84.dp else 20.dp),
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (state.appsFilter == AppsFilter.CUSTOM && choices.isNotEmpty() && !multiSelect) {
+                                    item(key = "custom_clear_cta", span = { GridItemSpan(maxLineSpan) }, contentType = "cta") {
+                                        OrangeCard(
+                                            containerColor = if (useGlassWall) colors.cardSurface.copy(alpha = 0.88f) else colors.destructive.copy(alpha = 0.08f),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                OrangeText(
+                                                    text = "已自定义 ${choices.size} 款应用图标",
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = colors.textPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
                                                 )
-                                                OrangeText(
-                                                    text = app.id,
-                                                    fontSize = 11.sp,
-                                                    color = colors.textSecondary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Spacer(Modifier.height(5.dp))
-                                                AppStatusTags(
-                                                    app = app,
-                                                    key = key,
-                                                    saved = saved,
-                                                    seriesHit = seriesHit,
-                                                    prefer = prefer,
-                                                    hasOverride = hasOverride,
-                                                    markedRedraw = markedRedraw,
-                                                )
-                                            }
-                                            if (multiSelect) {
-                                                Spacer(Modifier.width(8.dp))
-                                                OrangeCheckbox(
-                                                    checked = isChecked,
-                                                    onCheckedChange = { checked ->
-                                                        selectedIds = if (checked) selectedIds + app.id else selectedIds - app.id
-                                                    },
-                                                )
+                                                OrangeButton(
+                                                    onClick = { state.showClearAllChoicesConfirm = true },
+                                                    enabled = !state.exportBusy,
+                                                    style = OrangeButtonStyle.Destructive,
+                                                    minHeight = 32.dp,
+                                                    cornerRadius = UiRadius.Inner,
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                ) {
+                                                    OrangeText("全部恢复默认", fontSize = 12.sp, color = colors.destructive, fontWeight = FontWeight.SemiBold)
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            } else {
-                                OrangeCard(
-                                    containerColor = when {
-                                        multiSelect && isChecked -> colors.primary.copy(alpha = 0.09f)
-                                        isSelected -> colors.primary.copy(alpha = 0.08f)
-                                        else -> colors.cardSurface
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                    modifier = clickMod,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        AppEntryIcon(
-                                            state = state,
-                                            app = app,
-                                            key = key,
-                                            tone = tone,
-                                            plainSize = 46.dp,
-                                            showcaseSize = 50.dp,
-                                            showcaseCorner = 14.dp,
-                                            showcaseIconSize = 42.dp,
-                                        )
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            OrangeText(
-                                                text = app.label,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            OrangeText(
-                                                text = app.id,
-                                                fontSize = 11.sp,
-                                                color = colors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Spacer(Modifier.height(5.dp))
-                                            AppStatusTags(
-                                                app = app,
-                                                key = key,
-                                                saved = saved,
-                                                seriesHit = seriesHit,
-                                                prefer = prefer,
-                                                hasOverride = hasOverride,
-                                                markedRedraw = markedRedraw,
-                                            )
-                                        }
-                                        if (multiSelect) {
-                                            Spacer(Modifier.width(8.dp))
-                                            OrangeCheckbox(
-                                                checked = isChecked,
-                                                onCheckedChange = { checked ->
-                                                    selectedIds = if (checked) selectedIds + app.id else selectedIds - app.id
-                                                },
-                                            )
-                                        }
+
+                                items(visible, key = { it.id }, contentType = { "app_cell" }) { app ->
+                                    val saved = app.id in choices
+                                    val seriesHit = !saved && app.isSeriesReplaced(state.enabledSeries)
+                                    val key = if (saved) choices[app.id] else app.key(prefer, state.enabledSeries)
+                                    val hasOverride = state.toneProfile.hasOverride(key)
+                                    val markedRedraw = key != null && key.startsWith("t/") && state.hasRedraw(key.substring(2))
+                                    val isSelected = state.selectedApp?.id == app.id && isExpanded
+                                    val isChecked = app.id in selectedIds
+                                    val dotColor = when {
+                                        markedRedraw || key == null -> colors.destructive
+                                        saved || hasOverride || seriesHit -> colors.primary
+                                        else -> null
                                     }
+                                    DesktopIconCell(
+                                        state = state,
+                                        label = app.label,
+                                        key = key,
+                                        fallbackComponent = app.id,
+                                        useGlassWall = useGlassWall,
+                                        lightText = lightText,
+                                        highlighted = (multiSelect && isChecked) || isSelected,
+                                        multiSelect = multiSelect,
+                                        checked = isChecked,
+                                        dotColor = dotColor,
+                                        onClick = {
+                                            if (multiSelect) {
+                                                selectedIds = if (isChecked) selectedIds - app.id else selectedIds + app.id
+                                            } else {
+                                                onSelectApp(app)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            if (!multiSelect) {
+                                                multiSelect = true
+                                                selectedIds = setOf(app.id)
+                                            }
+                                        },
+                                    )
                                 }
                             }
-                        }
                         }
                     }
 
-                    if (useGlassWall) {
+                    if (boxedGlassWall) {
                         GlassShowcaseSurface(
                             state = state,
-                            allowLiveWindow = true,
+                            allowLiveWindow = false,
                             modifier = Modifier
                                 .fillMaxSize()
+                                .padding(top = 8.dp, bottom = if (multiSelect) 84.dp else contentPadding.calculateBottomPadding() + 8.dp)
                                 .clip(showcaseShape)
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), showcaseShape),
+                                .border(
+                                    1.dp,
+                                    if (lightText) Color.White.copy(alpha = 0.14f) else colors.divider,
+                                    showcaseShape,
+                                ),
                             contentAlignment = Alignment.TopStart,
                         ) {
-                            listBody()
+                            contentBody()
                         }
                     } else {
-                        listBody()
+                        contentBody()
                     }
 
                     if (multiSelect) {
-                        OrangeCard(
+                        val barShape = G2RoundedCornerShape(UiRadius.Card)
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .widthIn(max = 560.dp)
                                 .fillMaxWidth()
-                                .padding(bottom = contentPadding.calculateBottomPadding() + 8.dp),
-                            containerColor = colors.cardSurface,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                                .padding(bottom = contentPadding.calculateBottomPadding() + 10.dp)
+                                .orangeGlass(
+                                    level = OrangeGlassLevel.L2,
+                                    shape = barShape,
+                                    cornerRadius = UiRadius.Card,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1100,6 +1356,7 @@ private fun MyAppsContent(
                                     },
                                     style = OrangeButtonStyle.Secondary,
                                     minHeight = 34.dp,
+                                    cornerRadius = UiRadius.Inner,
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 ) {
                                     OrangeText("取消", fontSize = 12.sp, color = colors.buttonGrayText)
@@ -1114,6 +1371,7 @@ private fun MyAppsContent(
                                     enabled = selectedIds.isNotEmpty(),
                                     style = OrangeButtonStyle.Primary,
                                     minHeight = 34.dp,
+                                    cornerRadius = UiRadius.Inner,
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                                 ) {
                                     OrangeText("申请适配", fontSize = 12.sp, color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
@@ -1127,23 +1385,26 @@ private fun MyAppsContent(
     }
 }
 
+private fun libraryCombinedTabs(state: ToastAppState): List<Pair<LibraryMode, String>> = buildList {
+    add(LibraryMode.ORIGINAL to TOAST_ALL)
+    add(LibraryMode.GENERIC to TOAST_ALL)
+    if (Product.SMARTISAN) add(LibraryMode.SMARTISAN to TOAST_ALL)
+    add(LibraryMode.FAVORITES to TOAST_ALL)
+    state.libraryCategories.forEach { add(LibraryMode.ORIGINAL to it) }
+}
+
 @Composable
 private fun LibraryContent(
     state: ToastAppState,
     contentPadding: PaddingValues,
     isExpanded: Boolean,
     onIconClick: (ToastIconEntry) -> Unit,
+    showCategoryTabs: Boolean = false,
+    wideGrid: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
-    val origCategories = state.libraryCategories
-    val combinedTabs = remember(origCategories, state.availableLibraryModes) {
-        buildList<Pair<LibraryMode, String>> {
-            add(LibraryMode.ORIGINAL to TOAST_ALL)
-            add(LibraryMode.GENERIC to TOAST_ALL)
-            if (Product.SMARTISAN) add(LibraryMode.SMARTISAN to TOAST_ALL)
-            add(LibraryMode.FAVORITES to TOAST_ALL)
-            origCategories.forEach { add(LibraryMode.ORIGINAL to it) }
-        }
+    val combinedTabs = remember(state.libraryCategories, state.availableLibraryModes) {
+        libraryCombinedTabs(state)
     }
     val tabLabels = remember(combinedTabs) {
         combinedTabs.map { (mode, sec) -> if (mode == LibraryMode.ORIGINAL) sec else mode.label }
@@ -1165,50 +1426,37 @@ private fun LibraryContent(
         state.favVersion,
     ) {
         value = withContext(Dispatchers.Default) {
-            state.filteredLibrary(effectiveSection, debouncedQuery)
+            state.filteredLibrary(state.libraryMode, effectiveSection, debouncedQuery)
         }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (tabLabels.size > 1) {
-            val libTabRow: @Composable () -> Unit = {
-                OrangeScrollableTabRow(
-                    tabs = tabLabels,
-                    selectedIndex = selectedCombinedIdx,
-                    onTabSelected = { idx ->
-                        val (mode, sec) = combinedTabs[idx]
-                        state.libraryMode = mode
-                        state.librarySection = sec
-                    },
-                    contentPadding = PaddingValues(horizontal = 0.dp),
-                )
-            }
-            if (state.liveSystemWallpaperActive) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(G2RoundedCornerShape(14.dp))
-                        .background(colors.pageBackground.copy(alpha = 0.88f))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) { libTabRow() }
-            } else {
-                libTabRow()
-            }
+        if (showCategoryTabs && tabLabels.size > 1) {
+            WorkbenchSubTabStrip(
+                tabs = tabLabels,
+                selectedIndex = selectedCombinedIdx,
+                onTabSelected = { idx ->
+                    val (mode, sec) = combinedTabs[idx]
+                    state.libraryMode = mode
+                    state.librarySection = sec
+                },
+                equalWidth = false,
+            )
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.divider))
         }
         if (Product.SMARTISAN && state.libraryMode == LibraryMode.SMARTISAN) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             OrangeBannerTip(message = TOAST_COPYRIGHT, tone = OrangeBannerTone.Info)
         }
-        Spacer(Modifier.height(6.dp))
 
         when {
             state.libraryLoading -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WorkbenchStateContainer(state.liveSystemWallpaperActive) {
                     OrangeText("正在读取图标…", color = colors.textSecondary, fontSize = 14.sp)
                 }
             }
             state.libraryError != null -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WorkbenchStateContainer(state.liveSystemWallpaperActive) {
                     OrangeEmptyState(
                         title = "图标读取失败",
                         description = state.libraryError,
@@ -1218,7 +1466,7 @@ private fun LibraryContent(
                 }
             }
             items.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WorkbenchStateContainer(state.liveSystemWallpaperActive) {
                     OrangeEmptyState(
                         title = if (state.libraryMode == LibraryMode.FAVORITES) "还没有收藏图标" else "没有找到图标",
                         description = if (state.libraryMode == LibraryMode.FAVORITES) "点开任意图标即可收藏到这里。" else "试试切换分类或更换关键词。",
@@ -1230,22 +1478,23 @@ private fun LibraryContent(
                 val activeBackdrop = state.effectiveBackdrop()
                 val useGlassWall = state.effectiveShowcaseActive() &&
                     !(state.libraryMode == LibraryMode.SMARTISAN && !activeBackdrop.official && !state.effectiveGlobalTone().official)
+                val boxedGlassWall = useGlassWall && !state.liveSystemWallpaperActive
                 val lightText = state.showcaseUsesLightText()
-                val showcaseShape = G2RoundedCornerShape(22.dp)
+                val showcaseShape = G2RoundedCornerShape(UiRadius.Card)
                 val gridBody: @Composable () -> Unit = {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 78.dp),
+                        columns = GridCells.Adaptive(minSize = if (wideGrid) 84.dp else 78.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .orangeOverScroll(),
                         contentPadding = PaddingValues(
-                            start = if (useGlassWall) 8.dp else 0.dp,
-                            end = if (useGlassWall) 8.dp else 0.dp,
-                            top = if (useGlassWall) 10.dp else 2.dp,
-                            bottom = contentPadding.calculateBottomPadding() + 12.dp,
+                            start = if (boxedGlassWall) 8.dp else 0.dp,
+                            end = if (boxedGlassWall) 8.dp else 0.dp,
+                            top = 10.dp,
+                            bottom = if (boxedGlassWall) 12.dp else contentPadding.calculateBottomPadding() + 20.dp,
                         ),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(
                             items,
@@ -1254,63 +1503,35 @@ private fun LibraryContent(
                         ) { icon ->
                             val isOrig = state.isOriginal(icon)
                             val key = state.libraryPreviewKey(icon)
-                            val tone = state.effectiveToneFor(key)
                             val hasOverride = state.toneProfile.hasOverride(key)
                             val markedRedraw = !isOrig && state.hasRedraw(icon.id)
                             val isSelected = state.selectedIcon?.id == icon.id && isExpanded
-
-                            Column(
-                                modifier = Modifier
-                                    .clip(G2RoundedCornerShape(14.dp))
-                                    .background(
-                                        if (isSelected) {
-                                            if (useGlassWall) Color.White.copy(alpha = 0.16f) else colors.primary.copy(alpha = 0.12f)
-                                        } else Color.Transparent,
-                                    )
-                                    .clickable { onIconClick(icon) }
-                                    .padding(horizontal = 4.dp, vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Box(modifier = Modifier.size(58.dp), contentAlignment = Alignment.Center) {
-                                    ToastIconImage(
-                                        loader = state.iconLoader,
-                                        key = key,
-                                        tone = tone,
-                                        size = 54.dp,
-                                        backdrop = state.effectiveBackdropFor(key),
-                                    )
-                                    if (markedRedraw || hasOverride) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(if (markedRedraw) colors.destructive else colors.primary),
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                OrangeText(
-                                    text = icon.shortLabel,
-                                    fontSize = 11.sp,
-                                    color = if (useGlassWall && lightText) Color.White else colors.textPrimary,
-                                    style = if (useGlassWall && lightText) GlassWallpaperLabelStyle else androidx.compose.ui.text.TextStyle.Default,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                            val dotColor = when {
+                                markedRedraw -> colors.destructive
+                                hasOverride -> colors.primary
+                                else -> null
                             }
+                            DesktopIconCell(
+                                state = state,
+                                label = icon.shortLabel,
+                                key = key,
+                                useGlassWall = useGlassWall,
+                                lightText = lightText,
+                                highlighted = isSelected,
+                                dotColor = dotColor,
+                                onClick = { onIconClick(icon) },
+                            )
                         }
                     }
                 }
-                if (useGlassWall) {
+                if (boxedGlassWall) {
                     GlassShowcaseSurface(
                         state = state,
-                        allowLiveWindow = true,
+                        allowLiveWindow = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .padding(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp)
                             .clip(showcaseShape)
                             .border(
                                 1.dp,
@@ -1351,7 +1572,7 @@ internal fun LauncherPickerScreen(
             ),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(46.dp),
+            modifier = Modifier.fillMaxWidth().height(UiHeight.TopBar),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1366,11 +1587,12 @@ internal fun LauncherPickerScreen(
             val origCount = remember(state.library) { state.library.count { !it.officialOnly } }
             OrangeTag(text = "$origCount", tone = OrangeTagTone.Neutral)
         }
+        Spacer(Modifier.height(6.dp))
         OrangeSearchBar(
             query = state.libraryQuery,
             onQueryChange = { state.libraryQuery = it },
             placeholder = "搜索图标、分类或包名",
-            useGlass = true,
+            useGlass = false,
         )
         Spacer(Modifier.height(6.dp))
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -1379,6 +1601,7 @@ internal fun LauncherPickerScreen(
                 contentPadding = contentPadding,
                 isExpanded = false,
                 onIconClick = onPickForLauncher,
+                showCategoryTabs = true,
             )
         }
     }
