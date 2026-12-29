@@ -12952,7 +12952,7 @@
     <item component="ComponentInfo{com.hkanD4128260720.t154818/com.salmon.film.main.ui.SplashActivity}" drawable="toast_mail_fc8c4b7d15" />
     <item component="ComponentInfo{com.jp.app/com.jp.bootstrap.MainActivity}" drawable="app_lgygee_tohjkr_270f00" />
     <item component="ComponentInfo{com.kk.simple_live/com.kk.simple_live.MainActivity}" drawable="app_xycz_simple_live_89c869" />
-    <item component="ComponentInfo{com.mxtech.videoplayer.ae/com.mxtech.videoplayer.ad.ActivityWelcomeMX}" drawable="icon6571ff43" />
+    <item component="ComponentInfo{com.mxtech.videoplayer.ae/com.mxtech.videoplayer.ad.ActivityWelcomeMX}" drawable="app_mxplayer_ae" />
     <item component="ComponentInfo{com.mygithub0.tvbox0.osdX/com.github.tvbox.osc.ui.activity.HomeActivity}" drawable="icon08c2ed90" />
     <item component="ComponentInfo{com.mytv.mymusic/com.github.mytv.music.MainActivity}" drawable="app_github_mytv_music_e6b002" />
     <item component="ComponentInfo{com.twitter.androie/com.x.android.main.MainActivity}" drawable="iconee382298" />
