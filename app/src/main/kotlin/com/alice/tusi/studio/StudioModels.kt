@@ -1,5 +1,6 @@
 package com.alice.tusi.studio
 
+import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.normalizeStyleId
 import org.json.JSONArray
 import org.json.JSONObject
@@ -163,6 +164,11 @@ sealed class IconOverride {
         val fileName: String,
     ) : IconOverride()
 
+    data class OriginalIcon(
+        val styleId: String,
+        val originalRef: String,
+    ) : IconOverride()
+
     data object MaskedOriginal : IconOverride()
 
     data object KeepOriginal : IconOverride()
@@ -180,6 +186,10 @@ sealed class IconOverride {
         is LocalImage -> JSONObject()
             .put("type", "local")
             .put("fileName", fileName)
+        is OriginalIcon -> JSONObject()
+            .put("type", "official_original")
+            .put("styleId", styleId)
+            .put("originalRef", originalRef)
         MaskedOriginal -> JSONObject()
             .put("type", "masked")
         KeepOriginal -> JSONObject()
@@ -205,6 +215,12 @@ sealed class IconOverride {
                 if (file.isEmpty() || file.contains('/') || file.contains("..")) null
                 else LocalImage(file)
             }
+            "official_original" -> {
+                val style = obj.optString("styleId").trim()
+                val ref = obj.optString("originalRef").trim()
+                if (style.isEmpty() || !OriginalsCatalogStore.isValidOriginalRef(ref)) null
+                else OriginalIcon(style, ref)
+            }
             "masked" -> MaskedOriginal
             "original" -> KeepOriginal
             else -> null
@@ -224,7 +240,9 @@ data class MixRecipe(
     val enabledSeries: Set<String> = emptySet(),
     val overridesByStyle: Map<String, Map<String, IconOverride>> = emptyMap(),
     val enabledSeriesByStyle: Map<String, Set<String>> = emptyMap(),
+    val preferOriginalsByStyle: Map<String, Boolean> = emptyMap(),
     val enableRegionBadge: Boolean = false,
+    val regionOverrides: Map<String, Boolean> = emptyMap(),
     val tone: StudioToneConfig = StudioToneConfig(),
     val backdrop: StudioBackdropConfig = StudioBackdropConfig(),
     val unadaptedMask: Boolean = false,
@@ -243,6 +261,35 @@ data class MixRecipe(
         if (scoped != null) return scoped
         return if (norm == normalizeStyleId(primaryStyleId)) enabledSeries else emptySet()
     }
+
+    fun preferOriginalsFor(styleId: String = primaryStyleId): Boolean {
+        val norm = normalizeStyleId(styleId)
+        if (OriginalsCatalogStore.originalsPoolKeyForStyle(norm) == null) return false
+        return preferOriginalsByStyle[norm] == true
+    }
+
+    fun withPreferOriginalsFor(styleId: String, enabled: Boolean): MixRecipe {
+        val norm = normalizeStyleId(styleId)
+        val next = LinkedHashMap(preferOriginalsByStyle)
+        if (enabled && OriginalsCatalogStore.originalsPoolKeyForStyle(norm) != null) {
+            next[norm] = true
+        } else {
+            next.remove(norm)
+        }
+        return copy(preferOriginalsByStyle = next)
+    }
+
+    fun isRegionBadgeEnabledFor(packageName: String): Boolean =
+        regionOverrides[packageName] ?: enableRegionBadge
+
+    fun withRegionBadgeForPackage(packageName: String, enabled: Boolean): MixRecipe {
+        val next = LinkedHashMap(regionOverrides)
+        if (enabled == enableRegionBadge) next.remove(packageName) else next[packageName] = enabled
+        return copy(regionOverrides = next)
+    }
+
+    fun withGlobalRegionBadge(enabled: Boolean): MixRecipe =
+        copy(enableRegionBadge = enabled, regionOverrides = emptyMap())
 
     fun withOverridesFor(styleId: String, next: Map<String, IconOverride>): MixRecipe {
         val norm = normalizeStyleId(styleId)
@@ -295,6 +342,18 @@ data class MixRecipe(
         val activeSeriesArr = JSONArray()
         enabledSeriesFor(normPrimary).sorted().forEach { activeSeriesArr.put(it) }
 
+        val preferOrigObj = JSONObject()
+        preferOriginalsByStyle.forEach { (rawKey, enabled) ->
+            val sid = normalizeStyleId(rawKey)
+            if (enabled && OriginalsCatalogStore.originalsPoolKeyForStyle(sid) != null) {
+                preferOrigObj.put(sid, true)
+            }
+        }
+        val regionOvObj = JSONObject()
+        regionOverrides.forEach { (pkg, enabled) ->
+            if (pkg.isNotBlank()) regionOvObj.put(pkg, enabled)
+        }
+
         val toneObj = JSONObject()
             .put("scalePercent", tone.scalePercent)
             .put("brightness", tone.brightness)
@@ -328,7 +387,9 @@ data class MixRecipe(
             .put("enabledSeries", activeSeriesArr)
             .put("overridesByStyle", ovByStyleObj)
             .put("enabledSeriesByStyle", seriesByStyleObj)
+            .put("preferOriginalsByStyle", preferOrigObj)
             .put("enableRegionBadge", enableRegionBadge)
+            .put("regionOverrides", regionOvObj)
             .put("tone", toneObj)
             .put("backdrop", bgObj)
             .put("unadaptedMask", unadaptedMask)
@@ -339,8 +400,10 @@ data class MixRecipe(
     fun fingerprint(): String {
         val ov = overridesFor(primaryStyleId)
         val sr = enabledSeriesFor(primaryStyleId)
+        val po = preferOriginalsFor(primaryStyleId)
+        val ro = regionOverrides.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
         val raw = "${primaryStyleId}|${ov.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }}|" +
-            "${sr.sorted().joinToString(",")}|$enableRegionBadge|$tone|$backdrop|$unadaptedMask"
+            "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$tone|$backdrop|$unadaptedMask"
         return raw.hashCode().toString(16)
     }
 
@@ -413,6 +476,31 @@ data class MixRecipe(
                 seriesByStyle[normPrimary] = legacySeries
             }
 
+            val preferOrigByStyle = LinkedHashMap<String, Boolean>()
+            val preferOrigObj = obj.optJSONObject("preferOriginalsByStyle")
+            if (preferOrigObj != null) {
+                val pKeys = preferOrigObj.keys()
+                while (pKeys.hasNext()) {
+                    val rawKey = pKeys.next()
+                    val sid = normalizeStyleId(rawKey)
+                    if (preferOrigObj.optBoolean(rawKey, false) &&
+                        OriginalsCatalogStore.originalsPoolKeyForStyle(sid) != null
+                    ) {
+                        preferOrigByStyle[sid] = true
+                    }
+                }
+            }
+
+            val parsedRegionOv = LinkedHashMap<String, Boolean>()
+            val regionOvObj = obj.optJSONObject("regionOverrides")
+            if (regionOvObj != null) {
+                val rKeys = regionOvObj.keys()
+                while (rKeys.hasNext()) {
+                    val pkg = rKeys.next().trim()
+                    if (pkg.isNotEmpty()) parsedRegionOv[pkg] = regionOvObj.optBoolean(pkg, false)
+                }
+            }
+
             val toneObj = obj.optJSONObject("tone")
             val tone = if (toneObj != null) {
                 StudioToneConfig(
@@ -458,7 +546,9 @@ data class MixRecipe(
                 primaryStyleId = primary,
                 overridesByStyle = ovByStyle,
                 enabledSeriesByStyle = seriesByStyle,
+                preferOriginalsByStyle = preferOrigByStyle,
                 enableRegionBadge = obj.optBoolean("enableRegionBadge", false),
+                regionOverrides = parsedRegionOv,
                 tone = tone,
                 backdrop = bg,
                 unadaptedMask = obj.optBoolean("unadaptedMask", false),

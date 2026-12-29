@@ -22,6 +22,7 @@ import java.util.zip.ZipFile
 enum class IconAssetKind(val pathSegment: String) {
     MAIN("main"),
     SERIES("series"),
+    ORIGINAL("originals"),
 }
 
 data class IconAssetKey(
@@ -43,6 +44,7 @@ data class IconAssetKey(
 class HybridIconAssetStore(
     context: Context,
     private val imageBaseUrl: String = RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL,
+    private val mirrorPrefixes: List<String> = DEFAULT_MIRROR_PREFIXES,
 ) {
     private val appContext = context.applicationContext
     private val diskCacheDir = File(appContext.cacheDir, "icon-cache").apply { mkdirs() }
@@ -61,6 +63,12 @@ class HybridIconAssetStore(
         private val SAFE_ID_RE = Regex("^[a-z0-9_]+$")
         private val PNG_MAGIC = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
         private val WEBP_RIFF = byteArrayOf(0x52, 0x49, 0x46, 0x46)
+        val DEFAULT_MIRROR_PREFIXES = listOf(
+            "https://gh-proxy.com/",
+            "https://gh-proxy.org/",
+            "https://cdn.gh-proxy.org/",
+            "https://edgeone.gh-proxy.org/",
+        )
 
         internal fun looksLikeImageBytes(bytes: ByteArray): Boolean {
             if (bytes.size < 16) return false
@@ -180,6 +188,36 @@ class HybridIconAssetStore(
     }
 
     private fun readFromInstalledApk(key: IconAssetKey): ByteArray? {
+        if (key.kind == IconAssetKind.ORIGINAL) {
+            val poolKey = OriginalsCatalogStore.originalsPoolKeyForStyle(key.normalizedStyle) ?: return null
+            val candidatePkgs = when (poolKey) {
+                "toast" -> listOf("com.alice.toast", "com.alice.toast.light")
+                "crystal" -> listOf("com.alice.toast.ios6")
+                else -> emptyList()
+            }
+            val origPaths = listOf(
+                "assets/smartisan/${key.iconId}.webp",
+                "assets/smartisan/${key.iconId}.png",
+            )
+            for (pkg in candidatePkgs) {
+                val sourceDir = resolveInstalledApkPath(pkg) ?: continue
+                val apkFile = File(sourceDir)
+                if (!apkFile.isFile || !apkFile.canRead()) continue
+                val found = runCatching {
+                    ZipFile(apkFile).use { zip ->
+                        for (path in origPaths) {
+                            val entry = zip.getEntry(path) ?: continue
+                            val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                            if (looksLikeImageBytes(bytes)) return@use bytes
+                        }
+                        null
+                    }
+                }.getOrNull()
+                if (found != null) return found
+            }
+            return null
+        }
+
         val pkg = officialPackageForStyle(key.normalizedStyle)
         val sourceDir = resolveInstalledApkPath(pkg) ?: return null
         val apkFile = File(sourceDir)
@@ -199,6 +237,7 @@ class HybridIconAssetStore(
                             "res/drawable-nodpi-v4/${key.iconId}.png",
                         )
                     }
+                    IconAssetKind.ORIGINAL -> emptyList()
                 }
                 for (path in candidates) {
                     val entry = zip.getEntry(path) ?: continue
@@ -223,29 +262,54 @@ class HybridIconAssetStore(
     }
 
     private fun fetchFromCdn(key: IconAssetKey): ByteArray? {
+        if (key.kind == IconAssetKind.ORIGINAL) {
+            val branch = OriginalsCatalogStore.originalsBranchForStyle(key.normalizedStyle) ?: return null
+            val rawUrl = "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/$branch/assets/smartisan/${key.iconId}.png"
+            val candidates = buildList {
+                mirrorPrefixes.forEach { prefix ->
+                    val clean = prefix.trim()
+                    if (clean.startsWith("https://")) add("${clean.trimEnd('/')}/$rawUrl")
+                }
+                add(rawUrl)
+            }.distinct()
+            for (urlStr in candidates) {
+                val bytes = fetchHttpsImage(urlStr)
+                if (bytes != null) return bytes
+            }
+            return null
+        }
+
         val base = imageBaseUrl.trimEnd('/')
         val urlStr = "$base/${key.normalizedStyle}/${key.kind.pathSegment}/${key.iconId}.png"
-        return runCatching {
-            val url = URL(urlStr)
-            if (url.protocol != "https") throw IOException("Non-HTTPS blocked")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                setRequestProperty("User-Agent", "ToastIconAssistant/1.0")
-            }
-            try {
-                if (conn.responseCode !in 200..299) return@runCatching null
-                val bytes = conn.inputStream.use { it.readBytes() }
-                if (looksLikeImageBytes(bytes)) bytes else null
-            } finally {
-                conn.disconnect()
-            }
-        }.getOrNull()
+        return fetchHttpsImage(urlStr)
     }
 
-    private fun diskFileFor(key: IconAssetKey): File =
-        File(File(diskCacheDir, "${key.normalizedStyle}/${key.kind.pathSegment}"), "${key.iconId}.png")
+    private fun fetchHttpsImage(urlStr: String): ByteArray? = runCatching {
+        val url = URL(urlStr)
+        if (url.protocol != "https") throw IOException("Non-HTTPS blocked")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("User-Agent", "ToastIconAssistant/1.0")
+        }
+        try {
+            if (conn.responseCode !in 200..299) return@runCatching null
+            val bytes = conn.inputStream.use { it.readBytes() }
+            if (looksLikeImageBytes(bytes)) bytes else null
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
+
+    private fun diskFileFor(key: IconAssetKey): File {
+        val dirStyle = if (key.kind == IconAssetKind.ORIGINAL) {
+            OriginalsCatalogStore.originalsPoolKeyForStyle(key.normalizedStyle) ?: key.normalizedStyle
+        } else {
+            key.normalizedStyle
+        }
+        return File(File(diskCacheDir, "$dirStyle/${key.kind.pathSegment}"), "${key.iconId}.png")
+    }
 
     private fun decodeSampled(bytes: ByteArray, maxPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

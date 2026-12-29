@@ -20,6 +20,8 @@ class MixRecipeStoreTest {
                     primaryStyleId = "glass",
                     enabledSeries = setOf("bank", "video"),
                     enableRegionBadge = true,
+                    regionOverrides = mapOf("com.example.region" to false),
+                    preferOriginalsByStyle = mapOf("toast" to true, "sugar" to true),
                     tone = StudioToneConfig(
                         scalePercent = 94,
                         brightness = 6,
@@ -56,6 +58,7 @@ class MixRecipeStoreTest {
                         ),
                         "toast" to mapOf(
                             "com.other.app/.Main" to IconOverride.StyleIcon("sugar", "icon_other", useSeries = false),
+                            "com.tencent.mm/.LauncherUI" to IconOverride.OriginalIcon("toast", "s_7c5bef4db09e4f29884bbba9eb28469c"),
                         ),
                     ),
                     enabledSeriesByStyle = mapOf(
@@ -91,6 +94,14 @@ class MixRecipeStoreTest {
             assertEquals(IconOverride.MaskedOriginal, imported.overridesFor("glass")["com.example.mask/.Main"])
             assertEquals(IconOverride.KeepOriginal, imported.overridesFor("glass")["com.other.app/.Main"])
             assertEquals(IconOverride.StyleIcon("sugar", "icon_other", false), imported.overridesFor("toast")["com.other.app/.Main"])
+            assertEquals(
+                IconOverride.OriginalIcon("toast", "s_7c5bef4db09e4f29884bbba9eb28469c"),
+                imported.overridesFor("toast")["com.tencent.mm/.LauncherUI"],
+            )
+            assertTrue(imported.preferOriginalsFor("toast"))
+            assertTrue(!imported.preferOriginalsFor("sugar"))
+            assertTrue(!imported.isRegionBadgeEnabledFor("com.example.region"))
+            assertTrue(imported.isRegionBadgeEnabledFor("com.other.region"))
         } finally {
             dir.deleteRecursively()
         }

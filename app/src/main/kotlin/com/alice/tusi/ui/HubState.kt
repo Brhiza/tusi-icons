@@ -16,7 +16,9 @@ import com.alice.tusi.catalog.HybridIconAssetStore
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.PackCoverageStats
+import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.catalog.RemoteArtifactInfo
 import com.alice.tusi.catalog.RemoteCatalogRepository
 import com.alice.tusi.catalog.RemoteIndex
@@ -172,6 +174,7 @@ class HubState(
         )
 
     init {
+        OriginalsCatalogStore.init(appContext)
         StudioAssetsStore.init(appContext, studioRepo)
         refreshLocalState()
         refreshAll(forceRemote = true, quiet = true)
@@ -236,7 +239,8 @@ class HubState(
             val idx = indexRes.getOrNull() ?: remoteIndex
             if (idx != null) {
                 remoteIndex = idx
-                assetStore = HybridIconAssetStore(appContext, idx.imageBaseUrl)
+                val mirrorPrefixes = idx.mirrors.map { it.prefix }.ifEmpty { HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES }
+                assetStore = HybridIconAssetStore(appContext, idx.imageBaseUrl, mirrorPrefixes)
             }
             val catalogUrl = idx?.catalogUrl ?: RemoteCatalogRepository.DEFAULT_CATALOG_URL
             val mappingUrl = idx?.mappingUrl ?: RemoteCatalogRepository.DEFAULT_MAPPING_URL
@@ -373,8 +377,68 @@ class HubState(
         val allIds = catalogData?.seriesGroups?.map { it.id }.orEmpty().toSet()
         updateActiveRecipe { r ->
             r.withEnabledSeriesFor(r.primaryStyleId, if (enableAll) allIds else emptySet())
-                .copy(enableRegionBadge = enableAll && (mappingBundle?.regionByPackage?.isNotEmpty() == true))
+                .withGlobalRegionBadge(enableAll && (mappingBundle?.regionByPackage?.isNotEmpty() == true))
         }
+    }
+
+    fun togglePreferOriginals(enabled: Boolean? = null) {
+        val label = OriginalsCatalogStore.originalsLabelForStyle(activeRecipe.primaryStyleId) ?: return
+        val next = enabled ?: !activeRecipe.preferOriginalsFor(activeRecipe.primaryStyleId)
+        updateActiveRecipe { r -> r.withPreferOriginalsFor(r.primaryStyleId, next) }
+        toast(if (next) "已开启优先$label" else "已关闭优先$label")
+    }
+
+    fun toggleSingleSeriesForApps(
+        apps: List<InstalledAppEntry>,
+        seriesGroupId: String,
+        itemId: String,
+    ) {
+        if (apps.isEmpty()) return
+        val cat = catalogData ?: return
+        val map = mappingBundle ?: return
+        val primaryStyle = normalizeStyleId(activeRecipe.primaryStyleId)
+        val groupEnabled = seriesGroupId in activeRecipe.enabledSeriesFor(primaryStyle)
+        val currentlySeries = apps.any { app ->
+            val src = CustomApkPacker.resolveSourceForApp(app, activeRecipe, cat, map)
+            src is com.alice.tusi.packer.ResolvedIconSource.RemoteAsset &&
+                src.key.kind == IconAssetKind.SERIES
+        }
+        updateActiveRecipe { r ->
+            val sid = r.primaryStyleId
+            val next = LinkedHashMap(r.overridesFor(sid))
+            apps.forEach { app ->
+                if (currentlySeries) {
+                    if (groupEnabled) {
+                        next[app.flatComponent] = IconOverride.StyleIcon(primaryStyle, itemId, useSeries = false)
+                    } else {
+                        next.remove(app.flatComponent)
+                    }
+                } else {
+                    if (groupEnabled) {
+                        val existing = next[app.flatComponent]
+                        if (existing is IconOverride.StyleIcon && !existing.useSeries) {
+                            next.remove(app.flatComponent)
+                        } else {
+                            next[app.flatComponent] = IconOverride.StyleIcon(primaryStyle, itemId, useSeries = true)
+                        }
+                    } else {
+                        next[app.flatComponent] = IconOverride.StyleIcon(primaryStyle, itemId, useSeries = true)
+                    }
+                }
+            }
+            r.withOverridesFor(sid, next)
+        }
+    }
+
+    fun toggleSingleRegionForPackage(packageName: String) {
+        updateActiveRecipe { r ->
+            val next = !r.isRegionBadgeEnabledFor(packageName)
+            r.withRegionBadgeForPackage(packageName, next)
+        }
+    }
+
+    fun setGlobalRegionBadge(enabled: Boolean) {
+        updateActiveRecipe { r -> r.withGlobalRegionBadge(enabled) }
     }
 
     fun applyMaskChoice(app: InstalledAppEntry) {

@@ -13,6 +13,7 @@ import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.provider.ApkInstallProvider
 import com.alice.tusi.studio.IconOverride
@@ -105,7 +106,7 @@ class CustomApkPacker(
         ): ResolvedIconSource {
             val brandDrawable = mapping.resolveDrawable(app.flatComponent, app.packageName)
             val brandHex = brandDrawable?.let { mapping.brandColors[it] }
-            val regionRule = if (recipe.enableRegionBadge) mapping.regionByPackage[app.packageName] else null
+            val regionRule = if (recipe.isRegionBadgeEnabledFor(app.packageName)) mapping.regionByPackage[app.packageName] else null
             val badge = regionRule?.badge
 
             val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
@@ -121,6 +122,16 @@ class CustomApkPacker(
                     brandHex,
                     badge,
                 )
+                is IconOverride.OriginalIcon -> {
+                    val targetStyle = normalizeStyleId(override.styleId)
+                    if (OriginalsCatalogStore.originalsPoolKeyForStyle(targetStyle) != null) {
+                        return ResolvedIconSource.RemoteAsset(
+                            IconAssetKey(targetStyle, IconAssetKind.ORIGINAL, override.originalRef),
+                            brandHex,
+                            badge,
+                        )
+                    }
+                }
                 is IconOverride.StyleIcon -> {
                     val item = catalog.itemById[override.iconId]
                     val targetStyle = normalizeStyleId(override.styleId)
@@ -145,6 +156,16 @@ class CustomApkPacker(
             val primaryBit = catalog.packBitIndex(primaryStyle)
             val item = catalog.itemById[brandDrawable] ?: catalog.itemById[mapping.resolveBaseDrawable(brandDrawable)]
             if (item == null) {
+                if (recipe.preferOriginalsFor(primaryStyle)) {
+                    val origRef = OriginalsCatalogStore.resolveDefaultOriginalRef(primaryStyle, brandDrawable, null)
+                    if (origRef != null) {
+                        return ResolvedIconSource.RemoteAsset(
+                            IconAssetKey(primaryStyle, IconAssetKind.ORIGINAL, origRef),
+                            brandHex,
+                            badge,
+                        )
+                    }
+                }
                 return ResolvedIconSource.RemoteAsset(
                     IconAssetKey(primaryStyle, IconAssetKind.MAIN, brandDrawable),
                     brandHex,
@@ -159,7 +180,7 @@ class CustomApkPacker(
                     badge,
                 )
             }
-            // 13-group brand series when toggled on for this style.
+            // 14-group brand series when toggled on for this style.
             val series = item.series
             if (series != null && series.groupId in styleSeries && item.hasSeriesIn(primaryBit)) {
                 return ResolvedIconSource.RemoteAsset(
@@ -167,6 +188,21 @@ class CustomApkPacker(
                     brandHex,
                     badge,
                 )
+            }
+            // Official classic originals (Smartisan for toast/light, iOS 6 for crystal/ios6) when preferred.
+            if (recipe.preferOriginalsFor(primaryStyle)) {
+                val origRef = OriginalsCatalogStore.resolveDefaultOriginalRef(
+                    primaryStyle,
+                    brandDrawable,
+                    item.id,
+                )
+                if (origRef != null) {
+                    return ResolvedIconSource.RemoteAsset(
+                        IconAssetKey(primaryStyle, IconAssetKind.ORIGINAL, origRef),
+                        brandHex,
+                        badge,
+                    )
+                }
             }
             if (item.hasMainIn(primaryBit)) {
                 return ResolvedIconSource.RemoteAsset(
