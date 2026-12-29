@@ -20,8 +20,8 @@ def common(root):
                 'res/xml/network_security_config.xml')
     paths = {p.relative_to(root) for pattern in patterns for p in root.glob(pattern)}
     paths.update(Path('tools') / name for name in (
-        'Grade.java PackInfo.java audit_themes.py manifest_launchers.py catalog.py check_canvas_scale.py check_pack_sources.py '
-        'clean_dist.py compare_packs.py gallery.py sync_docs.py tune_glass_icons.py verify_custom.sh'
+        'Grade.java audit_themes.py manifest_launchers.py catalog.py check_canvas_scale.py check_pack_sources.py '
+        'clean_dist.py compare_packs.py gallery.py sync_docs.py trim_icons.py tune_glass_icons.py verify_custom.sh'
     ).split())
     return paths
 
