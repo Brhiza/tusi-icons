@@ -1,5 +1,8 @@
 package com.alice.tusi.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,12 +10,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,9 +32,8 @@ import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
-import com.orange.navigation.OrangeTwoPaneLayout
+import com.orange.navigation.OrangeCenteredContent
 import com.orange.preference.OrangePreferenceCategory
-import com.orange.preference.OrangePreferenceDivider
 import com.orange.preference.OrangeSwitchPreference
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
@@ -44,20 +44,23 @@ import com.orange.ui.OrangeLinearProgressIndicator
 import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeText
-import com.orange.ui.OrangeTopAppBar
 
+/**
+ * Step 4: Export center. Defaults to custom APK, places vendor-specific options directly beneath
+ * vendor theme files, and hides Theme Assistant completely unless installed.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExportCenterScreen(
     hub: HubState,
     contentPadding: PaddingValues,
+    onPrev: () -> Unit,
     onExportThemeFile: (ThemeExportTarget, String) -> Unit,
     onSaveCustomApk: (String) -> Unit,
     onExportPngZip: (String) -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val layoutDir = LocalLayoutDirection.current
-    val useTwoPane = OrangeTheme.windowInfo.useTwoPaneLayout
     val recipe = hub.activeRecipe
     val primaryMeta = hub.catalogData?.packById?.get(recipe.primaryStyleId)
     val cov = hub.coverageByStyle[recipe.primaryStyleId]
@@ -75,7 +78,6 @@ internal fun ExportCenterScreen(
         listOf(deviceTarget) + base.filter { it != deviceTarget }
     }
     val extraTargets = listOf(
-        ThemeExportTarget.CUSTOM_APK,
         ThemeExportTarget.MAGISK,
         ThemeExportTarget.PNG_ZIP,
     )
@@ -121,211 +123,119 @@ internal fun ExportCenterScreen(
         }
     }
 
-    val formatsPane: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OrangeCard(
-                containerColor = colors.primary.copy(alpha = 0.08f),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                OrangeText(
-                    text = summaryText,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .orangeOverScroll()
+                .padding(start = startPad, end = endPad, top = 12.dp, bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            OrangeCenteredContent(maxWidth = 680.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OrangeCard(
+                        containerColor = colors.primary.copy(alpha = 0.08f),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        OrangeText(
+                            text = summaryText,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
 
-            if (hub.packingBusy) {
-                OrangeCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    if (hub.packingBusy) {
+                        OrangeCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    OrangeText(text = hub.packingPhase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    OrangeButton(
+                                        text = "取消",
+                                        style = OrangeButtonStyle.Ghost,
+                                        minHeight = 28.dp,
+                                        onClick = { hub.cancelPacking() },
+                                    )
+                                }
+                                OrangeLinearProgressIndicator(
+                                    progress = hub.packingPercent / 100f,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+
+                    // Section 1: Default Custom APK
+                    OrangeText(
+                        text = "自选包 APK（默认）",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(top = 2.dp, start = 2.dp),
+                    )
+
+                    val isApkSelected = selected == ThemeExportTarget.CUSTOM_APK
+                    OrangeCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (isApkSelected) Modifier.border(1.5.dp, colors.primary, G2RoundedCornerShape(16.dp))
+                                else Modifier,
+                            ),
+                        containerColor = if (isApkSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        onClick = { hub.selectedExportTarget = ThemeExportTarget.CUSTOM_APK },
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            OrangeText(text = hub.packingPhase, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            OrangeButton(
-                                text = "取消",
-                                style = OrangeButtonStyle.Ghost,
-                                minHeight = 28.dp,
-                                onClick = { hub.cancelPacking() },
-                            )
-                        }
-                        OrangeLinearProgressIndicator(
-                            progress = hub.packingPercent / 100f,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-
-            OrangeText(
-                text = "厂商主题文件",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.textSecondary,
-                modifier = Modifier.padding(top = 2.dp, start = 2.dp),
-            )
-
-            vendorTargets.forEach { t ->
-                val isSelected = selected == t
-                val isDevice = t == deviceTarget
-                OrangeCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (isSelected) Modifier.border(1.5.dp, colors.primary, G2RoundedCornerShape(16.dp))
-                            else Modifier,
-                        ),
-                    containerColor = if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                    onClick = { hub.selectedExportTarget = t },
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        ThemeFileIcon(tint = if (isSelected) colors.primary else colors.textSecondary)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                OrangeText(
-                                    text = t.label,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (isSelected) colors.primary else colors.textPrimary,
-                                )
-                                if (isDevice) {
-                                    OrangeTag(text = "本机推荐", tone = OrangeTagTone.Primary)
+                            PackageIcon(tint = if (isApkSelected) colors.primary else colors.textSecondary)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    OrangeText(
+                                        text = ThemeExportTarget.CUSTOM_APK.label,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isApkSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isApkSelected) colors.primary else colors.textPrimary,
+                                    )
+                                    OrangeTag(text = "默认", tone = OrangeTagTone.Primary)
+                                    if (hub.customPackSnapshot != null) {
+                                        OrangeTag(text = "已装", tone = OrangeTagTone.Success)
+                                    }
                                 }
-                            }
-                            OrangeText(
-                                text = targetSubtitle(t),
-                                fontSize = 11.5.sp,
-                                color = colors.textSecondary,
-                            )
-                        }
-                        if (isSelected) CheckIcon(tint = colors.primary)
-                    }
-                }
-            }
-
-            OrangeText(
-                text = "安装包与通用",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.textSecondary,
-                modifier = Modifier.padding(top = 6.dp, start = 2.dp),
-            )
-
-            extraTargets.forEach { t ->
-                val isSelected = selected == t
-                OrangeCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (isSelected) Modifier.border(1.5.dp, colors.primary, G2RoundedCornerShape(16.dp))
-                            else Modifier,
-                        ),
-                    containerColor = if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                    onClick = { hub.selectedExportTarget = t },
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        PackageIcon(tint = if (isSelected) colors.primary else colors.textSecondary)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
                                 OrangeText(
-                                    text = t.label,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (isSelected) colors.primary else colors.textPrimary,
+                                    text = targetSubtitle(ThemeExportTarget.CUSTOM_APK),
+                                    fontSize = 11.5.sp,
+                                    color = colors.textSecondary,
                                 )
-                                if (t == ThemeExportTarget.CUSTOM_APK && hub.customPackSnapshot != null) {
-                                    OrangeTag(text = "已装", tone = OrangeTagTone.Success)
-                                }
                             }
-                            OrangeText(
-                                text = targetSubtitle(t),
-                                fontSize = 11.5.sp,
-                                color = colors.textSecondary,
-                            )
+                            if (isApkSelected) CheckIcon(tint = colors.primary)
                         }
-                        if (isSelected) CheckIcon(tint = colors.primary)
                     }
-                }
-            }
-        }
-    }
 
-    val optionsPane: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            when (selected) {
-                ThemeExportTarget.VIVO_ITZ -> {
-                    OrangePreferenceCategory(title = "vivo 主题选项") {
-                        OrangeSwitchPreference(
-                            title = "192 px 兼容尺寸",
-                            summary = "旧机型尺寸异常时开启",
-                            checked = hub.vivoCompat192,
-                            onCheckedChange = { hub.vivoCompat192 = it },
-                        )
-                    }
-                }
-                ThemeExportTarget.XIAOMI_MTZ -> {
-                    OrangePreferenceCategory(title = "系统版本") {
+                    AnimatedVisibility(
+                        visible = isApkSelected,
+                        enter = expandVertically(),
+                        exit = shrinkVertically(),
+                    ) {
                         FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            listOf(14 to "MIUI 12–14", 15 to "澎湃 1–2", 17 to "澎湃 3").forEach { (ver, label) ->
-                                OrangeChip(
-                                    label = label,
-                                    selected = hub.miuiUiVersion == ver,
-                                    minHeight = 32.dp,
-                                    onClick = { hub.miuiUiVersion = ver },
-                                )
-                            }
-                        }
-                    }
-                }
-                ThemeExportTarget.COLOR_THEME -> {
-                    OrangePreferenceCategory(title = "ColorOS 版本") {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            listOf("14000" to "14", "15000" to "15", "16000" to "16", "17000" to "17").forEach { (ver, label) ->
-                                OrangeChip(
-                                    label = "ColorOS $label",
-                                    selected = hub.colorEditorVersion == ver,
-                                    minHeight = 32.dp,
-                                    onClick = { hub.colorEditorVersion = ver },
-                                )
-                            }
-                        }
-                    }
-                }
-                ThemeExportTarget.CUSTOM_APK -> {
-                    OrangePreferenceCategory(title = "自选包操作") {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(start = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -333,7 +243,7 @@ internal fun ExportCenterScreen(
                                 label = "仅另存 APK",
                                 minHeight = 32.dp,
                                 enabled = !hub.packingBusy,
-                                onClick = { onSaveCustomApk(selected.suggestedFileName(recipe.primaryStyleId)) },
+                                onClick = { onSaveCustomApk(ThemeExportTarget.CUSTOM_APK.suggestedFileName(recipe.primaryStyleId)) },
                             )
                             hub.customPackSnapshot?.let { snap ->
                                 OrangeChip(
@@ -344,32 +254,187 @@ internal fun ExportCenterScreen(
                             }
                         }
                     }
-                }
-                else -> Unit
-            }
 
-            OrangePreferenceCategory(title = "导出开关") {
-                OrangeSwitchPreference(
-                    title = "地区字铭牌",
-                    checked = recipe.enableRegionBadge,
-                    onCheckedChange = { on -> hub.updateActiveRecipe { it.copy(enableRegionBadge = on) } },
-                )
-                OrangePreferenceDivider()
-                OrangeSwitchPreference(
-                    title = "未适配自动遮罩",
-                    checked = recipe.unadaptedMask,
-                    onCheckedChange = { on -> hub.updateActiveRecipe { it.copy(unadaptedMask = on) } },
-                )
+                    // Section 2: Vendor theme files + options strictly underneath
+                    OrangeText(
+                        text = "厂商主题文件",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+                    )
+
+                    vendorTargets.forEach { t ->
+                        val isSelected = selected == t
+                        val isDevice = t == deviceTarget
+                        OrangeCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (isSelected) Modifier.border(1.5.dp, colors.primary, G2RoundedCornerShape(16.dp))
+                                    else Modifier,
+                                ),
+                            containerColor = if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            onClick = { hub.selectedExportTarget = t },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                ThemeFileIcon(tint = if (isSelected) colors.primary else colors.textSecondary)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        OrangeText(
+                                            text = t.label,
+                                            fontSize = 14.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = if (isSelected) colors.primary else colors.textPrimary,
+                                        )
+                                        if (isDevice) {
+                                            OrangeTag(text = "本机", tone = OrangeTagTone.Neutral)
+                                        }
+                                    }
+                                    OrangeText(
+                                        text = targetSubtitle(t),
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                if (isSelected) CheckIcon(tint = colors.primary)
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = selected == ThemeExportTarget.VIVO_ITZ ||
+                            selected == ThemeExportTarget.XIAOMI_MTZ ||
+                            selected == ThemeExportTarget.COLOR_THEME,
+                        enter = expandVertically(),
+                        exit = shrinkVertically(),
+                    ) {
+                        when (selected) {
+                            ThemeExportTarget.VIVO_ITZ -> {
+                                OrangePreferenceCategory(title = "vivo 主题选项") {
+                                    OrangeSwitchPreference(
+                                        title = "192 px 兼容尺寸",
+                                        summary = "旧机型尺寸异常时开启",
+                                        checked = hub.vivoCompat192,
+                                        onCheckedChange = { hub.vivoCompat192 = it },
+                                    )
+                                }
+                            }
+                            ThemeExportTarget.XIAOMI_MTZ -> {
+                                OrangePreferenceCategory(title = "小米系统版本") {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        listOf(14 to "MIUI 12–14", 15 to "澎湃 1–2", 17 to "澎湃 3").forEach { (ver, label) ->
+                                            OrangeChip(
+                                                label = label,
+                                                selected = hub.miuiUiVersion == ver,
+                                                minHeight = 32.dp,
+                                                onClick = { hub.miuiUiVersion = ver },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            ThemeExportTarget.COLOR_THEME -> {
+                                OrangePreferenceCategory(title = "ColorOS 版本") {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        listOf("14000" to "14", "15000" to "15", "16000" to "16", "17000" to "17").forEach { (ver, label) ->
+                                            OrangeChip(
+                                                label = "ColorOS $label",
+                                                selected = hub.colorEditorVersion == ver,
+                                                minHeight = 32.dp,
+                                                onClick = { hub.colorEditorVersion = ver },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+
+                    // Section 3: Other exports
+                    OrangeText(
+                        text = "其他导出",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+                    )
+
+                    extraTargets.forEach { t ->
+                        val isSelected = selected == t
+                        OrangeCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (isSelected) Modifier.border(1.5.dp, colors.primary, G2RoundedCornerShape(16.dp))
+                                    else Modifier,
+                                ),
+                            containerColor = if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            onClick = { hub.selectedExportTarget = t },
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PackageIcon(tint = if (isSelected) colors.primary else colors.textSecondary)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    OrangeText(
+                                        text = t.label,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isSelected) colors.primary else colors.textPrimary,
+                                    )
+                                    OrangeText(
+                                        text = targetSubtitle(t),
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                if (isSelected) CheckIcon(tint = colors.primary)
+                            }
+                        }
+                    }
+                }
             }
         }
-    }
 
-    val actionBar: @Composable () -> Unit = {
+        OrangeDivider()
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = startPad,
+                    end = endPad,
+                    top = 10.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 10.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            OrangeButton(
+                text = "上一步",
+                style = OrangeButtonStyle.Secondary,
+                onClick = onPrev,
+            )
             OrangeButton(
                 text = if (hub.packingBusy) "导出中…" else primaryButtonLabel,
                 enabled = !hub.packingBusy,
@@ -384,87 +449,6 @@ internal fun ExportCenterScreen(
                     enabled = !hub.packingBusy,
                     onClick = { hub.exportOnlineTheme(ThemeExportTarget.VIVO_ITZ, sendToAssistant = true) },
                 )
-            }
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        OrangeTopAppBar(
-            title = "导出主题",
-            compact = true,
-        )
-
-        if (useTwoPane) {
-            OrangeTwoPaneLayout(
-                showDetailOnCompact = false,
-                maxMasterWidth = 340.dp,
-                masterPane = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .orangeOverScroll()
-                            .padding(
-                                start = startPad,
-                                end = 12.dp,
-                                top = 8.dp,
-                                bottom = contentPadding.calculateBottomPadding() + 16.dp,
-                            ),
-                    ) {
-                        formatsPane()
-                    }
-                },
-                detailPane = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                start = 8.dp,
-                                end = endPad,
-                                top = 8.dp,
-                                bottom = contentPadding.calculateBottomPadding() + 16.dp,
-                            ),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .orangeOverScroll(),
-                        ) {
-                            optionsPane()
-                        }
-                        OrangeDivider()
-                        Spacer(Modifier.height(10.dp))
-                        actionBar()
-                    }
-                },
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .orangeOverScroll()
-                    .padding(start = startPad, end = endPad, top = 8.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                formatsPane()
-                optionsPane()
-            }
-            OrangeDivider()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = startPad,
-                        end = endPad,
-                        top = 10.dp,
-                        bottom = contentPadding.calculateBottomPadding() + 10.dp,
-                    ),
-            ) {
-                actionBar()
             }
         }
     }

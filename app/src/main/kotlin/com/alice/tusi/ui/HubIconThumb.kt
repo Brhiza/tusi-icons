@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import android.util.LruCache
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,15 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -36,7 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.alice.tusi.catalog.HybridIconAssetStore
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
+import com.alice.tusi.studio.IconTransformEngine
+import com.alice.tusi.studio.StudioBackdropConfig
 import com.alice.tusi.studio.StudioRepository
+import com.alice.tusi.studio.StudioToneConfig
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeText
 import kotlinx.coroutines.Dispatchers
@@ -69,18 +64,117 @@ internal fun HybridIconImage(
         bitmap = assetStore.loadBitmap(IconAssetKey(styleId, kind, iconId), maxPx = 160)
     }
 
+    val bmp = bitmap
+    val loaded = bmp != null && !bmp.isRecycled
     val shape = RoundedCornerShape(size * 0.24f)
+    val bgColor = when {
+        darkPlate -> Color(0xFF1E2228)
+        !loaded -> colors.buttonGrayFill.copy(alpha = 0.18f)
+        else -> Color.Transparent
+    }
     Box(
         modifier = modifier
             .size(size)
-            .clip(shape)
-            .background(if (darkPlate) Color(0xFF1E2228) else colors.buttonGrayFill.copy(alpha = 0.45f)),
+            .then(if (darkPlate || !loaded) Modifier.clip(shape).background(bgColor) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        val bmp = bitmap
-        if (bmp != null && !bmp.isRecycled) {
+        if (loaded) {
             Image(
-                bitmap = bmp.asImageBitmap(),
+                bitmap = bmp!!.asImageBitmap(),
+                contentDescription = fallbackText,
+                modifier = Modifier.size(size),
+                contentScale = ContentScale.Fit,
+            )
+        } else if (fallbackText.isNotEmpty()) {
+            OrangeText(
+                text = fallbackText.take(1),
+                fontSize = (size.value * 0.34f).sp,
+                color = colors.textTertiary,
+            )
+        }
+    }
+}
+
+/**
+ * Live DIY preview icon: applies StudioToneConfig, StudioBackdropConfig, and optional region badge
+ * on a background dispatcher with zero grey box behind transparent icons.
+ */
+@Composable
+internal fun TransformedPreviewIcon(
+    assetStore: HybridIconAssetStore,
+    studioRepo: StudioRepository,
+    styleId: String?,
+    iconId: String?,
+    kind: IconAssetKind = IconAssetKind.MAIN,
+    localFileName: String? = null,
+    tone: StudioToneConfig,
+    backdrop: StudioBackdropConfig,
+    brandHex: String? = null,
+    regionBadge: String? = null,
+    modifier: Modifier = Modifier,
+    size: Dp = 52.dp,
+    fallbackText: String = "",
+    darkPlate: Boolean = false,
+) {
+    val colors = OrangeTheme.colors
+    var rawBitmap by remember(styleId, kind, iconId, localFileName, assetStore) { mutableStateOf<Bitmap?>(null) }
+    var processedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(styleId, kind, iconId, localFileName, assetStore) {
+        rawBitmap = withContext(Dispatchers.IO) {
+            when {
+                !localFileName.isNullOrBlank() -> studioRepo.localIconFile(localFileName)?.let { f ->
+                    runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
+                }
+                !styleId.isNullOrBlank() && !iconId.isNullOrBlank() -> {
+                    assetStore.loadBitmap(IconAssetKey(styleId, kind, iconId), maxPx = 160)
+                }
+                else -> null
+            }
+        }
+    }
+
+    LaunchedEffect(rawBitmap, tone, backdrop, brandHex, regionBadge) {
+        val src = rawBitmap
+        if (src == null || src.isRecycled) {
+            processedBitmap = null
+            return@LaunchedEffect
+        }
+        if (!IconTransformEngine.needsTransform(tone, backdrop, regionBadge)) {
+            processedBitmap = src
+            return@LaunchedEffect
+        }
+        processedBitmap = withContext(Dispatchers.Default) {
+            runCatching {
+                IconTransformEngine.renderBitmap(
+                    src = src,
+                    tone = tone,
+                    backdrop = backdrop,
+                    brandHex = brandHex,
+                    regionBadge = regionBadge,
+                    outputSize = 144,
+                )
+            }.getOrDefault(src)
+        }
+    }
+
+    val bmp = processedBitmap ?: rawBitmap
+    val loaded = bmp != null && !bmp.isRecycled
+    val shape = RoundedCornerShape(size * 0.24f)
+    val bgColor = when {
+        darkPlate -> Color(0xFF1E2228)
+        !loaded -> colors.buttonGrayFill.copy(alpha = 0.18f)
+        else -> Color.Transparent
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .then(if (darkPlate || !loaded) Modifier.clip(shape).background(bgColor) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loaded) {
+            Image(
+                bitmap = bmp!!.asImageBitmap(),
                 contentDescription = fallbackText,
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Fit,
@@ -146,14 +240,15 @@ internal fun RemoteUrlImage(
         }
     }
 
+    val bmp = bitmap
+    val loaded = bmp != null && !bmp.isRecycled
     Box(
-        modifier = modifier.background(colors.buttonGrayFill.copy(alpha = 0.35f)),
+        modifier = if (loaded) modifier else modifier.background(colors.buttonGrayFill.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center,
     ) {
-        val bmp = bitmap
-        if (bmp != null && !bmp.isRecycled) {
+        if (loaded) {
             Image(
-                bitmap = bmp.asImageBitmap(),
+                bitmap = bmp!!.asImageBitmap(),
                 contentDescription = contentDescription,
                 modifier = Modifier.matchParentSize(),
                 contentScale = contentScale,
@@ -234,91 +329,6 @@ internal fun SystemAppIconImage(
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Fit,
             )
-        }
-    }
-}
-
-// --- Clean vector tab icons ---
-
-@Composable
-internal fun NavGridIcon(tint: Color, selected: Boolean, size: Dp = 20.dp) {
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val gap = w * 0.12f
-        val cell = (w - gap * 3f) / 2f
-        val r = CornerRadius(cell * 0.28f, cell * 0.28f)
-        val stroke = if (selected) null else Stroke(width = w * 0.085f)
-        listOf(
-            Offset(gap, gap),
-            Offset(gap * 2 + cell, gap),
-            Offset(gap, gap * 2 + cell),
-            Offset(gap * 2 + cell, gap * 2 + cell),
-        ).forEach { topLeft ->
-            if (stroke == null) drawRoundRect(tint, topLeft, Size(cell, cell), r)
-            else drawRoundRect(tint, topLeft, Size(cell, cell), r, style = stroke)
-        }
-    }
-}
-
-@Composable
-internal fun NavMixIcon(tint: Color, selected: Boolean, size: Dp = 20.dp) {
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val s = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawLine(tint, Offset(w * 0.16f, w * 0.30f), Offset(w * 0.84f, w * 0.30f), strokeWidth = s.width, cap = StrokeCap.Round)
-        drawLine(tint, Offset(w * 0.16f, w * 0.70f), Offset(w * 0.84f, w * 0.70f), strokeWidth = s.width, cap = StrokeCap.Round)
-        if (selected) {
-            drawCircle(tint, radius = w * 0.13f, center = Offset(w * 0.36f, w * 0.30f))
-            drawCircle(tint, radius = w * 0.13f, center = Offset(w * 0.66f, w * 0.70f))
-        } else {
-            drawCircle(tint, radius = w * 0.12f, center = Offset(w * 0.36f, w * 0.30f), style = s)
-            drawCircle(tint, radius = w * 0.12f, center = Offset(w * 0.66f, w * 0.70f), style = s)
-        }
-    }
-}
-
-@Composable
-internal fun NavDeployIcon(tint: Color, selected: Boolean, size: Dp = 20.dp) {
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val s = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val boxPath = Path().apply {
-            moveTo(w * 0.5f, w * 0.14f)
-            lineTo(w * 0.84f, w * 0.32f)
-            lineTo(w * 0.84f, w * 0.68f)
-            lineTo(w * 0.5f, w * 0.86f)
-            lineTo(w * 0.16f, w * 0.68f)
-            lineTo(w * 0.16f, w * 0.32f)
-            close()
-        }
-        if (selected) {
-            drawPath(boxPath, tint.copy(alpha = 0.25f))
-        }
-        drawPath(boxPath, tint, style = s)
-        drawLine(tint, Offset(w * 0.16f, w * 0.32f), Offset(w * 0.5f, w * 0.50f), strokeWidth = s.width, cap = StrokeCap.Round)
-        drawLine(tint, Offset(w * 0.84f, w * 0.32f), Offset(w * 0.5f, w * 0.50f), strokeWidth = s.width, cap = StrokeCap.Round)
-        drawLine(tint, Offset(w * 0.5f, w * 0.50f), Offset(w * 0.5f, w * 0.86f), strokeWidth = s.width, cap = StrokeCap.Round)
-    }
-}
-
-@Composable
-internal fun NavProfileIcon(tint: Color, selected: Boolean, size: Dp = 20.dp) {
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val s = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        if (selected) {
-            drawCircle(tint, radius = w * 0.17f, center = Offset(w * 0.5f, w * 0.32f))
-        } else {
-            drawCircle(tint, radius = w * 0.16f, center = Offset(w * 0.5f, w * 0.32f), style = s)
-        }
-        val body = Path().apply {
-            moveTo(w * 0.20f, w * 0.84f)
-            cubicTo(w * 0.20f, w * 0.58f, w * 0.80f, w * 0.58f, w * 0.80f, w * 0.84f)
-        }
-        if (selected) {
-            drawPath(body, tint)
-        } else {
-            drawPath(body, tint, style = s)
         }
     }
 }

@@ -9,30 +9,64 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.alice.tusi.packer.ThemeExportTarget
+import com.alice.tusi.ui.AboutToolsSheet
+import com.alice.tusi.ui.AdaptReplaceStep
+import com.alice.tusi.ui.DiyStudioStep
 import com.alice.tusi.ui.ExportCenterScreen
+import com.alice.tusi.ui.FeedbackPickerSheet
 import com.alice.tusi.ui.HubState
-import com.alice.tusi.ui.NavDeployIcon
-import com.alice.tusi.ui.NavGridIcon
-import com.alice.tusi.ui.NavProfileIcon
-import com.alice.tusi.ui.SettingsAndMoreScreen
-import com.alice.tusi.ui.StudioWorkbenchScreen
+import com.alice.tusi.ui.InfoIcon
+import com.alice.tusi.ui.OfflinePacksSheet
+import com.alice.tusi.ui.RefreshIcon
+import com.alice.tusi.ui.StyleSelectStep
 import com.alice.tusi.ui.TusiThemeShell
+import com.orange.core.shape.G2RoundedCornerShape
+import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeAdaptiveScaffold
-import com.orange.navigation.OrangeNavItem
 import com.orange.ui.OrangeDialog
+import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeIconButton
+import com.orange.ui.OrangeLinearProgressIndicator
 import com.orange.ui.OrangeText
+import com.orange.ui.OrangeTopAppBar
 import com.orange.ui.rememberOrangeSnackbarHostState
+
+private val WIZARD_STEPS = listOf("风格", "替换", "DIY", "导出")
 
 class MainActivity : ComponentActivity() {
     private var activeHubState: HubState? = null
@@ -112,87 +146,136 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val colors = OrangeTheme.colors
-                val navItems = remember(hubState.totalUpdateCount, hubState.arrivedWaitlistCount, hubState.pendingRefreshAppsCount) {
-                    listOf(
-                        OrangeNavItem(
-                            id = "icons",
-                            label = "图标",
-                            icon = { selected ->
-                                NavGridIcon(
-                                    tint = if (selected) colors.primary else colors.textSecondary,
-                                    selected = selected,
-                                )
-                            },
-                        ),
-                        OrangeNavItem(
-                            id = "export",
-                            label = "导出",
-                            showBadgeDot = hubState.pendingRefreshAppsCount > 0,
-                            icon = { selected ->
-                                NavDeployIcon(
-                                    tint = if (selected) colors.primary else colors.textSecondary,
-                                    selected = selected,
-                                )
-                            },
-                        ),
-                        OrangeNavItem(
-                            id = "more",
-                            label = "更多",
-                            badgeCount = hubState.totalUpdateCount,
-                            showBadgeDot = hubState.totalUpdateCount == 0 && hubState.arrivedWaitlistCount > 0,
-                            icon = { selected ->
-                                NavProfileIcon(
-                                    tint = if (selected) colors.primary else colors.textSecondary,
-                                    selected = selected,
-                                )
-                            },
-                        ),
-                    )
-                }
+                val layoutDir = LocalLayoutDirection.current
+                val hasAboutBadge = hubState.totalUpdateCount > 0 || hubState.arrivedWaitlistCount > 0
 
                 OrangeAdaptiveScaffold(
-                    navItems = navItems,
-                    selectedIndex = hubState.selectedTab.coerceIn(0, 2),
-                    onSelect = { hubState.selectedTab = it },
+                    navItems = emptyList(),
+                    selectedIndex = 0,
+                    onSelect = {},
                     snackbarHostState = snackbarHostState,
                 ) { contentPadding ->
+                    val startPad = contentPadding.calculateStartPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
+                    val endPad = contentPadding.calculateEndPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
+                    val step = hubState.currentStep.coerceIn(0, WIZARD_STEPS.lastIndex)
+
                     Box(modifier = Modifier.fillMaxSize()) {
-                        AnimatedContent(
-                            targetState = hubState.selectedTab.coerceIn(0, 2),
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "tusi_tab_switch",
-                        ) { tab ->
-                            when (tab) {
-                                0 -> StudioWorkbenchScreen(
-                                    hub = hubState,
-                                    contentPadding = contentPadding,
-                                    onPickLocalIcon = { pickLocalIconLauncher.launch(arrayOf("image/*")) },
-                                    onSaveSingleIcon = { suggested -> exportSingleIconLauncher.launch(suggested) },
-                                )
-                                1 -> ExportCenterScreen(
-                                    hub = hubState,
-                                    contentPadding = contentPadding,
-                                    onExportThemeFile = { target, suggested ->
-                                        pendingThemeTarget = target
-                                        if (target == ThemeExportTarget.MAGISK) {
-                                            exportMagiskOrPngLauncher.launch(suggested)
-                                        } else {
-                                            exportThemeLauncher.launch(suggested)
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Shared top app bar keeps default applyStatusBarsPadding = true for safe-area clearance.
+                            OrangeTopAppBar(
+                                title = "吐司图标",
+                                compact = true,
+                                actions = {
+                                    OrangeIconButton(
+                                        onClick = { hubState.refreshAll(forceRemote = true) },
+                                        size = 36.dp,
+                                    ) {
+                                        RefreshIcon(
+                                            tint = if (hubState.refreshing) colors.primary else colors.textPrimary,
+                                        )
+                                    }
+                                    Box {
+                                        OrangeIconButton(
+                                            onClick = { hubState.showAboutSheet = true },
+                                            size = 36.dp,
+                                        ) {
+                                            InfoIcon(tint = colors.textPrimary)
                                         }
-                                    },
-                                    onSaveCustomApk = { suggested -> exportCustomApkLauncher.launch(suggested) },
-                                    onExportPngZip = { suggested ->
-                                        pendingThemeTarget = ThemeExportTarget.PNG_ZIP
-                                        exportMagiskOrPngLauncher.launch(suggested)
-                                    },
+                                        if (hasAboutBadge) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = (-6).dp, y = 6.dp)
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.primary),
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+
+                            if (hubState.refreshing) {
+                                OrangeLinearProgressIndicator(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = startPad, end = endPad),
                                 )
-                                else -> SettingsAndMoreScreen(
-                                    hub = hubState,
-                                    contentPadding = contentPadding,
-                                    onExportRecipe = { suggested -> exportRecipeLauncher.launch(suggested) },
-                                    onImportRecipe = { importRecipeLauncher.launch(arrayOf("application/json", "*/*")) },
-                                )
+                                Spacer(Modifier.height(6.dp))
                             }
+
+                            WizardStepperBar(
+                                steps = WIZARD_STEPS,
+                                currentStep = step,
+                                onSelectStep = { hubState.currentStep = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = startPad, end = endPad, top = 2.dp, bottom = 8.dp),
+                            )
+                            OrangeDivider()
+
+                            AnimatedContent(
+                                targetState = step,
+                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                label = "tusi_step_switch",
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            ) { active ->
+                                when (active) {
+                                    0 -> StyleSelectStep(
+                                        hub = hubState,
+                                        contentPadding = contentPadding,
+                                        onNext = { hubState.currentStep = 1 },
+                                    )
+                                    1 -> AdaptReplaceStep(
+                                        hub = hubState,
+                                        contentPadding = contentPadding,
+                                        onPickLocalIcon = { pickLocalIconLauncher.launch(arrayOf("image/*")) },
+                                        onSaveSingleIcon = { suggested -> exportSingleIconLauncher.launch(suggested) },
+                                        onPrev = { hubState.currentStep = 0 },
+                                        onNext = { hubState.currentStep = 2 },
+                                    )
+                                    2 -> DiyStudioStep(
+                                        hub = hubState,
+                                        contentPadding = contentPadding,
+                                        onPrev = { hubState.currentStep = 1 },
+                                        onNext = { hubState.currentStep = 3 },
+                                    )
+                                    else -> ExportCenterScreen(
+                                        hub = hubState,
+                                        contentPadding = contentPadding,
+                                        onPrev = { hubState.currentStep = 2 },
+                                        onExportThemeFile = { target, suggested ->
+                                            pendingThemeTarget = target
+                                            if (target == ThemeExportTarget.MAGISK) {
+                                                exportMagiskOrPngLauncher.launch(suggested)
+                                            } else {
+                                                exportThemeLauncher.launch(suggested)
+                                            }
+                                        },
+                                        onSaveCustomApk = { suggested -> exportCustomApkLauncher.launch(suggested) },
+                                        onExportPngZip = { suggested ->
+                                            pendingThemeTarget = ThemeExportTarget.PNG_ZIP
+                                            exportMagiskOrPngLauncher.launch(suggested)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (hubState.showAboutSheet) {
+                            AboutToolsSheet(
+                                hub = hubState,
+                                onExportRecipe = { suggested -> exportRecipeLauncher.launch(suggested) },
+                                onImportRecipe = { importRecipeLauncher.launch(arrayOf("application/json", "*/*")) },
+                            )
+                        }
+
+                        if (hubState.showFeedbackSheet) {
+                            FeedbackPickerSheet(hub = hubState)
+                        }
+
+                        if (hubState.showOfflinePacksSheet) {
+                            OfflinePacksSheet(hub = hubState)
                         }
 
                         OrangeDialog(
@@ -221,5 +304,83 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         activeHubState?.refreshLocalState()
+    }
+}
+
+@Composable
+private fun WizardStepperBar(
+    steps: List<String>,
+    currentStep: Int,
+    onSelectStep: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OrangeTheme.colors
+    Row(
+        modifier = modifier.height(40.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        steps.forEachIndexed { idx, label ->
+            val active = idx == currentStep
+            val completed = idx < currentStep
+            val shape = G2RoundedCornerShape(12.dp)
+            val bg = when {
+                active -> colors.primary.copy(alpha = 0.14f)
+                completed -> colors.primary.copy(alpha = 0.06f)
+                else -> Color.Transparent
+            }
+            val borderColor = when {
+                active -> colors.primary
+                completed -> colors.primary.copy(alpha = 0.35f)
+                else -> colors.divider
+            }
+            val badgeBg = when {
+                active -> colors.primary
+                completed -> colors.primary.copy(alpha = 0.2f)
+                else -> colors.buttonGrayFill
+            }
+            val badgeText = when {
+                active -> Color.White
+                completed -> colors.primary
+                else -> colors.textSecondary
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(shape)
+                    .background(bg)
+                    .border(if (active) 1.dp else 0.5.dp, borderColor, shape)
+                    .clickable { onSelectStep(idx) }
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(badgeBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OrangeText(
+                        text = "${idx + 1}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeText,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.size(4.dp))
+                OrangeText(
+                    text = label,
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) colors.primary else if (completed) colors.textPrimary else colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

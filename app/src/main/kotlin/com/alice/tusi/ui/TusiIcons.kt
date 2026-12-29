@@ -18,23 +18,82 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun RefreshIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val s = Stroke(width = w * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val u = this.size.width / 24f
+        val s = Stroke(width = 2.1f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // Lucide-style RotateCw: clean clockwise circular arc ending at top-right tangent
         drawArc(
             color = tint,
-            startAngle = -35f,
-            sweepAngle = 290f,
+            startAngle = 0f,
+            sweepAngle = 315f,
             useCenter = false,
-            topLeft = Offset(w * 0.18f, w * 0.18f),
-            size = Size(w * 0.64f, w * 0.64f),
+            topLeft = Offset(3.5f * u, 3.5f * u),
+            size = Size(17f * u, 17f * u),
             style = s,
         )
+        drawLine(
+            color = tint,
+            start = Offset(18.01f * u, 5.99f * u),
+            end = Offset(20.5f * u, 8.5f * u),
+            strokeWidth = 2.1f * u,
+            cap = StrokeCap.Round,
+        )
         val arrow = Path().apply {
-            moveTo(w * 0.68f, w * 0.16f)
-            lineTo(w * 0.82f, w * 0.32f)
-            lineTo(w * 0.62f, w * 0.36f)
+            moveTo(20.5f * u, 3.5f * u)
+            lineTo(20.5f * u, 8.5f * u)
+            lineTo(15.5f * u, 8.5f * u)
         }
         drawPath(arrow, tint, style = s)
+    }
+}
+
+@Composable
+internal fun InfoIcon(tint: Color, size: Dp = 18.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val s = Stroke(width = 2.0f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawCircle(
+            color = tint,
+            radius = 8.8f * u,
+            center = Offset(12f * u, 12f * u),
+            style = s,
+        )
+        drawCircle(
+            color = tint,
+            radius = 1.15f * u,
+            center = Offset(12f * u, 7.9f * u),
+        )
+        drawLine(
+            color = tint,
+            start = Offset(12f * u, 11.4f * u),
+            end = Offset(12f * u, 16.3f * u),
+            strokeWidth = 2.0f * u,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+internal fun SparkleIcon(tint: Color, size: Dp = 16.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val star = Path().apply {
+            moveTo(10.5f * u, 3.5f * u)
+            quadraticTo(11.3f * u, 11.2f * u, 19f * u, 12f * u)
+            quadraticTo(11.3f * u, 12.8f * u, 10.5f * u, 20.5f * u)
+            quadraticTo(9.7f * u, 12.8f * u, 2f * u, 12f * u)
+            quadraticTo(9.7f * u, 11.2f * u, 10.5f * u, 3.5f * u)
+            close()
+        }
+        drawPath(star, tint)
+        val dot = Path().apply {
+            moveTo(18.5f * u, 3.5f * u)
+            quadraticTo(18.8f * u, 5.7f * u, 21f * u, 6f * u)
+            quadraticTo(18.8f * u, 6.3f * u, 18.5f * u, 8.5f * u)
+            quadraticTo(18.2f * u, 6.3f * u, 16f * u, 6f * u)
+            quadraticTo(18.2f * u, 5.7f * u, 18.5f * u, 3.5f * u)
+            close()
+        }
+        drawPath(dot, tint)
     }
 }
 

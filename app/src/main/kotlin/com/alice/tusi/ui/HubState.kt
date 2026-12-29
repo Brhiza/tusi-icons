@@ -30,6 +30,7 @@ import com.alice.tusi.packer.ThemeExportTarget
 import com.alice.tusi.provider.FeedbackFileProvider
 import com.alice.tusi.studio.IconOverride
 import com.alice.tusi.studio.MixRecipe
+import com.alice.tusi.studio.OneClickAdaptEngine
 import com.alice.tusi.studio.StudioBackdropConfig
 import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.studio.StudioToneConfig
@@ -100,8 +101,8 @@ class HubState(
     )
         private set
 
-    // Export preferences (defaults to the user's device brand theme format)
-    var selectedExportTarget by mutableStateOf(OnlineThemeExporter.detectDeviceTarget())
+    // Export preferences (defaults to custom APK)
+    var selectedExportTarget by mutableStateOf(ThemeExportTarget.CUSTOM_APK)
     var vivoCompat192 by mutableStateOf(false)
     var miuiUiVersion by mutableIntStateOf(OnlineThemeExporter.defaultMiuiUiVersion())
     var colorEditorVersion by mutableStateOf(OnlineThemeExporter.defaultColorEditorVersion())
@@ -112,8 +113,8 @@ class HubState(
     val arrivedWaitlistCount: Int
         get() = waitlist.count { it.arrived }
 
-    // UI transient state
-    var selectedTab by mutableIntStateOf(0)
+    // UI transient state (4-step wizard: 0=风格, 1=替换, 2=DIY, 3=导出)
+    var currentStep by mutableIntStateOf(0)
     var refreshing by mutableStateOf(false)
         private set
     var lastError by mutableStateOf<String?>(null)
@@ -131,7 +132,9 @@ class HubState(
     var pendingCompareApp by mutableStateOf<InstalledAppEntry?>(null)
     var pendingLocalIconTarget by mutableStateOf<InstalledAppEntry?>(null)
     var pendingSingleExportIcon by mutableStateOf<Triple<String, String, IconAssetKind>?>(null)
-    var showAppearanceSheet by mutableStateOf(false)
+    var lastAutoAdaptBackup by mutableStateOf<MixRecipe?>(null)
+        private set
+    var showAboutSheet by mutableStateOf(false)
     var showFeedbackSheet by mutableStateOf(false)
     var showOfflinePacksSheet by mutableStateOf(false)
 
@@ -352,6 +355,46 @@ class HubState(
 
     fun updateBackdrop(backdrop: StudioBackdropConfig) {
         updateActiveRecipe { it.copy(backdrop = backdrop) }
+    }
+
+    fun oneClickAdaptUnadapted() {
+        val cat = catalogData
+        val map = mappingBundle
+        if (cat == null || map == null) {
+            toast("请先同步图库")
+            return
+        }
+        val backup = activeRecipe
+        val plan = OneClickAdaptEngine.planAutoAdapt(installedApps, backup, cat, map)
+        if (plan.newOverrides.isEmpty() && (!plan.shouldEnableMask || backup.unadaptedMask)) {
+            toast("暂无可自动补全的应用")
+            return
+        }
+        lastAutoAdaptBackup = backup
+        updateActiveRecipe { r ->
+            val merged = LinkedHashMap(r.overrides)
+            merged.putAll(plan.newOverrides)
+            r.copy(
+                overrides = merged,
+                unadaptedMask = if (plan.shouldEnableMask) true else r.unadaptedMask,
+            )
+        }
+        val parts = buildList {
+            if (plan.crossStyleCount > 0) add("跨风格补齐 ${plan.crossStyleCount}")
+            if (plan.genericMatchCount > 0) add("通用匹配 ${plan.genericMatchCount}")
+            if (plan.remainingUnadaptedCount > 0) add("其余 ${plan.remainingUnadaptedCount} 已启遮罩")
+        }
+        toast(parts.joinToString(" · "))
+    }
+
+    fun undoLastAutoAdapt() {
+        val backup = lastAutoAdaptBackup ?: return
+        lastAutoAdaptBackup = null
+        val restored = studioRepo.saveRecipe(backup)
+        activeRecipe = restored
+        recipes = studioRepo.listRecipes()
+        refreshPendingDelta()
+        toast("已撤销一键适配")
     }
 
     fun importLocalIconForTarget(uri: Uri) {
