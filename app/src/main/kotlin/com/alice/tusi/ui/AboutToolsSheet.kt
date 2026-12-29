@@ -156,8 +156,8 @@ internal fun AboutToolsSheet(
 
             // 2. Compact 2-column quick link grid
             val linkRows = listOf(
-                ("赞赏支持" to "请作者喝杯咖啡") to ("反馈邮箱" to FEEDBACK_EMAIL),
-                ("官网" to "tusi.cc") to ("作者主页" to "lk.sydf.cc"),
+                ("赞赏支持" to "全部捐赠国内公益") to ("公益与赞赏名单" to "lk.sydf.cc · 捐赠公示与名单"),
+                ("反馈邮箱" to FEEDBACK_EMAIL) to ("官网" to "tusi.cc"),
                 ("酷安 @吃饭没" to "coolapk.com/u/813779") to ("开源仓库" to "Brhiza/tusi-icons · MIT"),
             )
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -176,7 +176,7 @@ internal fun AboutToolsSheet(
                                         hub.showAboutSheet = false
                                         hub.showSponsorSheet = true
                                     }
-                                    1 -> hub.openExternalUrl("https://tusi.cc/")
+                                    1 -> hub.copyText("反馈邮箱", FEEDBACK_EMAIL, "已复制 $FEEDBACK_EMAIL")
                                     else -> hub.openExternalUrl(AUTHOR_COOLAPK_URL)
                                 }
                             },
@@ -187,8 +187,8 @@ internal fun AboutToolsSheet(
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 when (rIdx) {
-                                    0 -> hub.copyText("反馈邮箱", FEEDBACK_EMAIL, "已复制 $FEEDBACK_EMAIL")
-                                    1 -> hub.openExternalUrl(AUTHOR_SITE_URL)
+                                    0 -> hub.openExternalUrl(AUTHOR_SITE_URL)
+                                    1 -> hub.openExternalUrl("https://tusi.cc/")
                                     else -> hub.openExternalUrl(AUTHOR_REPO_URL)
                                 }
                             },
@@ -197,7 +197,7 @@ internal fun AboutToolsSheet(
                 }
             }
 
-            // 3. Collapsible compact usage guide
+            // 3. Collapsible compact usage guide tailored for 吐司图标
             OrangeCard(contentPadding = PaddingValues(0.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     OrangeText(
@@ -210,34 +210,42 @@ internal fun AboutToolsSheet(
                     OrangePreferenceDivider()
                     CompactGuideRow(
                         step = 1,
-                        title = "选风格与替换",
-                        detail = "先选喜欢的主风格，再在「替换」里处理待适配、切换原版、单选系列或社区图标。",
+                        title = "选风格与在线加载",
+                        detail = "按需云端拉取图标并自动缓存（已装离线整包时优先零流量直读）；第 1 步可切换全系列风格，顶部实时预览本机应用效果。",
                         expanded = 1 in expandedSteps,
                         onToggle = { toggleStep(1) },
                     )
                     OrangePreferenceDivider()
                     CompactGuideRow(
                         step = 2,
-                        title = "DIY 与导出自选包",
-                        detail = "在「DIY」套用原版预设或微调底板/本体/上层/调色；默认导出纯资源无代码自选 APK。",
+                        title = "替换、原版、系列与社区",
+                        detail = "待适配可申请适配、智能匹配，或选通用/图库/相册/遮罩（处理后原地留驻对比，支持重选与撤销）；拟物/轻拟物支持锤子原版，水晶支持 iOS 6 原版；系列与地区铭牌支持整组开关或点开单选，社区图标也可一键套用，各风格替换独立保存。",
                         expanded = 2 in expandedSteps,
                         onToggle = { toggleStep(2) },
                     )
                     OrangePreferenceDivider()
                     CompactGuideRow(
                         step = 3,
-                        title = "厂商主题文件导入",
-                        detail = "支持 ITZ / MTZ / HWT / HNT / THEME 与 Magisk 模块，混搭时建议只勾选「图标」。",
+                        title = "DIY 外观工坊",
+                        detail = "内置完整原版渲染引擎，含预设 / 底板 / 本体 / 上层 / 调色五大区与 53 张实拍材质（支持上传自定义底板）；顶部实时预览支持浅底/深底/壁纸、对比原图、随机与重置，导出像素与预览一致。",
                         expanded = 3 in expandedSteps,
                         onToggle = { toggleStep(3) },
                     )
                     OrangePreferenceDivider()
                     CompactGuideRow(
                         step = 4,
-                        title = "反馈缺图与冲突处理",
-                        detail = "待适配可一键打包发至 $FEEDBACK_EMAIL；若安装报签名冲突，在导出页卸载旧自选包后重试。",
+                        title = "导出与生效方式",
+                        detail = "默认推荐「自选包 APK」（纯资源无代码、仅打包本机已装应用），安装后在桌面图标包设置中选择「吐司自选图标包」生效；桌面不支持图标包时可选 ITZ / MTZ / HWT / HNT / THEME 并在主题混搭中只勾「图标」，另支持 Magisk 模块与透明 PNG 包。",
                         expanded = 4 in expandedSteps,
                         onToggle = { toggleStep(4) },
+                    )
+                    OrangePreferenceDivider()
+                    CompactGuideRow(
+                        step = 5,
+                        title = "反馈、方案备份与冲突处理",
+                        detail = "缺图可一键打包发至 $FEEDBACK_EMAIL，已提交应用会记入等待清单并在同步时自动追踪；多套配方支持 JSON 导入导出；若安装报签名冲突，在导出页卸载旧自选包后再装即可。",
+                        expanded = 5 in expandedSteps,
+                        onToggle = { toggleStep(5) },
                     )
                 }
             }
@@ -616,9 +624,23 @@ internal fun SponsorSheet(hub: HubState) {
                     }
                 }
             }
+            OrangeCard(
+                containerColor = colors.primary.copy(alpha = 0.08f),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OrangeText(
+                    text = "所有赞赏全额捐赠国内公益，捐赠记录与赞赏名单在 lk.sydf.cc 公开可查",
+                    fontSize = 11.5.sp,
+                    color = colors.primary,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             OrangeText(
-                text = "微信扫一扫从相册识别",
-                fontSize = 11.5.sp,
+                text = "保存图片或截屏，微信扫一扫从相册识别",
+                fontSize = 11.sp,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
             )
@@ -634,7 +656,7 @@ internal fun SponsorSheet(hub: HubState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OrangeButton(
-                    text = "作者主页",
+                    text = "公益与赞赏名单",
                     style = OrangeButtonStyle.Secondary,
                     minHeight = 34.dp,
                     modifier = Modifier.weight(1f),
