@@ -26,7 +26,7 @@ public final class SeriesIcons {
             "bank", "drive", "video", "music",
             "ai", "browser", "proxy", "mail",
             "reader", "shop", "note", "camera",
-            "store"
+            "store", "car"
     );
 
     public static final SeriesIcons EMPTY = new SeriesIcons(Collections.emptyList());
