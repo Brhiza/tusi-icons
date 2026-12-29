@@ -256,4 +256,50 @@ class CustomApkPackerTest {
         assertEquals(IconAssetKind.SERIES, extras[1].key.kind)
         assertEquals("series_item_t2", extras[1].key.iconId)
     }
+
+    @Test
+    fun patchManifestLabelRewritesDynamicStyleNameCleanly() {
+        val tplCandidates = listOf(
+            File("src/main/assets/custom_tusi.dat"),
+            File("app/src/main/assets/custom_tusi.dat"),
+        )
+        val tplFile = tplCandidates.firstOrNull { it.isFile }
+        assertNotNull("custom_tusi.dat must exist", tplFile)
+        val bundle = tplFile!!.inputStream().use { CustomApkPacker.readTemplateBundle(it) }
+
+        val origAxml = bundle.entries.first { it.first == "AndroidManifest.xml" }.second
+        val patchedAxml = CustomApkPacker.patchManifestLabel(origAxml, CustomApkPacker.TEMPLATE_APP_LABEL, "吐司轻拟物 · 自选")
+        assertEquals("AXML size must stay 4-byte aligned", 0, patchedAxml.size % 4)
+        val fileSizeHeader = java.nio.ByteBuffer.wrap(patchedAxml).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(4)
+        assertEquals("AXML header fileSize must match array length", patchedAxml.size, fileSizeHeader)
+        val text = patchedAxml.toString(Charsets.UTF_16LE)
+        assertTrue("patched manifest must contain 吐司轻拟物 · 自选", text.contains("吐司轻拟物 · 自选"))
+        assertTrue("patched manifest must not retain old label", !text.contains("吐司自选\u0000"))
+
+        val dir = Files.createTempDirectory("custom-apk-label-test").toFile()
+        try {
+            val unsigned = File(dir, "unsigned.apk")
+            val written = CustomApkPacker.writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = unsigned,
+                launcherIconPng = bundle.placeholderPng,
+                slotPngs = listOf(bundle.placeholderPng),
+                componentToSlotIndex = mapOf("com.tencent.mm/com.tencent.mm.ui.LauncherUI" to 0),
+                appLabel = "吐司轻拟物 · 自选",
+            )
+            assertEquals(1, written)
+            ZipFile(unsigned).use { zip ->
+                val arsc = zip.getEntry("resources.arsc")
+                assertEquals(ZipEntry.STORED, arsc.method)
+                val mfBytes = zip.getInputStream(zip.getEntry("AndroidManifest.xml")).readBytes()
+                assertTrue(mfBytes.toString(Charsets.UTF_16LE).contains("吐司轻拟物 · 自选"))
+            }
+            val dumpPath = System.getProperty("tusi.dumpPatchedApk")
+            if (!dumpPath.isNullOrBlank()) {
+                unsigned.copyTo(File(dumpPath), overwrite = true)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

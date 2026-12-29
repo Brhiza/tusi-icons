@@ -37,6 +37,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.math.BigInteger
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -104,9 +106,101 @@ class CustomApkPacker(
 
     companion object {
         const val TEMPLATE_ASSET = "custom_tusi.dat"
+        const val TEMPLATE_APP_LABEL = "吐司自选"
         private const val KEYSTORE_ALIAS = "tusi-custom-v1"
         private const val DRAWABLE_PREFIX = "res/drawable-nodpi-v4/"
         private val TEMPLATE_MAGIC = byteArrayOf('T'.code.toByte(), 'P'.code.toByte(), 'L'.code.toByte(), '1'.code.toByte())
+
+        fun resolveCustomAppLabel(recipe: MixRecipe, catalog: CatalogData): String {
+            val baseName = (catalog.packById[normalizeStyleId(recipe.primaryStyleId)]?.name ?: "吐司图标")
+                .removeSuffix("图标包")
+                .trim()
+                .ifBlank { "吐司图标" }
+            return "$baseName · 自选"
+        }
+
+        /**
+         * Rewrites the exact UTF-16LE application label inside a compiled binary AndroidManifest.xml
+         * StringPool, preserving 4-byte chunk alignment and updating both chunk and file sizes.
+         */
+        fun patchManifestLabel(
+            axml: ByteArray,
+            oldLabel: String = TEMPLATE_APP_LABEL,
+            newLabel: String,
+        ): ByteArray {
+            val cleanNew = newLabel.trim().take(64)
+            if (cleanNew.isEmpty() || cleanNew == oldLabel || axml.size < 36) return axml
+            val buf = ByteBuffer.wrap(axml).order(ByteOrder.LITTLE_ENDIAN)
+            val fileType = buf.getShort(0).toInt() and 0xFFFF
+            val fileHeaderSize = buf.getShort(2).toInt() and 0xFFFF
+            val fileSize = buf.getInt(4)
+            if (fileType != 0x0003 || fileSize != axml.size || fileHeaderSize + 28 > axml.size) {
+                throw IOException("清单格式异常，无法更新自选包名称")
+            }
+
+            val spOff = fileHeaderSize
+            val spType = buf.getShort(spOff).toInt() and 0xFFFF
+            val spHeaderSize = buf.getShort(spOff + 2).toInt() and 0xFFFF
+            val spSize = buf.getInt(spOff + 4)
+            val stringCount = buf.getInt(spOff + 8)
+            val stylesCount = buf.getInt(spOff + 12)
+            val flags = buf.getInt(spOff + 16)
+            val stringsStart = buf.getInt(spOff + 20)
+            if (spType != 0x0001 || stylesCount != 0 || (flags and 0x100) != 0 || stringCount <= 0 || spOff + spSize > axml.size) {
+                throw IOException("清单字符串池格式不支持动态改名")
+            }
+
+            val strings = ArrayList<String>(stringCount)
+            var replaced = false
+            for (i in 0 until stringCount) {
+                val off = buf.getInt(spOff + spHeaderSize + i * 4)
+                val p = spOff + stringsStart + off
+                val charLen = buf.getShort(p).toInt() and 0xFFFF
+                if ((charLen and 0x8000) != 0) throw IOException("清单字符串长度超限")
+                val str = String(axml, p + 2, charLen * 2, Charsets.UTF_16LE)
+                if (str == oldLabel) {
+                    strings.add(cleanNew)
+                    replaced = true
+                } else {
+                    strings.add(str)
+                }
+            }
+            if (!replaced) return axml
+
+            val payload = ByteArrayOutputStream(spSize)
+            val newOffsets = IntArray(stringCount)
+            for (i in 0 until stringCount) {
+                newOffsets[i] = payload.size()
+                val bytes = strings[i].toByteArray(Charsets.UTF_16LE)
+                val charLen = bytes.size / 2
+                payload.write(charLen and 0xFF)
+                payload.write((charLen ushr 8) and 0xFF)
+                payload.write(bytes)
+                payload.write(0)
+                payload.write(0)
+            }
+            val padLen = (4 - (payload.size() % 4)) % 4
+            repeat(padLen) { payload.write(0) }
+
+            val newStringsStart = spHeaderSize + stringCount * 4
+            val newSpSize = newStringsStart + payload.size()
+            val tailOff = spOff + spSize
+            val tailLen = axml.size - tailOff
+            val newFileSize = spOff + newSpSize + tailLen
+
+            val out = ByteBuffer.allocate(newFileSize).order(ByteOrder.LITTLE_ENDIAN)
+            out.put(axml, 0, fileHeaderSize)
+            out.putInt(4, newFileSize)
+            out.put(axml, spOff, spHeaderSize)
+            out.putInt(spOff + 4, newSpSize)
+            out.putInt(spOff + 20, newStringsStart)
+            out.putInt(spOff + 24, 0)
+            out.position(spOff + spHeaderSize)
+            for (off in newOffsets) out.putInt(off)
+            out.put(payload.toByteArray())
+            out.put(axml, tailOff, tailLen)
+            return out.array()
+        }
 
         fun resolveSourceForApp(
             app: InstalledAppEntry,
@@ -367,6 +461,7 @@ class CustomApkPacker(
             slotPngs: List<ByteArray>,
             componentToSlotIndex: Map<String, Int>,
             scaleFactor: String = "1.0",
+            appLabel: String? = null,
             cancelled: AtomicBoolean = AtomicBoolean(false),
         ): Int {
             val maxSlots = bundle.placeholderCount
@@ -396,7 +491,12 @@ class CustomApkPacker(
                 zos.setLevel(Deflater.DEFAULT_COMPRESSION)
                 for ((name, bytes) in bundle.entries) {
                     if (cancelled.get()) throw IOException("已取消打包")
-                    putBytes(zos, counter, name, bytes)
+                    val finalBytes = if (name == "AndroidManifest.xml" && !appLabel.isNullOrBlank()) {
+                        patchManifestLabel(bytes, TEMPLATE_APP_LABEL, appLabel)
+                    } else {
+                        bytes
+                    }
+                    putBytes(zos, counter, name, finalBytes)
                 }
                 putBytes(zos, counter, "assets/appfilter.xml", appfilterText)
                 putBytes(zos, counter, "res/xml/appfilter.xml", appfilterBin)
@@ -424,6 +524,7 @@ class CustomApkPacker(
             launcherIconPng: ByteArray?,
             componentToPng: Map<String, ByteArray>,
             scaleFactor: String = "1.0",
+            appLabel: String? = null,
             cancelled: AtomicBoolean = AtomicBoolean(false),
         ): Int {
             val entries = componentToPng.entries.take(bundle.placeholderCount)
@@ -440,6 +541,7 @@ class CustomApkPacker(
                 slotPngs = slotPngs,
                 componentToSlotIndex = compToSlot,
                 scaleFactor = scaleFactor,
+                appLabel = appLabel,
                 cancelled = cancelled,
             )
         }
@@ -786,6 +888,7 @@ class CustomApkPacker(
                 ?.takeIf { HybridIconAssetStore.looksLikeImageBytes(it) }
 
             onProgress("正在封装并签名自选 APK…", 92)
+            val customLabel = resolveCustomAppLabel(recipe, catalog)
             val tmpUnsigned = File.createTempFile("custom_unsigned_", ".apk", ctx.cacheDir)
             val outputFile = ApkInstallProvider.customApkFile(ctx)
             try {
@@ -795,6 +898,7 @@ class CustomApkPacker(
                     launcherIconPng = launcherPng,
                     slotPngs = slotPngs,
                     componentToSlotIndex = componentToSlot,
+                    appLabel = customLabel,
                     cancelled = cancelled,
                 )
                 val store = obtainSigningKeyStore()

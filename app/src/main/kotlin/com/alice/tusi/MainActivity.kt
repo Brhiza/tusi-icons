@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { hubState.needsUnknownSourcePrompt = false },
                         ) {
                             OrangeText(
-                                text = "安装本机生成的「吐司自选」需要允许安装未知应用。",
+                                text = "安装本机生成的自选包需要允许安装未知应用。",
                                 color = colors.textSecondary,
                             )
                         }
