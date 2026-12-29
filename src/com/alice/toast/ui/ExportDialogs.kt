@@ -513,7 +513,7 @@ internal fun AppDialogs(state: ToastAppState) {
         visible = updateData != null,
         onDismissRequest = { state.updateDialogData = null },
         title = "发现新版本 ${updateData?.optString("version").orEmpty()}",
-        confirmText = "下载更新 · $sizeMb MB",
+        confirmText = "前往浏览器下载 · $sizeMb MB",
         onConfirm = {
             val d = updateData
             state.updateDialogData = null
