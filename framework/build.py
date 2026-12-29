@@ -47,7 +47,7 @@ def checks(work):
         run('java', '-ea', '-cp', out, name)
     run(sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py')
     run('javac', '--release', '11', '-encoding', 'UTF-8', '-d', out,
-        'src/com/alice/toast/UpdatePolicy.java', 'src/com/alice/toast/UpdateFile.java', 'tests/CheckUpdates.java')
+        'src/com/alice/toast/UpdatePolicy.java', 'tests/CheckUpdates.java')
     run('java', '-ea', '-cp', out, 'com.alice.toast.CheckUpdates')
     run('javac', '--release', '11', '-encoding', 'UTF-8', '-d', out,
         'src/com/alice/toast/UpdatePolicy.java', 'src/com/alice/toast/CommunityPolicy.java', 'tests/CheckCommunity.java')
@@ -283,25 +283,9 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     if launcher.exists():
         launcher.unlink()
     shutil.copyfile(graded / 'toast_self.png', launcher)
-    import drawable_scale
-    use_apk_norm = (not product.grade) and drawable_scale.needs_apk_normalization(product)
-    draw_norm_state = None
-    series_norm_state = None
-    if use_apk_norm:
-        pack_draw_dir, draw_norm_state = drawable_scale.stage_normalized_dir(
-            sorted(graded.glob('*.png')),
-            DIST / 'apk-norm',
-            DIST / '.apk-norm-cache.json',
-            work / 'norm_drawables',
-            work,
-            use_cache,
-            label='主图',
-        )
-    else:
-        pack_draw_dir = graded
     series_grade_state = None
     try:
-        pack(pack_draw_dir, res / 'drawable-nodpi', cache, apk_prefix='res/drawable-nodpi-v4/',
+        pack(graded, res / 'drawable-nodpi', cache, apk_prefix='res/drawable-nodpi-v4/',
              quality=product.webp_quality, method=method)
         if product.smartisan and mat.smartisan_refs:
             pack(work / 'smartisan_src', assets / 'smartisan', cache,
@@ -318,16 +302,6 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
                     active_series_files, DIST / 'series-graded', DIST / '.series-grade-cache.json',
                     series_graded, work, use_cache, 'series-grade-list.txt', label='系列', absolute=True,
                 )
-            elif use_apk_norm:
-                series_graded, series_norm_state = drawable_scale.stage_normalized_dir(
-                    active_series_files,
-                    DIST / 'series-norm',
-                    DIST / '.series-norm-cache.json',
-                    work / 'norm_series',
-                    work,
-                    use_cache,
-                    label='系列',
-                )
             else:
                 series_graded = work / 'series_src_active'
                 series_graded.mkdir()
@@ -338,7 +312,7 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     finally:
         cache.close()
     build_templates(product, work / 'templates', assets, res / 'drawable-nodpi', BT, JAR, res_dir=res)
-    return grade_state, series_grade_state, norm_state, draw_norm_state, series_norm_state
+    return grade_state, series_grade_state, norm_state
 
 
 def stage_manifest(work):
@@ -365,16 +339,16 @@ def stage_manifest(work):
         app.set(nsc_attr, '@xml/network_security_config')
     # Ensure foldables, theme switches, DPI, and font-scale changes do not tear down active exports.
     cfg_attr = f'{{{ns_uri}}}configChanges'
-    theme_attr = f'{{{ns_uri}}}theme'
     required_cfg = ('orientation', 'screenSize', 'screenLayout', 'smallestScreenSize',
                     'keyboardHidden', 'uiMode', 'density', 'fontScale', 'layoutDirection')
     if app is not None:
-        for act in app.findall('activity'):
+        for act in list(app.findall('activity')):
+            if act.get(name_attr) == 'com.alice.toast.UpdateActivity':
+                app.remove(act)
+                continue
             existing_cfg = [s for s in act.get(cfg_attr, '').split('|') if s]
             merged = list(dict.fromkeys([*existing_cfg, *required_cfg]))
             act.set(cfg_attr, '|'.join(merged))
-            if act.get(name_attr) == 'com.alice.toast.UpdateActivity':
-                act.set(theme_attr, '@style/UpdateTheme')
     queries = root.find('queries')
     if queries is None:
         queries = ET.SubElement(root, 'queries')
@@ -528,10 +502,12 @@ def sign(product, work, release):
         if not secret_bytes.strip():
             raise ValueError('未能获取正式签名密码（请检查钥匙串或 TOAST_SIGN_PASS_FILE / TOAST_SIGN_PASSWORD）')
         run(BT / 'apksigner', 'sign', '--ks', store, '--ks-key-alias', alias, '--ks-pass', 'stdin',
-            '--v4-signing-enabled', 'false', '--out', output, work / 'aligned.apk', input=secret_bytes)
+            '--v1-signing-enabled', 'false', '--v4-signing-enabled', 'false',
+            '--out', output, work / 'aligned.apk', input=secret_bytes)
     else:
         run(BT / 'apksigner', 'sign', '--ks', Path.home() / '.android/debug.keystore', '--ks-pass', 'pass:android',
-            '--v4-signing-enabled', 'false', '--out', output, work / 'aligned.apk')
+            '--v1-signing-enabled', 'false', '--v4-signing-enabled', 'false',
+            '--out', output, work / 'aligned.apk')
     run(BT / 'apksigner', 'verify', output)
     run(BT / 'zipalign', '-c', '4', output)
     return output
@@ -554,8 +530,7 @@ def _swap_cache_dir(staged_dir, dst_dir, old_dir, cache_json, state, tmp_json):
         raise
 
 
-def publish_local(product, work, mode, apk, cache, grade_state, series_grade_state=None, norm_state=None,
-                  draw_norm_state=None, series_norm_state=None):
+def publish_local(product, work, mode, apk, cache, grade_state, series_grade_state=None, norm_state=None):
     target = DIST / product.filename(mode)
     graded = DIST / 'graded'
     moved_graded = False
@@ -601,10 +576,6 @@ def publish_local(product, work, mode, apk, cache, grade_state, series_grade_sta
             raise
     _swap_cache_dir(work / 'smartisan_src', DIST / 'smartisan-norm', work / 'old-smartisan-norm',
                     DIST / '.smartisan-norm-cache.json', norm_state, work / 'smartisan-norm-cache.json')
-    _swap_cache_dir(work / 'norm_drawables', DIST / 'apk-norm', work / 'old-apk-norm',
-                    DIST / '.apk-norm-cache.json', draw_norm_state, work / 'apk-norm-cache.json')
-    _swap_cache_dir(work / 'norm_series', DIST / 'series-norm', work / 'old-series-norm',
-                    DIST / '.series-norm-cache.json', series_norm_state, work / 'series-norm-cache.json')
     if mode == 'release':
         (work / 'checksum').replace(target.with_suffix('.apk.sha256'))
     cache.publish(target, work / 'index.json')
@@ -635,7 +606,7 @@ def build(args, work):
     cache_file = DIST / ('.images-cache.json' if release else '.images-cache-debug.json')
     cache = ImageCache(cache_file, product.package, use_cache, quality=product.webp_quality, method=webp_method)
     print(f'[2/7] 准备资源与增量校色（用时 {time.monotonic() - start_t:.1f}s）', flush=True)
-    grade_state, series_grade_state, norm_state, draw_norm_state, series_norm_state = stage(
+    grade_state, series_grade_state, norm_state = stage(
         product, work, cache, use_cache, release=release, webp_method=webp_method
     )
     print(f'[3/7] Gradle 编译打包（用时 {time.monotonic() - start_t:.1f}s）', flush=True)
@@ -648,16 +619,11 @@ def build(args, work):
         verify_cmd.extend(['--graded-dir', work / 'graded'])
     if norm_state is not None and (work / 'smartisan_src').is_dir():
         verify_cmd.extend(['--smartisan-norm-dir', work / 'smartisan_src'])
-    if draw_norm_state is not None and (work / 'norm_drawables').is_dir():
-        verify_cmd.extend(['--normalized-dir', work / 'norm_drawables'])
-    if series_norm_state is not None and (work / 'norm_series').is_dir():
-        verify_cmd.extend(['--series-normalized-dir', work / 'norm_series'])
     run(*verify_cmd)
     print(f'[6/7] 自选包校验（用时 {time.monotonic() - start_t:.1f}s）', flush=True)
     run('bash', 'tools/verify_custom.sh', output)
     print(f'[7/7] 归档产物与文档同步（用时 {time.monotonic() - start_t:.1f}s）', flush=True)
-    publish_local(product, work, args.mode, output, cache, grade_state, series_grade_state, norm_state,
-                  draw_norm_state, series_norm_state)
+    publish_local(product, work, args.mode, output, cache, grade_state, series_grade_state, norm_state)
 
 
 if __name__ == '__main__':
