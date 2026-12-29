@@ -1,8 +1,8 @@
 package com.alice.tusi.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +23,10 @@ import com.alice.tusi.feedback.UnifiedFeedbackManager
 import com.alice.tusi.feedback.WaitlistItem
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.CustomPackSnapshot
-import com.alice.tusi.packer.OnlineVivoItzExporter
+import com.alice.tusi.packer.OnlineThemeExporter
 import com.alice.tusi.packer.PngBundleExporter
+import com.alice.tusi.packer.ThemeExportOptions
+import com.alice.tusi.packer.ThemeExportTarget
 import com.alice.tusi.provider.FeedbackFileProvider
 import com.alice.tusi.studio.IconOverride
 import com.alice.tusi.studio.MixRecipe
@@ -43,12 +45,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
+private const val THEME_ASSISTANT_PKG = "com.alice.toast.assistant"
+
 /**
  * Central state holder for the lightweight Tusi online icon hub:
- * remote catalog, coverage inspection, cross-style MixRecipes,
- * code-free custom APK / online vivo .itz / PNG packing,
- * unified feedback & waitlist arrival tracking.
- * Updates and standalone full-pack downloads open in the system browser.
+ * remote catalog, desktop workbench, cross-style overrides,
+ * multi-vendor theme file export (primary), optional custom APK & PNG export,
+ * and unified feedback / waitlist tracking.
  */
 class HubState(
     context: Context,
@@ -82,6 +85,8 @@ class HubState(
         private set
     var customPackSnapshot by mutableStateOf<InstalledArtifactSnapshot?>(null)
         private set
+    var isThemeAssistantInstalled by mutableStateOf(false)
+        private set
     var lastCustomBuildMeta by mutableStateOf<CustomPackSnapshot?>(customPacker.loadSnapshot())
         private set
     var pendingRefreshAppsCount by mutableIntStateOf(0)
@@ -94,6 +99,12 @@ class HubState(
         recipes.firstOrNull { it.id == studioRepo.getActiveRecipeId() } ?: recipes.first(),
     )
         private set
+
+    // Export preferences (defaults to the user's device brand theme format)
+    var selectedExportTarget by mutableStateOf(OnlineThemeExporter.detectDeviceTarget())
+    var vivoCompat192 by mutableStateOf(false)
+    var miuiUiVersion by mutableIntStateOf(OnlineThemeExporter.defaultMiuiUiVersion())
+    var colorEditorVersion by mutableStateOf(OnlineThemeExporter.defaultColorEditorVersion())
 
     // Waitlist & feedback
     var waitlist by mutableStateOf<List<WaitlistItem>>(feedbackManager.loadWaitlist())
@@ -117,11 +128,12 @@ class HubState(
     private var packingCancelFlag = AtomicBoolean(false)
 
     var needsUnknownSourcePrompt by mutableStateOf(false)
-    var pendingPackDetail by mutableStateOf<RemoteArtifactInfo?>(null)
     var pendingCompareApp by mutableStateOf<InstalledAppEntry?>(null)
     var pendingLocalIconTarget by mutableStateOf<InstalledAppEntry?>(null)
     var pendingSingleExportIcon by mutableStateOf<Triple<String, String, IconAssetKind>?>(null)
+    var showAppearanceSheet by mutableStateOf(false)
     var showFeedbackSheet by mutableStateOf(false)
+    var showOfflinePacksSheet by mutableStateOf(false)
 
     // Storage metrics
     var iconCacheBytes by mutableStateOf(0L)
@@ -135,6 +147,13 @@ class HubState(
     val totalUpdateCount: Int
         get() = updatablePacks.size + if (selfUpdate != null) 1 else 0
 
+    val currentExportOptions: ThemeExportOptions
+        get() = ThemeExportOptions(
+            vivoCompat192 = vivoCompat192,
+            miuiUiVersion = miuiUiVersion,
+            colorEditorVersion = colorEditorVersion,
+        )
+
     init {
         refreshLocalState()
         refreshAll(forceRemote = true, quiet = true)
@@ -143,6 +162,11 @@ class HubState(
     fun toast(msg: String) {
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
+
+    private fun checkThemeAssistantInstalled(): Boolean = runCatching {
+        appContext.packageManager.getPackageInfo(THEME_ASSISTANT_PKG, 0)
+        true
+    }.getOrDefault(false)
 
     fun refreshLocalState() {
         scope.launch(Dispatchers.IO) {
@@ -157,6 +181,7 @@ class HubState(
                 it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
             }
             val customInfo = installManager.inspectCustomPack()
+            val assistantInstalled = checkThemeAssistantInstalled()
             val cat = catalogData
             val map = mappingBundle
             val cov = if (cat != null && map != null) {
@@ -175,6 +200,7 @@ class HubState(
                 installStatusById = statuses
                 selfUpdate = foundSelfUpdate
                 customPackSnapshot = customInfo
+                isThemeAssistantInstalled = assistantInstalled
                 coverageByStyle = cov
                 pendingRefreshAppsCount = pendingRefresh
                 iconCacheBytes = iconBytes
@@ -217,6 +243,7 @@ class HubState(
                 it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
             }
             val customInfo = installManager.inspectCustomPack()
+            val assistantInstalled = withContext(Dispatchers.IO) { checkThemeAssistantInstalled() }
             val reconciled = if (cat != null && map != null && waitlist.isNotEmpty()) {
                 val updated = UnifiedFeedbackManager.reconcileWaitlist(waitlist, cat, map)
                 feedbackManager.saveWaitlist(updated)
@@ -235,6 +262,7 @@ class HubState(
             installStatusById = statuses
             selfUpdate = foundSelfUpdate
             customPackSnapshot = customInfo
+            isThemeAssistantInstalled = assistantInstalled
             waitlist = reconciled
             pendingRefreshAppsCount = pendingRefresh
             iconCacheBytes = withContext(Dispatchers.IO) { assetStore.diskCacheSizeBytes() }
@@ -247,8 +275,8 @@ class HubState(
             lastError = err
             refreshing = false
             if (!quiet) {
-                if (err != null) toast("部分同步失败：$err")
-                else toast("已同步 ${idx?.packs?.size ?: 0} 套图标包与本机 ${apps.size} 个应用")
+                if (err != null) toast("同步失败：$err")
+                else toast("已同步 ${idx?.packs?.size ?: 0} 套风格 · ${apps.size} 个应用")
             }
         }
     }
@@ -282,7 +310,7 @@ class HubState(
 
     fun deleteRecipe(recipeId: String) {
         if (!studioRepo.deleteRecipe(recipeId)) {
-            toast("至少保留一套混搭方案")
+            toast("至少保留一套方案")
             return
         }
         recipes = studioRepo.listRecipes()
@@ -298,9 +326,8 @@ class HubState(
     }
 
     fun setPrimaryStyle(styleId: String) {
+        if (activeRecipe.primaryStyleId == styleId) return
         updateActiveRecipe { it.copy(primaryStyleId = styleId) }
-        val name = catalogData?.packById?.get(styleId)?.name ?: styleId
-        toast("已将「$name」设为当前主风格")
     }
 
     fun setAppOverride(flatComponent: String, override: IconOverride?) {
@@ -334,10 +361,10 @@ class HubState(
             studioRepo.importLocalIconFromUri(uri)
                 .onSuccess { fileName ->
                     setAppOverride(target.flatComponent, IconOverride.LocalImage(fileName))
-                    toast("已为「${target.label}」设置自定义图片")
+                    toast("已替换「${target.label}」")
                 }
                 .onFailure { e ->
-                    toast("导入图片失败：${e.message ?: "请检查文件"}")
+                    toast("导入失败：${e.message ?: "请检查图片"}")
                 }
         }
     }
@@ -349,9 +376,9 @@ class HubState(
                     out.write(studioRepo.exportRecipeJson(activeRecipe).toByteArray(Charsets.UTF_8))
                 } ?: error("无法写入保存位置")
             }.onSuccess {
-                withContext(Dispatchers.Main) { toast("方案「${activeRecipe.name}」已导出") }
+                withContext(Dispatchers.Main) { toast("已导出方案「${activeRecipe.name}」") }
             }.onFailure { e ->
-                withContext(Dispatchers.Main) { toast("导出方案失败：${e.message}") }
+                withContext(Dispatchers.Main) { toast("导出失败：${e.message}") }
             }
         }
     }
@@ -370,7 +397,7 @@ class HubState(
                     toast("已导入方案「${imported.name}」")
                 }
             }.onFailure { e ->
-                withContext(Dispatchers.Main) { toast("导入方案失败：${e.message ?: "格式无效"}") }
+                withContext(Dispatchers.Main) { toast("导入失败：${e.message ?: "格式无效"}") }
             }
         }
     }
@@ -381,22 +408,101 @@ class HubState(
         pendingRefreshAppsCount = customPacker.countPendingRefreshApps(installedApps, activeRecipe, cat, map)
     }
 
-    // --- Packing & Exports ---
+    // --- Exports ---
 
     fun cancelPacking() {
         packingCancelFlag.set(true)
+    }
+
+    fun exportOnlineTheme(
+        target: ThemeExportTarget,
+        destUri: Uri? = null,
+        sendToAssistant: Boolean = false,
+    ) {
+        val cat = catalogData
+        val map = mappingBundle
+        if (cat == null || map == null) {
+            toast("请先同步图库")
+            return
+        }
+        if (packingBusy) return
+        packingBusy = true
+        packingPhase = "准备导出 .${target.extension}…"
+        packingPercent = 0
+        packingCancelFlag = AtomicBoolean(false)
+        val options = currentExportOptions
+        scope.launch {
+            val dir = FeedbackFileProvider.directory(appContext)
+            val outFile = File(dir, "online_mix_${activeRecipe.primaryStyleId}_${System.currentTimeMillis()}.${target.extension}")
+            val res = OnlineThemeExporter.exportThemeToFile(
+                context = appContext,
+                target = target,
+                options = options,
+                outputFile = outFile,
+                recipe = activeRecipe,
+                installedApps = installedApps,
+                catalog = cat,
+                mapping = map,
+                assetStore = assetStore,
+                studioRepo = studioRepo,
+                cancelled = packingCancelFlag,
+                onProgress = { phase, pct ->
+                    scope.launch(Dispatchers.Main) {
+                        packingPhase = phase
+                        packingPercent = pct
+                    }
+                },
+            )
+            packingBusy = false
+            packingPhase = ""
+            packingPercent = 0
+
+            val built = res.getOrElse { e ->
+                toast("导出失败：${e.message ?: "请重试"}")
+                return@launch
+            }
+            if (destUri != null) {
+                val writeRes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        appContext.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
+                            built.outputFile.inputStream().use { it.copyTo(out) }
+                        } ?: error("无法写入目标位置")
+                    }
+                }
+                built.outputFile.delete()
+                writeRes.onSuccess {
+                    toast("已导出 ${built.iconCount} 枚图标（${formatBytes(built.outputBytes)}）")
+                }.onFailure { e ->
+                    toast("保存失败：${e.message ?: "请检查存储空间"}")
+                }
+            } else if (sendToAssistant && isThemeAssistantInstalled && target == ThemeExportTarget.VIVO_ITZ) {
+                val uri = FeedbackFileProvider.contentUri(appContext, built.outputFile)
+                val intent = Intent("com.alice.toast.assistant.ACTION_IMPORT_THEME").apply {
+                    setPackage(THEME_ASSISTANT_PKG)
+                    setDataAndType(uri, "application/octet-stream")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching {
+                    appContext.startActivity(intent)
+                    toast("已发送 ${built.iconCount} 枚图标到主题助手")
+                }.onFailure {
+                    toast("无法拉起主题助手")
+                }
+            }
+        }
     }
 
     fun buildAndInstallCustomApk(saveCopyUri: Uri? = null) {
         val cat = catalogData
         val map = mappingBundle
         if (cat == null || map == null) {
-            toast("请先同步云端目录后再打包")
+            toast("请先同步图库")
             return
         }
         if (packingBusy) return
         packingBusy = true
-        packingPhase = "正在准备打包…"
+        packingPhase = "准备打包 APK…"
         packingPercent = 0
         packingCancelFlag = AtomicBoolean(false)
         scope.launch {
@@ -433,88 +539,18 @@ class HubState(
                         built.outputFile.inputStream().use { it.copyTo(out) }
                     }
                 }
-                toast("已导出自选 APK：${built.message}")
+                toast("已保存 APK：${built.message}")
                 return@launch
             }
 
             when (val outcome = installManager.installCustomApk(built.outputFile)) {
-                is InstallOutcome.SystemPromptLaunched -> toast("${built.message}，请确认安装")
+                is InstallOutcome.SystemPromptLaunched -> toast(built.message)
                 is InstallOutcome.NeedsUnknownSourcePermission -> {
                     needsUnknownSourcePrompt = true
                     toast(outcome.message)
                 }
-                is InstallOutcome.Failed -> toast("安装自选包失败：${outcome.message}")
+                is InstallOutcome.Failed -> toast("安装失败：${outcome.message}")
             }
-        }
-    }
-
-    fun synthesizeOnlineVivoItz(sendToAssistant: Boolean, destUri: Uri? = null) {
-        val cat = catalogData
-        val map = mappingBundle
-        if (cat == null || map == null) {
-            toast("请先同步云端目录")
-            return
-        }
-        if (packingBusy) return
-        packingBusy = true
-        packingPhase = "正在在线合成 vivo .itz…"
-        packingPercent = 0
-        packingCancelFlag = AtomicBoolean(false)
-        scope.launch {
-            val dir = FeedbackFileProvider.directory(appContext)
-            val outFile = File(dir, "online_mix_${activeRecipe.primaryStyleId}_${System.currentTimeMillis()}.itz")
-            val res = OnlineVivoItzExporter.exportItz(
-                context = appContext,
-                outputFile = outFile,
-                recipe = activeRecipe,
-                installedApps = installedApps,
-                catalog = cat,
-                mapping = map,
-                assetStore = assetStore,
-                studioRepo = studioRepo,
-                cancelled = packingCancelFlag,
-                onProgress = { phase, pct ->
-                    scope.launch(Dispatchers.Main) {
-                        packingPhase = phase
-                        packingPercent = pct
-                    }
-                },
-            )
-            packingBusy = false
-            packingPhase = ""
-            packingPercent = 0
-
-            val built = res.getOrElse { e ->
-                toast("合成 .itz 失败：${e.message ?: "请重试"}")
-                return@launch
-            }
-            if (destUri != null) {
-                withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
-                        built.outputFile.inputStream().use { it.copyTo(out) }
-                    }
-                }
-                built.outputFile.delete()
-                toast("已导出精简 .itz（${built.iconCount} 枚图标）")
-            } else if (sendToAssistant) {
-                sendItzToThemeAssistant(built.outputFile, built.iconCount)
-            }
-        }
-    }
-
-    private fun sendItzToThemeAssistant(itzFile: File, iconCount: Int) {
-        val uri = FeedbackFileProvider.contentUri(appContext, itzFile)
-        val intent = Intent("com.alice.toast.assistant.ACTION_IMPORT_THEME").apply {
-            setPackage("com.alice.toast.assistant")
-            setDataAndType(uri, "application/octet-stream")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching {
-            appContext.startActivity(intent)
-            toast("已合成 $iconCount 枚图标并发送到吐司主题助手")
-        }.onFailure {
-            toast("未检测到「吐司主题助手」，可先导出 .itz 或前往官网下载助手")
         }
     }
 
@@ -522,12 +558,12 @@ class HubState(
         val cat = catalogData
         val map = mappingBundle
         if (cat == null || map == null) {
-            toast("请先同步云端目录")
+            toast("请先同步图库")
             return
         }
         if (packingBusy) return
         packingBusy = true
-        packingPhase = "正在导出透明 PNG 包…"
+        packingPhase = "导出透明 PNG…"
         packingPercent = 0
         packingCancelFlag = AtomicBoolean(false)
         scope.launch {
@@ -551,7 +587,7 @@ class HubState(
             packingBusy = false
             packingPhase = ""
             packingPercent = 0
-            res.onSuccess { count -> toast("已导出 $count 枚透明 PNG") }
+            res.onSuccess { count -> toast("已导出 $count 枚 PNG") }
                 .onFailure { e -> toast("导出失败：${e.message ?: "请重试"}") }
         }
     }
@@ -561,7 +597,7 @@ class HubState(
         pendingSingleExportIcon = null
         scope.launch {
             PngBundleExporter.exportSingleIcon(appContext, destUri, target.first, target.second, target.third, assetStore)
-                .onSuccess { toast("已保存高清透明 PNG") }
+                .onSuccess { toast("已保存 PNG") }
                 .onFailure { e -> toast("保存失败：${e.message ?: "请检查网络"}") }
         }
     }
@@ -576,7 +612,7 @@ class HubState(
 
     fun sendFeedbackZip(selectedApps: List<InstalledAppEntry>) {
         if (selectedApps.isEmpty()) {
-            toast("请先勾选需要反馈的应用")
+            toast("请先选择应用")
             return
         }
         val styleId = activeRecipe.primaryStyleId
@@ -596,7 +632,7 @@ class HubState(
                 runCatching {
                     appContext.startActivity(feedbackManager.buildMailIntent(result, styleName))
                 }.onFailure {
-                    toast("未找到邮箱应用，已将 ${result.entryCount} 个应用加入等待适配清单")
+                    toast("未找到邮箱应用，已加入等待清单（${result.entryCount}）")
                 }
             }.onFailure { e ->
                 toast("打包反馈失败：${e.message ?: "请重试"}")
@@ -613,7 +649,7 @@ class HubState(
             val freed = assetStore.clearDiskCache()
             withContext(Dispatchers.Main) {
                 iconCacheBytes = 0L
-                toast("已清理图标缓存 ${formatBytes(freed)}")
+                toast("已清理 ${formatBytes(freed)}")
             }
         }
     }

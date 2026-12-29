@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
 import com.alice.tusi.catalog.CatalogData
 import com.alice.tusi.catalog.HybridIconAssetStore
 import com.alice.tusi.catalog.IconAssetKey
@@ -17,28 +18,94 @@ import com.alice.tusi.studio.StudioRepository
 import iconkit.ThemeArchive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
-data class OnlineItzResult(
+enum class ThemeExportTarget(
+    val label: String,
+    val extension: String,
+    val mimeType: String,
+    val isVendorTheme: Boolean,
+) {
+    VIVO_ITZ("vivo / iQOO", "itz", "application/octet-stream", true),
+    XIAOMI_MTZ("小米 / 澎湃", "mtz", "application/octet-stream", true),
+    HUAWEI_HWT("华为", "hwt", "application/octet-stream", true),
+    HONOR_HNT("荣耀", "hnt", "application/octet-stream", true),
+    COLOR_THEME("OPPO / 一加 / 真我", "theme", "application/octet-stream", true),
+    CUSTOM_APK("个性版 APK", "apk", "application/vnd.android.package-archive", false),
+    MAGISK("Magisk / KernelSU", "zip", "application/zip", false),
+    PNG_ZIP("透明 PNG 包", "zip", "application/zip", false);
+
+    fun suggestedFileName(styleId: String): String = when (this) {
+        CUSTOM_APK -> "tusi-custom-$styleId.apk"
+        MAGISK -> "tusi-magisk-$styleId.zip"
+        PNG_ZIP -> "tusi-png-$styleId.zip"
+        else -> "tusi-$styleId.$extension"
+    }
+}
+
+data class ThemeExportOptions(
+    val vivoCompat192: Boolean = false,
+    val miuiUiVersion: Int = 15,
+    val colorEditorVersion: String = ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION,
+)
+
+data class OnlineThemeResult(
     val outputFile: File,
     val iconCount: Int,
     val outputBytes: Long,
 )
 
 /**
- * Synthesizes a compact vivo .itz theme shell directly from any cloud style or MixRecipe,
- * reusing shared iconkit.ThemeArchive without installing any 200 MB full icon pack APK.
+ * Online multi-vendor theme & module exporter powered by shared iconkit.ThemeArchive.
+ * Uses only public android.os.Build fields for brand detection (no SystemProperties reflection).
  */
-object OnlineVivoItzExporter {
-    private const val CANVAS_SIZE = 320
-    private const val INSET = 34
+object OnlineThemeExporter {
+    fun detectDeviceTarget(): ThemeExportTarget {
+        val brand = (Build.BRAND ?: "").lowercase(Locale.ROOT)
+        val maker = (Build.MANUFACTURER ?: "").lowercase(Locale.ROOT)
+        val combined = "$brand $maker"
+        return when {
+            "vivo" in combined || "iqoo" in combined -> ThemeExportTarget.VIVO_ITZ
+            "xiaomi" in combined || "redmi" in combined || "poco" in combined -> ThemeExportTarget.XIAOMI_MTZ
+            "honor" in combined || "hihonor" in combined -> ThemeExportTarget.HONOR_HNT
+            "huawei" in combined -> ThemeExportTarget.HUAWEI_HWT
+            "oppo" in combined || "oneplus" in combined || "realme" in combined || "oplus" in combined -> ThemeExportTarget.COLOR_THEME
+            else -> ThemeExportTarget.VIVO_ITZ
+        }
+    }
 
-    suspend fun exportItz(
+    fun isVivoDevice(): Boolean = detectDeviceTarget() == ThemeExportTarget.VIVO_ITZ
+
+    fun defaultMiuiUiVersion(): Int = if (Build.VERSION.SDK_INT >= 35) 17 else 15
+
+    fun defaultColorEditorVersion(): String = when {
+        Build.VERSION.SDK_INT >= 36 -> "16000"
+        Build.VERSION.SDK_INT == 35 -> "15000"
+        Build.VERSION.SDK_INT == 34 -> "14000"
+        else -> ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION
+    }
+
+    fun resolveArchiveFormat(
+        target: ThemeExportTarget,
+        options: ThemeExportOptions = ThemeExportOptions(),
+    ): ThemeArchive.Format = when (target) {
+        ThemeExportTarget.VIVO_ITZ -> if (options.vivoCompat192) ThemeArchive.Format.ITZ_COMPAT else ThemeArchive.Format.ITZ
+        ThemeExportTarget.XIAOMI_MTZ -> ThemeArchive.Format.MTZ
+        ThemeExportTarget.HUAWEI_HWT -> ThemeArchive.Format.HWT
+        ThemeExportTarget.HONOR_HNT -> ThemeArchive.Format.HNT
+        ThemeExportTarget.COLOR_THEME -> ThemeArchive.Format.COLOR
+        ThemeExportTarget.MAGISK -> if (isVivoDevice()) ThemeArchive.Format.MAGISK_VIVO else ThemeArchive.Format.MAGISK
+        ThemeExportTarget.PNG_ZIP, ThemeExportTarget.CUSTOM_APK -> ThemeArchive.Format.ZIP
+    }
+
+    suspend fun exportThemeToFile(
         context: Context,
+        target: ThemeExportTarget,
+        options: ThemeExportOptions,
         outputFile: File,
         recipe: MixRecipe,
         installedApps: List<InstalledAppEntry>,
@@ -48,11 +115,16 @@ object OnlineVivoItzExporter {
         studioRepo: StudioRepository,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
-    ): Result<OnlineItzResult> = withContext(Dispatchers.IO) {
+    ): Result<OnlineThemeResult> = withContext(Dispatchers.IO) {
         runCatching {
+            val format = resolveArchiveFormat(target, options)
+            val canvasSize = format.canvas()
+            val inset = format.inset()
+
             val remoteNeeded = mutableListOf<IconAssetKey>()
             val resolvedMap = LinkedHashMap<String, ResolvedIconSource>()
             for (app in installedApps) {
+                if (cancelled.get()) error("已取消导出")
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
                 if (src is ResolvedIconSource.RemoteAsset) {
                     remoteNeeded.add(src.key)
@@ -61,11 +133,16 @@ object OnlineVivoItzExporter {
                     resolvedMap[app.packageName] = src
                 }
             }
-            onProgress("正在拉取主题图标…", 15)
-            val fetched = assetStore.prefetch(remoteNeeded) { done, total ->
-                val pct = 15 + ((done * 55f) / total.coerceAtLeast(1)).toInt()
-                onProgress("正在准备图标 $done / $total", pct)
+            if (resolvedMap.isEmpty()) {
+                throw IllegalStateException("未匹配到可导出的图标，请检查网络或切换主风格")
             }
+
+            onProgress("拉取图标 0 / ${remoteNeeded.size}", 12)
+            val fetched = assetStore.prefetch(remoteNeeded) { done, total ->
+                val pct = 12 + ((done * 58f) / total.coerceAtLeast(1)).toInt()
+                onProgress("拉取图标 $done / $total", pct)
+            }
+            if (cancelled.get()) error("已取消导出")
 
             val iconBytesByPkg = LinkedHashMap<String, ByteArray>()
             val iconKeys = LinkedHashMap<String, String>()
@@ -86,7 +163,7 @@ object OnlineVivoItzExporter {
                     else -> null
                 }
                 val finalBytes = if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, badge)) {
-                    IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, brandHex, badge, CANVAS_SIZE)
+                    IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, brandHex, badge, canvasSize)
                 } else {
                     raw
                 }
@@ -95,25 +172,25 @@ object OnlineVivoItzExporter {
             }
 
             if (iconKeys.isEmpty()) {
-                throw IllegalStateException("未匹配到可导出的图标，请检查网络或切换主风格")
+                throw IllegalStateException("未获取到可用图标，请稍后重试")
             }
 
             val packMeta = catalog.packById[recipe.primaryStyleId]
-            val title = "${packMeta?.name ?: "吐司混搭"} · ${recipe.name}"
+            val title = "${packMeta?.name ?: "吐司图标"} · ${recipe.name}"
             val orderedKeys = iconKeys.keys.toList()
             val renderer = object : ThemeArchive.Renderer {
                 override fun icon(key: String, out: OutputStream) {
                     val bytes = iconBytesByPkg[key] ?: return
                     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
-                    val canvasBmp = Bitmap.createBitmap(CANVAS_SIZE, CANVAS_SIZE, Bitmap.Config.ARGB_8888)
+                    val canvasBmp = Bitmap.createBitmap(canvasSize, canvasSize, Bitmap.Config.ARGB_8888)
                     try {
                         val canvas = Canvas(canvasBmp)
-                        val inner = (CANVAS_SIZE - INSET * 2).toFloat()
+                        val inner = (canvasSize - inset * 2).coerceAtLeast(16).toFloat()
                         val ratio = minOf(inner / bmp.width.coerceAtLeast(1), inner / bmp.height.coerceAtLeast(1))
                         val w = bmp.width * ratio
                         val h = bmp.height * ratio
-                        val left = (CANVAS_SIZE - w) / 2f
-                        val top = (CANVAS_SIZE - h) / 2f
+                        val left = (canvasSize - w) / 2f
+                        val top = (canvasSize - h) / 2f
                         canvas.drawBitmap(
                             bmp,
                             null,
@@ -165,34 +242,38 @@ object OnlineVivoItzExporter {
                 }
             }
 
-            onProgress("正在生成 vivo .itz 主题包…", 80)
+            onProgress("封装 .${target.extension} 文件…", 82)
             outputFile.parentFile?.mkdirs()
             val tmp = File(outputFile.parentFile, "${outputFile.name}.tmp")
-            val archiveDir = File(context.cacheDir, "itz-export-tmp").apply { mkdirs() }
+            val archiveDir = File(context.cacheDir, "theme-export-tmp").apply { mkdirs() }
             try {
                 val res = FileOutputStream(tmp).use { fos ->
                     ThemeArchive.write(
                         fos,
-                        ThemeArchive.Format.ITZ,
+                        format,
                         title,
-                        "toast-mix-${recipe.primaryStyleId}",
-                        "Toast Icon Assistant",
+                        "tusi-${recipe.primaryStyleId}",
+                        "Tusi Icons",
                         packMeta?.version ?: "1.0.0",
-                        ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION,
+                        options.colorEditorVersion,
                         iconKeys,
                         renderer,
                         archiveDir,
                         { cancelled.get() },
                         false,
                         false,
+                        false,
+                        options.miuiUiVersion < 15,
+                        true,
+                        options.miuiUiVersion,
                     )
                 }
                 if (!tmp.renameTo(outputFile)) {
                     tmp.copyTo(outputFile, overwrite = true)
                     tmp.delete()
                 }
-                onProgress("生成完成", 100)
-                OnlineItzResult(
+                onProgress("导出完成", 100)
+                OnlineThemeResult(
                     outputFile = outputFile,
                     iconCount = res.written,
                     outputBytes = outputFile.length(),

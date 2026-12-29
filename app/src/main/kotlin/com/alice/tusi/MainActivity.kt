@@ -12,18 +12,20 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.alice.tusi.ui.HubPacksScreen
-import com.alice.tusi.ui.HubProfileScreen
+import com.alice.tusi.packer.ThemeExportTarget
+import com.alice.tusi.ui.ExportCenterScreen
 import com.alice.tusi.ui.HubState
-import com.alice.tusi.ui.MixStudioScreen
 import com.alice.tusi.ui.NavDeployIcon
 import com.alice.tusi.ui.NavGridIcon
-import com.alice.tusi.ui.NavMixIcon
 import com.alice.tusi.ui.NavProfileIcon
-import com.alice.tusi.ui.PackDeployScreen
+import com.alice.tusi.ui.SettingsAndMoreScreen
+import com.alice.tusi.ui.StudioWorkbenchScreen
 import com.alice.tusi.ui.TusiThemeShell
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeAdaptiveScaffold
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
                         snackbarHostState = snackbarHostState,
                     )
                 }
+                var pendingThemeTarget by remember { mutableStateOf<ThemeExportTarget?>(null) }
 
                 LaunchedEffect(hubState) {
                     activeHubState = hubState
@@ -84,25 +87,36 @@ class MainActivity : ComponentActivity() {
                     if (uri != null) hubState.buildAndInstallCustomApk(saveCopyUri = uri)
                 }
 
-                val exportOnlineItzLauncher = rememberLauncherForActivityResult(
+                val exportThemeLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
                 ) { uri ->
-                    if (uri != null) hubState.synthesizeOnlineVivoItz(sendToAssistant = false, destUri = uri)
+                    val target = pendingThemeTarget
+                    pendingThemeTarget = null
+                    if (uri != null && target != null) {
+                        hubState.exportOnlineTheme(target = target, destUri = uri)
+                    }
                 }
 
-                val exportPngZipLauncher = rememberLauncherForActivityResult(
+                val exportMagiskOrPngLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.CreateDocument("application/zip"),
                 ) { uri ->
-                    if (uri != null) hubState.exportPngZipToUri(uri)
+                    val target = pendingThemeTarget
+                    pendingThemeTarget = null
+                    if (uri != null) {
+                        if (target == ThemeExportTarget.MAGISK) {
+                            hubState.exportOnlineTheme(target = ThemeExportTarget.MAGISK, destUri = uri)
+                        } else {
+                            hubState.exportPngZipToUri(uri)
+                        }
+                    }
                 }
 
                 val colors = OrangeTheme.colors
-                val navItems = remember(hubState.totalUpdateCount, hubState.arrivedWaitlistCount) {
+                val navItems = remember(hubState.totalUpdateCount, hubState.arrivedWaitlistCount, hubState.pendingRefreshAppsCount) {
                     listOf(
                         OrangeNavItem(
-                            id = "packs",
-                            label = "图标包",
-                            badgeCount = hubState.totalUpdateCount,
+                            id = "icons",
+                            label = "图标",
                             icon = { selected ->
                                 NavGridIcon(
                                     tint = if (selected) colors.primary else colors.textSecondary,
@@ -111,17 +125,7 @@ class MainActivity : ComponentActivity() {
                             },
                         ),
                         OrangeNavItem(
-                            id = "mix",
-                            label = "混搭",
-                            icon = { selected ->
-                                NavMixIcon(
-                                    tint = if (selected) colors.primary else colors.textSecondary,
-                                    selected = selected,
-                                )
-                            },
-                        ),
-                        OrangeNavItem(
-                            id = "deploy",
+                            id = "export",
                             label = "导出",
                             showBadgeDot = hubState.pendingRefreshAppsCount > 0,
                             icon = { selected ->
@@ -132,9 +136,10 @@ class MainActivity : ComponentActivity() {
                             },
                         ),
                         OrangeNavItem(
-                            id = "profile",
-                            label = "我的",
-                            showBadgeDot = hubState.arrivedWaitlistCount > 0,
+                            id = "more",
+                            label = "更多",
+                            badgeCount = hubState.totalUpdateCount,
+                            showBadgeDot = hubState.totalUpdateCount == 0 && hubState.arrivedWaitlistCount > 0,
                             icon = { selected ->
                                 NavProfileIcon(
                                     tint = if (selected) colors.primary else colors.textSecondary,
@@ -147,36 +152,45 @@ class MainActivity : ComponentActivity() {
 
                 OrangeAdaptiveScaffold(
                     navItems = navItems,
-                    selectedIndex = hubState.selectedTab,
+                    selectedIndex = hubState.selectedTab.coerceIn(0, 2),
                     onSelect = { hubState.selectedTab = it },
                     snackbarHostState = snackbarHostState,
                 ) { contentPadding ->
                     Box(modifier = Modifier.fillMaxSize()) {
                         AnimatedContent(
-                            targetState = hubState.selectedTab,
+                            targetState = hubState.selectedTab.coerceIn(0, 2),
                             transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "hub_tab_switch",
+                            label = "tusi_tab_switch",
                         ) { tab ->
                             when (tab) {
-                                0 -> HubPacksScreen(hub = hubState, contentPadding = contentPadding)
-                                1 -> MixStudioScreen(
+                                0 -> StudioWorkbenchScreen(
                                     hub = hubState,
                                     contentPadding = contentPadding,
                                     onPickLocalIcon = { pickLocalIconLauncher.launch(arrayOf("image/*")) },
-                                    onExportRecipe = { suggested -> exportRecipeLauncher.launch(suggested) },
-                                    onImportRecipe = { importRecipeLauncher.launch(arrayOf("application/json", "*/*")) },
                                     onSaveSingleIcon = { suggested -> exportSingleIconLauncher.launch(suggested) },
                                 )
-                                2 -> PackDeployScreen(
+                                1 -> ExportCenterScreen(
                                     hub = hubState,
                                     contentPadding = contentPadding,
-                                    onExportCustomApk = { suggested -> exportCustomApkLauncher.launch(suggested) },
-                                    onExportOnlineItz = { suggested -> exportOnlineItzLauncher.launch(suggested) },
-                                    onExportPngZip = { suggested -> exportPngZipLauncher.launch(suggested) },
+                                    onExportThemeFile = { target, suggested ->
+                                        pendingThemeTarget = target
+                                        if (target == ThemeExportTarget.MAGISK) {
+                                            exportMagiskOrPngLauncher.launch(suggested)
+                                        } else {
+                                            exportThemeLauncher.launch(suggested)
+                                        }
+                                    },
+                                    onSaveCustomApk = { suggested -> exportCustomApkLauncher.launch(suggested) },
+                                    onExportPngZip = { suggested ->
+                                        pendingThemeTarget = ThemeExportTarget.PNG_ZIP
+                                        exportMagiskOrPngLauncher.launch(suggested)
+                                    },
                                 )
-                                else -> HubProfileScreen(
+                                else -> SettingsAndMoreScreen(
                                     hub = hubState,
                                     contentPadding = contentPadding,
+                                    onExportRecipe = { suggested -> exportRecipeLauncher.launch(suggested) },
+                                    onImportRecipe = { importRecipeLauncher.launch(arrayOf("application/json", "*/*")) },
                                 )
                             }
                         }
@@ -194,7 +208,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { hubState.needsUnknownSourcePrompt = false },
                         ) {
                             OrangeText(
-                                text = "安装由本机生成的「吐司自选图标包」需要系统允许本应用安装未知应用。",
+                                text = "安装本机生成的「吐司自选图标包」需要允许安装未知应用。",
                                 color = colors.textSecondary,
                             )
                         }
