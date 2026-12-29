@@ -24,6 +24,7 @@ import org.xml.sax.helpers.DefaultHandler;
 public final class PackMapping {
     private static final Pattern VALID_CLASS=Pattern.compile("[a-zA-Z0-9_$]+(\\.[a-zA-Z0-9_$]+)*");
     private final List<String> scales=new ArrayList<>();
+    private String iconBack, iconMask, iconUpon, scaleOverride;
     private final Map<String,String> items=new LinkedHashMap<>(), packages=new LinkedHashMap<>(),
             calendars=new LinkedHashMap<>();
     private final Map<String,String> unique=new HashMap<>();
@@ -102,6 +103,7 @@ public final class PackMapping {
     /** Immutable pre-parsed appfilter.xml rules reusable across multiple preferred-icon views. */
     public static final class RawAppFilter {
         final List<String> scales;
+        final String iconBack, iconMask, iconUpon;
         final Map<String,String> items;
         final Map<String,String> packages;
         final Map<String,String> calendars;
@@ -109,7 +111,16 @@ public final class PackMapping {
 
         RawAppFilter(List<String> scales, Map<String,String> items, Map<String,String> packages,
                      Map<String,String> calendars, Map<String,String> calendarPackages) {
+            this(scales,null,null,null,items,packages,calendars,calendarPackages);
+        }
+
+        RawAppFilter(List<String> scales, String iconBack, String iconMask, String iconUpon,
+                     Map<String,String> items, Map<String,String> packages,
+                     Map<String,String> calendars, Map<String,String> calendarPackages) {
             this.scales=Collections.unmodifiableList(scales);
+            this.iconBack=iconBack;
+            this.iconMask=iconMask;
+            this.iconUpon=iconUpon;
             this.items=Collections.unmodifiableMap(items);
             this.packages=Collections.unmodifiableMap(packages);
             this.calendars=Collections.unmodifiableMap(calendars);
@@ -120,6 +131,7 @@ public final class PackMapping {
     /** Stream-parse appfilter.xml once without DOM allocation or external entity resolution. */
     public static RawAppFilter parse(InputStream in) throws Exception {
         List<String> scales=new ArrayList<>();
+        String[] maskHolder=new String[3]; // back, mask, upon
         Map<String,String> items=new LinkedHashMap<>();
         Map<String,String> packages=new LinkedHashMap<>();
         Map<String,String> calendars=new LinkedHashMap<>();
@@ -150,6 +162,21 @@ public final class PackMapping {
                         case "scale": {
                             String factor=attrs.getValue("factor");
                             if(factor!=null) scales.add(factor);
+                            return;
+                        }
+                        case "iconback": {
+                            String img=attrs.getValue("img1");
+                            if(img!=null && !img.isEmpty()) maskHolder[0]=img;
+                            return;
+                        }
+                        case "iconmask": {
+                            String img=attrs.getValue("img1");
+                            if(img!=null && !img.isEmpty()) maskHolder[1]=img;
+                            return;
+                        }
+                        case "iconupon": {
+                            String img=attrs.getValue("img1");
+                            if(img!=null && !img.isEmpty()) maskHolder[2]=img;
                             return;
                         }
                         case "calendar": {
@@ -184,7 +211,7 @@ public final class PackMapping {
                 depth--;
             }
         });
-        return new RawAppFilter(scales,items,packages,calendars,calendarPackages);
+        return new RawAppFilter(scales,maskHolder[0],maskHolder[1],maskHolder[2],items,packages,calendars,calendarPackages);
     }
 
     public PackMapping(InputStream in, Map<String,String> preferred, Map<String,String> choices,
@@ -200,6 +227,9 @@ public final class PackMapping {
     public PackMapping(RawAppFilter raw, Map<String,String> preferred, Map<String,String> choices,
                 Set<String> installed, Labels labels) throws Exception {
         this.scales.addAll(raw.scales);
+        this.iconBack=raw.iconBack;
+        this.iconMask=raw.iconMask;
+        this.iconUpon=raw.iconUpon;
         this.calendars.putAll(raw.calendars);
         Map<String,String> itemKeys=new LinkedHashMap<>(raw.items.size()*2+1);
         Map<String,String> packageKeys=new LinkedHashMap<>(raw.packages.size()*2+1);
@@ -486,36 +516,51 @@ public final class PackMapping {
                 }
             }
         }
-        if(normalizedVisible!=null) {
-            Map<String,String> globalClsOwners=new HashMap<>();
-            for(Map.Entry<String,String> entry:items.entrySet()) {
-                String comp=entry.getKey(), icon=entry.getValue();
-                if(icon==null || icon.isEmpty()) continue;
-                if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
-                String p=pkg(comp);
-                int slash=comp.indexOf('/');
-                String fullCls=comp.substring(slash+1,comp.length()-1);
-                if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
-                globalClsOwners.merge(fullCls.toLowerCase(Locale.ROOT),icon,PackMapping::agree);
+        Map<String,String> globalClsOwners=new HashMap<>();
+        Map<String,Set<String>> singlePkgClasses=new HashMap<>();
+        for(Map.Entry<String,String> entry:items.entrySet()) {
+            String comp=entry.getKey(), icon=entry.getValue();
+            if(icon==null || icon.isEmpty()) continue;
+            if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+            String p=pkg(comp);
+            int slash=comp.indexOf('/');
+            String fullCls=comp.substring(slash+1,comp.length()-1);
+            if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
+            String lowCls=fullCls.toLowerCase(Locale.ROOT);
+            globalClsOwners.merge(lowCls,icon,PackMapping::agree);
+            if(!multiPkgs.contains(p)) {
+                singlePkgClasses.computeIfAbsent(p,k->new HashSet<>()).add(lowCls);
             }
-            for(Map.Entry<String,String> entry:items.entrySet()) {
-                String comp=entry.getKey(), icon=entry.getValue();
-                if(icon==null || icon.isEmpty()) continue;
-                if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
-                String p=pkg(comp);
-                if(multiPkgs.contains(p)) continue;
-                int slash=comp.indexOf('/');
-                String fullCls=comp.substring(slash+1,comp.length()-1);
-                if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
-                if(!normalizedVisible.contains(comp)
-                        && !(installedPackages!=null && !visiblePkgs.contains(p) && installedPackages.contains(p))) continue;
-                String lowCls=fullCls.toLowerCase(Locale.ROOT);
-                if(icon.equals(globalClsOwners.get(lowCls)) && existingLower.add(lowCls)) {
-                    result.put(fullCls,icon);
-                }
+        }
+        for(Map.Entry<String,String> entry:items.entrySet()) {
+            String comp=entry.getKey(), icon=entry.getValue();
+            if(icon==null || icon.isEmpty()) continue;
+            if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+            String p=pkg(comp);
+            if(multiPkgs.contains(p)) continue;
+            int slash=comp.indexOf('/');
+            String fullCls=comp.substring(slash+1,comp.length()-1);
+            if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
+            Set<String> clsSet=singlePkgClasses.get(p);
+            boolean multiAlias=clsSet!=null && clsSet.size()>=2;
+            if(normalizedVisible!=null) {
+                boolean emit=normalizedVisible.contains(comp)
+                        || (installedPackages!=null && !visiblePkgs.contains(p) && installedPackages.contains(p))
+                        || (multiAlias && visiblePkgs.contains(p));
+                if(!emit) continue;
+            } else {
+                if(!multiAlias || !result.containsKey(p)) continue;
+            }
+            String lowCls=fullCls.toLowerCase(Locale.ROOT);
+            if(icon.equals(globalClsOwners.get(lowCls)) && existingLower.add(lowCls)) {
+                result.put(fullCls,icon);
             }
         }
         return result;
+    }
+
+    public Set<String> packageKeys() {
+        return Collections.unmodifiableSet(unique.keySet());
     }
 
     private static boolean isDialerPackage(String pkg) {
@@ -590,11 +635,47 @@ public final class PackMapping {
             target.child(new BinaryXmlWriter.Element(tag).attr(first,e.getKey()).attr(second,e.getValue()));
     }
 
+    /** Configure optional launcher mask layers and scale factor in appfilter.xml. */
+    public void setIconMask(String back, String mask, String upon, String scaleFactor) {
+        this.iconBack=(back!=null && !back.isEmpty())?back:null;
+        this.iconMask=(mask!=null && !mask.isEmpty())?mask:null;
+        this.iconUpon=(upon!=null && !upon.isEmpty())?upon:null;
+        this.scaleOverride=(scaleFactor!=null && !scaleFactor.isEmpty())?scaleFactor:null;
+        cachedRoot=null;
+    }
+
+    /** Return true if the component is already mapped via item, calendar, or package rules. */
+    public boolean isMapped(String flatComponent) {
+        String component=normalizeOrNull(flatComponent);
+        if(component==null) return false;
+        return items.containsKey(component) || calendars.containsKey(component) || packages.containsKey(pkg(component));
+    }
+
+    /** Add a fallback component mapping without overriding any existing adapted or user-chosen rule. */
+    public boolean addFallbackItem(String flatComponent, String drawable) {
+        String component=normalizeOrNull(flatComponent);
+        if(component==null || drawable==null || drawable.isEmpty()) return false;
+        if(isMapped(component)) return false;
+        items.put(component,drawable);
+        cachedRoot=null;
+        return true;
+    }
+
     private BinaryXmlWriter.Element root() {
         if(cachedRoot!=null) return cachedRoot;
         BinaryXmlWriter.Element built=new BinaryXmlWriter.Element("resources");
-        for(String factor:scales)
-            built.child(new BinaryXmlWriter.Element("scale").attr("factor",factor));
+        if(iconBack!=null)
+            built.child(new BinaryXmlWriter.Element("iconback").attr("img1",iconBack));
+        if(iconMask!=null)
+            built.child(new BinaryXmlWriter.Element("iconmask").attr("img1",iconMask));
+        if(iconUpon!=null)
+            built.child(new BinaryXmlWriter.Element("iconupon").attr("img1",iconUpon));
+        if(scaleOverride!=null) {
+            built.child(new BinaryXmlWriter.Element("scale").attr("factor",scaleOverride));
+        } else {
+            for(String factor:scales)
+                built.child(new BinaryXmlWriter.Element("scale").attr("factor",factor));
+        }
         append(built,"item","component","drawable",items);
         append(built,"package","name","drawable",packages);
         append(built,"calendar","component","prefix",calendars);

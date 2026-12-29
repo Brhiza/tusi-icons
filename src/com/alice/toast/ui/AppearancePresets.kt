@@ -712,24 +712,6 @@ internal val IMAGE_PLATE_BUILTIN_OPTIONS = listOf(
     "Win95青绿桌" to 52,
 )
 
-internal fun activeImagePlateOptions(): List<Pair<String, Int>> {
-    val lead = when (Product.STYLE) {
-        "line" -> listOf(32, 33, 34, 35)
-        "sticker" -> listOf(36, 37, 38, 39)
-        "mac84" -> listOf(40, 41, 42, 43)
-        "clearvoxel" -> listOf(51, 24, 26, 47, 32, 35)
-        "win95" -> listOf(44, 45, 52, 46, 40, 43)
-        "sketch" -> listOf(49, 36, 38, 23, 50, 0)
-        "plush" -> listOf(48, 16, 0, 37, 30, 36)
-        "origami" -> listOf(50, 11, 36, 38, 49, 29)
-        "dotmatrix" -> listOf(47, 35, 41, 51, 24, 33)
-        else -> return IMAGE_PLATE_BUILTIN_OPTIONS
-    }
-    val leadSet = lead.toSet()
-    val byId = IMAGE_PLATE_BUILTIN_OPTIONS.associateBy { it.second }
-    return lead.mapNotNull { byId[it] } + IMAGE_PLATE_BUILTIN_OPTIONS.filter { it.second !in leadSet }
-}
-
 internal val PLATE_OVERLAY_OPTIONS = listOf(
     "无" to IconBackdrop.OVERLAY_NONE,
     "微距雨滴" to IconBackdrop.OVERLAY_RAINDROPS,
@@ -978,8 +960,6 @@ internal fun applyStylizedVariantDefaults(
     }
     return nextBd to nextTone
 }
-
-internal val NO_PLATE_FOREGROUND_MATERIALS = FOREGROUND_MATERIALS.filter { it.second != IconTone.FG_AUTO }
 
 internal data class BackdropShape(val label: String, val corner: Int, val squircle: Boolean = false)
 
@@ -2025,14 +2005,26 @@ internal fun detectGlassContrastWarning(backdrop: IconBackdrop, tone: IconTone):
     }
 }
 
-internal fun shortToneLabel(tone: IconTone): String {
-    activeUniversalTonePresets().firstOrNull { it.id != "tone_default" && it.matches(tone) }?.let { return it.name }
+internal fun shortToneLabel(tone: IconTone, backdrop: IconBackdrop = IconBackdrop.NONE): String {
+    activeUniversalTonePresets().firstOrNull { it.id != "tone_default" && it.matches(tone, backdrop) }?.let { return it.name }
     val fgTag = tone.foregroundTag()
     return when {
         fgTag.isNotEmpty() -> fgTag
         tone.hasColorOrFx() -> "已调色"
+        backdrop.hasOverlay() -> backdrop.overlayName()
         else -> "默认"
     }
+}
+
+internal fun shortAppearanceSummary(
+    backdrop: IconBackdrop,
+    tone: IconTone,
+    hasBackdropStudio: Boolean,
+): String = if (hasBackdropStudio) {
+    if (!backdrop.isEnabled && !tone.hasColorOrFx()) "默认"
+    else shortGlassStyleLabel(backdrop, tone)
+} else {
+    shortToneLabel(tone, backdrop)
 }
 
 internal fun ExportDialog.shortTitle(vivoCompat192: Boolean): String = when (this) {

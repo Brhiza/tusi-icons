@@ -140,6 +140,9 @@ public final class ThemeArchive {
         default boolean renderVivoWeatherSprite(String relPath, int targetSize, int targetInset, OutputStream out) throws IOException {
             return false;
         }
+        default byte[] renderUnadaptedMaskAsset(String slot, int size) throws IOException {
+            return null;
+        }
         default void dynamicAsset(String relPath, int size, int inset, OutputStream out) throws IOException {
             throw new IOException("不支持动态图标资源：" + relPath);
         }
@@ -1193,11 +1196,31 @@ public final class ThemeArchive {
         }
         if (format == Format.COLOR) {
             requirePutBytes(z, "allApps.xml", index.append("</iconinfo>\n").toString().getBytes(StandardCharsets.UTF_8), true);
+            writeStaticMaskLayers(z, renderer, format.canvas(), "res/drawable-xxhdpi/", "icon_mask.png", "icon_bg.png", "icon_border.png");
         } else if (format == Format.MTZ || format == Format.MAGISK) {
             requirePutBytes(z, "transform_config.xml",
                     ThemeDynamicIcons.transformConfig(useDynamicIcon, legacyMiuiTransform).getBytes(StandardCharsets.UTF_8), true);
+            writeStaticMaskLayers(z, renderer, format.canvas(), "res/drawable-xxhdpi/", "icon_mask.png", "icon_background.png", "icon_border.png");
+        } else if (format == Format.HWT || format == Format.HNT) {
+            writeStaticMaskLayers(z, renderer, format.canvas(), "", "icon_mask.png", "icon_background.png", "icon_border.png");
         }
         return counters;
+    }
+
+    private static void writeStaticMaskLayers(ThemeZip z, Renderer renderer, int size,
+                                              String prefix, String maskName, String backName, String uponName) throws IOException {
+        byte[] maskBytes = renderer.renderUnadaptedMaskAsset("mask", size);
+        if (maskBytes != null && maskBytes.length > 0) {
+            z.putBytes(prefix + maskName, maskBytes, false);
+        }
+        byte[] backBytes = renderer.renderUnadaptedMaskAsset("back", size);
+        if (backBytes != null && backBytes.length > 0) {
+            z.putBytes(prefix + backName, backBytes, false);
+        }
+        byte[] uponBytes = renderer.renderUnadaptedMaskAsset("upon", size);
+        if (uponBytes != null && uponBytes.length > 0) {
+            z.putBytes(prefix + uponName, uponBytes, false);
+        }
     }
 
     private static void requirePutBytes(ThemeZip z, String path, byte[] data, boolean compress) throws IOException {
@@ -1346,7 +1369,19 @@ public final class ThemeArchive {
                     }
                     requirePutBytes(outer, "launcher/iconsize.xml", iconSizeXml, true);
                     requirePutBytes(outer, "launcher/xxxhdpi/iconsize.xml", iconSizeXxxhdpiXml, true);
-                    requirePutBytes(outer, "launcher/icon_mask.png", ThemeFullPack.fallbackMask168(), false);
+                    byte[] customMask = renderer.renderUnadaptedMaskAsset("mask", 168);
+                    requirePutBytes(outer, "launcher/icon_mask.png",
+                            customMask != null && customMask.length > 0 ? customMask : ThemeFullPack.fallbackMask168(), false);
+                    byte[] customBack = renderer.renderUnadaptedMaskAsset("back", 240);
+                    if (customBack != null && customBack.length > 0) {
+                        requirePutBytes(outer, "launcher/icon_bg_default.png", customBack, false);
+                        requirePutBytes(outer, "launcher/icon_bg_one.png", customBack, false);
+                        requirePutBytes(outer, "launcher/icon_pattern.png", customBack, false);
+                    }
+                    byte[] customUpon = renderer.renderUnadaptedMaskAsset("upon", 240);
+                    if (customUpon != null && customUpon.length > 0) {
+                        requirePutBytes(outer, "launcher/icon_cover.png", customUpon, false);
+                    }
                     requirePutBytes(outer, "preview/preview_launcher_0.jpg",
                             renderPreview(renderer, 0, 4, 8, 1080, 2376, false), false);
                     requirePutBytes(outer, "preview/preview_lockscreen_0.jpg", lockWall, false);
