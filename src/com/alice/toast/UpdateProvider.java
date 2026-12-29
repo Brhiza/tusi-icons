@@ -19,7 +19,7 @@ public final class UpdateProvider extends ContentProvider {
 
     private File resolve(Uri uri) throws FileNotFoundException {
         String name=uri.getLastPathSegment();
-        if(name==null || (!name.matches("[a-f0-9]{64}\\.apk") && !CUSTOM_APK.equals(name))) throw new FileNotFoundException();
+        if(!CUSTOM_APK.equals(name)) throw new FileNotFoundException();
         File apk=new File(directory(getContext()),name);
         if(!uri.equals(uri(getContext(),apk)) || !apk.isFile()) throw new FileNotFoundException();
         return apk;
@@ -38,7 +38,7 @@ public final class UpdateProvider extends ContentProvider {
             MatrixCursor cursor=new MatrixCursor(cols);
             MatrixCursor.RowBuilder row=cursor.newRow();
             for(String col:cols) row.add(OpenableColumns.DISPLAY_NAME.equals(col)
-                ?(CUSTOM_APK.equals(apk.getName())?Product.PREFIX+"-custom.apk":"update.apk"):
+                ?(Product.PREFIX+"-custom.apk"):
                 OpenableColumns.SIZE.equals(col)?apk.length():null);
             return cursor;
         } catch(FileNotFoundException e) {return null;}

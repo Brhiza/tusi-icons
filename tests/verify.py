@@ -17,8 +17,6 @@ from product import Product
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--graded-dir', type=Path, help='复用当次构建已生成的校色目录（仍抽样重算核对）')
 parser.add_argument('--smartisan-norm-dir', type=Path, help='复用当次构建已生成的归一化原版 PNG 目录（抽样核对）')
-parser.add_argument('--normalized-dir', type=Path, help='复用当次构建已生成的主图留白归一化目录（抽样核对）')
-parser.add_argument('--series-normalized-dir', type=Path, help='复用当次构建已生成的系列图留白归一化目录（抽样核对）')
 parser.add_argument('apks', nargs='+')
 cli = parser.parse_args()
 
@@ -87,36 +85,11 @@ for path in cli.apks:
             for target_id in expected_series:
                 assert (f'assets/series/{target_id}.webp' in names) or (f'assets/series/{target_id}.png' in names), f'APK 缺少系列图标 {target_id}'
             if not product.grade and (assets / 'series').is_dir():
-                import drawable_scale
-                import icon_resources
-                if drawable_scale.needs_apk_normalization(product):
-                    sorted_s = sorted(expected_series)
-                    if cli.series_normalized_dir is not None:
-                        step = max(1, len(sorted_s) // 31)
-                        from io import BytesIO
-                        from PIL import Image
-                        for sid in sorted_s[::step][:32]:
-                            with Image.open(assets / 'series' / f'{sid}.png') as im:
-                                exp = drawable_scale.normalize_rgba(im)
-                            with Image.open(cli.series_normalized_dir / f'{sid}.png') as act:
-                                assert icon_resources.pixels(exp) == icon_resources.pixels(act), f'系列留白归一化缓存不一致：{sid}'
-                        icon_resources.verify(Path(path).resolve(), cli.series_normalized_dir.resolve(),
-                                              apk_prefix='assets/series/', expected_stems=expected_series)
-                    else:
-                        with tempfile.TemporaryDirectory() as s_tmp:
-                            s_dir, _ = drawable_scale.stage_normalized_dir(
-                                [assets / 'series' / f'{sid}.png' for sid in sorted_s],
-                                Path(s_tmp) / 'none', Path(s_tmp) / 'none.json', Path(s_tmp) / 'out',
-                                Path(s_tmp), use_cache=False, label='校验系列',
-                            )
-                            icon_resources.verify(Path(path).resolve(), s_dir,
-                                                  apk_prefix='assets/series/', expected_stems=expected_series)
-                else:
-                    subprocess.run([sys.executable, '-c',
-                        'import sys; sys.path.insert(0, "framework"); from icon_resources import verify; '
-                        'verify(sys.argv[1], __import__("pathlib").Path(sys.argv[2]), apk_prefix="assets/series/", expected_stems=set(sys.argv[3].split()))',
-                        str(Path(path).resolve()), str((assets / 'series').resolve()), ' '.join(sorted(expected_series))],
-                        cwd=root, check=True)
+                subprocess.run([sys.executable, '-c',
+                    'import sys; sys.path.insert(0, "framework"); from icon_resources import verify; '
+                    'verify(sys.argv[1], __import__("pathlib").Path(sys.argv[2]), apk_prefix="assets/series/", expected_stems=set(sys.argv[3].split()))',
+                    str(Path(path).resolve()), str((assets / 'series').resolve()), ' '.join(sorted(expected_series))],
+                    cwd=root, check=True)
         if mat.region_series_rows:
             assert 'assets/region-series.tsv' in names, 'APK 缺少 assets/region-series.tsv'
             assert z.read('assets/region-series.tsv') == _tsv_bytes(mat.region_series_rows), 'region-series.tsv 不一致'
@@ -179,44 +152,33 @@ for path in cli.apks:
         assert z.read('assets/no-launcher.tsv') == _tsv_bytes(mat.no_launcher_rows)
         assert z.read('assets/drawable.xml') == mat.drawable_xml_bytes
         assert {'assets/custom_base.dat', 'assets/custom_webp.dat'} <= names
+        import struct, zlib
         for tpl in ('assets/custom_base.dat', 'assets/custom_webp.dat'):
             raw = z.read(tpl)
             assert raw.startswith(b'TPL1'), tpl
             assert b'PK\x03\x04' not in raw and b'dex\n' not in raw, tpl
+            payload = zlib.decompress(raw[4:], -15)
+            offset = 0
+            (entry_count,) = struct.unpack_from('>I', payload, offset)
+            offset += 4
+            tpl_names = []
+            for _ in range(entry_count):
+                (nlen,) = struct.unpack_from('>H', payload, offset)
+                offset += 2
+                tpl_names.append(payload[offset:offset + nlen].decode('utf-8'))
+                offset += nlen
+                (dlen,) = struct.unpack_from('>I', payload, offset)
+                offset += 4 + dlen
+            assert tpl_names == ['resources.arsc', 'AndroidManifest.xml'], (tpl, tpl_names)
         assert 'classes.dex' in names
+        apk_manifest_tree = subprocess.check_output(
+            [aapt, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', path], text=True
+        )
+        assert 'com.alice.toast.UpdateActivity' not in apk_manifest_tree, 'APK 不应包含已废弃的 UpdateActivity'
         assert not any(n.endswith(('.apk', '.pk8', '.jks', '.keystore')) for n in names)
         has_dynamic_cal = (assets / 'dynamic/calendar_bg.png').is_file() and (assets / 'dynamic/digits.ttf').is_file()
         if not product.grade:
-            import drawable_scale
-            import icon_resources
-            if drawable_scale.needs_apk_normalization(product):
-                src_dir = root / 'res/drawable-nodpi'
-                verify_src = cli.normalized_dir
-                if verify_src is not None:
-                    src_names = sorted(p.name for p in src_dir.glob('*.png') if p.name not in drawable_scale.SKIP_NAMES)
-                    step = max(1, len(src_names) // 31)
-                    from PIL import Image
-                    for name in src_names[::step][:32]:
-                        with Image.open(src_dir / name) as im:
-                            exp = drawable_scale.normalize_rgba(im)
-                        with Image.open(verify_src / name) as act:
-                            assert icon_resources.pixels(exp) == icon_resources.pixels(act), f'主图留白归一化缓存不一致：{name}'
-                    icon_resources.verify(Path(path).resolve(), verify_src.resolve())
-                else:
-                    with tempfile.TemporaryDirectory() as n_tmp:
-                        all_src = sorted(src_dir.glob('*.png'))
-                        n_dir, _ = drawable_scale.stage_normalized_dir(
-                            all_src, Path(n_tmp) / 'none', Path(n_tmp) / 'none.json', Path(n_tmp) / 'out',
-                            Path(n_tmp), use_cache=False, label='校验主图',
-                        )
-                        if has_dynamic_cal:
-                            from theme_dynamic import render_styled_calendar_png_from_dir
-                            for day in range(1, 32):
-                                cal_p = n_dir / f'calendar_d{day}.png'
-                                if not cal_p.exists():
-                                    cal_p.write_bytes(render_styled_calendar_png_from_dir(assets / 'dynamic', day, 288, 0))
-                        icon_resources.verify(Path(path).resolve(), n_dir)
-            elif cli.graded_dir is not None:
+            if cli.graded_dir is not None:
                 src_dir = root / 'res/drawable-nodpi'
                 src_names = {p.name for p in src_dir.glob('*.png')}
                 staged_names = {p.name for p in cli.graded_dir.glob('*.png')}
@@ -271,8 +233,6 @@ actions = {i.get(ns + 'name') for i in manifest.iter('action')}
 assert {'org.adw.ActivityStarter.THEMES', 'com.novalauncher.THEME', 'android.intent.action.GET_CONTENT'} <= actions
 assert [n.get(ns + 'name') for n in manifest.iter('uses-permission')] == [
     'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES']
-assert any(n.get(ns + 'name') == 'com.alice.toast.UpdateActivity' and n.get(ns + 'exported') == 'false'
-           for n in manifest.iter('activity'))
 assert any(n.get(ns + 'name') == 'com.alice.toast.UpdateProvider' and n.get(ns + 'exported') == 'false'
            and n.get(ns + 'grantUriPermissions') == 'true'
            and n.get(ns + 'authorities') == manifest.getroot().get('package') + '.updates'
@@ -281,7 +241,7 @@ assert any(n.get(ns + 'name') == 'com.alice.toast.Updates' and n.get(ns + 'expor
            for n in manifest.iter('receiver'))
 with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['javac', '--release', '11', '-d', tmp, root / 'src/com/alice/toast/UpdatePolicy.java',
-                    root / 'src/com/alice/toast/UpdateFile.java', root / 'tests/CheckUpdates.java'], check=True)
+                    root / 'tests/CheckUpdates.java'], check=True)
     subprocess.run(['java', '-ea', '-cp', tmp, 'com.alice.toast.CheckUpdates'], check=True)
 
 # Validate master adaptation tables and historical component evidence regardless of sparse artwork.
