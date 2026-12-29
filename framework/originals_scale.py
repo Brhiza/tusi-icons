@@ -9,14 +9,14 @@ import shutil
 
 from PIL import Image
 
-NORM_VERSION = 1
+NORM_VERSION = 2
 CANVAS_SIZE = 288
 ALPHA_CUTOFF = 12
 MIN_REAL_SIDE = 16
 
 
 def target_content_side(style):
-    return 272 if style == 'toast' else 236
+    return 280
 
 
 def _sha256_bytes(data):
