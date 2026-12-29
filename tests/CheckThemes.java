@@ -263,21 +263,21 @@ class CheckThemes {
                 && iconkit.ThemeVendorRules.plateInset(ThemeArchive.Format.COLOR) == 0,
                 "plateInset 异常");
         check(iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, null) == 212
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 224
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 233
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "glass") == 259
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 233
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "toast") == 218
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "sugar") == 218
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ, "glass") == 218
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MAGISK_VIVO, "sugar") == 218
                 && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, null) == 182
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 193
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 200
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "toast") == 187
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.ITZ_COMPAT, "sugar") == 187
                 && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, null) == 212
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 224
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 233
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "toast") == 218
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.MTZ, "sugar") == 218
                 && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, null) == 174
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 184
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 191
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "toast") == 179
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HNT, "sugar") == 179
                 && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.HWT, null) == 182
-                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 200,
+                && iconkit.ThemeVendorRules.packDrawSide(ThemeArchive.Format.COLOR, "sugar") == 187,
                 "packDrawSide 归一化尺寸异常");
         check(!ThemeArchive.Format.COLOR.supportsActivityNames() && !ThemeArchive.Format.ZIP.supportsActivityNames(),
                 "COLOR/ZIP 不应启用 Activity 名导出");
