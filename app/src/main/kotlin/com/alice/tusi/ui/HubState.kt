@@ -156,6 +156,7 @@ class HubState(
     var customBackdropIds by mutableStateOf<List<String>>(studioRepo.listCustomBackdropIds())
         private set
     var showAboutSheet by mutableStateOf(false)
+    var showSponsorSheet by mutableStateOf(false)
     var showFeedbackSheet by mutableStateOf(false)
     var showOfflinePacksSheet by mutableStateOf(false)
 
@@ -897,6 +898,16 @@ class HubState(
 
     fun removeWaitlistItem(packageName: String) {
         waitlist = feedbackManager.removeFromWaitlist(packageName)
+    }
+
+    fun copyText(label: String, value: String, toastMessage: String) {
+        runCatching {
+            val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
+            toast(toastMessage)
+        }.onFailure {
+            toast("复制失败")
+        }
     }
 
     fun clearIconCache() {

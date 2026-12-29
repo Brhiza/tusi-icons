@@ -182,3 +182,21 @@ internal fun PackageIcon(tint: Color, size: Dp = 20.dp) {
         drawLine(tint, Offset(w * 0.5f, w * 0.5f), Offset(w * 0.5f, w * 0.86f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
     }
 }
+
+@Composable
+internal fun HeartIcon(tint: Color, size: Dp = 18.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val p = Path().apply {
+            moveTo(12f * u, 20.2f * u)
+            cubicTo(11.4f * u, 19.7f * u, 3.2f * u, 14.1f * u, 3.2f * u, 8.6f * u)
+            cubicTo(3.2f * u, 5.7f * u, 5.5f * u, 3.5f * u, 8.3f * u, 3.5f * u)
+            cubicTo(10.0f * u, 3.5f * u, 11.4f * u, 4.4f * u, 12f * u, 5.6f * u)
+            cubicTo(12.6f * u, 4.4f * u, 14.0f * u, 3.5f * u, 15.7f * u, 3.5f * u)
+            cubicTo(18.5f * u, 3.5f * u, 20.8f * u, 5.7f * u, 20.8f * u, 8.6f * u)
+            cubicTo(20.8f * u, 14.1f * u, 12.6f * u, 19.7f * u, 12f * u, 20.2f * u)
+            close()
+        }
+        drawPath(p, tint, style = Stroke(width = 2.0f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}

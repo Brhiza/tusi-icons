@@ -809,59 +809,52 @@ internal fun AppIconReplaceSheet(
                                 modifier = Modifier.padding(vertical = 20.dp),
                             )
                         } else {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                val tileShape = G2RoundedCornerShape(12.dp)
+                            val tileShape = G2RoundedCornerShape(12.dp)
+                            val crossTiles = buildList<@Composable () -> Unit> {
                                 if (origLabel != null && defaultOrigRef != null) {
                                     val isOrigActive = currentSrc is ResolvedIconSource.RemoteAsset &&
                                         currentSrc.key.kind == IconAssetKind.ORIGINAL &&
                                         currentSrc.key.iconId == defaultOrigRef
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier
-                                            .clip(tileShape)
-                                            .background(if (isOrigActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
-                                            .border(
-                                                width = if (isOrigActive) 1.5.dp else 0.dp,
-                                                color = if (isOrigActive) colors.primary else Color.Transparent,
-                                                shape = tileShape,
-                                            )
-                                            .clickable {
-                                                hub.setAppOverride(
-                                                    app.flatComponent,
-                                                    IconOverride.OriginalIcon(primaryStyle, defaultOrigRef),
+                                    add {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(tileShape)
+                                                .background(if (isOrigActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
+                                                .border(
+                                                    width = if (isOrigActive) 1.5.dp else 0.dp,
+                                                    color = if (isOrigActive) colors.primary else Color.Transparent,
+                                                    shape = tileShape,
                                                 )
-                                                hub.pendingCompareApp = null
-                                            }
-                                            .padding(6.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.TopEnd) {
+                                                .clickable {
+                                                    hub.setAppOverride(
+                                                        app.flatComponent,
+                                                        IconOverride.OriginalIcon(primaryStyle, defaultOrigRef),
+                                                    )
+                                                    hub.pendingCompareApp = null
+                                                }
+                                                .padding(horizontal = 3.dp, vertical = 5.dp),
+                                        ) {
                                             HybridIconImage(
                                                 assetStore = hub.assetStore,
                                                 styleId = primaryStyle,
                                                 iconId = defaultOrigRef,
                                                 kind = IconAssetKind.ORIGINAL,
-                                                size = 48.dp,
+                                                size = 46.dp,
                                                 fallbackText = app.label,
                                             )
-                                            if (isOrigActive) {
-                                                SelectionCheckBadge(
-                                                    checked = true,
-                                                    borderColor = colors.cardSurface,
-                                                    modifier = Modifier.offset(x = 3.dp, y = (-3).dp),
-                                                    size = 16.dp,
-                                                )
-                                            }
+                                            OrangeText(
+                                                text = origLabel,
+                                                fontSize = 10.5.sp,
+                                                color = if (isOrigActive) colors.primary else colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
                                         }
-                                        OrangeText(
-                                            text = origLabel,
-                                            fontSize = 11.sp,
-                                            color = if (isOrigActive) colors.primary else colors.textSecondary,
-                                        )
                                     }
                                 }
                                 if (item != null) {
@@ -871,92 +864,112 @@ internal fun AppIconReplaceSheet(
                                                 currentSrc.key.styleId == p.id &&
                                                 currentSrc.key.kind == IconAssetKind.MAIN &&
                                                 currentSrc.key.iconId == item.id
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                                modifier = Modifier
-                                                    .clip(tileShape)
-                                                    .background(if (isActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
-                                                    .border(
-                                                        width = if (isActive) 1.5.dp else 0.dp,
-                                                        color = if (isActive) colors.primary else Color.Transparent,
-                                                        shape = tileShape,
-                                                    )
-                                                    .clickable {
-                                                        hub.setAppOverride(
-                                                            app.flatComponent,
-                                                            IconOverride.StyleIcon(p.id, item.id, useSeries = false),
-                                                        )
-                                                        hub.pendingCompareApp = null
-                                                    }
-                                                    .padding(6.dp),
-                                            ) {
-                                                Box(contentAlignment = Alignment.TopEnd) {
-                                                    HybridIconImage(
-                                                        assetStore = hub.assetStore,
-                                                        styleId = p.id,
-                                                        iconId = item.id,
-                                                        size = 48.dp,
-                                                        fallbackText = p.shortName,
-                                                        darkPlate = p.needsDarkBg,
-                                                    )
-                                                    if (isActive) {
-                                                        SelectionCheckBadge(
-                                                            checked = true,
-                                                            borderColor = colors.cardSurface,
-                                                            modifier = Modifier.offset(x = 3.dp, y = (-3).dp),
-                                                            size = 16.dp,
-                                                        )
-                                                    }
-                                                }
-                                                OrangeText(text = p.shortName, fontSize = 11.sp, color = if (isActive) colors.primary else colors.textSecondary)
-                                            }
-                                            if (item.series != null && item.hasSeriesIn(p.bitIndex)) {
-                                                val isSeriesActive = currentSrc is ResolvedIconSource.RemoteAsset &&
-                                                    currentSrc.key.styleId == p.id &&
-                                                    currentSrc.key.kind == IconAssetKind.SERIES
+                                            add {
                                                 Column(
                                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                                     modifier = Modifier
+                                                        .fillMaxWidth()
                                                         .clip(tileShape)
-                                                        .background(if (isSeriesActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
+                                                        .background(if (isActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
                                                         .border(
-                                                            width = if (isSeriesActive) 1.5.dp else 0.dp,
-                                                            color = if (isSeriesActive) colors.primary else Color.Transparent,
+                                                            width = if (isActive) 1.5.dp else 0.dp,
+                                                            color = if (isActive) colors.primary else Color.Transparent,
                                                             shape = tileShape,
                                                         )
                                                         .clickable {
                                                             hub.setAppOverride(
                                                                 app.flatComponent,
-                                                                IconOverride.StyleIcon(p.id, item.id, useSeries = true),
+                                                                IconOverride.StyleIcon(p.id, item.id, useSeries = false),
                                                             )
                                                             hub.pendingCompareApp = null
                                                         }
-                                                        .padding(6.dp),
+                                                        .padding(horizontal = 3.dp, vertical = 5.dp),
                                                 ) {
-                                                    Box(contentAlignment = Alignment.TopEnd) {
+                                                    HybridIconImage(
+                                                        assetStore = hub.assetStore,
+                                                        styleId = p.id,
+                                                        iconId = item.id,
+                                                        size = 46.dp,
+                                                        fallbackText = p.shortName,
+                                                        darkPlate = p.needsDarkBg,
+                                                    )
+                                                    OrangeText(
+                                                        text = p.shortName,
+                                                        fontSize = 10.5.sp,
+                                                        color = if (isActive) colors.primary else colors.textSecondary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        textAlign = TextAlign.Center,
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    )
+                                                }
+                                            }
+                                            if (item.series != null && item.hasSeriesIn(p.bitIndex)) {
+                                                val isSeriesActive = currentSrc is ResolvedIconSource.RemoteAsset &&
+                                                    currentSrc.key.styleId == p.id &&
+                                                    currentSrc.key.kind == IconAssetKind.SERIES
+                                                add {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(tileShape)
+                                                            .background(if (isSeriesActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
+                                                            .border(
+                                                                width = if (isSeriesActive) 1.5.dp else 0.dp,
+                                                                color = if (isSeriesActive) colors.primary else Color.Transparent,
+                                                                shape = tileShape,
+                                                            )
+                                                            .clickable {
+                                                                hub.setAppOverride(
+                                                                    app.flatComponent,
+                                                                    IconOverride.StyleIcon(p.id, item.id, useSeries = true),
+                                                                )
+                                                                hub.pendingCompareApp = null
+                                                            }
+                                                            .padding(horizontal = 3.dp, vertical = 5.dp),
+                                                    ) {
                                                         HybridIconImage(
                                                             assetStore = hub.assetStore,
                                                             styleId = p.id,
                                                             iconId = item.series.stem,
                                                             kind = IconAssetKind.SERIES,
-                                                            size = 48.dp,
+                                                            size = 46.dp,
                                                             fallbackText = p.shortName,
                                                             darkPlate = p.needsDarkBg,
                                                         )
-                                                        if (isSeriesActive) {
-                                                            SelectionCheckBadge(
-                                                                checked = true,
-                                                                borderColor = colors.cardSurface,
-                                                                modifier = Modifier.offset(x = 3.dp, y = (-3).dp),
-                                                                size = 16.dp,
-                                                            )
-                                                        }
+                                                        OrangeText(
+                                                            text = "${p.shortName}·系",
+                                                            fontSize = 10.5.sp,
+                                                            color = if (isSeriesActive) colors.primary else colors.textSecondary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            textAlign = TextAlign.Center,
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                        )
                                                     }
-                                                    OrangeText(text = "${p.shortName}·系", fontSize = 11.sp, color = if (isSeriesActive) colors.primary else colors.textSecondary)
                                                 }
                                             }
+                                        }
+                                    }
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                crossTiles.chunked(4).forEach { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        row.forEach { cell ->
+                                            Box(modifier = Modifier.weight(1f)) { cell() }
+                                        }
+                                        repeat((4 - row.size).coerceAtLeast(0)) {
+                                            Box(modifier = Modifier.weight(1f))
                                         }
                                     }
                                 }

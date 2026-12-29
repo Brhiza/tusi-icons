@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,10 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -49,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alice.tusi.ui.SearchIcon
-import com.alice.tusi.ui.SelectionCheckBadge
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -183,10 +181,10 @@ fun OriginalDiyStudioContent(
 
     val allPresets = remember(styleId) {
         Product.setActiveStyle(styleId)
-        val bdList = activeBackdropPresets().map { p ->
+        val rawBd = activeBackdropPresets().map { p ->
             UnifiedPresetEntry(
                 id = "b_${p.id}",
-                name = p.name,
+                name = if (!p.backdrop.hasPlate() && p.backdrop.plateOverlay == IconBackdrop.OVERLAY_NONE && p.tone.isDefault) "原味默认" else p.name,
                 categoryKey = p.category.name,
                 backdrop = p.backdrop,
                 tone = p.tone,
@@ -194,23 +192,41 @@ fun OriginalDiyStudioContent(
                 isFilterPreset = false,
             )
         }
-        val tnList = activeUniversalTonePresets().map { p ->
+        val rawTn = activeUniversalTonePresets().map { p ->
+            val bd = if (p.overlay != IconBackdrop.OVERLAY_NONE) {
+                IconBackdrop.NONE.withOverlay(p.overlay, p.overlayStrength)
+            } else {
+                IconBackdrop.NONE
+            }
             UnifiedPresetEntry(
                 id = "t_${p.id}",
-                name = p.name,
+                name = if (!bd.hasPlate() && bd.plateOverlay == IconBackdrop.OVERLAY_NONE && p.tone.isDefault) "原味默认" else p.name,
                 categoryKey = "FILTER",
-                backdrop = if (p.overlay != IconBackdrop.OVERLAY_NONE) {
-                    IconBackdrop.NONE.withOverlay(p.overlay, p.overlayStrength)
-                } else {
-                    IconBackdrop.NONE
-                },
+                backdrop = bd,
                 tone = p.tone,
                 darkStage = p.darkCardStage,
                 isFilterPreset = true,
             )
         }
-        val existingNames = bdList.map { it.name }.toSet()
-        bdList + tnList.filterNot { it.name in existingNames && it.id != "t_tone_default" }
+        fun visualKey(e: UnifiedPresetEntry): String {
+            val tn = e.tone
+            return "${e.backdrop.cacheKey()}|${tn.brightness}|${tn.warmth}|${tn.saturation}|${tn.contrast}|" +
+                "${tn.fgStyle}|${tn.fgCustomColor}|${tn.fgSecondaryColor}|${tn.fgTint}|${tn.fgEmboss}|" +
+                "${tn.fgGlow}|${tn.fgShadow}|${tn.colorHarmony}|${tn.colorHarmonyStrength}|${tn.preShadows}|${tn.effectMix}"
+        }
+        val seenNames = HashSet<String>()
+        val seenVisuals = HashSet<String>()
+        val deduped = ArrayList<UnifiedPresetEntry>()
+        val ordered = (rawBd + rawTn).sortedByDescending { it.name == "原味默认" }
+        ordered.forEach { entry ->
+            val vKey = visualKey(entry)
+            if (entry.name !in seenNames && vKey !in seenVisuals) {
+                seenNames.add(entry.name)
+                seenVisuals.add(vKey)
+                deduped.add(entry)
+            }
+        }
+        deduped
     }
 
     val presetCategories = remember(allPresets, styleId) {
@@ -482,29 +498,28 @@ fun OriginalDiyStudioContent(
                         }
 
                         val plateIndices = PLATE_CATEGORIES.getOrNull(plateCatIdx)?.second ?: PLATE_CAT_ALL.second
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            plateIndices.forEach { variantIdx ->
-                                val label = IMAGE_PLATE_BUILTIN_OPTIONS.firstOrNull { it.second == variantIdx }?.first
-                                    ?: BackdropImageStore.builtinLabel(variantIdx)
-                                val isSel = backdrop.plateImageKey.isEmpty() && backdrop.plateVariant == variantIdx
-                                BuiltinPlateThumb(
-                                    variant = variantIdx,
-                                    label = label,
-                                    selected = isSel,
-                                    onClick = {
-                                        val (nb, nt) = applyImagePlateVariantDefaults(
-                                            backdrop.copy(plateImageKey = ""),
-                                            variantIdx,
-                                            tone,
-                                        )
-                                        emit(nb, nt)
-                                    },
-                                )
-                            }
+                        UniformCardGrid(
+                            items = plateIndices,
+                            minCellWidth = 66.dp,
+                            hGap = 6.dp,
+                            vGap = 6.dp,
+                        ) { variantIdx ->
+                            val label = IMAGE_PLATE_BUILTIN_OPTIONS.firstOrNull { it.second == variantIdx }?.first
+                                ?: BackdropImageStore.builtinLabel(variantIdx)
+                            val isSel = backdrop.plateImageKey.isEmpty() && backdrop.plateVariant == variantIdx
+                            BuiltinPlateThumb(
+                                variant = variantIdx,
+                                label = label,
+                                selected = isSel,
+                                onClick = {
+                                    val (nb, nt) = applyImagePlateVariantDefaults(
+                                        backdrop.copy(plateImageKey = ""),
+                                        variantIdx,
+                                        tone,
+                                    )
+                                    emit(nb, nt)
+                                },
+                            )
                         }
                     }
 
@@ -595,27 +610,25 @@ fun OriginalDiyStudioContent(
                         .padding(start = startPad, end = endPad, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        fgMaterials.forEach { (label, fgStyle) ->
-                            val previewTone = tone.copy(fgStyle = fgStyle, fgEmboss = if (fgStyle == IconTone.FG_ORIGINAL) tone.fgEmboss else tone.fgEmboss.coerceAtLeast(32))
-                            RenderedSampleCard(
-                                label = label,
-                                selected = tone.fgStyle == fgStyle,
-                                darkStage = fgStyle == IconTone.FG_MONO_WHITE || fgStyle == IconTone.FG_OUTLINE_WHITE || fgStyle == IconTone.FG_LINE_NEON || fgStyle == IconTone.FG_DOT_MATRIX,
-                                sampleBitmap = sampleBitmap,
-                                backdrop = backdrop,
-                                tone = previewTone,
-                                styleId = styleId,
-                                iconId = sampleIconId,
-                                brandHex = sampleBrandHex,
-                                width = 72.dp,
-                                onClick = { emit(backdrop, tone.copy(fgStyle = fgStyle)) },
-                            )
-                        }
+                    UniformCardGrid(
+                        items = fgMaterials,
+                        minCellWidth = 72.dp,
+                        hGap = 6.dp,
+                        vGap = 6.dp,
+                    ) { (label, fgStyle) ->
+                        val previewTone = tone.copy(fgStyle = fgStyle, fgEmboss = if (fgStyle == IconTone.FG_ORIGINAL) tone.fgEmboss else tone.fgEmboss.coerceAtLeast(32))
+                        RenderedSampleCard(
+                            label = label,
+                            selected = tone.fgStyle == fgStyle,
+                            darkStage = fgStyle == IconTone.FG_MONO_WHITE || fgStyle == IconTone.FG_OUTLINE_WHITE || fgStyle == IconTone.FG_LINE_NEON || fgStyle == IconTone.FG_DOT_MATRIX,
+                            sampleBitmap = sampleBitmap,
+                            backdrop = backdrop,
+                            tone = previewTone,
+                            styleId = styleId,
+                            iconId = sampleIconId,
+                            brandHex = sampleBrandHex,
+                            onClick = { emit(backdrop, tone.copy(fgStyle = fgStyle)) },
+                        )
                     }
 
                     if (activePalettes.isNotEmpty()) {
@@ -682,29 +695,27 @@ fun OriginalDiyStudioContent(
                         .padding(start = startPad, end = endPad, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        PLATE_OVERLAY_OPTIONS.forEach { (label, overlayId) ->
-                            val strength = if (overlayId == IconBackdrop.OVERLAY_NONE) 0
-                            else if (backdrop.plateOverlayStrength == 0) IconBackdrop.DEFAULT_OVERLAY_STRENGTH
-                            else backdrop.plateOverlayStrength
-                            RenderedSampleCard(
-                                label = label,
-                                selected = backdrop.plateOverlay == overlayId,
-                                darkStage = overlayId != IconBackdrop.OVERLAY_NONE && overlayId != IconBackdrop.OVERLAY_OPAL_PEARL && overlayId != IconBackdrop.OVERLAY_PAPER_GRAIN,
-                                sampleBitmap = sampleBitmap,
-                                backdrop = backdrop.withOverlay(overlayId, strength),
-                                tone = tone,
-                                styleId = styleId,
-                                iconId = sampleIconId,
-                                brandHex = sampleBrandHex,
-                                width = 76.dp,
-                                onClick = { emit(backdrop.withOverlay(overlayId, strength), tone) },
-                            )
-                        }
+                    UniformCardGrid(
+                        items = PLATE_OVERLAY_OPTIONS,
+                        minCellWidth = 74.dp,
+                        hGap = 6.dp,
+                        vGap = 6.dp,
+                    ) { (label, overlayId) ->
+                        val strength = if (overlayId == IconBackdrop.OVERLAY_NONE) 0
+                        else if (backdrop.plateOverlayStrength == 0) IconBackdrop.DEFAULT_OVERLAY_STRENGTH
+                        else backdrop.plateOverlayStrength
+                        RenderedSampleCard(
+                            label = label,
+                            selected = backdrop.plateOverlay == overlayId,
+                            darkStage = overlayId != IconBackdrop.OVERLAY_NONE && overlayId != IconBackdrop.OVERLAY_OPAL_PEARL && overlayId != IconBackdrop.OVERLAY_PAPER_GRAIN,
+                            sampleBitmap = sampleBitmap,
+                            backdrop = backdrop.withOverlay(overlayId, strength),
+                            tone = tone,
+                            styleId = styleId,
+                            iconId = sampleIconId,
+                            brandHex = sampleBrandHex,
+                            onClick = { emit(backdrop.withOverlay(overlayId, strength), tone) },
+                        )
                     }
                     if (backdrop.plateOverlay != IconBackdrop.OVERLAY_NONE) {
                         OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
@@ -850,6 +861,39 @@ private fun palettesForFg(fgStyle: Int): List<DuotonePalette> = when (fgStyle) {
 }
 
 @Composable
+private fun <T> UniformCardGrid(
+    items: List<T>,
+    minCellWidth: Dp,
+    hGap: Dp,
+    vGap: Dp,
+    content: @Composable (T) -> Unit,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val cols = ((maxWidth + hGap) / (minCellWidth + hGap)).toInt().coerceAtLeast(3)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(vGap),
+        ) {
+            items.chunked(cols).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(hGap),
+                ) {
+                    rowItems.forEach { item ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            content(item)
+                        }
+                    }
+                    repeat((cols - rowItems.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BuiltinPlateThumb(
     variant: Int,
     label: String,
@@ -864,16 +908,16 @@ private fun BuiltinPlateThumb(
     val shape = G2RoundedCornerShape(10.dp)
     Column(
         modifier = Modifier
-            .width(68.dp)
+            .fillMaxWidth()
             .clip(shape)
             .background(if (selected) colors.primary.copy(alpha = 0.12f) else colors.cardSurface)
             .border(if (selected) 1.5.dp else 0.5.dp, if (selected) colors.primary else colors.divider, shape)
             .clickable(onClick = onClick)
-            .padding(4.dp),
+            .padding(horizontal = 3.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.TopEnd) {
+        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
             val b = bmp
             if (b != null && !b.isRecycled) {
                 Image(
@@ -885,14 +929,12 @@ private fun BuiltinPlateThumb(
             } else {
                 Box(Modifier.fillMaxSize().clip(G2RoundedCornerShape(9.dp)).background(colors.buttonGrayFill.copy(alpha = 0.25f)))
             }
-            if (selected) {
-                SelectionCheckBadge(checked = true, borderColor = colors.cardSurface, modifier = Modifier.offset(x = 2.dp, y = (-2).dp), size = 14.dp)
-            }
         }
         OrangeText(
             text = label,
             fontSize = 9.5.sp,
             color = if (selected) colors.primary else colors.textSecondary,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -912,7 +954,6 @@ private fun RenderedSampleCard(
     styleId: String,
     iconId: String?,
     brandHex: String?,
-    width: Dp? = null,
     onClick: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -940,16 +981,14 @@ private fun RenderedSampleCard(
         }
     }
     val shape = G2RoundedCornerShape(11.dp)
-    val baseMod = Modifier
-        .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
-        .clip(shape)
-        .background(if (selected) colors.primary.copy(alpha = 0.12f) else colors.cardSurface)
-        .border(if (selected) 1.5.dp else 0.5.dp, if (selected) colors.primary else colors.divider, shape)
-        .clickable(onClick = onClick)
-        .padding(horizontal = 4.dp, vertical = 5.dp)
-
     Column(
-        modifier = baseMod,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (selected) colors.primary.copy(alpha = 0.12f) else colors.cardSurface)
+            .border(if (selected) 1.5.dp else 0.5.dp, if (selected) colors.primary else colors.divider, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
@@ -967,14 +1006,6 @@ private fun RenderedSampleCard(
                     contentDescription = label,
                     modifier = Modifier.size(38.dp),
                     contentScale = ContentScale.Fit,
-                )
-            }
-            if (selected) {
-                SelectionCheckBadge(
-                    checked = true,
-                    borderColor = colors.cardSurface,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp),
-                    size = 15.dp,
                 )
             }
         }

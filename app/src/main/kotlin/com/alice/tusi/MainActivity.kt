@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,10 +52,12 @@ import com.alice.tusi.ui.AdaptReplaceStep
 import com.alice.tusi.ui.DiyStudioStep
 import com.alice.tusi.ui.ExportCenterScreen
 import com.alice.tusi.ui.FeedbackPickerSheet
+import com.alice.tusi.ui.HeartIcon
 import com.alice.tusi.ui.HubState
 import com.alice.tusi.ui.InfoIcon
 import com.alice.tusi.ui.OfflinePacksSheet
 import com.alice.tusi.ui.RefreshIcon
+import com.alice.tusi.ui.SponsorSheet
 import com.alice.tusi.ui.StyleSelectStep
 import com.alice.tusi.ui.TusiThemeShell
 import com.orange.core.shape.G2RoundedCornerShape
@@ -63,10 +68,11 @@ import com.orange.ui.OrangeDialog
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeLinearProgressIndicator
-import com.orange.ui.OrangeSnackbarHost
+import com.orange.ui.OrangeSnackbarHostState
 import com.orange.ui.OrangeText
 import com.orange.ui.OrangeTopAppBar
 import com.orange.ui.rememberOrangeSnackbarHostState
+import kotlinx.coroutines.delay
 
 private val WIZARD_STEPS = listOf("风格", "替换", "DIY", "导出")
 
@@ -170,8 +176,14 @@ class MainActivity : ComponentActivity() {
                                 compact = true,
                                 actions = {
                                     OrangeIconButton(
+                                        onClick = { hubState.showSponsorSheet = true },
+                                        size = 34.dp,
+                                    ) {
+                                        HeartIcon(tint = Color(0xFFE11D48), size = 18.dp)
+                                    }
+                                    OrangeIconButton(
                                         onClick = { hubState.refreshAll(forceRemote = true) },
-                                        size = 36.dp,
+                                        size = 34.dp,
                                     ) {
                                         RefreshIcon(
                                             tint = if (hubState.refreshing) colors.primary else colors.textPrimary,
@@ -180,7 +192,7 @@ class MainActivity : ComponentActivity() {
                                     Box {
                                         OrangeIconButton(
                                             onClick = { hubState.showAboutSheet = true },
-                                            size = 36.dp,
+                                            size = 34.dp,
                                         ) {
                                             InfoIcon(tint = colors.textPrimary)
                                         }
@@ -265,6 +277,10 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        if (hubState.showSponsorSheet) {
+                            SponsorSheet(hub = hubState)
+                        }
+
                         if (hubState.showAboutSheet) {
                             AboutToolsSheet(
                                 hub = hubState,
@@ -299,13 +315,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // Render snackbars at top below app bar so bottom CTAs are never blocked.
-                        OrangeSnackbarHost(
+                        // Render compact translucent toast pill just above the bottom action bar.
+                        TusiToastOverlay(
                             hostState = snackbarHostState,
                             modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .statusBarsPadding()
-                                .padding(top = 48.dp, start = 14.dp, end = 14.dp),
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 60.dp, start = 20.dp, end = 20.dp),
                         )
                     }
                 }
@@ -390,6 +406,54 @@ private fun WizardStepperBar(
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     color = if (active) colors.primary else if (completed) colors.textPrimary else colors.textSecondary,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TusiToastOverlay(
+    hostState: OrangeSnackbarHostState,
+    modifier: Modifier = Modifier,
+) {
+    val active = hostState.currentData
+    LaunchedEffect(active?.id) {
+        if (active != null && active.duration.durationMs > 0L) {
+            delay(active.duration.durationMs)
+            if (hostState.currentData?.id == active.id) {
+                hostState.dismiss()
+            }
+        }
+    }
+    AnimatedContent(
+        targetState = active,
+        contentKey = { it?.id },
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "tusi_toast_pill",
+        modifier = modifier,
+    ) { data ->
+        if (data != null) {
+            val shape = G2RoundedCornerShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .widthIn(max = 320.dp)
+                    .clip(shape)
+                    .background(Color(0xC8161920))
+                    .border(0.75.dp, Color(0x2EFFFFFF), shape)
+                    .clickable { hostState.dismiss() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                OrangeText(
+                    text = data.message,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFFF5F7FA),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
