@@ -7766,7 +7766,7 @@
   <item component="ComponentInfo{world.letsgo.booster.android.pro/world.letsgo.booster.android.pages.guide.GuideActivity}" drawable="toast_mail_54c9495b7b" />
   <item component="ComponentInfo{xyz.a202132.app/xyz.a202132.app.MainActivity}" drawable="toast_mail_b169408f2c" />
   <item component="ComponentInfo{cn.chinabus.metro.main/cn.chinabus.metro.main.StartActivity}" drawable="icon7e5bef93" />
-  <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity}" drawable="icondd7cdd81" />
+  <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity}" drawable="app_byd_sea" />
   <item component="ComponentInfo{com.didi.es.psngr/com.didi.es.biz.common.login.PrivacyActivity}" drawable="iconbf396d1b" />
   <item component="ComponentInfo{com.hlyt.gamehlythz.yscsp/cn.activity.MobileHomeActivity}" drawable="icon08c2ed90" />
   <item component="ComponentInfo{com.jingyao.easybike/com.hellobike.atlas.business.portal.MainActivityHolidayTravelIcon}" drawable="cn_hello" />
@@ -11401,7 +11401,7 @@
   <item component="ComponentInfo{com.binniu/com.binniu.ui.activity.SplashActivity}" drawable="app_binniu_c70c94" />
   <item component="ComponentInfo{com.bochk.app.aos/com.bochk.main.Default}" drawable="app_bochk_aos_17e908" />
   <item component="ComponentInfo{com.boshijj/com.boserafund.android.activity.FlashActivity}" drawable="app_boshijj_b37505" />
-  <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity}" drawable="icondd7cdd81" />
+  <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity}" drawable="app_byd_dynasty" />
   <item component="ComponentInfo{com.chinaamc.MainActivityAMC/com.chinaamc.MainActivityAMC.SplashActivity}" drawable="app_chinaamc_mainactivit_3ceb7c" />
   <item component="ComponentInfo{com.content.magnetsearch/com.content.magnetsearch.ui.SplashActivity}" drawable="app_content_magnetsearch_32ee67" />
   <item component="ComponentInfo{com.csii.tianjin.mobilebank/com.csii.tianjin.mobilebank.SplashActivity2}" drawable="app_csii_tianjin_mobileb_c624ef" />
@@ -12969,4 +12969,7 @@
     <item component="ComponentInfo{com.tencent.nbagametime/com.tencent.nbagametime.component.splash.SplashActivity}" drawable="iconbac41c9a" />
     <item component="ComponentInfo{com.tencent.ttpic/com.tencent.ttpic.main.MainActivity}" drawable="icon26421401" />
     <item component="ComponentInfo{com.zxscnew/com.zztzt.android.simple.activity.tztRootLayoutActivity}" drawable="toast_citic_securities" />
+  <item component="ComponentInfo{com.neverlit.idle/com.neverlit.idle.MainActivity}" drawable="app_neverlit_idle" />
+  <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DenzaLaunchActivity}" drawable="icon79e13b91" />
+  <item component="ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.FeverLaunchActivity}" drawable="app_byd_fangchengbao" />
 </resources>
