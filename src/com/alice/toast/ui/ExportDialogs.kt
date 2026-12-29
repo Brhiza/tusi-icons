@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.orange.core.motion.orangeOverScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -63,13 +63,14 @@ internal fun RedrawSheet(state: ToastAppState) {
     OrangeBottomSheet(
         visible = true,
         onDismissRequest = { state.redrawTarget = null },
-        title = "不满意 · 建议重绘",
+        title = "申请重绘",
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .verticalScroll(rememberScrollState()),
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .orangeOverScroll(),
         ) {
             OrangeText(
                 (if (target.appLabel.isEmpty()) "" else "${target.appLabel} · ") + "${target.iconName}（${Product.NAME}）",
@@ -78,10 +79,13 @@ internal fun RedrawSheet(state: ToastAppState) {
             )
             Spacer(Modifier.height(12.dp))
 
+            val toastKey = "t/${target.iconId}"
+            val toastTone = state.effectiveToneFor(toastKey)
+            val toastBd = state.effectiveBackdropFor(toastKey)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(G2RoundedCornerShape(16.dp))
+                    .clip(G2RoundedCornerShape(UiRadius.Showcase))
                     .background(colors.buttonGrayFill)
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -91,12 +95,22 @@ internal fun RedrawSheet(state: ToastAppState) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         LauncherDrawableImage(target.component, 60.dp, loader = state.iconLoader)
                         Spacer(Modifier.height(6.dp))
-                        OrangeText("本机原图标", fontSize = 11.sp, color = colors.textSecondary)
+                        OrangeText("应用原标", fontSize = 11.sp, color = colors.textSecondary)
                     }
                     OrangeText("→", fontSize = 16.sp, color = colors.textTertiary)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    ToastIconImage(state.iconLoader, "t/${target.iconId}", null, 60.dp, fullRes = true)
+                    ToastIconShowcaseBox(
+                        state = state,
+                        key = toastKey,
+                        size = 64.dp,
+                        iconSize = 54.dp,
+                        cornerRadius = UiRadius.Inner,
+                        tone = toastTone,
+                        backdrop = toastBd,
+                        fullRes = true,
+                        plainBackground = null,
+                    )
                     Spacer(Modifier.height(6.dp))
                     OrangeText("当前吐司图", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                 }
@@ -131,18 +145,21 @@ internal fun RedrawSheet(state: ToastAppState) {
             )
 
             Spacer(Modifier.height(14.dp))
+            val canSubmit = chosen.isNotEmpty() || note.isNotBlank()
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OrangeButton(
                     onClick = {
                         if (state.saveRedraw(target.iconId, target.iconName, target.component, target.appLabel, chosen.toList(), note)) {
                             state.redrawTarget = null
-                            state.toast("已加入「反馈」的重绘建议清单")
+                            state.toast("已加入反馈中心重绘清单")
                         }
                     },
+                    enabled = canSubmit,
                     style = OrangeButtonStyle.Secondary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1f),
                 ) {
-                    OrangeText(if (existing != null) "更新标记" else "加入待反馈", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
+                    OrangeText(if (existing != null) "更新标记" else "仅保存标记", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
                 }
                 OrangeButton(
                     onClick = {
@@ -151,10 +168,12 @@ internal fun RedrawSheet(state: ToastAppState) {
                             state.openFeedback(redrawOnly = true)
                         }
                     },
+                    enabled = canSubmit,
                     style = OrangeButtonStyle.Primary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1.1f),
                 ) {
-                    OrangeText("去一键反馈", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
+                    OrangeText("保存并去反馈", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -167,10 +186,12 @@ internal fun RedrawSheet(state: ToastAppState) {
                         state.toast("已移除重绘标记")
                     },
                     style = OrangeButtonStyle.Destructive,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     OrangeText("取消这条重绘标记", color = colors.destructive, fontWeight = FontWeight.SemiBold)
                 }
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -205,11 +226,18 @@ internal fun LocalIconConfirmSheet(state: ToastAppState) {
         onDismissRequest = { state.localConfirm = null },
         title = "设为「${confirm.entryLabel}」的图标",
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .orangeOverScroll(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(
                 modifier = Modifier
                     .size(144.dp)
-                    .clip(G2RoundedCornerShape(20.dp))
+                    .clip(G2RoundedCornerShape(UiRadius.Showcase))
                     .then(if (useDarkShowcase(backdrop, tone)) Modifier else Modifier.background(colors.buttonGrayFill)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -222,6 +250,8 @@ internal fun LocalIconConfirmSheet(state: ToastAppState) {
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.size(104.dp),
                         )
+                    } else {
+                        OrangeText("预览生成中…", fontSize = 11.sp, color = colors.textSecondary)
                     }
                 }
                 if (useDarkShowcase(backdrop, tone)) {
@@ -240,6 +270,7 @@ internal fun LocalIconConfirmSheet(state: ToastAppState) {
                 OrangeButton(
                     onClick = { state.localConfirm = null },
                     style = OrangeButtonStyle.Secondary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1f),
                 ) {
                     OrangeText("取消", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
@@ -247,6 +278,7 @@ internal fun LocalIconConfirmSheet(state: ToastAppState) {
                 OrangeButton(
                     onClick = { state.commitLocalBitmap(confirm) },
                     style = OrangeButtonStyle.Primary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1.3f),
                 ) {
                     OrangeText("保存图标", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
@@ -276,20 +308,21 @@ internal fun AppDialogs(state: ToastAppState) {
     val canOpenSaved = exportRes != null && !exportRes.failed && !exportRes.isFeedbackZip && exportRes.savedUri != null
     val canOpenWithAssistant = canOpenSaved && exportRes?.isVivoItz == true && remember(exportRes) { isAssistantInstalled(ctx) }
     val confirmLabel = when {
-        canUninstallConflict -> "卸载旧自选包"
+        canUninstallConflict -> "卸载旧个性版"
         canOpenPermission -> "去开启权限"
-        isFeedbackZip -> "复制邮箱"
+        isFeedbackZip -> "分享附件"
         canInstallNow -> "立即安装"
-        canOpenWithAssistant -> "用吐司主题助手应用"
+        canOpenWithAssistant -> "用吐司图标助手应用"
+        canOpenSaved -> if (exportRes?.savedMime == UpdateProvider.TYPE) "立即安装" else "用其他应用打开"
         else -> "知道了"
     }
     val dismissLabel = when {
         canUninstallConflict -> "稍后"
         canOpenPermission -> "稍后"
-        isFeedbackZip -> "分享附件"
+        isFeedbackZip -> "知道了"
         canInstallNow -> "知道了"
         canOpenWithAssistant -> "知道了"
-        canOpenSaved -> if (exportRes?.savedMime == UpdateProvider.TYPE) "立即安装" else "用其他应用打开"
+        canOpenSaved -> "知道了"
         else -> null
     }
     OrangeDialog(
@@ -303,7 +336,7 @@ internal fun AppDialogs(state: ToastAppState) {
         },
         title = when {
             exportRes?.failed == true -> "导出已停止"
-            canUninstallConflict -> "检测到旧自选包冲突"
+            canUninstallConflict -> "检测到旧个性版冲突"
             isFeedbackZip -> "反馈包已保存"
             else -> "导出完成"
         },
@@ -318,7 +351,7 @@ internal fun AppDialogs(state: ToastAppState) {
                     } catch (_: Exception) {
                         state.pendingInstallApk = null
                         state.pendingConflictUninstall = false
-                        state.toast("无法打开系统卸载界面，请在系统应用管理中搜索「自选」卸载")
+                        state.toast("无法打开系统卸载界面，请在系统应用管理中搜索「个性」卸载")
                     }
                 }
                 res?.needsInstallPermission == true -> {
@@ -334,9 +367,14 @@ internal fun AppDialogs(state: ToastAppState) {
                         state.toast("请在系统设置中为本应用开启「安装未知应用」后返回")
                     }
                 }
-                res?.isFeedbackZip == true && !res.failed -> {
+                isFeedbackZip && res?.savedUri != null -> {
                     state.exportResult = null
-                    copyFeedbackEmail(ctx, state)
+                    copyFeedbackEmail(ctx, state, notify = false)
+                    try {
+                        ctx.startActivity(Feedback.buildShareZipIntent(ctx, res.savedUri))
+                    } catch (_: Exception) {
+                        state.toast("请手动打开邮箱，将刚保存的 ZIP 作为附件发往 ${Feedback.EMAIL}")
+                    }
                 }
                 res?.installApkFile != null -> {
                     state.exportResult = null
@@ -371,30 +409,12 @@ internal fun AppDialogs(state: ToastAppState) {
                                     .apply { clipData = ClipData.newRawUri(null, uri) },
                             )
                         } catch (_: Exception) {
-                            state.toast("无法打开吐司主题助手，请确认已安装最新版本")
+                            state.toast("无法打开吐司图标助手，请确认已安装最新版本")
                         }
                     }
                 }
-                else -> state.exportResult = null
-            }
-        },
-        dismissText = dismissLabel,
-        onDismiss = if (dismissLabel != null) {
-            {
-                val res = exportRes
-                if (res?.needsUninstallConflict == true) {
-                    state.pendingInstallApk = null
-                    state.pendingConflictUninstall = false
-                }
-                state.exportResult = null
-                if (isFeedbackZip && res?.savedUri != null) {
-                    copyFeedbackEmail(ctx, state, notify = false)
-                    try {
-                        ctx.startActivity(Feedback.buildShareZipIntent(ctx, res.savedUri))
-                    } catch (_: Exception) {
-                        state.toast("请手动打开邮箱，将刚保存的 ZIP 作为附件发往 ${Feedback.EMAIL}")
-                    }
-                } else if (canOpenSaved && !canOpenWithAssistant && res?.savedUri != null) {
+                canOpenSaved && res?.savedUri != null -> {
+                    state.exportResult = null
                     val mime = res.savedMime ?: "application/octet-stream"
                     try {
                         ctx.startActivity(
@@ -414,12 +434,33 @@ internal fun AppDialogs(state: ToastAppState) {
                         }
                     }
                 }
+                else -> state.exportResult = null
+            }
+        },
+        dismissText = dismissLabel,
+        onDismiss = if (dismissLabel != null) {
+            {
+                if (exportRes?.needsUninstallConflict == true) {
+                    state.pendingInstallApk = null
+                    state.pendingConflictUninstall = false
+                }
+                state.exportResult = null
             }
         } else null,
         scrollable = true,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OrangeText(exportRes?.message.orEmpty(), fontSize = 14.sp, color = OrangeTheme.colors.textPrimary)
+            if (isFeedbackZip) {
+                OrangeButton(
+                    onClick = { copyFeedbackEmail(ctx, state) },
+                    style = OrangeButtonStyle.Secondary,
+                    cornerRadius = UiRadius.Inner,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    OrangeText("复制反馈邮箱", color = OrangeTheme.colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
+                }
+            }
             val redrawKeys = exportRes?.sentRedrawKeys.orEmpty()
             if (isFeedbackZip && redrawKeys.isNotEmpty()) {
                 val remainingKeys = redrawKeys.filter { k -> state.redrawItems.any { it.key() == k } }
@@ -430,6 +471,7 @@ internal fun AppDialogs(state: ToastAppState) {
                             state.toast("已清空 ${remainingKeys.size} 条重绘记录")
                         },
                         style = OrangeButtonStyle.Secondary,
+                        cornerRadius = UiRadius.Inner,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         OrangeText(
@@ -456,7 +498,7 @@ internal fun AppDialogs(state: ToastAppState) {
         onDismiss = { state.showClearAllChoicesConfirm = false },
     ) {
         OrangeText(
-            text = "将清除全部 ${state.choices.size} 项手动替换（含本地导入图标），恢复为默认匹配图标。\n\n全局外观、底板、大小、单枚调色和配方不会受到影响。",
+            text = "将清除全部 ${state.choices.size} 项手动替换（含本地导入图标），恢复为默认匹配图标。\n\n全局外观、底板、大小、单枚微调和配方不会受到影响。",
             fontSize = 14.sp,
             color = OrangeTheme.colors.textPrimary,
         )

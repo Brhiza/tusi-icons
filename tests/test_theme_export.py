@@ -164,8 +164,8 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             with Image.open(BytesIO(zf.read("icons/com.miui.gallery.png"))) as im:
                 self.assertEqual(im.size, (240, 240))
                 bbox = im.split()[3].getbbox()
-                self.assertTrue(bbox[0] >= 22 and bbox[1] >= 22 and bbox[2] <= 218 and bbox[3] <= 218)
-                self.assertGreaterEqual(bbox[2] - bbox[0], 192)
+                self.assertTrue(bbox[0] >= 14 and bbox[1] >= 14 and bbox[2] <= 226 and bbox[3] <= 226)
+                self.assertGreaterEqual(bbox[2] - bbox[0], 208)
 
         # ITZ compat 192
         with ZipFile(self.outputs["itz_compat"]) as zf:
@@ -1779,17 +1779,18 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             return apk
 
         toast_apk = _build_styled_apk("toast", 272)
-        sugar_apk = _build_styled_apk("sugar", 236)
+        sugar_apk = _build_styled_apk("sugar", 262)
+        glass_apk = _build_styled_apk("glass", 236)
         specs = [
-            ("itz", "icons/com.example.uni.png", False, (194, 198)),
-            ("mtz", "res/drawable-xxhdpi/com.example.uni.png", True, (206, 210)),
-            ("hnt", "com.example.uni.png", True, (160, 164)),
-            ("hwt", "com.example.uni.png", True, (176, 180)),
-            ("theme", None, True, (176, 180)),
+            ("itz", "icons/com.example.uni.png", False, (210, 214)),
+            ("mtz", "res/drawable-xxhdpi/com.example.uni.png", True, (210, 214)),
+            ("hnt", "com.example.uni.png", True, (172, 176)),
+            ("hwt", "com.example.uni.png", True, (180, 184)),
+            ("theme", None, True, (180, 184)),
         ]
         for fmt_name, entry_path, nested, (lo, hi) in specs:
             widths = {}
-            for st, apk in (("toast", toast_apk), ("sugar", sugar_apk)):
+            for st, apk in (("toast", toast_apk), ("sugar", sugar_apk), ("glass", glass_apk)):
                 out = self.root / f"uni_{st}.{fmt_name}"
                 subprocess.run(
                     [sys.executable, str(EXPORT_SCRIPT), str(apk), str(out),
@@ -1816,7 +1817,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     self.assertTrue(lo <= w <= hi and lo <= h <= hi, f"{st} {fmt_name} bbox={bb} w={w} h={h} not in {lo}..{hi}")
                     self.assertTrue(bb[0] > 0 and bb[1] > 0 and bb[2] < im.width and bb[3] < im.height, f"{st} {fmt_name} edge clipped: {bb} / {im.size}")
                     widths[st] = w
-            self.assertLessEqual(abs(widths["toast"] - widths["sugar"]), 2, f"{fmt_name} mismatch: {widths}")
+            self.assertLessEqual(max(widths.values()) - min(widths.values()), 2, f"{fmt_name} mismatch: {widths}")
 
     def test_itz_icons_before_lockscreen_and_iconkit_sync(self):
         sync_res = subprocess.run(

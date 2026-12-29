@@ -49,6 +49,40 @@ final class PackWriter {
                     String selKey, Transform transform, OutputStream out) throws IOException;
     }
 
+    interface UnadaptedRenderer {
+        boolean render(String flatComponent, OutputStream out) throws IOException;
+    }
+
+    /** Optional launcher mask layers and on-device unadapted icon renderer for custom APKs. */
+    static final class MaskSpec {
+        final byte[] backPng;
+        final byte[] maskPng;
+        final byte[] uponPng;
+        final String scaleFactor;
+        final Set<String> unadaptedComponents;
+        final UnadaptedRenderer unadaptedRenderer;
+
+        MaskSpec(byte[] backPng, byte[] maskPng, byte[] uponPng, String scaleFactor,
+                 Set<String> unadaptedComponents, UnadaptedRenderer unadaptedRenderer) {
+            this.backPng=backPng;
+            this.maskPng=maskPng;
+            this.uponPng=uponPng;
+            this.scaleFactor=scaleFactor;
+            this.unadaptedComponents=unadaptedComponents;
+            this.unadaptedRenderer=unadaptedRenderer;
+        }
+
+        boolean hasStaticLayers() {
+            return (backPng!=null && backPng.length>0)
+                    || (maskPng!=null && maskPng.length>0)
+                    || (uponPng!=null && uponPng.length>0);
+        }
+
+        boolean hasLocalRenderer() {
+            return unadaptedRenderer!=null && unadaptedComponents!=null && !unadaptedComponents.isEmpty();
+        }
+    }
+
     private final PackMapping.Labels labels;
 
     PackWriter() { this(new PackMapping.Labels()); }
@@ -516,6 +550,14 @@ final class PackWriter {
               Map<String,String> choices,Set<String> installed,Consumer<String> progress,
               Transform transform,File localDirectory,AtomicBoolean cancelled,boolean deviceOnly,
               RegionRenderer regionRenderer) throws Exception {
+        return build(apk,unsigned,useOriginals,seriesOverrides,choices,installed,progress,
+                transform,localDirectory,cancelled,deviceOnly,regionRenderer,null);
+    }
+
+    int build(String apk,File unsigned,boolean useOriginals,Map<String,String> seriesOverrides,
+              Map<String,String> choices,Set<String> installed,Consumer<String> progress,
+              Transform transform,File localDirectory,AtomicBoolean cancelled,boolean deviceOnly,
+              RegionRenderer regionRenderer,MaskSpec maskSpec) throws Exception {
         Map<String,File> local=new LinkedHashMap<>();
         try(ZipFile source=new ZipFile(apk);
             CountingOutputStream counter=new CountingOutputStream(new BufferedOutputStream(new FileOutputStream(unsigned),65536));
@@ -537,8 +579,6 @@ final class PackWriter {
             try(InputStream raw=open(source,templateName)) {
                 copyTemplateEntries(raw,out,counter,placeholderHolder,placeholderCount);
             }
-            entry(out,counter,"assets/appfilter.xml",mapping.textXml());
-            entry(out,counter,"res/xml/appfilter.xml",mapping.binaryXml());
             List<Map.Entry<String,String>> allIcons;
             if(deviceOnly) {
                 Set<String> used=mapping.usedDrawables();
@@ -567,6 +607,45 @@ final class PackWriter {
                 }
                 allIcons=new ArrayList<>(images.entrySet());
             }
+            // PNG and WebP are already compressed. Level 0 avoids recompressing placeholders and icons.
+            out.setLevel(0);
+            Set<String> writtenUnadaptedSlots=new java.util.HashSet<>();
+            int unadaptedWritten=0;
+            if(maskSpec!=null && maskSpec.hasLocalRenderer()) {
+                int nextSlot=local.size()+regionSlots.size();
+                ByteArrayOutputStream rendered=new ByteArrayOutputStream(24576);
+                for(String flatComp:maskSpec.unadaptedComponents) {
+                    checkCancel(cancelled);
+                    if(nextSlot>=placeholderCount[0] || nextSlot>=LOCAL_ICON_LIMIT) break;
+                    if(mapping.isMapped(flatComp)) continue;
+                    String slotName="toast_local_"+nextSlot;
+                    if(local.containsKey(slotName) || regionSlots.containsKey(slotName)) continue;
+                    rendered.reset();
+                    if(!maskSpec.unadaptedRenderer.render(flatComp,rendered) || rendered.size()==0) continue;
+                    if(mapping.addFallbackItem(flatComp,slotName)) {
+                        entry(out,counter,DRAWABLE+slotName+".png",rendered.toByteArray());
+                        writtenUnadaptedSlots.add(slotName);
+                        unadaptedWritten++;
+                        nextSlot++;
+                    }
+                }
+            }
+            if(maskSpec!=null && maskSpec.hasStaticLayers()) {
+                String backName=(maskSpec.backPng!=null && maskSpec.backPng.length>0)?"toast_mask_back":null;
+                String cutName=(maskSpec.maskPng!=null && maskSpec.maskPng.length>0)?"toast_mask_cut":null;
+                String uponName=(maskSpec.uponPng!=null && maskSpec.uponPng.length>0)?"toast_mask_upon":null;
+                mapping.setIconMask(backName,cutName,uponName,maskSpec.scaleFactor);
+                entry(out,counter,DRAWABLE+"toast_mask_back.png",backName!=null?maskSpec.backPng:placeholderHolder[0]);
+                entry(out,counter,DRAWABLE+"toast_mask_cut.png",cutName!=null?maskSpec.maskPng:placeholderHolder[0]);
+                entry(out,counter,DRAWABLE+"toast_mask_upon.png",uponName!=null?maskSpec.uponPng:placeholderHolder[0]);
+            } else {
+                entry(out,counter,DRAWABLE+"toast_mask_back.png",placeholderHolder[0]);
+                entry(out,counter,DRAWABLE+"toast_mask_cut.png",placeholderHolder[0]);
+                entry(out,counter,DRAWABLE+"toast_mask_upon.png",placeholderHolder[0]);
+            }
+            out.setLevel(Deflater.DEFAULT_COMPRESSION);
+            entry(out,counter,"assets/appfilter.xml",mapping.textXml());
+            entry(out,counter,"res/xml/appfilter.xml",mapping.binaryXml());
             // PNG and WebP are already compressed. Level 0 avoids recompressing placeholders and icons.
             out.setLevel(0);
             try(InputStream launcher=open(source,"res/mipmap-xxhdpi-v4/ic_launcher.png")) {
@@ -675,7 +754,7 @@ final class PackWriter {
             }
             for(int i=0;i<placeholderCount[0];i++) {
                 String slotName="toast_local_"+i;
-                if(!local.containsKey(slotName) && !regionSlots.containsKey(slotName))
+                if(!local.containsKey(slotName) && !regionSlots.containsKey(slotName) && !writtenUnadaptedSlots.contains(slotName))
                     entry(out,counter,DRAWABLE+slotName+".png",placeholderHolder[0]);
             }
             byte[] buffer=new byte[65536];
@@ -788,7 +867,7 @@ final class PackWriter {
                     }
                 }
             }
-            return allIcons.size()+local.size()+regionSlots.size();
+            return allIcons.size()+local.size()+regionSlots.size()+unadaptedWritten;
         }
     }
 }

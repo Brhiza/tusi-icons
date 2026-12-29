@@ -1,8 +1,5 @@
 package com.alice.toast
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -14,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +41,9 @@ import com.orange.preference.OrangePreferenceCategory
 import com.orange.preference.OrangePreferenceDivider
 import com.orange.preference.OrangeSwitchPreference
 import com.orange.preference.OrangeTextPreference
+import com.orange.ui.OrangeCard
+import com.orange.ui.OrangeTag
+import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeText
 
 /** Full-screen About page: individually collapsible illustrated tutorials, uniform feedback & updates. */
@@ -51,9 +53,7 @@ internal fun AboutPage(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
 ) {
-    val colors = OrangeTheme.colors
     val ctx = LocalContext.current
-    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     var expandedSteps by remember { mutableStateOf(emptySet<Int>()) }
 
     fun toggleStep(step: Int) {
@@ -61,10 +61,7 @@ internal fun AboutPage(
     }
 
     fun copyText(label: String, value: String, toastMessage: String) {
-        if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText(label, value))
-        }
-        state.toast(toastMessage)
+        copyToClipboard(ctx, label, value, state, toastMessage)
     }
 
     val footerText = buildString {
@@ -79,7 +76,7 @@ internal fun AboutPage(
         title = "关于",
         contentPadding = contentPadding,
         onBack = onBack,
-        maxWidth = 640.dp,
+        maxWidth = UiSpace.SubPageMaxWidth,
     ) {
         Column(
             modifier = Modifier
@@ -89,6 +86,24 @@ internal fun AboutPage(
                 .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // 0. Brand header card
+            OrangeCard(contentPadding = PaddingValues(vertical = 18.dp, horizontal = 16.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ToastIconImage(state.iconLoader, "t/toast_self", null, 56.dp)
+                    OrangeText(
+                        text = Product.NAME,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = OrangeTheme.colors.textPrimary,
+                    )
+                    OrangeTag("v${state.versionName}", tone = OrangeTagTone.Neutral)
+                }
+            }
+
             // 1. Individually collapsible illustrated tutorials (all collapsed by default)
             OrangePreferenceCategory(title = "使用图文教程") {
                 CollapsibleTutorialItem(
@@ -108,32 +123,31 @@ internal fun AboutPage(
 
                 CollapsibleTutorialItem(
                     step = 2,
-                    title = "自定义外观与导出自选包",
-                    subtitle = "换图 / 改大小 / 调色 / 底板",
+                    title = "自定义外观与导出个性版",
+                    subtitle = "外观工坊 / 换图 / 导出安装",
                     expanded = 2 in expandedSteps,
                     onToggle = { toggleStep(2) },
                     diagram = { CustomExportIllustration(state = state) },
                 ) {
-                    val appearanceTip = if (Product.BACKDROP) "「底板」「大小」「调色」「系列」" else "「大小」「调色」「系列」"
-                    TutorialBulletLine("①", "全局调整：", "在首页顶部快捷栏点击 $appearanceTip 即可实时预览；大小范围 70%–100%（默认已接近满画布，可按需调小），不满意可随时点「重置」。")
-                    TutorialBulletLine("②", "单枚定制：", "在「本机应用」点开任意应用，可改用本套备选图、系列图、相册/原图或其他图标包，也可单独微调这一枚的大小和色彩。")
-                    TutorialBulletLine("③", "一键导出安装：", "推荐保持「仅本机应用」（只打包已装应用并自动压缩至 192px，体积很小）。点底部「导出并安装」，首次按提示开启「安装未知应用」权限。")
-                    TutorialBulletLine("④", "启用新图标：", "自选包安装完成后，回到桌面图标包设置，改选「${Product.CUSTOM}」即可生效；以后改配置再点「安装生效」覆盖安装。")
+                    TutorialBulletLine("①", "全局调整：", "在首页点击「外观工坊」即可一站式选择预设、调整底板/调色、叠加效果与图标大小（70%–112%），所有改动实时生效，不满意可随时点「重置」。")
+                    TutorialBulletLine("②", "单枚微调：", "在「本机应用」点开任意应用，可改用本套备选图、系列图、相册/应用原标或其他图标包，也可进入「单枚微调」单独调整。")
+                    TutorialBulletLine("③", "一键导出安装：", "推荐保持「仅本机应用」（只打包已装应用，体积小）。点底部「导出并安装」，首次按提示开启「安装未知应用」权限。")
+                    TutorialBulletLine("④", "启用新图标：", "个性版安装完成后，回到桌面图标包设置，改选「${Product.CUSTOM}」即可生效；以后改配置再点「安装生效」覆盖安装。")
                 }
 
                 OrangePreferenceDivider()
 
                 CollapsibleTutorialItem(
                     step = 3,
-                    title = "厂商主题与 Magisk 模块",
+                    title = "厂商主题与模块导出",
                     subtitle = "桌面不支持图标包时的备选方案",
                     expanded = 3 in expandedSteps,
                     onToggle = { toggleStep(3) },
                     diagram = { ThemeExportIllustration() },
                 ) {
-                    TutorialBulletLine("①", "切换格式：", "点底部导出条左侧可切换 ITZ、MTZ、HWT、HNT、THEME 或 Magisk 模块，建议保持「仅本机应用」减小体积。")
-                    TutorialBulletLine("②", "导入与应用：", "将导出文件导入系统主题后，在「混搭」中只勾选「图标」应用；有 Root 环境可直接刷入 Magisk 模块后重启。")
-                    TutorialBulletLine("③", "重要提示：", "第三方主题包可能因系统校验或试用限制无法正常应用，若系统主题无法直接导入，建议自行搜索对应机型或系统的主题导入工具。")
+                    TutorialBulletLine("①", "切换格式：", "点导出条左侧进入导出中心，可选 ITZ、MTZ、HWT、HNT、THEME 或 Magisk 模块，建议保持「仅本机应用」。")
+                    TutorialBulletLine("②", "导入与应用：", "导入系统主题后在「混搭」中只勾「图标」应用；已解锁设备可直接刷入模块后重启。")
+                    TutorialBulletLine("③", "重要提示：", "部分系统会校验或限制第三方主题，如无法直接导入，可查找对应机型的主题导入工具。")
                 }
 
                 OrangePreferenceDivider()
@@ -141,28 +155,63 @@ internal fun AboutPage(
                 CollapsibleTutorialItem(
                     step = 4,
                     title = "反馈缺图、重绘与安装冲突",
-                    subtitle = "邮箱兜底 / 一键卸载旧自选包",
+                    subtitle = "邮箱兜底 / 一键卸载旧个性版",
                     expanded = 4 in expandedSteps,
                     onToggle = { toggleStep(4) },
                     diagram = { FeedbackConflictIllustration() },
                 ) {
                     TutorialBulletLine("①", "反馈缺图：", "点主界面顶栏气泡按钮进入反馈中心，待适配应用已自动勾选。点底部「一键反馈」会自动复制收件邮箱并尝试唤起邮箱附件发送。")
-                    TutorialBulletLine("②", "邮箱打不开怎么办：", "系统未装邮箱或被拦截时，会自动转为「导出 ZIP」。保存完会弹出「反馈包已保存」，可点「复制邮箱」或「分享附件」手动发至 ${Feedback.EMAIL}。")
-                    TutorialBulletLine("③", "申请重绘图标：", "对某枚已适配图标不满意，在「本机应用」或「全部图库」点开该图标，点击「反馈重绘」写明原因，再从反馈中心一起提交。")
-                    TutorialBulletLine("④", "安装报「软件包冲突」：", "卸载重装过主包、换机或装过他人导出的自选包时，本机签名密钥会不一致。新版导出页和安装前弹窗均已提供「卸载冲突自选包」，卸完返回应用会自动继续安装。")
+                    TutorialBulletLine("②", "邮箱打不开怎么办：", "系统未装邮箱或被拦截时，会自动转为「导出 ZIP」。保存完会弹出「反馈包已保存」，可点「分享附件」或「复制邮箱」手动发至 ${Feedback.EMAIL}。")
+                    TutorialBulletLine("③", "申请重绘图标：", "对某枚已适配图标不满意，在「本机应用」或「全部图库」点开该图标，点击「申请重绘」写明原因，再从反馈中心一起提交。")
+                    TutorialBulletLine("④", "安装报「软件包冲突」：", "卸载重装过主包、换机或装过他人导出的个性版时，本机签名密钥会不一致。导出中心与安装前弹窗均已提供「卸载旧个性版」，卸完返回会自动继续安装。")
                 }
             }
 
-            // 2. Uniform bottom Feedback & Version category (all action rows share OrangeTextPreference without leading icons)
+            // 2. Tools & Maintenance
+            OrangePreferenceCategory(title = "工具与维护") {
+                OrangeTextPreference(
+                    title = "系统包与启动类查询",
+                    summary = "查找隐藏入口或补录精确启动类",
+                    value = "打开",
+                    onClick = { state.openSystemPackages("") },
+                )
+                OrangePreferenceDivider()
+                OrangeTextPreference(
+                    title = "重新扫描本机应用",
+                    summary = if (state.appsLoading) "正在扫描…" else "刷新桌面启动入口与匹配状态",
+                    value = if (state.appsLoading) "扫描中…" else "扫描",
+                    enabled = !state.appsLoading,
+                    onClick = {
+                        onBack()
+                        state.ensureAppsLoaded(force = true)
+                    },
+                )
+            }
+
+            // 3. Feedback, Sponsor & Version
             OrangePreferenceCategory(
-                title = "反馈与版本",
+                title = "关于与支持",
                 footer = footerText,
             ) {
+                OrangeTextPreference(
+                    title = "赞赏支持",
+                    summary = "如果觉得好用，欢迎请作者喝杯咖啡",
+                    value = "打开",
+                    onClick = { state.showSponsorSheet = true },
+                )
+                OrangePreferenceDivider()
                 OrangeTextPreference(
                     title = "反馈邮箱",
                     summary = Feedback.EMAIL,
                     value = "复制",
                     onClick = { copyText("反馈邮箱", Feedback.EMAIL, "已复制邮箱 ${Feedback.EMAIL}") },
+                )
+                OrangePreferenceDivider()
+                OrangeTextPreference(
+                    title = "作者主页",
+                    summary = "lk.sydf.cc",
+                    value = "打开",
+                    onClick = { openExternalUrl(ctx, state, "作者主页", AUTHOR_SITE_URL) },
                 )
                 OrangePreferenceDivider()
                 OrangeTextPreference(
@@ -201,17 +250,6 @@ internal fun AboutPage(
                         onCheckedChange = { state.setPendingReminderEnabled(it) },
                     )
                 }
-                OrangePreferenceDivider()
-                OrangeTextPreference(
-                    title = "重新扫描本机应用",
-                    summary = if (state.appsLoading) "正在扫描…" else "刷新桌面启动入口与匹配状态",
-                    value = if (state.appsLoading) "扫描中…" else "扫描",
-                    enabled = !state.appsLoading,
-                    onClick = {
-                        onBack()
-                        state.ensureAppsLoaded(force = true)
-                    },
-                )
             }
         }
     }
@@ -286,9 +324,9 @@ private fun CollapsibleTutorialItem(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(G2RoundedCornerShape(14.dp))
+                        .clip(G2RoundedCornerShape(UiRadius.Card))
                         .background(colors.pageBackground)
-                        .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), G2RoundedCornerShape(14.dp))
+                        .border(1.dp, colors.divider, G2RoundedCornerShape(UiRadius.Card))
                         .padding(horizontal = 12.dp, vertical = 11.dp),
                 ) {
                     diagram()
@@ -339,18 +377,18 @@ private fun LauncherSelectIllustration(state: ToastAppState) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MiniMockPill("桌面设置")
+            OrangeTag("桌面设置", tone = OrangeTagTone.Neutral)
             DiagramArrow()
-            MiniMockPill("图标包")
+            OrangeTag("图标包", tone = OrangeTagTone.Neutral)
             DiagramArrow()
-            MiniAccentPill("直接选中")
+            OrangeTag("直接选中", tone = OrangeTagTone.Primary)
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(G2RoundedCornerShape(12.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Card))
                 .background(colors.cardSurface)
-                .border(1.5.dp, colors.primary, G2RoundedCornerShape(12.dp))
+                .border(1.5.dp, colors.primary, G2RoundedCornerShape(UiRadius.Card))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -380,7 +418,7 @@ private fun CustomExportIllustration(state: ToastAppState) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(G2RoundedCornerShape(12.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Card))
                 .background(colors.cardSurface)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -388,12 +426,11 @@ private fun CustomExportIllustration(state: ToastAppState) {
         ) {
             ToastIconImage(state.iconLoader, "t/toast_self", null, 28.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                OrangeText("顶部快捷栏 / 点开单个应用", fontSize = 10.sp, color = colors.textSecondary, maxLines = 1)
+                OrangeText("外观工坊 / 点开单个应用", fontSize = 10.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (Product.BACKDROP) MiniMockPill("底板")
-                    MiniAccentPill("大小")
-                    MiniAccentPill("调色")
-                    MiniMockPill("换图")
+                    OrangeTag("外观工坊", tone = OrangeTagTone.Primary)
+                    OrangeTag("系列", tone = OrangeTagTone.Neutral)
+                    OrangeTag("换图", tone = OrangeTagTone.Neutral)
                 }
             }
         }
@@ -405,29 +442,30 @@ private fun CustomExportIllustration(state: ToastAppState) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(G2RoundedCornerShape(11.dp))
+                    .clip(G2RoundedCornerShape(UiRadius.Inner))
                     .background(colors.primary)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                OrangeText("底部：导出并安装（仅本机）", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.onPrimary, maxLines = 1)
+                OrangeText("底部：导出并安装（仅本机）", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             DiagramArrow()
             Column(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(11.dp))
+                    .clip(G2RoundedCornerShape(UiRadius.Inner))
                     .background(colors.cardSurface)
-                    .border(1.5.dp, colors.primary, G2RoundedCornerShape(11.dp))
+                    .border(1.5.dp, colors.primary, G2RoundedCornerShape(UiRadius.Inner))
                     .padding(horizontal = 9.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                OrangeText("桌面选", fontSize = 9.sp, color = colors.textSecondary, maxLines = 1)
-                OrangeText(Product.CUSTOM, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1)
+                OrangeText("桌面选", fontSize = 9.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                OrangeText(Product.CUSTOM, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThemeExportIllustration() {
     val colors = OrangeTheme.colors
@@ -437,39 +475,35 @@ private fun ThemeExportIllustration() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MiniMockPill("ITZ")
-                    MiniMockPill("MTZ")
-                    MiniMockPill("HWT")
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MiniMockPill("HNT")
-                    MiniMockPill("THEME")
-                    MiniMockPill("Magisk")
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf("ITZ", "MTZ", "HWT", "HNT", "THEME", "Magisk").forEach { fmt ->
+                    OrangeTag(fmt, tone = OrangeTagTone.Neutral)
                 }
             }
             DiagramArrow()
             Column(
                 modifier = Modifier
-                    .clip(G2RoundedCornerShape(11.dp))
+                    .clip(G2RoundedCornerShape(UiRadius.Inner))
                     .background(colors.cardSurface)
-                    .border(1.5.dp, colors.primary, G2RoundedCornerShape(11.dp))
+                    .border(1.5.dp, colors.primary, G2RoundedCornerShape(UiRadius.Inner))
                     .padding(horizontal = 9.dp, vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                OrangeText("主题 → 混搭", fontSize = 10.sp, color = colors.textSecondary, maxLines = 1)
-                MiniAccentPill("仅勾「图标」")
+                OrangeText("主题 → 混搭", fontSize = 10.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                OrangeTag("仅勾「图标」", tone = OrangeTagTone.Primary)
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            MiniMockPill("第三方主题可能无法应用")
-            MiniMockPill("建议自寻对应主题工具")
+            OrangeTag("部分系统可能限制第三方主题", tone = OrangeTagTone.Neutral)
+            OrangeTag("可按机型自寻导入工具", tone = OrangeTagTone.Neutral)
         }
     }
 }
@@ -485,13 +519,13 @@ private fun FeedbackConflictIllustration() {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clip(G2RoundedCornerShape(12.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Card))
                 .background(colors.cardSurface)
                 .padding(horizontal = 9.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            OrangeText("缺图 / 重绘反馈", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1)
-            MiniAccentPill("顶栏 → 一键反馈")
+            OrangeText("缺图 / 重绘反馈", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            OrangeTag("顶栏 → 一键反馈", tone = OrangeTagTone.Primary)
             OrangeText(
                 "兜底：导出 ZIP 发\n${Feedback.EMAIL}",
                 fontSize = 9.5.sp,
@@ -504,47 +538,21 @@ private fun FeedbackConflictIllustration() {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clip(G2RoundedCornerShape(12.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Card))
                 .background(colors.cardSurface)
                 .padding(horizontal = 9.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            OrangeText("安装报软件包冲突", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1)
-            MiniMockPill("卸载冲突自选包")
+            OrangeText("安装报软件包冲突", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            OrangeTag("卸载冲突自选包", tone = OrangeTagTone.Neutral)
             OrangeText(
                 "返回本应用后\n自动继续安装新包",
                 fontSize = 9.5.sp,
                 color = colors.textSecondary,
                 lineHeight = 13.sp,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun MiniMockPill(label: String) {
-    val colors = OrangeTheme.colors
-    Box(
-        modifier = Modifier
-            .clip(G2RoundedCornerShape(8.dp))
-            .background(colors.cardSurface)
-            .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), G2RoundedCornerShape(8.dp))
-            .padding(horizontal = 7.dp, vertical = 4.dp),
-    ) {
-        OrangeText(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1)
-    }
-}
-
-@Composable
-private fun MiniAccentPill(label: String) {
-    val colors = OrangeTheme.colors
-    Box(
-        modifier = Modifier
-            .clip(G2RoundedCornerShape(8.dp))
-            .background(colors.primary.copy(alpha = 0.14f))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-    ) {
-        OrangeText(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1)
     }
 }

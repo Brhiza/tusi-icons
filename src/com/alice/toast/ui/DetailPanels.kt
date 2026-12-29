@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -26,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,7 +40,6 @@ import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
-import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeListItem
@@ -54,6 +56,7 @@ internal fun AppDetailPanel(
     onCloseDetail: (() -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
+    val ctx = LocalContext.current
     val prefer = Product.SMARTISAN && state.preferOriginals
     val saved = app.id in state.choices
     val isStale = state.apps?.stale?.contains(app.id) == true
@@ -62,14 +65,17 @@ internal fun AppDetailPanel(
     val tone = state.effectiveToneFor(key)
     val hasOverride = key != null && state.toneProfile.hasOverride(key)
     val markedRedraw = key != null && key.startsWith("t/") && state.hasRedraw(key.substring(2))
-    val variants = remember(app.id, app.toast, app.original, app.seriesTarget, state.library, state.seriesIcons) {
+    val variants = remember(app.id, app.toast, app.original, app.seriesTarget, app.regionBadge, state.library, state.seriesIcons, state.enabledSeries) {
         state.variantsForApp(app)
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         if (onCloseDetail != null) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().height(UiHeight.TopBar).padding(bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -82,53 +88,60 @@ internal fun AppDetailPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                OrangeIconButton(
+                FlushIconButton(
                     onClick = onCloseDetail,
-                    size = 32.dp,
-                    useGlass = false,
+                    size = 34.dp,
                 ) {
                     ToastCloseIcon(size = 15.dp, tint = colors.textPrimary)
                 }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppEntryIcon(
-                state = state,
-                app = app,
-                key = key,
-                tone = tone,
-                plainSize = 56.dp,
-                showcaseSize = 62.dp,
-                showcaseCorner = 16.dp,
-                showcaseIconSize = 52.dp,
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                if (onDismiss == null && onCloseDetail == null) {
-                    OrangeText(app.label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
-                }
-                OrangeText(
-                    app.id,
-                    fontSize = 11.sp,
-                    color = colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(5.dp))
-                AppStatusTags(
-                    app = app,
+        val heroBackdrop = state.effectiveBackdropFor(key)
+        val heroDark = key != null && useDarkShowcase(heroBackdrop, tone)
+        DetailHeroStage(state = state, useDark = heroDark) {
+            if (key != null) {
+                ToastIconImage(
+                    loader = state.iconLoader,
                     key = key,
-                    saved = saved,
-                    seriesHit = seriesHit,
-                    prefer = prefer,
-                    hasOverride = hasOverride,
-                    markedRedraw = markedRedraw,
+                    tone = tone,
+                    size = 112.dp,
+                    fullRes = true,
+                    backdrop = heroBackdrop,
+                )
+            } else {
+                LauncherDrawableImage(
+                    component = app.id,
+                    size = 104.dp,
+                    loader = state.iconLoader,
                 )
             }
+        }
+
+        if (onDismiss == null && onCloseDetail == null) {
+            Spacer(Modifier.height(12.dp))
+            OrangeText(
+                text = app.label,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        if (hasNotableAppStatus(key, saved, seriesHit, hasOverride, markedRedraw)) {
+            AppStatusTags(
+                app = app,
+                key = key,
+                saved = saved,
+                seriesHit = seriesHit,
+                hasOverride = hasOverride,
+                markedRedraw = markedRedraw,
+            )
+        } else {
+            OrangeText("已适配", fontSize = 12.sp, color = colors.textTertiary)
         }
 
         Spacer(Modifier.height(14.dp))
@@ -180,6 +193,7 @@ internal fun AppDetailPanel(
                             state.removeChoice(app)
                         },
                         style = OrangeButtonStyle.Destructive,
+                        cornerRadius = UiRadius.Inner,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         OrangeText("移除旧自选", color = colors.destructive, fontWeight = FontWeight.SemiBold)
@@ -187,21 +201,26 @@ internal fun AppDetailPanel(
                 }
             }
         } else {
-            OrangeText("更换图标", fontSize = 12.sp, color = colors.textSecondary, modifier = Modifier.padding(bottom = 8.dp))
+            OrangeText(
+                "更换图标",
+                fontSize = 12.sp,
+                color = colors.textSecondary,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ReplaceSourceTile("图库", Modifier.weight(1f), { ToastGridIcon(size = 20.dp, tint = colors.primary) }) {
+                ActionSourceTile("图库", Modifier.weight(1f), { ToastGridIcon(size = 20.dp, tint = colors.primary) }) {
                     onDismiss?.invoke()
-                    state.quickPickerTarget = app
+                    state.openQuickPicker(app)
                 }
-                ReplaceSourceTile("原图", Modifier.weight(1f), { ToastRestoreIcon(size = 20.dp, tint = colors.primary) }) {
+                ActionSourceTile("应用原标", Modifier.weight(1f), { ToastAppOriginIcon(size = 20.dp, tint = colors.primary) }) {
                     onDismiss?.invoke()
                     state.readAppIconForChoice(app)
                 }
-                ReplaceSourceTile("相册", Modifier.weight(1f), { ToastImageIcon(size = 20.dp, tint = colors.primary) }) {
+                ActionSourceTile("相册", Modifier.weight(1f), { ToastImageIcon(size = 20.dp, tint = colors.primary) }) {
                     onDismiss?.invoke()
                     onPickImageFile(app)
                 }
-                ReplaceSourceTile("图标包", Modifier.weight(1f), { ToastAppsIcon(size = 20.dp, tint = colors.primary) }) {
+                ActionSourceTile("图标包", Modifier.weight(1f), { ToastAppsIcon(size = 20.dp, tint = colors.primary) }) {
                     onDismiss?.invoke()
                     state.loadInstalledPacks(app)
                 }
@@ -214,22 +233,21 @@ internal fun AppDetailPanel(
                     needsDivider = true
                     val singleTuned = state.toneProfile.hasOverride(key)
                     OrangeListItem(
-                        title = if (singleTuned) "微调此图标 · 已单独调整" else "微调此图标",
+                        title = if (singleTuned) "单枚微调 · 已调整" else "单枚微调",
                         leading = { ToastTuneIcon(size = 20.dp, tint = colors.primary) },
                         showChevron = true,
                         onClick = {
-                            onDismiss?.invoke()
-                            state.singleToneTarget = SingleToneTarget(key, app.label)
+                            state.openSingleIconStudio(SingleToneTarget(key, app.label))
                         },
                     )
                 }
                 if (key != null && key.startsWith("t/")) {
-                    if (needsDivider) OrangeDivider(startIndent = 52.dp)
+                    if (needsDivider) OrangeDivider(startIndent = 48.dp)
                     needsDivider = true
                     val toastId = key.substring(2)
                     val marked = state.hasRedraw(toastId)
                     OrangeListItem(
-                        title = if (marked) "不满意 · 已标记重绘" else "不满意 · 建议重绘",
+                        title = if (marked) "申请重绘 · 已标记" else "申请重绘",
                         leading = { ToastRedrawIcon(size = 20.dp, tint = colors.destructive) },
                         showChevron = true,
                         onClick = {
@@ -238,8 +256,28 @@ internal fun AppDetailPanel(
                         },
                     )
                 }
+                if (app.toast == null) {
+                    if (needsDivider) OrangeDivider(startIndent = 48.dp)
+                    needsDivider = true
+                    OrangeListItem(
+                        title = "应用本风格遮罩",
+                        subtitle = "将应用原标套入当前风格遮罩",
+                        leading = {
+                            MaskedAppPreviewImage(
+                                component = app.id,
+                                state = state,
+                                size = 24.dp,
+                            )
+                        },
+                        showChevron = false,
+                        onClick = {
+                            onDismiss?.invoke()
+                            state.applyMaskChoice(app)
+                        },
+                    )
+                }
                 if (app.toast == null || app.auto) {
-                    if (needsDivider) OrangeDivider(startIndent = 52.dp)
+                    if (needsDivider) OrangeDivider(startIndent = 48.dp)
                     needsDivider = true
                     OrangeListItem(
                         title = "提交适配反馈",
@@ -252,26 +290,12 @@ internal fun AppDetailPanel(
                         },
                     )
                 }
-                if (saved && key != null && key.startsWith("u/")) {
-                    if (needsDivider) OrangeDivider(startIndent = 52.dp)
-                    needsDivider = true
-                    OrangeListItem(
-                        title = "投稿此图标到社区",
-                        subtitle = "打包上传审核，过审后展示在「用户上传」",
-                        leading = { ToastUploadIcon(size = 20.dp, tint = colors.primary) },
-                        showChevron = true,
-                        onClick = {
-                            onDismiss?.invoke()
-                            state.openCommunitySubmit(app, key)
-                        },
-                    )
-                }
                 if (saved) {
-                    if (needsDivider) OrangeDivider(startIndent = 52.dp)
+                    if (needsDivider) OrangeDivider(startIndent = 48.dp)
                     OrangeListItem(
                         title = "恢复默认图标",
                         leading = { ToastTrashIcon(size = 20.dp, tint = colors.destructive) },
-                        showChevron = true,
+                        showChevron = false,
                         onClick = {
                             onDismiss?.invoke()
                             state.removeChoice(app)
@@ -280,6 +304,23 @@ internal fun AppDetailPanel(
                 }
             }
         }
+
+        Spacer(Modifier.height(10.dp))
+        OrangeText(
+            text = "${app.id} · 复制",
+            fontSize = 11.sp,
+            color = colors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(G2RoundedCornerShape(UiRadius.Compact))
+                .clickable {
+                    copyToClipboard(ctx, "app_id", app.id, state, "已复制应用标识")
+                }
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -319,7 +360,7 @@ internal fun IconDetailPanel(
     ) {
         if (onCloseDetail != null) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().height(UiHeight.TopBar).padding(bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -332,10 +373,9 @@ internal fun IconDetailPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                OrangeIconButton(
+                FlushIconButton(
                     onClick = onCloseDetail,
-                    size = 32.dp,
-                    useGlass = false,
+                    size = 34.dp,
                 ) {
                     ToastCloseIcon(size = 15.dp, tint = colors.textPrimary)
                 }
@@ -344,40 +384,39 @@ internal fun IconDetailPanel(
 
         val detailBackdrop = state.effectiveBackdropFor(previewKey)
         val detailGlass = useDarkShowcase(detailBackdrop, tone)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(148.dp)
-                .clip(G2RoundedCornerShape(20.dp))
-                .then(if (detailGlass) Modifier else Modifier.background(colors.buttonGrayFill)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (detailGlass) {
-                GlassShowcaseSurface(
-                    state = state,
-                    allowLiveWindow = false,
-                    modifier = Modifier.matchParentSize(),
-                    contentAlignment = Alignment.Center,
+        DetailHeroStage(
+            state = state,
+            useDark = detailGlass,
+            overlay = {
+                FlushIconButton(
+                    onClick = {
+                        state.toggleFavorite(icon)
+                        if (state.libraryMode == LibraryMode.FAVORITES) onDismiss?.invoke()
+                    },
+                    size = 34.dp,
+                    containerColor = if (detailGlass) Color(0x880B1426) else colors.cardSurface,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                 ) {
-                    ToastIconImage(
-                        loader = state.iconLoader,
-                        key = previewKey,
-                        tone = tone,
-                        size = 112.dp,
-                        fullRes = true,
-                        backdrop = detailBackdrop,
+                    ToastHeartIcon(
+                        filled = savedFav,
+                        size = 16.dp,
+                        tint = when {
+                            savedFav -> colors.destructive
+                            detailGlass -> Color.White
+                            else -> colors.textPrimary
+                        },
                     )
                 }
-            } else {
-                ToastIconImage(
-                    loader = state.iconLoader,
-                    key = previewKey,
-                    tone = tone,
-                    size = 112.dp,
-                    fullRes = true,
-                    backdrop = detailBackdrop,
-                )
-            }
+            },
+        ) {
+            ToastIconImage(
+                loader = state.iconLoader,
+                key = previewKey,
+                tone = tone,
+                size = 112.dp,
+                fullRes = true,
+                backdrop = detailBackdrop,
+            )
         }
 
         if (onDismiss == null && onCloseDetail == null) {
@@ -399,20 +438,25 @@ internal fun IconDetailPanel(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             OrangeTag(text = icon.section, tone = OrangeTagTone.Neutral)
-            OrangeTag(
-                text = when {
-                    isPreviewOrig -> activeVariantLabel ?: Product.ORIGINALS_LABEL
-                    isPreviewSeries -> activeVariantLabel ?: "系列"
-                    else -> activeVariantLabel ?: "吐司原创"
-                },
-                tone = when {
-                    isPreviewOrig -> OrangeTagTone.Neutral
-                    isPreviewSeries -> OrangeTagTone.Primary
-                    else -> OrangeTagTone.Success
-                },
-            )
+            when {
+                isPreviewOrig -> OrangeTag(
+                    text = activeVariantLabel ?: Product.ORIGINALS_LABEL,
+                    tone = OrangeTagTone.Neutral,
+                )
+                isPreviewSeries -> OrangeTag(
+                    text = activeVariantLabel ?: "系列",
+                    tone = OrangeTagTone.Primary,
+                )
+                activeVariantLabel != null -> OrangeTag(
+                    text = activeVariantLabel,
+                    tone = OrangeTagTone.Neutral,
+                )
+            }
             if (hasOverride) OrangeTag(text = "已微调", tone = OrangeTagTone.Primary)
             if (markedRedraw) OrangeTag(text = "待重绘", tone = OrangeTagTone.Destructive)
+            if (matchedApp != null && matchedAppCurrentKey == previewKey) {
+                OrangeTag(text = "已用于「${matchedApp.label}」", tone = OrangeTagTone.Success)
+            }
         }
 
         if (variants.size > 1) {
@@ -452,6 +496,7 @@ internal fun IconDetailPanel(
                     onDismiss?.invoke()
                 },
                 style = OrangeButtonStyle.Primary,
+                cornerRadius = UiRadius.Inner,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 OrangeText(
@@ -469,7 +514,6 @@ internal fun IconDetailPanel(
         OrangeCard(contentPadding = PaddingValues(vertical = 4.dp)) {
             OrangeListItem(
                 title = "指派给本机应用",
-                subtitle = "将当前款式设为任意已安装应用的图标",
                 leading = { ToastAppsIcon(size = 20.dp, tint = colors.primary) },
                 showChevron = true,
                 onClick = {
@@ -478,36 +522,19 @@ internal fun IconDetailPanel(
                     state.assignIconTarget = AssignIconTarget(previewKey, state.labelForKey(previewKey))
                 },
             )
-            OrangeDivider(startIndent = 52.dp)
+            OrangeDivider(startIndent = 48.dp)
             OrangeListItem(
-                title = if (savedFav) "取消收藏" else "收藏图标",
-                leading = {
-                    ToastHeartIcon(
-                        filled = savedFav,
-                        size = 20.dp,
-                        tint = if (savedFav) colors.destructive else colors.primary,
-                    )
-                },
-                showChevron = true,
-                onClick = {
-                    state.toggleFavorite(icon)
-                    if (state.libraryMode == LibraryMode.FAVORITES) onDismiss?.invoke()
-                },
-            )
-            OrangeDivider(startIndent = 52.dp)
-            OrangeListItem(
-                title = if (hasOverride) "微调此图标 · 已单独调整" else "微调此图标",
+                title = if (hasOverride) "单枚微调 · 已调整" else "单枚微调",
                 leading = { ToastTuneIcon(size = 20.dp, tint = colors.primary) },
                 showChevron = true,
                 onClick = {
-                    onDismiss?.invoke()
-                    state.singleToneTarget = SingleToneTarget(previewKey, state.labelForKey(previewKey))
+                    state.openSingleIconStudio(SingleToneTarget(previewKey, state.labelForKey(previewKey)))
                 },
             )
             if (previewToastId != null) {
-                OrangeDivider(startIndent = 52.dp)
+                OrangeDivider(startIndent = 48.dp)
                 OrangeListItem(
-                    title = if (markedRedraw) "不满意 · 已标记重绘" else "不满意 · 建议重绘",
+                    title = if (markedRedraw) "申请重绘 · 已标记" else "申请重绘",
                     leading = { ToastRedrawIcon(size = 20.dp, tint = colors.destructive) },
                     showChevron = true,
                     onClick = {
@@ -528,7 +555,7 @@ private fun IconVariantStrip(
     onSelect: (IconVariantOption) -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    val shape = G2RoundedCornerShape(14.dp)
+    val shape = G2RoundedCornerShape(UiRadius.Card)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -553,8 +580,6 @@ private fun IconVariantStrip(
         ) {
             items(variants, key = { it.key }) { variant ->
                 val selected = variant.key == activeKey
-                val backdrop = state.effectiveBackdropFor(variant.key)
-                val glass = state.needsDarkPreviewFor(variant.key)
                 Column(
                     modifier = Modifier
                         .width(76.dp)
@@ -568,37 +593,14 @@ private fun IconVariantStrip(
                         .padding(horizontal = 4.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .then(if (glass) Modifier.clip(G2RoundedCornerShape(12.dp)) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (glass) {
-                            GlassShowcaseSurface(
-                                state = state,
-                                allowLiveWindow = false,
-                                modifier = Modifier.matchParentSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                ToastIconImage(
-                                    loader = state.iconLoader,
-                                    key = variant.key,
-                                    tone = state.effectiveToneFor(variant.key),
-                                    size = 42.dp,
-                                    backdrop = backdrop,
-                                )
-                            }
-                        } else {
-                            ToastIconImage(
-                                loader = state.iconLoader,
-                                key = variant.key,
-                                tone = state.effectiveToneFor(variant.key),
-                                size = 46.dp,
-                                backdrop = backdrop,
-                            )
-                        }
-                    }
+                    ToastIconShowcaseBox(
+                        state = state,
+                        key = variant.key,
+                        size = 48.dp,
+                        iconSize = 42.dp,
+                        cornerRadius = UiRadius.Compact,
+                        plainBackground = null,
+                    )
                     Spacer(Modifier.height(5.dp))
                     OrangeText(
                         text = variant.label,
@@ -613,6 +615,38 @@ private fun IconVariantStrip(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun DetailHeroStage(
+    state: ToastAppState,
+    useDark: Boolean,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(148.dp)
+            .clip(G2RoundedCornerShape(UiRadius.Showcase))
+            .then(if (useDark) Modifier else Modifier.background(colors.buttonGrayFill)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (useDark) {
+            GlassShowcaseSurface(
+                state = state,
+                allowLiveWindow = false,
+                modifier = Modifier.matchParentSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                content()
+            }
+        } else {
+            content()
+        }
+        overlay?.invoke(this)
     }
 }
 
@@ -664,14 +698,21 @@ internal fun AppEntryIcon(
     }
 }
 
+private fun hasNotableAppStatus(
+    key: String?,
+    saved: Boolean,
+    seriesHit: Boolean,
+    hasOverride: Boolean,
+    markedRedraw: Boolean,
+): Boolean = key == null || saved || seriesHit || key.startsWith("s/") || hasOverride || markedRedraw
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AppStatusTags(
+private fun AppStatusTags(
     app: CustomUiApps.Entry,
     key: String?,
     saved: Boolean,
     seriesHit: Boolean,
-    prefer: Boolean,
     hasOverride: Boolean,
     markedRedraw: Boolean,
 ) {
@@ -691,43 +732,9 @@ internal fun AppStatusTags(
                 tone = OrangeTagTone.Primary,
             )
             seriesHit -> OrangeTag("系列 · ${app.seriesName}", tone = OrangeTagTone.Primary)
-            app.byPackage(prefer) -> OrangeTag("按包名", tone = OrangeTagTone.Neutral)
             key.startsWith("s/") -> OrangeTag(Product.ORIGINALS_LABEL, tone = OrangeTagTone.Neutral)
-            else -> OrangeTag("吐司原创", tone = OrangeTagTone.Success)
         }
         if (hasOverride) OrangeTag("已微调", tone = OrangeTagTone.Primary)
         if (markedRedraw) OrangeTag("待重绘", tone = OrangeTagTone.Destructive)
-    }
-}
-
-@Composable
-private fun ReplaceSourceTile(
-    label: String,
-    modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-) {
-    val colors = OrangeTheme.colors
-    OrangeCard(
-        modifier = modifier,
-        cornerRadius = 14.dp,
-        containerColor = colors.buttonGrayFill,
-        contentPadding = PaddingValues(vertical = 10.dp),
-        onClick = onClick,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            icon()
-            Spacer(Modifier.height(4.dp))
-            OrangeText(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.textPrimary,
-                maxLines = 1,
-            )
-        }
     }
 }
