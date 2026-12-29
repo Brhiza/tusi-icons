@@ -77,15 +77,29 @@ object PngBundleExporter {
                         }
                         val bytes = when (src) {
                             is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { b ->
-                                if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
-                                    IconTransformEngine.transformPngBytes(b, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge)
+                                if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                                    IconTransformEngine.transformPngBytes(
+                                        b,
+                                        recipe.appearanceCode,
+                                        src.key.styleId,
+                                        src.key.iconId,
+                                        src.brandHex,
+                                        src.regionBadge,
+                                    )
                                 } else {
                                     b
                                 }
                             }
                             is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { b ->
-                                if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
-                                    IconTransformEngine.transformPngBytes(b, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge)
+                                if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                                    IconTransformEngine.transformPngBytes(
+                                        b,
+                                        recipe.appearanceCode,
+                                        recipe.primaryStyleId,
+                                        null,
+                                        src.brandHex,
+                                        src.regionBadge,
+                                    )
                                 } else {
                                     b
                                 }

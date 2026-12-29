@@ -22,6 +22,7 @@ class MixRecipeStoreTest {
                     enableRegionBadge = true,
                     regionOverrides = mapOf("com.example.region" to false),
                     preferOriginalsByStyle = mapOf("toast" to true, "sugar" to true),
+                    appearanceCode = "TR1-TEST_CODE",
                     tone = StudioToneConfig(
                         scalePercent = 94,
                         brightness = 6,
@@ -102,6 +103,7 @@ class MixRecipeStoreTest {
             assertTrue(!imported.preferOriginalsFor("sugar"))
             assertTrue(!imported.isRegionBadgeEnabledFor("com.example.region"))
             assertTrue(imported.isRegionBadgeEnabledFor("com.other.region"))
+            assertEquals("TR1-TEST_CODE", imported.appearanceCode)
         } finally {
             dir.deleteRecursively()
         }

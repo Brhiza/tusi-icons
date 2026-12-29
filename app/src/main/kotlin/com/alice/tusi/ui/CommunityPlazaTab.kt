@@ -134,26 +134,26 @@ internal fun CommunityPlazaTab(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 80.dp),
+                columns = GridCells.Adaptive(minSize = 74.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
-                contentPadding = PaddingValues(start = startPad, end = endPad, top = 4.dp, bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = startPad, end = endPad, top = 4.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(filtered, key = { it.id }) { entry ->
                     Column(
                         modifier = Modifier
-                            .clip(G2RoundedCornerShape(14.dp))
+                            .clip(G2RoundedCornerShape(12.dp))
                             .clickable { hub.pendingCommunityApply = entry }
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                            .padding(horizontal = 2.dp, vertical = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Box(contentAlignment = Alignment.TopEnd) {
                             CommunityIconImage(
                                 repo = hub.communityRepo,
                                 entry = entry,
-                                size = 54.dp,
+                                size = 48.dp,
                             )
                             if (entry.featured) {
                                 SparkleIcon(tint = colors.primary, size = 13.dp)
@@ -262,11 +262,8 @@ internal fun CommunityIconApplySheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            SystemAppIconImage(app.packageName, 34.dp)
-                            Column(modifier = Modifier.weight(1f)) {
-                                OrangeText(app.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                OrangeText(app.packageName, fontSize = 10.5.sp, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            SystemAppIconImage(app.packageName, 32.dp)
+                            OrangeText(app.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             OrangeText("应用", fontSize = 12.sp, color = colors.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }

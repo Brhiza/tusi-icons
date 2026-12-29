@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,7 @@ import com.orange.ui.OrangeDialog
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeLinearProgressIndicator
+import com.orange.ui.OrangeSnackbarHost
 import com.orange.ui.OrangeText
 import com.orange.ui.OrangeTopAppBar
 import com.orange.ui.rememberOrangeSnackbarHostState
@@ -148,15 +150,16 @@ class MainActivity : ComponentActivity() {
                 val colors = OrangeTheme.colors
                 val layoutDir = LocalLayoutDirection.current
                 val hasAboutBadge = hubState.totalUpdateCount > 0 || hubState.arrivedWaitlistCount > 0
+                val unusedBottomSnackbarState = rememberOrangeSnackbarHostState()
 
                 OrangeAdaptiveScaffold(
                     navItems = emptyList(),
                     selectedIndex = 0,
                     onSelect = {},
-                    snackbarHostState = snackbarHostState,
+                    snackbarHostState = unusedBottomSnackbarState,
                 ) { contentPadding ->
-                    val startPad = contentPadding.calculateStartPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
-                    val endPad = contentPadding.calculateEndPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
+                    val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
+                    val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
                     val step = hubState.currentStep.coerceIn(0, WIZARD_STEPS.lastIndex)
 
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -210,7 +213,7 @@ class MainActivity : ComponentActivity() {
                                 onSelectStep = { hubState.currentStep = it },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = startPad, end = endPad, top = 2.dp, bottom = 8.dp),
+                                    .padding(start = startPad, end = endPad, top = 0.dp, bottom = 5.dp),
                             )
                             OrangeDivider()
 
@@ -295,6 +298,15 @@ class MainActivity : ComponentActivity() {
                                 color = colors.textSecondary,
                             )
                         }
+
+                        // Render snackbars at top below app bar so bottom CTAs are never blocked.
+                        OrangeSnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .statusBarsPadding()
+                                .padding(top = 48.dp, start = 14.dp, end = 14.dp),
+                        )
                     }
                 }
             }
@@ -316,14 +328,14 @@ private fun WizardStepperBar(
 ) {
     val colors = OrangeTheme.colors
     Row(
-        modifier = modifier.height(40.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.height(30.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         steps.forEachIndexed { idx, label ->
             val active = idx == currentStep
             val completed = idx < currentStep
-            val shape = G2RoundedCornerShape(12.dp)
+            val shape = G2RoundedCornerShape(10.dp)
             val bg = when {
                 active -> colors.primary.copy(alpha = 0.14f)
                 completed -> colors.primary.copy(alpha = 0.06f)
@@ -347,34 +359,34 @@ private fun WizardStepperBar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .height(28.dp)
                     .clip(shape)
                     .background(bg)
                     .border(if (active) 1.dp else 0.5.dp, borderColor, shape)
                     .clickable { onSelectStep(idx) }
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(16.dp)
+                        .size(15.dp)
                         .clip(CircleShape)
                         .background(badgeBg),
                     contentAlignment = Alignment.Center,
                 ) {
                     OrangeText(
                         text = "${idx + 1}",
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = badgeText,
                         maxLines = 1,
                     )
                 }
-                Spacer(Modifier.size(4.dp))
+                Spacer(Modifier.size(3.dp))
                 OrangeText(
                     text = label,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     color = if (active) colors.primary else if (completed) colors.textPrimary else colors.textSecondary,
                     maxLines = 1,

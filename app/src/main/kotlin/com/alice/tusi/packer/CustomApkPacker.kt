@@ -515,8 +515,15 @@ class CustomApkPacker(
                     is ResolvedIconSource.LocalFile -> {
                         val raw = studioRepo.localIconBytes(src.fileName)
                         if (raw != null) {
-                            val processed = if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
-                                IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge)
+                            val processed = if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                                IconTransformEngine.transformPngBytes(
+                                    raw,
+                                    recipe.appearanceCode,
+                                    recipe.primaryStyleId,
+                                    null,
+                                    src.brandHex,
+                                    src.regionBadge,
+                                )
                             } else {
                                 raw
                             }
@@ -528,8 +535,15 @@ class CustomApkPacker(
                     is ResolvedIconSource.RemoteAsset -> {
                         val raw = fetchedAssets[src.key]
                         if (raw != null) {
-                            val processed = if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
-                                IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge)
+                            val processed = if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                                IconTransformEngine.transformPngBytes(
+                                    raw,
+                                    recipe.appearanceCode,
+                                    src.key.styleId,
+                                    src.key.iconId,
+                                    src.brandHex,
+                                    src.regionBadge,
+                                )
                             } else {
                                 raw
                             }
@@ -622,8 +636,7 @@ class CustomApkPacker(
         val styled = IconTransformEngine.renderMaskedAppBitmap(
             src = raw,
             primaryStyleId = recipe.primaryStyleId,
-            tone = recipe.tone,
-            backdrop = recipe.backdrop,
+            appearanceCode = recipe.appearanceCode,
             outputSize = size,
         )
         try {

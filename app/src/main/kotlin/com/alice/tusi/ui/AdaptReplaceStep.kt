@@ -52,8 +52,8 @@ internal fun AdaptReplaceStep(
     val layoutDir = LocalLayoutDirection.current
     val catalog = hub.catalogData
     val mapping = hub.mappingBundle
-    val startPad = contentPadding.calculateStartPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
-    val endPad = contentPadding.calculateEndPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
+    val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
+    val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
     var modeTab by remember { mutableIntStateOf(0) }
 
     if (catalog == null || mapping == null) {
@@ -73,11 +73,11 @@ internal fun AdaptReplaceStep(
             selectedIndex = modeTab,
             onTabSelected = { modeTab = it },
             accentSelected = true,
-            height = 36.dp,
-            cornerRadius = 11.dp,
+            height = 32.dp,
+            cornerRadius = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = startPad, end = endPad, top = 10.dp, bottom = 6.dp),
+                .padding(start = startPad, end = endPad, top = 6.dp, bottom = 4.dp),
         )
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -108,8 +108,8 @@ internal fun AdaptReplaceStep(
                 .padding(
                     start = startPad,
                     end = endPad,
-                    top = 10.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 10.dp,
+                    top = 6.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 6.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -117,10 +117,12 @@ internal fun AdaptReplaceStep(
             OrangeButton(
                 text = "上一步",
                 style = OrangeButtonStyle.Secondary,
+                minHeight = 38.dp,
                 onClick = onPrev,
             )
             OrangeButton(
                 text = "下一步：DIY",
+                minHeight = 38.dp,
                 modifier = Modifier.weight(1f),
                 onClick = onNext,
             )

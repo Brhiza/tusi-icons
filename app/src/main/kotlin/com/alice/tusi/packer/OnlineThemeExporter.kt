@@ -94,8 +94,7 @@ object OnlineThemeExporter {
         val styled = IconTransformEngine.renderMaskedAppBitmap(
             src = raw,
             primaryStyleId = recipe.primaryStyleId,
-            tone = recipe.tone,
-            backdrop = recipe.backdrop,
+            appearanceCode = recipe.appearanceCode,
             outputSize = outputSize,
         )
         try {
@@ -184,15 +183,31 @@ object OnlineThemeExporter {
             for ((pkg, src) in resolvedMap) {
                 val finalBytes = when (src) {
                     is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { raw ->
-                        if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
-                            IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge, canvasSize)
+                        if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                            IconTransformEngine.transformPngBytes(
+                                raw,
+                                recipe.appearanceCode,
+                                src.key.styleId,
+                                src.key.iconId,
+                                src.brandHex,
+                                src.regionBadge,
+                                canvasSize,
+                            )
                         } else {
                             raw
                         }
                     }
                     is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { raw ->
-                        if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
-                            IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge, canvasSize)
+                        if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                            IconTransformEngine.transformPngBytes(
+                                raw,
+                                recipe.appearanceCode,
+                                recipe.primaryStyleId,
+                                null,
+                                src.brandHex,
+                                src.regionBadge,
+                                canvasSize,
+                            )
                         } else {
                             raw
                         }

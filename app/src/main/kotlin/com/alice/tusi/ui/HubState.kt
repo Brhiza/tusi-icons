@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.alice.toast.ToastAppearanceBridge
 import com.alice.tusi.BuildConfig
 import com.alice.tusi.catalog.CatalogData
 import com.alice.tusi.catalog.CommunityCatalog
@@ -148,6 +149,10 @@ class HubState(
     var pendingCommunityApply by mutableStateOf<CommunityIconEntry?>(null)
     var lastAutoAdaptBackup by mutableStateOf<MixRecipe?>(null)
         private set
+    var sessionHandledPending by mutableStateOf<Map<String, Set<String>>>(emptyMap())
+        private set
+    var customPlateVersion by mutableIntStateOf(0)
+        private set
     var customBackdropIds by mutableStateOf<List<String>>(studioRepo.listCustomBackdropIds())
         private set
     var showAboutSheet by mutableStateOf(false)
@@ -174,6 +179,7 @@ class HubState(
         )
 
     init {
+        ToastAppearanceBridge.init(appContext)
         OriginalsCatalogStore.init(appContext)
         StudioAssetsStore.init(appContext, studioRepo)
         refreshLocalState()
@@ -298,9 +304,8 @@ class HubState(
             ).firstOrNull()
             lastError = err
             refreshing = false
-            if (!quiet) {
-                if (err != null) toast("同步失败：$err")
-                else toast("已同步 ${idx?.packs?.size ?: 0} 套风格 · ${apps.size} 个应用")
+            if (!quiet && err != null) {
+                toast("同步失败：$err")
             }
         }
     }
@@ -329,7 +334,6 @@ class HubState(
         studioRepo.setActiveRecipeId(created.id)
         activeRecipe = created
         refreshPendingDelta()
-        toast("已新建方案「${created.name}」")
     }
 
     fun deleteRecipe(recipeId: String) {
@@ -352,15 +356,55 @@ class HubState(
     fun setPrimaryStyle(styleId: String) {
         if (activeRecipe.primaryStyleId == styleId) return
         lastAutoAdaptBackup = null
+        ToastAppearanceBridge.setActiveStyle(styleId)
         updateActiveRecipe { it.copy(primaryStyleId = styleId) }
     }
 
-    fun setAppOverride(flatComponent: String, override: IconOverride?) {
+    fun markHandledInPending(flatComponents: Collection<String>) {
+        if (flatComponents.isEmpty()) return
+        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
+        val cur = sessionHandledPending[sid].orEmpty()
+        val next = LinkedHashMap(sessionHandledPending)
+        next[sid] = cur + flatComponents
+        sessionHandledPending = next
+    }
+
+    fun unmarkHandledInPending(flatComponent: String) {
+        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
+        val cur = sessionHandledPending[sid] ?: return
+        if (flatComponent !in cur) return
+        val next = LinkedHashMap(sessionHandledPending)
+        val reduced = cur - flatComponent
+        if (reduced.isEmpty()) next.remove(sid) else next[sid] = reduced
+        sessionHandledPending = next
+    }
+
+    fun clearSessionHandledPending(styleId: String = activeRecipe.primaryStyleId) {
+        val sid = normalizeStyleId(styleId)
+        if (!sessionHandledPending.containsKey(sid)) return
+        val next = LinkedHashMap(sessionHandledPending)
+        next.remove(sid)
+        sessionHandledPending = next
+    }
+
+    fun setAppOverride(flatComponent: String, override: IconOverride?, keepInPending: Boolean = false) {
+        val cat = catalogData
+        val map = mappingBundle
+        val wasUnadapted = if (override != null && cat != null && map != null) {
+            val app = installedApps.firstOrNull { it.flatComponent == flatComponent }
+            app != null && CustomApkPacker.resolveSourceForApp(app, activeRecipe, cat, map) is
+                com.alice.tusi.packer.ResolvedIconSource.Unadapted
+        } else {
+            false
+        }
         updateActiveRecipe { r ->
             val sid = r.primaryStyleId
             val next = LinkedHashMap(r.overridesFor(sid))
             if (override == null) next.remove(flatComponent) else next[flatComponent] = override
             r.withOverridesFor(sid, next)
+        }
+        if (keepInPending || wasUnadapted) {
+            markHandledInPending(listOf(flatComponent))
         }
     }
 
@@ -382,10 +426,9 @@ class HubState(
     }
 
     fun togglePreferOriginals(enabled: Boolean? = null) {
-        val label = OriginalsCatalogStore.originalsLabelForStyle(activeRecipe.primaryStyleId) ?: return
+        if (OriginalsCatalogStore.originalsLabelForStyle(activeRecipe.primaryStyleId) == null) return
         val next = enabled ?: !activeRecipe.preferOriginalsFor(activeRecipe.primaryStyleId)
         updateActiveRecipe { r -> r.withPreferOriginalsFor(r.primaryStyleId, next) }
-        toast(if (next) "已开启优先$label" else "已关闭优先$label")
     }
 
     fun toggleSingleSeriesForApps(
@@ -442,8 +485,7 @@ class HubState(
     }
 
     fun applyMaskChoice(app: InstalledAppEntry) {
-        setAppOverride(app.flatComponent, IconOverride.MaskedOriginal)
-        toast("已为「${app.label}」应用遮罩")
+        setAppOverride(app.flatComponent, IconOverride.MaskedOriginal, keepInPending = true)
     }
 
     fun applyMaskChoicesBatch(apps: List<InstalledAppEntry>) {
@@ -455,36 +497,35 @@ class HubState(
             apps.forEach { next[it.flatComponent] = IconOverride.MaskedOriginal }
             r.withOverridesFor(sid, next)
         }
-        toast("已为 ${apps.size} 款应用套用遮罩")
+        markHandledInPending(apps.map { it.flatComponent })
+        toast("已为 ${apps.size} 款套用遮罩")
+    }
+
+    fun updateAppearanceCode(code: String) {
+        updateActiveRecipe { it.copy(appearanceCode = code) }
+    }
+
+    fun rollRandomAppearance() {
+        val nextCode = ToastAppearanceBridge.rollRandomCode(activeRecipe.primaryStyleId, activeRecipe.appearanceCode)
+        updateAppearanceCode(nextCode)
+    }
+
+    fun deleteCustomBackdrop(key: String) {
+        ToastAppearanceBridge.deleteCustomPlate(appContext, key)
+        customPlateVersion++
     }
 
     fun importCustomBackdropFromUri(uri: Uri) {
         scope.launch {
-            val bytesRes = withContext(Dispatchers.IO) {
-                runCatching {
-                    appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: error("无法读取图片")
-                }
+            val plateKey = withContext(Dispatchers.IO) {
+                ToastAppearanceBridge.importCustomPlate(appContext, uri)
             }
-            val bytes = bytesRes.getOrElse { e ->
-                toast("导入失败：${e.message ?: "请检查图片"}")
+            if (plateKey == null) {
+                toast("底板图片导入失败")
                 return@launch
             }
-            studioRepo.importLocalIconBytes(bytes, prefix = "plate")
-                .onSuccess { fileName ->
-                    val assetId = "${StudioAssetsStore.CUSTOM_PREFIX}$fileName"
-                    customBackdropIds = (customBackdropIds + assetId).distinct()
-                    updateBackdrop(
-                        activeRecipe.backdrop.copy(
-                            preset = StudioBackdropPreset.IMAGE_PLATE,
-                            plateAssetId = assetId,
-                        ),
-                    )
-                    toast("已应用自定义底板")
-                }
-                .onFailure { e ->
-                    toast("导入失败：${e.message ?: "图片无效"}")
-                }
+            customPlateVersion++
+            updateAppearanceCode(com.alice.toast.applyCustomImagePlateKey(activeRecipe.appearanceCode, plateKey))
         }
     }
 
@@ -496,7 +537,6 @@ class HubState(
             communityLoading = false
             res.onSuccess {
                 communityCatalog = it
-                toast("已同步 ${it.icons.size} 枚社区图标")
             }.onFailure { e ->
                 toast("社区同步失败：${e.message ?: "请检查网络"}")
             }
@@ -507,14 +547,13 @@ class HubState(
         scope.launch {
             val bytes = communityRepo.loadIconBytes(entry)
             if (bytes == null) {
-                toast("社区图标下载失败，请检查网络")
+                toast("社区图标下载失败")
                 return@launch
             }
             studioRepo.importLocalIconBytes(bytes, prefix = "comm")
                 .onSuccess { fileName ->
                     setAppOverride(app.flatComponent, IconOverride.LocalImage(fileName))
                     pendingCommunityApply = null
-                    toast("已将「${entry.appName}」应用到「${app.label}」")
                 }
                 .onFailure { e ->
                     toast("应用失败：${e.message ?: "图片无效"}")
@@ -544,6 +583,7 @@ class HubState(
             return
         }
         lastAutoAdaptBackup = backup
+        markHandledInPending(plan.newOverrides.keys)
         updateActiveRecipe { r ->
             val sid = r.primaryStyleId
             val merged = LinkedHashMap(r.overridesFor(sid))
@@ -552,12 +592,12 @@ class HubState(
         }
         val parts = buildList {
             if (plan.crossStyleCount > 0) add("跨风格 ${plan.crossStyleCount}")
-            if (plan.nameMatchCount > 0) add("同名变体 ${plan.nameMatchCount}")
+            if (plan.nameMatchCount > 0) add("同名 ${plan.nameMatchCount}")
             if (plan.genericMatchCount > 0) add("通用 ${plan.genericMatchCount}")
             if (plan.categoryMatchCount > 0) add("分类 ${plan.categoryMatchCount}")
         }
-        val tail = if (plan.remainingUnadaptedCount > 0) "，剩余 ${plan.remainingUnadaptedCount} 款可申请适配" else ""
-        toast("已智能匹配：${parts.joinToString(" · ")}$tail")
+        val tail = if (plan.remainingUnadaptedCount > 0) " · 剩 ${plan.remainingUnadaptedCount} 款" else ""
+        toast("已匹配：${parts.joinToString(" · ")}$tail")
     }
 
     fun undoLastAutoAdapt() {
@@ -567,7 +607,7 @@ class HubState(
         activeRecipe = restored
         recipes = studioRepo.listRecipes()
         refreshPendingDelta()
-        toast("已撤销一键适配")
+        toast("已撤销")
     }
 
     fun importLocalIconForTarget(uri: Uri) {
@@ -577,7 +617,6 @@ class HubState(
             studioRepo.importLocalIconFromUri(uri)
                 .onSuccess { fileName ->
                     setAppOverride(target.flatComponent, IconOverride.LocalImage(fileName))
-                    toast("已替换「${target.label}」")
                 }
                 .onFailure { e ->
                     toast("导入失败：${e.message ?: "请检查图片"}")

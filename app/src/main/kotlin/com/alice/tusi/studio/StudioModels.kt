@@ -243,6 +243,7 @@ data class MixRecipe(
     val preferOriginalsByStyle: Map<String, Boolean> = emptyMap(),
     val enableRegionBadge: Boolean = false,
     val regionOverrides: Map<String, Boolean> = emptyMap(),
+    val appearanceCode: String = "",
     val tone: StudioToneConfig = StudioToneConfig(),
     val backdrop: StudioBackdropConfig = StudioBackdropConfig(),
     val unadaptedMask: Boolean = false,
@@ -390,6 +391,7 @@ data class MixRecipe(
             .put("preferOriginalsByStyle", preferOrigObj)
             .put("enableRegionBadge", enableRegionBadge)
             .put("regionOverrides", regionOvObj)
+            .put("appearanceCode", appearanceCode)
             .put("tone", toneObj)
             .put("backdrop", bgObj)
             .put("unadaptedMask", unadaptedMask)
@@ -403,7 +405,7 @@ data class MixRecipe(
         val po = preferOriginalsFor(primaryStyleId)
         val ro = regionOverrides.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
         val raw = "${primaryStyleId}|${ov.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }}|" +
-            "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$tone|$backdrop|$unadaptedMask"
+            "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$appearanceCode|$tone|$backdrop|$unadaptedMask"
         return raw.hashCode().toString(16)
     }
 
@@ -549,6 +551,7 @@ data class MixRecipe(
                 preferOriginalsByStyle = preferOrigByStyle,
                 enableRegionBadge = obj.optBoolean("enableRegionBadge", false),
                 regionOverrides = parsedRegionOv,
+                appearanceCode = obj.optString("appearanceCode", "").trim(),
                 tone = tone,
                 backdrop = bg,
                 unadaptedMask = obj.optBoolean("unadaptedMask", false),

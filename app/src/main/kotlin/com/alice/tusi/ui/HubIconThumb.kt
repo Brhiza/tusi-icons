@@ -110,8 +110,7 @@ internal fun TransformedPreviewIcon(
     iconId: String?,
     kind: IconAssetKind = IconAssetKind.MAIN,
     localFileName: String? = null,
-    tone: StudioToneConfig,
-    backdrop: StudioBackdropConfig,
+    appearanceCode: String = "",
     brandHex: String? = null,
     regionBadge: String? = null,
     modifier: Modifier = Modifier,
@@ -138,13 +137,13 @@ internal fun TransformedPreviewIcon(
         }
     }
 
-    LaunchedEffect(rawBitmap, tone, backdrop, brandHex, regionBadge) {
+    LaunchedEffect(rawBitmap, appearanceCode, styleId, iconId, brandHex, regionBadge) {
         val src = rawBitmap
         if (src == null || src.isRecycled) {
             processedBitmap = null
             return@LaunchedEffect
         }
-        if (!IconTransformEngine.needsTransform(tone, backdrop, regionBadge)) {
+        if (!IconTransformEngine.needsTransform(appearanceCode, regionBadge)) {
             processedBitmap = src
             return@LaunchedEffect
         }
@@ -152,8 +151,9 @@ internal fun TransformedPreviewIcon(
             runCatching {
                 IconTransformEngine.renderBitmap(
                     src = src,
-                    tone = tone,
-                    backdrop = backdrop,
+                    appearanceCode = appearanceCode,
+                    styleId = styleId,
+                    iconId = iconId,
                     brandHex = brandHex,
                     regionBadge = regionBadge,
                     outputSize = outputSize,
@@ -344,13 +344,12 @@ internal fun SystemAppIconImage(
 internal fun MaskedAppPreviewImage(
     packageName: String,
     primaryStyleId: String,
-    tone: StudioToneConfig,
-    backdrop: StudioBackdropConfig,
+    appearanceCode: String,
     size: Dp = 24.dp,
 ) {
     val ctx = LocalContext.current
-    var bitmap by remember(packageName, primaryStyleId, tone, backdrop) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(packageName, primaryStyleId, tone, backdrop) {
+    var bitmap by remember(packageName, primaryStyleId, appearanceCode) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(packageName, primaryStyleId, appearanceCode) {
         bitmap = withContext(Dispatchers.Default) {
             runCatching {
                 val d: Drawable = ctx.packageManager.getApplicationIcon(packageName)
@@ -362,8 +361,7 @@ internal fun MaskedAppPreviewImage(
                 val styled = IconTransformEngine.renderMaskedAppBitmap(
                     src = raw,
                     primaryStyleId = primaryStyleId,
-                    tone = tone,
-                    backdrop = backdrop,
+                    appearanceCode = appearanceCode,
                     outputSize = px,
                 )
                 if (styled !== raw && !raw.isRecycled) raw.recycle()

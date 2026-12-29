@@ -81,8 +81,8 @@ internal fun ExportCenterScreen(
         ThemeExportTarget.PNG_ZIP,
     )
 
-    val startPad = contentPadding.calculateStartPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
-    val endPad = contentPadding.calculateEndPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
+    val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
+    val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
 
     fun targetSubtitle(t: ThemeExportTarget): String = when (t) {
         ThemeExportTarget.VIVO_ITZ -> if (hub.vivoCompat192) ".itz · 192 px" else ".itz · 320 px"
@@ -130,14 +130,14 @@ internal fun ExportCenterScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .orangeOverScroll()
-                .padding(start = startPad, end = endPad, top = 12.dp, bottom = 14.dp),
+                .padding(start = startPad, end = endPad, top = 8.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             OrangeCenteredContent(maxWidth = 680.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     OrangeCard(
                         containerColor = colors.primary.copy(alpha = 0.08f),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
                     ) {
                         OrangeText(
                             text = summaryText,
@@ -194,7 +194,7 @@ internal fun ExportCenterScreen(
                                 else Modifier,
                             ),
                         containerColor = if (isApkSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                         onClick = { hub.selectedExportTarget = ThemeExportTarget.CUSTOM_APK },
                     ) {
                         Row(
@@ -269,7 +269,7 @@ internal fun ExportCenterScreen(
                                     else Modifier,
                                 ),
                             containerColor = if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                             onClick = { hub.selectedExportTarget = t },
                         ) {
                             Row(
@@ -381,7 +381,7 @@ internal fun ExportCenterScreen(
                                     else Modifier,
                                 ),
                             containerColor = if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                             onClick = { hub.selectedExportTarget = t },
                         ) {
                             Row(
@@ -418,8 +418,8 @@ internal fun ExportCenterScreen(
                 .padding(
                     start = startPad,
                     end = endPad,
-                    top = 10.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 10.dp,
+                    top = 6.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 6.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -427,11 +427,13 @@ internal fun ExportCenterScreen(
             OrangeButton(
                 text = "上一步",
                 style = OrangeButtonStyle.Secondary,
+                minHeight = 38.dp,
                 onClick = onPrev,
             )
             OrangeButton(
                 text = if (hub.packingBusy) "导出中…" else primaryButtonLabel,
                 enabled = !hub.packingBusy,
+                minHeight = 38.dp,
                 modifier = Modifier.weight(1f),
                 onClick = ::executePrimary,
             )
@@ -441,6 +443,7 @@ internal fun ExportCenterScreen(
                     text = "助手导入",
                     style = OrangeButtonStyle.Secondary,
                     enabled = !hub.packingBusy,
+                    minHeight = 38.dp,
                     onClick = { hub.exportOnlineTheme(ThemeExportTarget.VIVO_ITZ, sendToAssistant = true) },
                 )
             }

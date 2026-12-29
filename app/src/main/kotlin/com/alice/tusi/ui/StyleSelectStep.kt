@@ -93,8 +93,8 @@ internal fun StyleSelectStep(
     val packs = remember(rawPacks) {
         rawPacks.sortedBy { styleOrderIndex(it.styleId) }
     }
-    val startPad = contentPadding.calculateStartPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
-    val endPad = contentPadding.calculateEndPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
+    val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
+    val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
 
     if (catalog == null || mapping == null || packs.isEmpty()) {
         Box(
@@ -122,7 +122,7 @@ internal fun StyleSelectStep(
         sampleIconsForStyle(recipe.primaryStyleId, hub.installedApps, catalog, mapping, count = 12)
     }
     val wallCols = if (useTwoPane) 4 else 6
-    val wallIconSize = if (useTwoPane) 46.dp else 38.dp
+    val wallIconSize = if (useTwoPane) 42.dp else 34.dp
 
     val unadaptedCount = remember(hub.installedApps, recipe, catalog, mapping) {
         hub.installedApps.count {
@@ -134,9 +134,9 @@ internal fun StyleSelectStep(
     val previewWallCard: @Composable () -> Unit = {
         OrangeCard(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(12.dp),
+            contentPadding = PaddingValues(8.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -177,10 +177,10 @@ internal fun StyleSelectStep(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(G2RoundedCornerShape(14.dp))
+                        .clip(G2RoundedCornerShape(11.dp))
                         .background(wallBg)
-                        .padding(horizontal = 6.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     wallIcons.chunked(wallCols).forEach { row ->
                         Row(
@@ -224,11 +224,11 @@ internal fun StyleSelectStep(
 
     val styleCardsGrid: @Composable (Modifier, PaddingValues) -> Unit = { gridMod, pad ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 160.dp),
+            columns = GridCells.Adaptive(minSize = 152.dp),
             modifier = gridMod.orangeOverScroll(),
             contentPadding = pad,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             items(packs, key = { it.styleId }) { pack ->
                 val selected = pack.styleId == recipe.primaryStyleId
@@ -246,10 +246,10 @@ internal fun StyleSelectStep(
                             else Modifier,
                         ),
                     containerColor = if (selected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                    contentPadding = PaddingValues(11.dp),
+                    contentPadding = PaddingValues(8.dp),
                     onClick = { hub.setPrimaryStyle(pack.styleId) },
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -366,16 +366,17 @@ internal fun StyleSelectStep(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(
-                    start = startPad,
-                    end = endPad,
-                    top = 10.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 10.dp,
-                ),
+                                .padding(
+                                    start = startPad,
+                                    end = endPad,
+                                    top = 6.dp,
+                                    bottom = contentPadding.calculateBottomPadding() + 6.dp,
+                                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OrangeButton(
                 text = if (unadaptedCount > 0) "下一步 · 处理 $unadaptedCount 个未适配" else "下一步",
+                minHeight = 38.dp,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onNext,
             )

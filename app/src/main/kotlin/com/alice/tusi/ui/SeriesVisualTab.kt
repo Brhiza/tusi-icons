@@ -219,7 +219,7 @@ internal fun SeriesVisualTab(
         OrangeCard(
             modifier = Modifier.fillMaxWidth().padding(start = startPad, end = endPad, top = 2.dp),
             containerColor = colors.primary.copy(alpha = 0.08f),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -228,7 +228,7 @@ internal fun SeriesVisualTab(
             ) {
                 OrangeText(
                     text = "本机生效 $totalDeviceHits 款 · 已选 $activeCategoryCount 类",
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.primary,
                     modifier = Modifier.weight(1f),
@@ -237,29 +237,29 @@ internal fun SeriesVisualTab(
                 )
                 OrangeChip(
                     label = if (allSelected) "全关" else "全选",
-                    minHeight = 28.dp,
+                    minHeight = 25.dp,
                     onClick = { hub.toggleAllSeries(!allSelected) },
                 )
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
         OrangeSegmentedTabRow(
             tabs = listOf("系列开关", "效果对比 $totalDeviceHits"),
             selectedIndex = viewMode,
             onTabSelected = { viewMode = it },
-            height = 32.dp,
-            cornerRadius = 10.dp,
+            height = 29.dp,
+            cornerRadius = 9.dp,
             accentSelected = true,
             modifier = Modifier.fillMaxWidth().padding(start = startPad, end = endPad),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
 
         if (viewMode == 0) {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
-                contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (hasRegion) {
                     item(key = "series_region") {
@@ -267,7 +267,7 @@ internal fun SeriesVisualTab(
                         val devCnt = deviceSeriesHits[REGION_SERIES_ID] ?: 0
                         OrangeCard(
                             containerColor = if (checked || regionEnabledCount > 0) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                            contentPadding = PaddingValues(12.dp),
+                            contentPadding = PaddingValues(9.dp),
                             onClick = { detailSeriesId = REGION_SERIES_ID },
                         ) {
                             Row(
@@ -279,37 +279,29 @@ internal fun SeriesVisualTab(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        OrangeText("地区系列", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                        OrangeText("地区系列", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                                         OrangeText(
                                             "本机 $devCnt / 规则 ${mapping.regionByPackage.size}",
-                                            fontSize = 11.sp,
+                                            fontSize = 10.5.sp,
                                             color = colors.textSecondary,
                                         )
                                         if (!checked && regionEnabledCount > 0) {
-                                            OrangeTag(text = "已单选 $regionEnabledCount", tone = OrangeTagTone.Primary)
+                                            OrangeTag(text = "单选 $regionEnabledCount", tone = OrangeTagTone.Primary)
                                         }
                                     }
-                                    Spacer(Modifier.height(2.dp))
-                                    OrangeText(
-                                        "同标多地区应用右下角叠加字铭牌 · 点此单独勾选",
-                                        fontSize = 11.sp,
-                                        color = colors.textSecondary,
-                                        maxLines = 1,
-                                    )
-                                    Spacer(Modifier.height(7.dp))
+                                    Spacer(Modifier.height(4.dp))
                                     if (installedRegionRules.isNotEmpty()) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             installedRegionRules.forEach { (rule, appLabel) ->
                                                 TransformedPreviewIcon(
                                                     assetStore = hub.assetStore,
                                                     studioRepo = hub.studioRepo,
                                                     styleId = primaryStyle,
                                                     iconId = rule.baseDrawableId,
-                                                    tone = StudioToneConfig(),
-                                                    backdrop = StudioBackdropConfig(),
+                                                    appearanceCode = "",
                                                     brandHex = mapping.brandColors[rule.baseDrawableId],
                                                     regionBadge = rule.badge,
-                                                    size = 36.dp,
+                                                    size = 32.dp,
                                                     outputSize = 96,
                                                     fallbackText = appLabel,
                                                     darkPlate = darkBg,
@@ -318,13 +310,13 @@ internal fun SeriesVisualTab(
                                         }
                                     } else {
                                         OrangeText(
-                                            text = "本机未安装 · 点此查看全部 ${mapping.regionByPackage.size}",
-                                            fontSize = 11.sp,
+                                            text = "本机未装 · 点此查看全部 ${mapping.regionByPackage.size}",
+                                            fontSize = 10.5.sp,
                                             color = colors.textTertiary,
                                         )
                                     }
                                 }
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(6.dp))
                                 OrangeCheckbox(
                                     checked = checked,
                                     onCheckedChange = { on -> hub.setGlobalRegionBadge(on) },
@@ -341,7 +333,7 @@ internal fun SeriesVisualTab(
                     val installedPreviews = installedGroupPreviews[group.id].orEmpty()
                     OrangeCard(
                         containerColor = if (checked || singleCnt > 0) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                        contentPadding = PaddingValues(12.dp),
+                        contentPadding = PaddingValues(9.dp),
                         onClick = { detailSeriesId = group.id },
                     ) {
                         Row(
@@ -353,26 +345,26 @@ internal fun SeriesVisualTab(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    OrangeText(group.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                    OrangeText(group.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                                     OrangeText(
                                         "本机 $devCnt / 图库 ${group.count}",
-                                        fontSize = 11.sp,
+                                        fontSize = 10.5.sp,
                                         color = colors.textSecondary,
                                     )
                                     if (!checked && singleCnt > 0) {
-                                        OrangeTag(text = "已单选 $singleCnt", tone = OrangeTagTone.Primary)
+                                        OrangeTag(text = "单选 $singleCnt", tone = OrangeTagTone.Primary)
                                     }
                                 }
-                                Spacer(Modifier.height(7.dp))
+                                Spacer(Modifier.height(4.dp))
                                 if (installedPreviews.isNotEmpty()) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         installedPreviews.forEach { (stem, appLabel) ->
                                             HybridIconImage(
                                                 assetStore = hub.assetStore,
                                                 styleId = primaryStyle,
                                                 iconId = stem,
                                                 kind = IconAssetKind.SERIES,
-                                                size = 36.dp,
+                                                size = 32.dp,
                                                 fallbackText = appLabel,
                                                 darkPlate = darkBg,
                                             )
@@ -380,13 +372,13 @@ internal fun SeriesVisualTab(
                                     }
                                 } else {
                                     OrangeText(
-                                        text = "本机未安装 · 点此查看全部 ${group.count}",
-                                        fontSize = 11.sp,
+                                        text = "本机未装 · 点此查看全部 ${group.count}",
+                                        fontSize = 10.5.sp,
                                         color = colors.textTertiary,
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(6.dp))
                             OrangeCheckbox(
                                 checked = checked,
                                 onCheckedChange = { hub.toggleSeriesGroup(group.id) },
@@ -434,8 +426,7 @@ internal fun SeriesVisualTab(
                                         styleId = primaryStyle,
                                         iconId = row.afterIconId,
                                         kind = if (row.afterIsSeries) IconAssetKind.SERIES else IconAssetKind.MAIN,
-                                        tone = StudioToneConfig(),
-                                        backdrop = StudioBackdropConfig(),
+                                        appearanceCode = "",
                                         brandHex = row.brandHex,
                                         regionBadge = row.badge,
                                         size = 42.dp,
@@ -677,17 +668,13 @@ private fun SeriesDetailSheet(
                                     if (row.installed) {
                                         if (isRegion) {
                                             val pkg = row.packageName ?: return@clickable
-                                            val willEnable = !recipe.isRegionBadgeEnabledFor(pkg)
                                             hub.toggleSingleRegionForPackage(pkg)
-                                            hub.toast(if (willEnable) "已单独启用「${row.label}」地区铭牌" else "已关闭「${row.label}」地区铭牌")
                                         } else {
-                                            val willReplace = !row.isReplaced
                                             hub.toggleSingleSeriesForApps(row.installedApps, seriesId, row.itemId)
-                                            hub.toast(if (willReplace) "已单独替换「${row.label}」" else "已恢复「${row.label}」常规图标")
                                         }
                                     } else {
                                         if (isRegion) {
-                                            hub.toast("本机未安装「${row.label}」，地区铭牌仅对对应应用生效")
+                                            hub.toast("本机未安装该地区应用")
                                         } else {
                                             applyTargetRow = row
                                         }
@@ -704,8 +691,7 @@ private fun SeriesDetailSheet(
                                         studioRepo = hub.studioRepo,
                                         styleId = primaryStyle,
                                         iconId = row.iconId,
-                                        tone = StudioToneConfig(),
-                                        backdrop = StudioBackdropConfig(),
+                                        appearanceCode = "",
                                         brandHex = row.brandHex,
                                         regionBadge = row.badge,
                                         size = 48.dp,
@@ -827,7 +813,6 @@ private fun SeriesApplyTargetSheet(
                                 app.flatComponent,
                                 IconOverride.StyleIcon(primaryStyle, row.itemId, useSeries = true),
                             )
-                            hub.toast("已将「${row.label}」套用到「${app.label}」")
                             onDismiss()
                         },
                     ) {
@@ -835,11 +820,8 @@ private fun SeriesApplyTargetSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            SystemAppIconImage(app.packageName, 34.dp)
-                            Column(modifier = Modifier.weight(1f)) {
-                                OrangeText(app.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                OrangeText(app.packageName, fontSize = 10.5.sp, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            SystemAppIconImage(app.packageName, 32.dp)
+                            OrangeText(app.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             OrangeText("套用", fontSize = 12.sp, color = colors.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
