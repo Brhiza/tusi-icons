@@ -225,6 +225,7 @@ with zipfile.ZipFile(sys.argv[1]) as src, zipfile.ZipFile(sys.argv[2]) as out:
         return {(norm(e.get(key)) if key == 'component' else e.get(key)): e.get('drawable') for e in root.iter(tag)}
     items = records(after, 'item')
     assert records(after, 'package', 'name')[sys.argv[3]] == 'toast_self'
+    assert 'classes.dex' not in out.namelist(), '纯资源自选包不应含 classes.dex'
     assert 'res/mipmap-anydpi-v26/ic_launcher.xml' not in out.namelist()
     assert items['ComponentInfo{' + sys.argv[3] + '/com.alice.toast.MainActivity}'] == 'toast_self'
     assert len(items) == len(after.findall('item'))
