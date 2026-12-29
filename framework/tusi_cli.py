@@ -23,7 +23,7 @@ VERSION_RE = re.compile(r'^\d+\.\d+\.\d+(?:[-.][\w.-]+)?$')
 NS = '{http://schemas.android.com/apk/res/android}'
 SERIES_IDS = frozenset({
     'bank', 'drive', 'video', 'music', 'ai', 'browser', 'proxy',
-    'mail', 'reader', 'shop', 'note', 'camera', 'store',
+    'mail', 'reader', 'shop', 'note', 'camera', 'store', 'car',
 })
 
 
