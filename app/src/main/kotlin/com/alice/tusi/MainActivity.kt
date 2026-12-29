@@ -52,21 +52,17 @@ import com.alice.tusi.ui.AdaptReplaceStep
 import com.alice.tusi.ui.DiyStudioStep
 import com.alice.tusi.ui.ExportCenterScreen
 import com.alice.tusi.ui.FeedbackPickerSheet
-import com.alice.tusi.ui.HeartIcon
 import com.alice.tusi.ui.HubState
-import com.alice.tusi.ui.InfoIcon
 import com.alice.tusi.ui.OfflinePacksSheet
 import com.alice.tusi.ui.RefreshIcon
 import com.alice.tusi.ui.SponsorSheet
 import com.alice.tusi.ui.StyleSelectStep
 import com.alice.tusi.ui.TusiThemeShell
 import com.orange.core.shape.G2RoundedCornerShape
-import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeAdaptiveScaffold
 import com.orange.ui.OrangeDialog
 import com.orange.ui.OrangeDivider
-import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeLinearProgressIndicator
 import com.orange.ui.OrangeSnackbarHostState
 import com.orange.ui.OrangeText
@@ -175,36 +171,61 @@ class MainActivity : ComponentActivity() {
                                 title = "吐司图标",
                                 compact = true,
                                 actions = {
-                                    OrangeIconButton(
-                                        onClick = { hubState.showSponsorSheet = true },
-                                        size = 34.dp,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
-                                        HeartIcon(tint = Color(0xFFE11D48), size = 18.dp)
-                                    }
-                                    OrangeIconButton(
-                                        onClick = { hubState.refreshAll(forceRemote = true) },
-                                        size = 34.dp,
-                                    ) {
-                                        RefreshIcon(
-                                            tint = if (hubState.refreshing) colors.primary else colors.textPrimary,
-                                        )
-                                    }
-                                    Box {
-                                        OrangeIconButton(
-                                            onClick = { hubState.showAboutSheet = true },
-                                            size = 34.dp,
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .clickable { hubState.refreshAll(forceRemote = true) }
+                                                .padding(6.dp),
+                                            contentAlignment = Alignment.Center,
                                         ) {
-                                            InfoIcon(tint = colors.textPrimary)
-                                        }
-                                        if (hasAboutBadge) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.TopEnd)
-                                                    .offset(x = (-6).dp, y = 6.dp)
-                                                    .size(7.dp)
-                                                    .clip(CircleShape)
-                                                    .background(colors.primary),
+                                            RefreshIcon(
+                                                tint = if (hubState.refreshing) colors.primary else colors.textTertiary,
+                                                size = 15.dp,
                                             )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(G2RoundedCornerShape(8.dp))
+                                                .clickable { hubState.showSponsorSheet = true }
+                                                .padding(horizontal = 7.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            OrangeText(
+                                                text = "赞赏",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(G2RoundedCornerShape(8.dp))
+                                                .clickable { hubState.showAboutSheet = true }
+                                                .padding(horizontal = 7.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            OrangeText(
+                                                text = "关于",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                            )
+                                            if (hasAboutBadge) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .offset(x = 4.dp, y = (-2).dp)
+                                                        .size(6.dp)
+                                                        .clip(CircleShape)
+                                                        .background(colors.primary),
+                                                )
+                                            }
                                         }
                                     }
                                 },
