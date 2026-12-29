@@ -129,7 +129,7 @@ internal fun AboutPage(
                     onToggle = { toggleStep(2) },
                     diagram = { CustomExportIllustration(state = state) },
                 ) {
-                    TutorialBulletLine("①", "全局调整：", "在首页点击「外观工坊」即可一站式选择预设、调整底板/调色、叠加效果与图标大小（70%–112%），所有改动实时生效，不满意可随时点「重置」。")
+                    TutorialBulletLine("①", "全局调整：", "在首页点击「外观工坊」即可一站式选择预设、调整底板/调色、叠加效果与图标大小（70%–120%），所有改动实时生效，不满意可随时点「重置」。")
                     TutorialBulletLine("②", "单枚微调：", "在「本机应用」点开任意应用，可改用本套备选图、系列图、相册/应用原标或其他图标包，也可进入「单枚微调」单独调整。")
                     TutorialBulletLine("③", "一键导出安装：", "推荐保持「仅本机应用」（只打包已装应用，体积小）。点底部「导出并安装」，首次按提示开启「安装未知应用」权限。")
                     TutorialBulletLine("④", "启用新图标：", "个性版安装完成后，回到桌面图标包设置，改选「${Product.CUSTOM}」即可生效；以后改配置再点「安装生效」覆盖安装。")

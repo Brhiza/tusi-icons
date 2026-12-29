@@ -7,10 +7,7 @@ import sys
 
 from PIL import Image
 
-STYLE_BOUNDS = {
-    'toast': {'item': (0.88, 0.965), 'median': (0.92, 0.96)},
-}
-DEFAULT_BOUNDS = {'item': (0.78, 0.85), 'median': (0.80, 0.835)}
+UNIFORM_BOUNDS = {'item': (0.91, 0.99), 'median': (0.955, 0.985)}
 MAX_SERIES_DELTA = 0.03
 SMARTISAN_WARN_DELTA = 0.08
 SKIP_NAMES = frozenset({'toast_self.png'})
@@ -18,7 +15,7 @@ MIN_CHECK_CANVAS = 128
 
 
 def bounds_for(style):
-    return STYLE_BOUNDS.get(style, DEFAULT_BOUNDS)
+    return UNIFORM_BOUNDS
 
 
 def _measure_png(path):

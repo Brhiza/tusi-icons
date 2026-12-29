@@ -244,7 +244,9 @@ class BuildTests(unittest.TestCase):
             '<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>'
             '<uses-permission android:name="android.permission.INTERNET"/>'
             '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>'
-            '<application android:label="吐司测试图标包"/></manifest>'
+            '<application android:label="吐司测试图标包">'
+            '<activity android:name="com.alice.toast.UpdateActivity" android:exported="false"/>'
+            '<activity android:name=".MainActivity" android:exported="true"/></application></manifest>'
         )
         (self.root / 'AndroidManifest.xml').write_text(manifest_xml, encoding='utf-8')
         work = self.root / 'stage'
@@ -253,6 +255,8 @@ class BuildTests(unittest.TestCase):
             staged = build.stage_manifest(work)
             root = ET.parse(staged).getroot()
             self.assertNotIn('package', root.attrib)
+            self.assertFalse(any(a.get(f'{ns}name') == 'com.alice.toast.UpdateActivity'
+                                 for a in root.findall('application/activity')))
             perms = [n.get(f'{ns}name') for n in root.findall('uses-permission')]
             self.assertEqual(perms, ['android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'])
             self.assertEqual(root.find('application').get(f'{ns}usesCleartextTraffic'), 'false')
@@ -407,6 +411,9 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(calls[0][0][1], 'sign')
             self.assertIn(ks, calls[0][0])
             self.assertIn('toast-demo-release', calls[0][0])
+            self.assertIn('--v1-signing-enabled', calls[0][0])
+            v1_idx = calls[0][0].index('--v1-signing-enabled')
+            self.assertEqual(calls[0][0][v1_idx + 1], 'false')
             self.assertEqual(calls[0][1]['input'], b'secret-from-file\n')
 
             calls.clear()
@@ -418,4 +425,7 @@ class BuildTests(unittest.TestCase):
                 build.sign(prod, work, release=True)
             self.assertEqual(calls[0][0][1], 'sign')
             self.assertIn(ks, calls[0][0])
+            self.assertIn('--v1-signing-enabled', calls[0][0])
+            v1_idx = calls[0][0].index('--v1-signing-enabled')
+            self.assertEqual(calls[0][0][v1_idx + 1], 'false')
             self.assertEqual(calls[0][1]['input'], b'secret-from-env\n')

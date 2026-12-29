@@ -1058,12 +1058,8 @@ def pack_draw_side(fmt: str, vivo_style, pack_style: str | None) -> int:
         eff_fmt = fmt
     if not pack_style:
         source_fill = 1.0
-    elif pack_style == "toast":
-        source_fill = 272.0 / 288.0
-    elif pack_style in ("glass", "line"):
-        source_fill = 236.0 / 288.0
     else:
-        source_fill = 262.0 / 288.0
+        source_fill = 280.0 / 288.0
     target = _TARGET_CONTENT.get(eff_fmt)
     if target is None:
         _, size, inset = dimensions(fmt, vivo_style)
