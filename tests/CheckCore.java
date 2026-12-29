@@ -169,6 +169,10 @@ public class CheckCore {
     }
 
     private static byte[] buildTinyTemplate(byte[] arscBytes) throws Exception {
+        return buildTinyTemplate(arscBytes, 0);
+    }
+
+    private static byte[] buildTinyTemplate(byte[] arscBytes, int placeholderCount) throws Exception {
         ByteArrayOutputStream raw = new ByteArrayOutputStream();
         DataOutputStream dos = new DataOutputStream(raw);
         dos.writeInt(2); // Odd-length entry first forces resources.arsc onto an unaligned offset.
@@ -183,7 +187,7 @@ public class CheckCore {
         dos.write(name);
         dos.writeInt(arscBytes.length);
         dos.write(arscBytes);
-        dos.writeInt(0); // 0 placeholders
+        dos.writeInt(placeholderCount);
         byte[] ph = new byte[]{1, 2, 3, 4};
         dos.writeInt(ph.length);
         dos.write(ph);
@@ -273,11 +277,82 @@ public class CheckCore {
         }
     }
 
+    private static void testMaskSlotsAndFallback() throws Exception {
+        File tmpDir = Files.createTempDirectory("check-core-mask").toFile();
+        try {
+            File srcApk = new File(tmpDir, "src.apk");
+            File outApk = new File(tmpDir, "out.unsigned");
+            byte[] arsc = "ARSC-MASK".getBytes(StandardCharsets.UTF_8);
+            byte[] tpl = buildTinyTemplate(arsc, 4);
+            byte[] dummyPng = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1};
+            byte[] maskPng = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 2};
+            byte[] styledUnadapted = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 3};
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(srcApk))) {
+                for (String[] pair : new String[][]{
+                        {"assets/catalog.tsv", "toast_self\t吐司\t系统\tcom.alice.toast\t\n"},
+                        {"assets/aliases.tsv", ""},
+                        {"assets/launcher-labels.tsv", ""},
+                        {"assets/appfilter.xml", "<resources><item component=\"ComponentInfo{com.alice.toast/com.alice.toast.MainActivity}\" drawable=\"toast_self\"/></resources>"},
+                        {"assets/drawable.xml", "<resources><item drawable=\"toast_self\"/></resources>"},
+                        {"res/xml/drawable.xml", "<resources><item drawable=\"toast_self\"/></resources>"},
+                        {"assets/NOTICE.txt", "test\n"},
+                }) {
+                    zos.putNextEntry(new ZipEntry(pair[0]));
+                    zos.write(pair[1].getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                }
+                zos.putNextEntry(new ZipEntry("assets/custom_base.dat"));
+                zos.write(tpl);
+                zos.closeEntry();
+                zos.putNextEntry(new ZipEntry("res/drawable-nodpi-v4/toast_self.png"));
+                zos.write(dummyPng);
+                zos.closeEntry();
+                zos.putNextEntry(new ZipEntry("res/mipmap-xxhdpi-v4/ic_launcher.png"));
+                zos.write(dummyPng);
+                zos.closeEntry();
+            }
+            Set<String> unadapted = new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+                    "com.alice.toast/com.alice.toast.MainActivity",
+                    "com.example.unadapted/com.example.unadapted.MainActivity"
+            ));
+            PackWriter.MaskSpec spec = new PackWriter.MaskSpec(
+                    null, maskPng, maskPng, "0.96", unadapted,
+                    (comp, out) -> { out.write(styledUnadapted); return true; }
+            );
+            int count = new PackWriter().build(srcApk.getPath(), outApk, false, Collections.emptyMap(),
+                    Collections.emptyMap(), unadapted, s -> {}, null, null, null, true, null, spec);
+            check(count == 2, "mask fallback count expected 2, got " + count);
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(outApk)) {
+                check(z.getEntry("res/drawable-nodpi-v4/toast_mask_back.png") != null, "missing toast_mask_back.png");
+                check(z.getEntry("res/drawable-nodpi-v4/toast_mask_cut.png") != null, "missing toast_mask_cut.png");
+                check(z.getEntry("res/drawable-nodpi-v4/toast_mask_upon.png") != null, "missing toast_mask_upon.png");
+                try (java.io.InputStream in = z.getInputStream(z.getEntry("assets/appfilter.xml"))) {
+                    String af = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    check(!af.contains("<iconback "), "null backPng should not emit iconback");
+                    check(af.contains("<iconmask img1=\"toast_mask_cut\""), "missing iconmask in appfilter.xml");
+                    check(af.contains("<iconupon img1=\"toast_mask_upon\""), "missing iconupon in appfilter.xml");
+                    check(af.contains("com.example.unadapted/com.example.unadapted.MainActivity"), "missing unadapted item");
+                    check(af.contains("drawable=\"toast_local_0\""), "missing unadapted slot");
+                }
+                try (java.io.InputStream in = z.getInputStream(z.getEntry("assets/drawable.xml"))) {
+                    String dr = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    check(!dr.contains("toast_local_0"), "unadapted fallback slot must not pollute drawable.xml");
+                    check(!dr.contains("toast_mask_"), "mask slots must not pollute drawable.xml");
+                }
+            }
+        } finally {
+            File[] files = tmpDir.listFiles();
+            if (files != null) for (File f : files) f.delete();
+            tmpDir.delete();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         testRegionSeries();
         testPackMapping();
         testThemeArchiveByteCap();
         testResourcesArscAlignment();
+        testMaskSlotsAndFallback();
         System.out.println("CheckCore 核心回归校验通过");
     }
 }
