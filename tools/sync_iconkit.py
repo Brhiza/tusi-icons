@@ -18,16 +18,21 @@ DEFAULT_DST_DIR = ROOT.parent / "toast-theme-assistant" / "iconkit" / "src" / "m
 EXCLUDED: frozenset[str] = frozenset()
 
 
-def list_canonical_files(src_dir: Path) -> dict[str, Path]:
+def list_canonical_files(src_dir: Path, extra_exclude: frozenset[str] = frozenset()) -> dict[str, Path]:
+    excluded = EXCLUDED | extra_exclude
     return {
         p.name: p
         for p in sorted(src_dir.iterdir())
-        if p.is_file() and p.suffix == ".java" and p.name not in EXCLUDED
+        if p.is_file() and p.suffix == ".java" and p.name not in excluded
     }
 
 
-def diff_dirs(src_dir: Path, dst_dir: Path) -> tuple[list[str], list[str], list[str]]:
-    src_files = list_canonical_files(src_dir)
+def diff_dirs(
+    src_dir: Path,
+    dst_dir: Path,
+    extra_exclude: frozenset[str] = frozenset(),
+) -> tuple[list[str], list[str], list[str]]:
+    src_files = list_canonical_files(src_dir, extra_exclude)
     dst_files = (
         {p.name: p for p in sorted(dst_dir.iterdir()) if p.is_file() and p.suffix == ".java"}
         if dst_dir.is_dir()
@@ -49,21 +54,23 @@ def main() -> int:
     group.add_argument("--check", action="store_true")
     group.add_argument("--apply", action="store_true")
     ap.add_argument("--dst", type=Path, default=DEFAULT_DST_DIR)
+    ap.add_argument("--exclude", default="", help="comma-separated iconkit Java filenames to exclude")
     args = ap.parse_args()
+    extra_exclude = frozenset(x.strip() for x in args.exclude.split(",") if x.strip())
 
     if not SRC_DIR.is_dir():
         print(f"ERROR: canonical iconkit source missing: {SRC_DIR}", file=sys.stderr)
         return 2
     if not args.dst.parent.is_dir():
         if args.check:
-            print(f"SKIP: sibling toast-theme-assistant not found at {args.dst}")
+            print(f"SKIP: sibling target not found at {args.dst}")
             return 0
         args.dst.mkdir(parents=True, exist_ok=True)
 
-    missing, stale, changed = diff_dirs(SRC_DIR, args.dst)
+    missing, stale, changed = diff_dirs(SRC_DIR, args.dst, extra_exclude)
     if args.check:
         if not missing and not stale and not changed:
-            print(f"OK: iconkit in sync ({len(list_canonical_files(SRC_DIR))} files)")
+            print(f"OK: iconkit in sync ({len(list_canonical_files(SRC_DIR, extra_exclude))} files)")
             return 0
         print(
             f"DRIFT: missing={missing} stale={stale} changed={changed}",
@@ -72,12 +79,12 @@ def main() -> int:
         return 1
 
     args.dst.mkdir(parents=True, exist_ok=True)
-    src_files = list_canonical_files(SRC_DIR)
+    src_files = list_canonical_files(SRC_DIR, extra_exclude)
     for name in stale:
         (args.dst / name).unlink(missing_ok=True)
     for name, sp in src_files.items():
         shutil.copy2(sp, args.dst / name)
-    missing2, stale2, changed2 = diff_dirs(SRC_DIR, args.dst)
+    missing2, stale2, changed2 = diff_dirs(SRC_DIR, args.dst, extra_exclude)
     assert not missing2 and not stale2 and not changed2
     print(f"SYNCED {len(src_files)} files -> {args.dst} (removed {len(stale)} stale)")
     return 0
