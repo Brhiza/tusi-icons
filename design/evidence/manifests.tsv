@@ -39,3 +39,5 @@ com.wireless.cn.cpe	3.0.0.3	https://d.apkpure.net/b/APK/com.wireless.cn.cpe?vers
 com.miui.tsmclient	25.06.13.1.f	https://d.apkpure.net/b/APK/com.miui.tsmclient?version=latest	a3166ff1b5f7d591d2391f29ed648ef1e57ef9a60720e1ab6a67a372df815c06	无独立入口
 com.miui.mediaeditor	2.0.5.1.1	https://d.apkpure.net/b/APK/com.miui.mediaeditor?version=latest	007cdc0f5809e629cef59f925f77dd9be8fd143ed2827dc58eb6a4f30420b395	无独立入口
 com.miui.mediaviewer	v2103251103(MediaViewer-ROM)	https://d.apkpure.net/b/APK/com.miui.mediaviewer?version=latest	3ab7b9da479debf3b3b752e4f876903e7497d5ea2c86eaf232f3d6197a528198	无独立入口
+com.alice.tusi	1.0.3	local://own_product/com.alice.tusi	80ab51683cd0e6e649ba6724b3dcf62e76ffcd732d7aedf9b41c47a26a775845	清单核实
+com.alice.toast.launcher	1.0.0	local://own_product/com.alice.toast.launcher	5ab81c026518a57f19a38722ef14901e6bb3a0d8a034833a74d63d2375f5d314	清单核实
