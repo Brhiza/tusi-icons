@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -84,14 +85,15 @@ internal fun CommunityPlazaTab(
             )
             OrangeIconButton(
                 onClick = { hub.refreshCommunity(force = true) },
-                size = 36.dp,
+                size = 34.dp,
+                modifier = Modifier.size(34.dp),
             ) {
                 RefreshIcon(tint = if (hub.communityLoading) colors.primary else colors.textPrimary, size = 17.dp)
             }
         }
 
         if (comm.styles.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(start = startPad, end = endPad),
@@ -102,6 +104,9 @@ internal fun CommunityPlazaTab(
                         label = "全部 ${comm.icons.size}",
                         selected = styleFilter == null,
                         minHeight = 28.dp,
+                        cornerRadius = 9.dp,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp),
                         onClick = { styleFilter = null },
                     )
                 }
@@ -110,13 +115,16 @@ internal fun CommunityPlazaTab(
                         label = label,
                         selected = styleFilter == k,
                         minHeight = 28.dp,
+                        cornerRadius = 9.dp,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp),
                         onClick = { styleFilter = k },
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
 
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -136,9 +144,9 @@ internal fun CommunityPlazaTab(
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 74.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
-                contentPadding = PaddingValues(start = startPad, end = endPad, top = 4.dp, bottom = 10.dp),
+                contentPadding = PaddingValues(start = startPad, end = endPad, top = 2.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(filtered, key = { it.id }) { entry ->
                     Column(

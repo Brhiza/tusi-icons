@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -219,7 +220,7 @@ internal fun SeriesVisualTab(
         OrangeCard(
             modifier = Modifier.fillMaxWidth().padding(start = startPad, end = endPad, top = 2.dp),
             containerColor = colors.primary.copy(alpha = 0.08f),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -237,29 +238,32 @@ internal fun SeriesVisualTab(
                 )
                 OrangeChip(
                     label = if (allSelected) "全关" else "全选",
-                    minHeight = 25.dp,
+                    minHeight = 26.dp,
+                    cornerRadius = 8.dp,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(26.dp),
                     onClick = { hub.toggleAllSeries(!allSelected) },
                 )
             }
         }
 
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         OrangeSegmentedTabRow(
             tabs = listOf("系列开关", "效果对比 $totalDeviceHits"),
             selectedIndex = viewMode,
             onTabSelected = { viewMode = it },
-            height = 29.dp,
+            height = 28.dp,
             cornerRadius = 9.dp,
             accentSelected = true,
             modifier = Modifier.fillMaxWidth().padding(start = startPad, end = endPad),
         )
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
 
         if (viewMode == 0) {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
                 contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 if (hasRegion) {
                     item(key = "series_region") {
@@ -267,7 +271,7 @@ internal fun SeriesVisualTab(
                         val devCnt = deviceSeriesHits[REGION_SERIES_ID] ?: 0
                         OrangeCard(
                             containerColor = if (checked || regionEnabledCount > 0) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                            contentPadding = PaddingValues(9.dp),
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
                             onClick = { detailSeriesId = REGION_SERIES_ID },
                         ) {
                             Row(
@@ -320,6 +324,7 @@ internal fun SeriesVisualTab(
                                 OrangeCheckbox(
                                     checked = checked,
                                     onCheckedChange = { on -> hub.setGlobalRegionBadge(on) },
+                                    modifier = Modifier.size(28.dp),
                                 )
                             }
                         }
@@ -333,7 +338,7 @@ internal fun SeriesVisualTab(
                     val installedPreviews = installedGroupPreviews[group.id].orEmpty()
                     OrangeCard(
                         containerColor = if (checked || singleCnt > 0) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                        contentPadding = PaddingValues(9.dp),
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
                         onClick = { detailSeriesId = group.id },
                     ) {
                         Row(
@@ -382,6 +387,7 @@ internal fun SeriesVisualTab(
                             OrangeCheckbox(
                                 checked = checked,
                                 onCheckedChange = { hub.toggleSeriesGroup(group.id) },
+                                modifier = Modifier.size(28.dp),
                             )
                         }
                     }
@@ -398,12 +404,12 @@ internal fun SeriesVisualTab(
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
-                    contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     items(diffEntries, key = { "df_${it.app.flatComponent}" }) { row ->
                         OrangeCard(
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -414,7 +420,7 @@ internal fun SeriesVisualTab(
                                     assetStore = hub.assetStore,
                                     styleId = primaryStyle,
                                     iconId = row.beforeIconId,
-                                    size = 42.dp,
+                                    size = 36.dp,
                                     fallbackText = row.app.label,
                                     darkPlate = darkBg,
                                 )
@@ -429,7 +435,7 @@ internal fun SeriesVisualTab(
                                         appearanceCode = "",
                                         brandHex = row.brandHex,
                                         regionBadge = row.badge,
-                                        size = 42.dp,
+                                        size = 36.dp,
                                         outputSize = 96,
                                         fallbackText = row.app.label,
                                         darkPlate = darkBg,
@@ -440,7 +446,7 @@ internal fun SeriesVisualTab(
                                         styleId = primaryStyle,
                                         iconId = row.afterIconId,
                                         kind = IconAssetKind.SERIES,
-                                        size = 42.dp,
+                                        size = 36.dp,
                                         fallbackText = row.app.label,
                                         darkPlate = darkBg,
                                     )

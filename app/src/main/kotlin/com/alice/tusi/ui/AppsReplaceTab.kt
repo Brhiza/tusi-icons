@@ -91,7 +91,6 @@ internal fun AppsReplaceTab(
     hub: HubState,
     startPad: Dp,
     endPad: Dp,
-    onPickLocalIcon: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val catalog = hub.catalogData ?: return
@@ -186,7 +185,10 @@ internal fun AppsReplaceTab(
                     OrangeChip(
                         label = "${filter.label} $count",
                         selected = activeFilter == filter,
-                        minHeight = 27.dp,
+                        minHeight = 28.dp,
+                        cornerRadius = 9.dp,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp),
                         onClick = {
                             if (filter != AppReplaceFilter.PENDING && unadaptedCount == 0) {
                                 hub.clearSessionHandledPending(primaryStyle)
@@ -200,7 +202,10 @@ internal fun AppsReplaceTab(
                 OrangeChip(
                     label = if (darkPreview) "深底" else "浅底",
                     selected = darkPreview,
-                    minHeight = 27.dp,
+                    minHeight = 28.dp,
+                    cornerRadius = 9.dp,
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp),
                     onClick = { darkPreview = !darkPreview },
                 )
             }
@@ -210,19 +215,20 @@ internal fun AppsReplaceTab(
                     if (!showSearch) search = ""
                 },
                 size = 28.dp,
+                modifier = Modifier.size(28.dp),
             ) {
                 SearchIcon(tint = if (showSearch) colors.primary else colors.textPrimary, size = 15.dp)
             }
         }
 
         if (origLabel != null && deviceOrigHits > 0) {
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(4.dp))
             OrangeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = startPad, end = endPad),
                 containerColor = if (preferOriginals) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 onClick = { hub.togglePreferOriginals(!preferOriginals) },
             ) {
                 Row(
@@ -252,6 +258,7 @@ internal fun AppsReplaceTab(
                     OrangeCheckbox(
                         checked = preferOriginals,
                         onCheckedChange = { on -> hub.togglePreferOriginals(on) },
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
@@ -268,11 +275,11 @@ internal fun AppsReplaceTab(
                 placeholder = "搜索应用或包名",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = startPad, end = endPad, top = 8.dp),
+                    .padding(start = startPad, end = endPad, top = 5.dp),
             )
         }
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
 
         if (displayedApps.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -294,15 +301,15 @@ internal fun AppsReplaceTab(
             }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
-                contentPadding = PaddingValues(start = startPad, end = endPad, top = 2.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(start = startPad, end = endPad, top = 0.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 item(key = "pending_batch_cta") {
                     OrangeCard(
                         containerColor = colors.primary.copy(alpha = 0.08f),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -321,6 +328,7 @@ internal fun AppsReplaceTab(
                                             style = OrangeButtonStyle.Ghost,
                                             minHeight = 24.dp,
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(24.dp),
                                             onClick = { hub.undoLastAutoAdapt() },
                                         )
                                     }
@@ -330,6 +338,7 @@ internal fun AppsReplaceTab(
                                             style = OrangeButtonStyle.Ghost,
                                             minHeight = 24.dp,
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(24.dp),
                                             onClick = {
                                                 hub.clearSessionHandledPending(primaryStyle)
                                                 activeFilter = AppReplaceFilter.ALL
@@ -346,24 +355,28 @@ internal fun AppsReplaceTab(
                                 ) {
                                     OrangeButton(
                                         text = "申请适配",
-                                        minHeight = 29.dp,
+                                        minHeight = 30.dp,
+                                        cornerRadius = 8.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.weight(1f).height(30.dp),
                                         onClick = { hub.showFeedbackSheet = true },
                                     )
                                     OrangeButton(
                                         text = "智能匹配",
                                         style = OrangeButtonStyle.Secondary,
-                                        minHeight = 29.dp,
+                                        minHeight = 30.dp,
+                                        cornerRadius = 8.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.weight(1f).height(30.dp),
                                         onClick = { hub.oneClickAdaptUnadapted() },
                                     )
                                     OrangeButton(
                                         text = "套遮罩",
                                         style = OrangeButtonStyle.Ghost,
-                                        minHeight = 29.dp,
+                                        minHeight = 30.dp,
+                                        cornerRadius = 8.dp,
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(30.dp),
                                         onClick = { hub.applyMaskChoicesBatch(remainingApps) },
                                     )
                                 }
@@ -388,10 +401,6 @@ internal fun AppsReplaceTab(
                             hub.pendingReplaceInitialTab = 1
                             hub.pendingCompareApp = app
                         },
-                        onPickAlbum = {
-                            hub.pendingLocalIconTarget = app
-                            onPickLocalIcon()
-                        },
                         onApplyMask = { hub.applyMaskChoice(app) },
                         onUndo = {
                             hub.setAppOverride(app.flatComponent, null)
@@ -408,15 +417,15 @@ internal fun AppsReplaceTab(
             val gridBg = if (darkPreview) Color(0xFF14171C) else Color.Transparent
             val badgeBorder = if (darkPreview) Color(0xFF14171C) else colors.pageBackground
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 72.dp),
+                columns = GridCells.Adaptive(minSize = 68.dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .background(gridBg)
                     .orangeOverScroll(),
-                contentPadding = PaddingValues(start = startPad, end = endPad, top = 4.dp, bottom = 10.dp),
+                contentPadding = PaddingValues(start = startPad, end = endPad, top = 2.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 items(displayedApps, key = { it.flatComponent }) { app ->
                     val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
@@ -426,7 +435,7 @@ internal fun AppsReplaceTab(
                         modifier = Modifier
                             .clip(G2RoundedCornerShape(12.dp))
                             .clickable { hub.pendingCompareApp = app }
-                            .padding(horizontal = 2.dp, vertical = 3.dp),
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
@@ -437,22 +446,22 @@ internal fun AppsReplaceTab(
                                     styleId = src.key.styleId,
                                     iconId = src.key.iconId,
                                     kind = src.key.kind,
-                                    size = 48.dp,
+                                    size = 46.dp,
                                     fallbackText = app.label,
                                     darkPlate = darkPreview,
                                 )
                                 is ResolvedIconSource.LocalFile -> LocalCustomIconImage(
                                     hub.studioRepo,
                                     src.fileName,
-                                    48.dp,
+                                    46.dp,
                                 )
                                 is ResolvedIconSource.MaskedOriginal -> MaskedAppPreviewImage(
                                     packageName = app.packageName,
                                     primaryStyleId = recipe.primaryStyleId,
                                     appearanceCode = recipe.appearanceCode,
-                                    size = 48.dp,
+                                    size = 46.dp,
                                 )
-                                else -> SystemAppIconImage(app.packageName, 48.dp)
+                                else -> SystemAppIconImage(app.packageName, 46.dp)
                             }
                             if (hasOverride) {
                                 SelectionCheckBadge(
@@ -496,7 +505,6 @@ private fun PendingAppRow(
     appearanceCode: String,
     onOpenGeneric: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onPickAlbum: () -> Unit,
     onApplyMask: () -> Unit,
     onUndo: () -> Unit,
     onRowClick: () -> Unit,
@@ -508,16 +516,16 @@ private fun PendingAppRow(
             .fillMaxWidth()
             .clickable(onClick = onRowClick),
         containerColor = if (handled) colors.primary.copy(alpha = 0.08f) else colors.cardSurface,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
     ) {
         if (handled) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                SystemAppIconImage(app.packageName, 28.dp)
-                OrangeText("→", fontSize = 12.sp, color = colors.textTertiary, fontWeight = FontWeight.Bold)
+                SystemAppIconImage(app.packageName, 24.dp)
+                OrangeText("→", fontSize = 11.sp, color = colors.textTertiary, fontWeight = FontWeight.Bold)
                 Box(contentAlignment = Alignment.TopEnd) {
                     when (resolvedSrc) {
                         is ResolvedIconSource.RemoteAsset -> HybridIconImage(
@@ -525,29 +533,29 @@ private fun PendingAppRow(
                             styleId = resolvedSrc.key.styleId,
                             iconId = resolvedSrc.key.iconId,
                             kind = resolvedSrc.key.kind,
-                            size = 38.dp,
+                            size = 32.dp,
                             fallbackText = app.label,
                         )
-                        is ResolvedIconSource.LocalFile -> LocalCustomIconImage(hub.studioRepo, resolvedSrc.fileName, 38.dp)
+                        is ResolvedIconSource.LocalFile -> LocalCustomIconImage(hub.studioRepo, resolvedSrc.fileName, 32.dp)
                         is ResolvedIconSource.MaskedOriginal -> MaskedAppPreviewImage(
                             packageName = app.packageName,
                             primaryStyleId = primaryStyleId,
                             appearanceCode = appearanceCode,
-                            size = 38.dp,
+                            size = 32.dp,
                         )
-                        else -> SystemAppIconImage(app.packageName, 38.dp)
+                        else -> SystemAppIconImage(app.packageName, 32.dp)
                     }
                     SelectionCheckBadge(
                         checked = true,
                         borderColor = colors.cardSurface,
                         modifier = Modifier.offset(x = 3.dp, y = (-3).dp),
-                        size = 15.dp,
+                        size = 14.dp,
                     )
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     OrangeText(
                         text = app.label,
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary,
                         maxLines = 1,
@@ -561,51 +569,86 @@ private fun PendingAppRow(
                         ResolvedIconSource.Unadapted -> ""
                     }
                     if (tag.isNotEmpty()) {
-                        OrangeText(text = tag, fontSize = 10.5.sp, color = colors.primary)
+                        OrangeText(text = tag, fontSize = 10.sp, color = colors.primary, maxLines = 1)
                     }
                 }
-                OrangeChip(label = "重选", minHeight = 25.dp, onClick = onRowClick)
-                OrangeButton(
-                    text = "撤销",
-                    style = OrangeButtonStyle.Ghost,
-                    minHeight = 25.dp,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                    onClick = onUndo,
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    SystemAppIconImage(app.packageName, 34.dp)
-                    OrangeText(
-                        text = app.label,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                    OrangeChip(
+                        label = "重选",
+                        selected = false,
+                        minHeight = 26.dp,
+                        cornerRadius = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(26.dp),
+                        onClick = onRowClick,
+                    )
+                    OrangeChip(
+                        label = "撤销",
+                        selected = false,
+                        containerColor = Color.Transparent,
+                        contentColor = colors.primary,
+                        borderColor = Color.Transparent,
+                        minHeight = 26.dp,
+                        cornerRadius = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier = Modifier.height(26.dp),
+                        onClick = onUndo,
                     )
                 }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                SystemAppIconImage(app.packageName, 32.dp)
+                OrangeText(
+                    text = app.label,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    OrangeButton(
-                        text = "遮罩",
-                        style = OrangeButtonStyle.Ghost,
-                        minHeight = 25.dp,
-                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
+                    OrangeChip(
+                        label = "通用",
+                        selected = false,
+                        minHeight = 26.dp,
+                        cornerRadius = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(26.dp),
+                        onClick = onOpenGeneric,
+                    )
+                    OrangeChip(
+                        label = "图库",
+                        selected = false,
+                        minHeight = 26.dp,
+                        cornerRadius = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(26.dp),
+                        onClick = onOpenLibrary,
+                    )
+                    OrangeChip(
+                        label = "遮罩",
+                        selected = false,
+                        containerColor = Color.Transparent,
+                        contentColor = colors.textSecondary,
+                        borderColor = Color.Transparent,
+                        minHeight = 26.dp,
+                        cornerRadius = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier = Modifier.height(26.dp),
                         onClick = onApplyMask,
                     )
-                    OrangeChip(label = "通用", selected = false, minHeight = 26.dp, onClick = onOpenGeneric)
-                    OrangeChip(label = "图库", selected = false, minHeight = 26.dp, onClick = onOpenLibrary)
-                    OrangeChip(label = "相册", selected = false, minHeight = 26.dp, onClick = onPickAlbum)
                 }
             }
         }

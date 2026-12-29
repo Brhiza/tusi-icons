@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -73,11 +74,11 @@ internal fun AdaptReplaceStep(
             selectedIndex = modeTab,
             onTabSelected = { modeTab = it },
             accentSelected = true,
-            height = 32.dp,
+            height = 30.dp,
             cornerRadius = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = startPad, end = endPad, top = 6.dp, bottom = 4.dp),
+                .padding(start = startPad, end = endPad, top = 4.dp, bottom = 3.dp),
         )
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -86,7 +87,6 @@ internal fun AdaptReplaceStep(
                     hub = hub,
                     startPad = startPad,
                     endPad = endPad,
-                    onPickLocalIcon = onPickLocalIcon,
                 )
                 1 -> SeriesVisualTab(
                     hub = hub,
@@ -108,8 +108,8 @@ internal fun AdaptReplaceStep(
                 .padding(
                     start = startPad,
                     end = endPad,
-                    top = 6.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 6.dp,
+                    top = 5.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 5.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -118,12 +118,13 @@ internal fun AdaptReplaceStep(
                 text = "上一步",
                 style = OrangeButtonStyle.Secondary,
                 minHeight = 38.dp,
+                modifier = Modifier.height(38.dp),
                 onClick = onPrev,
             )
             OrangeButton(
                 text = "下一步：DIY",
                 minHeight = 38.dp,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(38.dp),
                 onClick = onNext,
             )
         }
