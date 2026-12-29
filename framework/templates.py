@@ -116,6 +116,8 @@ def build_templates(product, work, assets, packed, tools, jar, res_dir=None):
                 link_or_copy(p, res_common / 'drawable-xxhdpi' / p.name)
     for i in range(limit):
         link_or_copy(tiny, common_drawables / f'toast_local_{i}.png')
+    for mask_name in ('toast_mask_back.png', 'toast_mask_cut.png', 'toast_mask_upon.png'):
+        link_or_copy(tiny, common_drawables / mask_name)
 
     # Split packed, series, and smartisan icons into invariant PNGs (compiled once) and WebP-eligible icons (compiled per table).
     res_base = work / 'res_base'

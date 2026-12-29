@@ -4,11 +4,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.RectF
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,28 +24,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import com.orange.ui.OrangeCard
+import com.orange.ui.OrangeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -62,7 +65,7 @@ private fun quantizeIconPx(rawPx: Int): Int = when {
 }
 
 /** Convert IconTone parameters into the exact same Compose ColorFilter as IconTone.java. */
-internal fun toastColorFilter(tone: IconTone?): ColorFilter? {
+private fun toastColorFilter(tone: IconTone?): ColorFilter? {
     if (tone == null || tone.isColorDefault) return null
     return ColorFilter.colorMatrix(ColorMatrix(tone.matrixArray()))
 }
@@ -81,7 +84,7 @@ internal fun ToastIconImage(
         Box(
             modifier = modifier
                 .size(size)
-                .clip(G2RoundedCornerShape(14.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Card))
                 .background(OrangeTheme.colors.buttonGrayFill),
             contentAlignment = Alignment.Center,
         ) {
@@ -165,9 +168,14 @@ internal fun GlassShowcaseSurface(
 ) {
     val customBmp = state.customWallpaperBitmap?.takeUnless { it.isRecycled }
     val mode = state.previewBackdropMode
+    val liveScrim = remember(state.wallpaperPaletteColors) {
+        val valid = state.wallpaperPaletteColors.filter { it != 0 }
+        val avgLum = if (valid.isEmpty()) 0.35 else valid.sumOf { IconBackdrop.relativeLuminance(it) } / valid.size
+        if (avgLum > 0.55) Color(0x660B1426) else Color(0x380B1426)
+    }
     val bgModifier = when {
         mode == PreviewBackdropMode.CUSTOM && customBmp != null -> Modifier
-        mode == PreviewBackdropMode.SYSTEM && allowLiveWindow -> Modifier.background(Color(0x280B1426))
+        mode == PreviewBackdropMode.SYSTEM && allowLiveWindow -> Modifier.background(liveScrim)
         mode == PreviewBackdropMode.SYSTEM -> Modifier.background(state.systemWallpaperBrush)
         mode == PreviewBackdropMode.LIGHT -> Modifier.background(GlassLightShowcaseBrush)
         else -> Modifier.background(GlassShowcaseBrush)
@@ -186,6 +194,101 @@ internal fun GlassShowcaseSurface(
             )
         }
         content()
+    }
+}
+
+/** Shared icon container that renders dark-glass showcase backing only when needed, unifying all tiles across the app. */
+@Composable
+internal fun ToastIconShowcaseBox(
+    state: ToastAppState,
+    key: String?,
+    size: Dp,
+    iconSize: Dp,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = UiRadius.Inner,
+    tone: IconTone? = state.effectiveToneFor(key),
+    backdrop: IconBackdrop? = state.effectiveBackdropFor(key),
+    fullRes: Boolean = false,
+    plainBackground: Color? = OrangeTheme.colors.buttonGrayFill,
+    fallbackComponent: String? = null,
+) {
+    val dark = key != null && useDarkShowcase(backdrop, tone)
+    val shape = remember(cornerRadius) { G2RoundedCornerShape(cornerRadius) }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .then(
+                if (!dark && plainBackground != null) Modifier.background(plainBackground)
+                else Modifier,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            key == null && fallbackComponent != null -> LauncherDrawableImage(
+                component = fallbackComponent,
+                size = iconSize,
+                loader = state.iconLoader,
+            )
+            dark -> GlassShowcaseSurface(
+                state = state,
+                allowLiveWindow = false,
+                modifier = Modifier.matchParentSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                ToastIconImage(
+                    loader = state.iconLoader,
+                    key = key,
+                    tone = tone,
+                    size = iconSize,
+                    fullRes = fullRes,
+                    backdrop = backdrop,
+                )
+            }
+            else -> ToastIconImage(
+                loader = state.iconLoader,
+                key = key,
+                tone = tone,
+                size = iconSize,
+                fullRes = fullRes,
+                backdrop = backdrop,
+            )
+        }
+    }
+}
+
+/** Shared 4-tile quick action source button used in AppDetailPanel and CommunitySubmitPage. */
+@Composable
+internal fun ActionSourceTile(
+    label: String,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    OrangeCard(
+        modifier = modifier,
+        cornerRadius = UiRadius.Card,
+        containerColor = colors.buttonGrayFill,
+        contentPadding = PaddingValues(vertical = 10.dp),
+        onClick = onClick,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            icon()
+            Spacer(Modifier.height(4.dp))
+            OrangeText(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -221,7 +324,6 @@ private fun BackdropIconImage(
             value = null
             return@produceState
         }
-        // Only coalesce slider drags/style edits on the already-displayed icon; cold grid scroll renders immediately.
         if (sameIcon && value != null) {
             delay(32L)
         }
@@ -335,7 +437,7 @@ internal fun PackPreviewImage(
         Box(
             modifier = modifier
                 .size(size)
-                .clip(G2RoundedCornerShape(10.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Inner))
                 .background(OrangeTheme.colors.buttonGrayFill),
         )
     }
@@ -382,7 +484,7 @@ internal fun LauncherDrawableImage(
         Box(
             modifier = modifier
                 .size(size)
-                .clip(G2RoundedCornerShape(14.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Card))
                 .background(OrangeTheme.colors.buttonGrayFill),
             contentAlignment = Alignment.Center,
         ) {
@@ -392,410 +494,43 @@ internal fun LauncherDrawableImage(
 }
 
 @Composable
-private fun VectorGlyph(
+internal fun MaskedAppPreviewImage(
+    component: String,
+    state: ToastAppState,
     size: Dp,
-    tint: Color,
     modifier: Modifier = Modifier,
-    drawBlock: androidx.compose.ui.graphics.drawscope.DrawScope.(Float, Color, Stroke) -> Unit,
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        val u = minOf(this.size.width, this.size.height) / 24f
-        val stroke = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawBlock(u, tint, stroke)
+    val ctx = LocalContext.current
+    val density = LocalDensity.current
+    val px = with(density) { size.roundToPx() }.coerceIn(48, 128)
+    val backdrop = if (state.hasBackdropStudio) state.effectiveBackdrop() else null
+    val backdropKey = backdrop?.cacheKey().orEmpty()
+    val bitmap by produceState<Bitmap?>(
+        initialValue = null,
+        component,
+        Product.STYLE,
+        backdropKey,
+        px,
+    ) {
+        value = withContext(IconDecodeDispatcher) {
+            UnadaptedIconMask.loadOrRenderPreview(ctx, component, Product.STYLE, backdrop, px)
+        }
+    }
+    val current = bitmap
+    if (current != null && !current.isRecycled) {
+        val imageBitmap = remember(current) { current.asImageBitmap() }
+        Image(
+            bitmap = imageBitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(size),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(G2RoundedCornerShape(UiRadius.Compact))
+                .background(OrangeTheme.colors.buttonGrayFill),
+        )
     }
 }
-
-@Composable
-fun ToastGridIcon(size: Dp = 22.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val r = CornerRadius(2.2f * u)
-        val s = Size(7f * u, 7f * u)
-        drawRoundRect(color, Offset(3.5f * u, 3.5f * u), s, r, st)
-        drawRoundRect(color, Offset(13.5f * u, 3.5f * u), s, r, st)
-        drawRoundRect(color, Offset(3.5f * u, 13.5f * u), s, r, st)
-        drawRoundRect(color, Offset(13.5f * u, 13.5f * u), s, r, st)
-    }
-
-@Composable
-fun ToastAppsIcon(size: Dp = 22.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawRoundRect(color, Offset(6f * u, 2.8f * u), Size(12f * u, 18.4f * u), CornerRadius(2.6f * u), st)
-        drawLine(color, Offset(10f * u, 18f * u), Offset(14f * u, 18f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(9.5f * u, 7.5f * u), Offset(14.5f * u, 7.5f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(9.5f * u, 11.2f * u), Offset(14.5f * u, 11.2f * u), st.width, StrokeCap.Round)
-    }
-
-@Composable
-fun ToastExportIcon(size: Dp = 22.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(12f * u, 3.5f * u)
-            lineTo(12f * u, 15.2f * u)
-            moveTo(7.5f * u, 11f * u)
-            lineTo(12f * u, 15.5f * u)
-            lineTo(16.5f * u, 11f * u)
-            moveTo(4f * u, 16.2f * u)
-            lineTo(4f * u, 18.8f * u)
-            quadraticTo(4f * u, 20.5f * u, 5.7f * u, 20.5f * u)
-            lineTo(18.3f * u, 20.5f * u)
-            quadraticTo(20f * u, 20.5f * u, 20f * u, 18.8f * u)
-            lineTo(20f * u, 16.2f * u)
-        }
-        drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastFeedbackIcon(size: Dp = 22.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(5f * u, 4.2f * u)
-            lineTo(19f * u, 4.2f * u)
-            quadraticTo(20.8f * u, 4.2f * u, 20.8f * u, 6f * u)
-            lineTo(20.8f * u, 15f * u)
-            quadraticTo(20.8f * u, 16.8f * u, 19f * u, 16.8f * u)
-            lineTo(9.5f * u, 16.8f * u)
-            lineTo(4.6f * u, 20.4f * u)
-            lineTo(4.6f * u, 16.8f * u)
-            quadraticTo(3.2f * u, 16.5f * u, 3.2f * u, 15f * u)
-            lineTo(3.2f * u, 6f * u)
-            quadraticTo(3.2f * u, 4.2f * u, 5f * u, 4.2f * u)
-        }
-        drawPath(p, color, style = st)
-        drawLine(color, Offset(8f * u, 9f * u), Offset(16f * u, 9f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(8f * u, 12.6f * u), Offset(13.5f * u, 12.6f * u), st.width, StrokeCap.Round)
-    }
-
-@Composable
-fun ToastTuneIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawLine(color, Offset(4f * u, 7f * u), Offset(20f * u, 7f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(4f * u, 12f * u), Offset(20f * u, 12f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(4f * u, 17f * u), Offset(20f * u, 17f * u), st.width, StrokeCap.Round)
-        drawCircle(color, 2.2f * u, Offset(9f * u, 7f * u), style = st)
-        drawCircle(color, 2.2f * u, Offset(15.5f * u, 12f * u), style = st)
-        drawCircle(color, 2.2f * u, Offset(10.5f * u, 17f * u), style = st)
-    }
-
-@Composable
-fun ToastHeartIcon(filled: Boolean, size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(12f * u, 20f * u)
-            cubicTo(6.5f * u, 16.1f * u, 3.2f * u, 12.8f * u, 3.2f * u, 8.9f * u)
-            cubicTo(3.2f * u, 6f * u, 5.4f * u, 4f * u, 8.1f * u, 4f * u)
-            cubicTo(9.9f * u, 4f * u, 11.2f * u, 5f * u, 12f * u, 6.4f * u)
-            cubicTo(12.8f * u, 5f * u, 14.1f * u, 4f * u, 15.9f * u, 4f * u)
-            cubicTo(18.6f * u, 4f * u, 20.8f * u, 6f * u, 20.8f * u, 8.9f * u)
-            cubicTo(20.8f * u, 12.8f * u, 17.5f * u, 16.1f * u, 12f * u, 20f * u)
-            close()
-        }
-        if (filled) drawPath(p, color) else drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastRedrawIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(4.2f * u, 19.8f * u)
-            lineTo(5.2f * u, 15.4f * u)
-            lineTo(15.6f * u, 5f * u)
-            quadraticTo(17.1f * u, 3.5f * u, 18.6f * u, 5f * u)
-            lineTo(19f * u, 5.4f * u)
-            quadraticTo(20.5f * u, 6.9f * u, 19f * u, 8.4f * u)
-            lineTo(8.6f * u, 18.8f * u)
-            close()
-        }
-        drawPath(p, color, style = st)
-        drawLine(color, Offset(13.6f * u, 7f * u), Offset(17f * u, 10.4f * u), st.width, StrokeCap.Round)
-    }
-
-@Composable
-fun ToastTrashIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawLine(color, Offset(4.5f * u, 6.8f * u), Offset(19.5f * u, 6.8f * u), st.width, StrokeCap.Round)
-        val p = Path().apply {
-            moveTo(9f * u, 6.8f * u)
-            lineTo(9.6f * u, 4.2f * u)
-            lineTo(14.4f * u, 4.2f * u)
-            lineTo(15f * u, 6.8f * u)
-            moveTo(6.5f * u, 6.8f * u)
-            lineTo(7.4f * u, 19.4f * u)
-            quadraticTo(7.5f * u, 20.5f * u, 8.7f * u, 20.5f * u)
-            lineTo(15.3f * u, 20.5f * u)
-            quadraticTo(16.5f * u, 20.5f * u, 16.6f * u, 19.4f * u)
-            lineTo(17.5f * u, 6.8f * u)
-        }
-        drawPath(p, color, style = st)
-        drawLine(color, Offset(10.4f * u, 11f * u), Offset(10.4f * u, 16.5f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(13.6f * u, 11f * u), Offset(13.6f * u, 16.5f * u), st.width, StrokeCap.Round)
-    }
-
-@Composable
-fun ToastRestoreIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawArc(
-            color = color,
-            startAngle = 210f,
-            sweepAngle = 290f,
-            useCenter = false,
-            topLeft = Offset(5f * u, 5f * u),
-            size = Size(14f * u, 14f * u),
-            style = st,
-        )
-        val p = Path().apply {
-            moveTo(4.2f * u, 6.8f * u)
-            lineTo(5.6f * u, 11f * u)
-            lineTo(9.6f * u, 9.6f * u)
-        }
-        drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastImageIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawRoundRect(color, Offset(3.5f * u, 4.5f * u), Size(17f * u, 15f * u), CornerRadius(2.4f * u), st)
-        drawCircle(color, 1.5f * u, Offset(8.5f * u, 9.5f * u), style = st)
-        val p = Path().apply {
-            moveTo(4.5f * u, 17f * u)
-            lineTo(9.5f * u, 12.5f * u)
-            lineTo(13.5f * u, 16f * u)
-            lineTo(16f * u, 13.5f * u)
-            lineTo(19.5f * u, 17f * u)
-        }
-        drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastSearchIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawCircle(color, 6.2f * u, Offset(10.8f * u, 10.8f * u), style = st)
-        drawLine(color, Offset(15.4f * u, 15.4f * u), Offset(19.8f * u, 19.8f * u), st.width, StrokeCap.Round)
-    }
-
-@Composable
-fun ToastBackIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(14.5f * u, 5.2f * u)
-            lineTo(7.7f * u, 12f * u)
-            lineTo(14.5f * u, 18.8f * u)
-        }
-        drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastCheckIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(4.8f * u, 12.4f * u)
-            lineTo(9.8f * u, 17.4f * u)
-            lineTo(19.2f * u, 7f * u)
-        }
-        drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastCloseIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawLine(color, Offset(6f * u, 6f * u), Offset(18f * u, 18f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(18f * u, 6f * u), Offset(6f * u, 18f * u), st.width, StrokeCap.Round)
-    }
-
-@Composable
-fun ToastLockIcon(locked: Boolean, size: Dp = 14.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val shackle = Path().apply {
-            if (locked) {
-                moveTo(8f * u, 11f * u)
-                lineTo(8f * u, 7.6f * u)
-                cubicTo(8f * u, 4.4f * u, 16f * u, 4.4f * u, 16f * u, 7.6f * u)
-                lineTo(16f * u, 11f * u)
-            } else {
-                moveTo(8f * u, 11f * u)
-                lineTo(8f * u, 7.4f * u)
-                cubicTo(8f * u, 4.2f * u, 15.6f * u, 4.2f * u, 15.8f * u, 7.2f * u)
-            }
-        }
-        drawPath(shackle, color, style = st)
-        drawRoundRect(color, Offset(5.5f * u, 11f * u), Size(13f * u, 9f * u), CornerRadius(2.4f * u), st)
-        if (locked) drawCircle(color, 1.3f * u, Offset(12f * u, 15.5f * u))
-    }
-
-@Composable
-fun ToastStarIcon(filled: Boolean, size: Dp = 16.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(12f * u, 3.2f * u)
-            lineTo(14.7f * u, 8.7f * u)
-            lineTo(20.8f * u, 9.6f * u)
-            lineTo(16.4f * u, 13.8f * u)
-            lineTo(17.4f * u, 19.8f * u)
-            lineTo(12f * u, 17f * u)
-            lineTo(6.6f * u, 19.8f * u)
-            lineTo(7.6f * u, 13.8f * u)
-            lineTo(3.2f * u, 9.6f * u)
-            lineTo(9.3f * u, 8.7f * u)
-            close()
-        }
-        if (filled) drawPath(p, color) else drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastUndoIcon(size: Dp = 18.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(9f * u, 7f * u)
-            lineTo(4.6f * u, 11.2f * u)
-            lineTo(9f * u, 15.4f * u)
-        }
-        drawPath(p, color, style = st)
-        val arc = Path().apply {
-            moveTo(5.2f * u, 11.2f * u)
-            lineTo(14.2f * u, 11.2f * u)
-            cubicTo(19f * u, 11.2f * u, 19.8f * u, 17.8f * u, 14.5f * u, 18.4f * u)
-        }
-        drawPath(arc, color, style = st)
-    }
-
-@Composable
-fun ToastRedoIcon(size: Dp = 18.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(15f * u, 7f * u)
-            lineTo(19.4f * u, 11.2f * u)
-            lineTo(15f * u, 15.4f * u)
-        }
-        drawPath(p, color, style = st)
-        val arc = Path().apply {
-            moveTo(18.8f * u, 11.2f * u)
-            lineTo(9.8f * u, 11.2f * u)
-            cubicTo(5f * u, 11.2f * u, 4.2f * u, 17.8f * u, 9.5f * u, 18.4f * u)
-        }
-        drawPath(arc, color, style = st)
-    }
-
-@Composable
-fun ToastChevronDownIcon(size: Dp = 16.dp, tint: Color = OrangeTheme.colors.textSecondary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(6.5f * u, 9.5f * u)
-            lineTo(12f * u, 15f * u)
-            lineTo(17.5f * u, 9.5f * u)
-        }
-        drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastChevronUpIcon(size: Dp = 16.dp, tint: Color = OrangeTheme.colors.textSecondary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val p = Path().apply {
-            moveTo(6.5f * u, 14.5f * u)
-            lineTo(12f * u, 9f * u)
-            lineTo(17.5f * u, 14.5f * u)
-        }
-        drawPath(p, color, style = st)
-    }
-
-@Composable
-fun ToastInfoIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawCircle(color, 8.4f * u, Offset(12f * u, 12f * u), style = st)
-        drawLine(color, Offset(12f * u, 11f * u), Offset(12f * u, 16.2f * u), st.width, StrokeCap.Round)
-        drawCircle(color, 1.1f * u, Offset(12f * u, 7.8f * u))
-    }
-
-@Composable
-fun ToastUploadIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawLine(color, Offset(12f * u, 15.8f * u), Offset(12f * u, 5.4f * u), st.width, StrokeCap.Round)
-        val arrow = Path().apply {
-            moveTo(7.4f * u, 9.8f * u)
-            lineTo(12f * u, 5.2f * u)
-            lineTo(16.6f * u, 9.8f * u)
-        }
-        drawPath(arrow, color, style = st)
-        val tray = Path().apply {
-            moveTo(5f * u, 15.4f * u)
-            lineTo(5f * u, 18.2f * u)
-            lineTo(19f * u, 18.2f * u)
-            lineTo(19f * u, 15.4f * u)
-        }
-        drawPath(tray, color, style = st)
-    }
-
-@Composable
-fun ToastTrophyIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        val cup = Path().apply {
-            moveTo(7.2f * u, 4.8f * u)
-            lineTo(16.8f * u, 4.8f * u)
-            lineTo(16.2f * u, 10.6f * u)
-            cubicTo(16f * u, 13.8f * u, 8f * u, 13.8f * u, 7.8f * u, 10.6f * u)
-            close()
-        }
-        drawPath(cup, color, style = st)
-        val left = Path().apply {
-            moveTo(7.2f * u, 6.6f * u)
-            cubicTo(4.2f * u, 6.6f * u, 4.2f * u, 10.6f * u, 7.8f * u, 10.6f * u)
-        }
-        val right = Path().apply {
-            moveTo(16.8f * u, 6.6f * u)
-            cubicTo(19.8f * u, 6.6f * u, 19.8f * u, 10.6f * u, 16.2f * u, 10.6f * u)
-        }
-        drawPath(left, color, style = st)
-        drawPath(right, color, style = st)
-        drawLine(color, Offset(12f * u, 13.2f * u), Offset(12f * u, 18.2f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(8.2f * u, 18.8f * u), Offset(15.8f * u, 18.8f * u), st.width, StrokeCap.Round)
-    }
-
-@Composable
-fun ToastRefreshIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawArc(
-            color = color,
-            startAngle = 35f,
-            sweepAngle = 285f,
-            useCenter = false,
-            topLeft = Offset(4.8f * u, 4.8f * u),
-            size = Size(14.4f * u, 14.4f * u),
-            style = st,
-        )
-        val arrow = Path().apply {
-            moveTo(15.2f * u, 4.2f * u)
-            lineTo(18.8f * u, 7.2f * u)
-            lineTo(14.4f * u, 8.8f * u)
-        }
-        drawPath(arrow, color, style = st)
-    }
-
-@Composable
-fun ToastPersonIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawCircle(color, 3.6f * u, Offset(12f * u, 8.6f * u), style = st)
-        val body = Path().apply {
-            moveTo(5.6f * u, 19f * u)
-            cubicTo(6f * u, 13.6f * u, 18f * u, 13.6f * u, 18.4f * u, 19f * u)
-        }
-        drawPath(body, color, style = st)
-    }
-
-@Composable
-fun ToastZipIcon(size: Dp = 20.dp, tint: Color = OrangeTheme.colors.textPrimary) =
-    VectorGlyph(size, tint) { u, color, st ->
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(5.2f * u, 3.8f * u),
-            size = Size(13.6f * u, 16.4f * u),
-            cornerRadius = CornerRadius(2.4f * u, 2.4f * u),
-            style = st,
-        )
-        drawLine(color, Offset(12f * u, 6.2f * u), Offset(12f * u, 8.2f * u), st.width, StrokeCap.Round)
-        drawLine(color, Offset(12f * u, 10.2f * u), Offset(12f * u, 12.2f * u), st.width, StrokeCap.Round)
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(10f * u, 13.6f * u),
-            size = Size(4f * u, 3.8f * u),
-            cornerRadius = CornerRadius(1f * u, 1f * u),
-            style = st,
-        )
-    }
