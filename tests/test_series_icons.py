@@ -27,14 +27,18 @@ public class CheckSeries {
             "# comment",
             "icond79aaee0\tbank\t银行卡\tseries_icond79aaee0",
             "icon7168d3b6\tbank\t银行卡\tseries_icon7168d3b6",
-            "cn_qdrive\tdrive\t云盘\tseries_cn_qdrive"
+            "cn_qdrive\tdrive\t云盘\tseries_cn_qdrive",
+            "icondd7cdd81\tcar\t汽车\tseries_icondd7cdd81"
         ) + "\n";
         SeriesIcons parsed = SeriesIcons.parse(new ByteArrayInputStream(tsv.getBytes(StandardCharsets.UTF_8)));
-        eq(parsed.groups().size(), 2, "group count");
+        eq(parsed.groups().size(), 3, "group count");
         eq(parsed.groups().get(0).id, "bank", "first group");
         eq(parsed.groups().get(0).count, 2, "bank count");
         eq(parsed.groups().get(0).previewTargets.size(), 2, "bank previews");
+        eq(parsed.groups().get(2).id, "car", "car group ordered after drive");
+        eq(parsed.groups().get(2).name, "汽车", "car group name");
         eq(parsed.overridesFor(Collections.singleton("bank")).size(), 2, "bank overrides");
+        eq(parsed.overridesFor(Collections.singleton("car")).size(), 1, "car overrides");
         eq(parsed.overridesFor(Collections.emptySet()).size(), 0, "empty overrides");
 
         // 2. Verify PackWriter priority: choices (t/s/r) > seriesOverrides (r/) > preferOriginals (s/) > default (t/)
