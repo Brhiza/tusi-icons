@@ -17,16 +17,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -61,6 +66,7 @@ import com.alice.tusi.ui.TusiThemeShell
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeAdaptiveScaffold
+import com.orange.navigation.OrangeNavLayoutMode
 import com.orange.ui.OrangeDialog
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeLinearProgressIndicator
@@ -158,6 +164,7 @@ class MainActivity : ComponentActivity() {
                     navItems = emptyList(),
                     selectedIndex = 0,
                     onSelect = {},
+                    navLayoutMode = OrangeNavLayoutMode.FloatingBottomBar,
                     snackbarHostState = unusedBottomSnackbarState,
                 ) { contentPadding ->
                     val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
@@ -165,7 +172,11 @@ class MainActivity : ComponentActivity() {
                     val step = hubState.currentStep.coerceIn(0, WIZARD_STEPS.lastIndex)
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                        ) {
                             // Shared top app bar keeps default applyStatusBarsPadding = true for safe-area clearance.
                             OrangeTopAppBar(
                                 title = "吐司图标",
@@ -342,7 +353,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
-                                .padding(bottom = 60.dp, start = 20.dp, end = 20.dp),
+                                .padding(bottom = 56.dp, start = 20.dp, end = 20.dp),
                         )
                     }
                 }

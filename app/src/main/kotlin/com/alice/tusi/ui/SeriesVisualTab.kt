@@ -260,9 +260,11 @@ internal fun SeriesVisualTab(
         Spacer(Modifier.height(4.dp))
 
         if (viewMode == 0) {
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 320.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
                 contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 if (hasRegion) {
@@ -402,9 +404,11 @@ internal fun SeriesVisualTab(
                     )
                 }
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 320.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
                     contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     items(diffEntries, key = { "df_${it.app.flatComponent}" }) { row ->

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -299,12 +300,14 @@ internal fun AppsReplaceTab(
             val remainingApps = displayedApps.filter {
                 CustomApkPacker.resolveSourceForApp(it, recipe, catalog, mapping) is ResolvedIconSource.Unadapted
             }
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 330.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
                 contentPadding = PaddingValues(start = startPad, end = endPad, top = 0.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                item(key = "pending_batch_cta") {
+                item(key = "pending_batch_cta", span = { GridItemSpan(maxLineSpan) }) {
                     OrangeCard(
                         containerColor = colors.primary.copy(alpha = 0.08f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),

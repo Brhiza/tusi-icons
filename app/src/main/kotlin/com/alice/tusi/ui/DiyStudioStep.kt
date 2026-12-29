@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +43,7 @@ import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.ResolvedIconSource
+import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeTwoPaneLayout
@@ -77,6 +83,7 @@ private data class DiyPreviewEntry(
 /**
  * Step 3: Compact pinned live preview stage + full migrated original `com.alice.toast` DIY studio.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DiyStudioStep(
     hub: HubState,
@@ -97,9 +104,9 @@ internal fun DiyStudioStep(
 
     val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
     val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
-    val targetPreviewCount = if (useTwoPane) 12 else 10
+    val targetPreviewCount = if (useTwoPane) 28 else 10
     val previewCols = if (useTwoPane) 4 else 5
-    val stageIconSize = if (useTwoPane) 42.dp else 36.dp
+    val stageIconSize = if (useTwoPane) 44.dp else 36.dp
 
     val previewEntries = remember(hub.installedApps, recipe, catalog, mapping, targetPreviewCount) {
         if (catalog == null || mapping == null) {
@@ -180,33 +187,44 @@ internal fun DiyStudioStep(
         val darkText = stageMode == DiyStageMode.LIGHT
 
         OrangeCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(8.dp),
+            modifier = if (useTwoPane) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(if (useTwoPane) 10.dp else 8.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
+            Column(
+                modifier = if (useTwoPane) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     DiyStageMode.entries.forEach { m ->
                         OrangeChip(
                             label = m.label,
                             selected = stageMode == m,
-                            minHeight = 24.dp,
+                            minHeight = 26.dp,
+                            cornerRadius = 8.dp,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(26.dp),
                             onClick = { stageMode = m },
                         )
                     }
-                    Spacer(Modifier.weight(1f))
                     OrangeChip(
                         label = "对比",
                         selected = compareOriginal,
-                        minHeight = 24.dp,
+                        minHeight = 26.dp,
+                        cornerRadius = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(26.dp),
                         onClick = { compareOriginal = !compareOriginal },
                     )
                     OrangeChip(
                         label = "随机",
-                        minHeight = 24.dp,
+                        minHeight = 26.dp,
+                        cornerRadius = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(26.dp),
                         onClick = {
                             compareOriginal = false
                             hub.rollRandomAppearance()
@@ -215,7 +233,10 @@ internal fun DiyStudioStep(
                     if (!isDefault) {
                         OrangeChip(
                             label = "重置",
-                            minHeight = 24.dp,
+                            minHeight = 26.dp,
+                            cornerRadius = 8.dp,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(26.dp),
                             onClick = {
                                 compareOriginal = false
                                 hub.updateAppearanceCode("")
@@ -224,53 +245,104 @@ internal fun DiyStudioStep(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(G2RoundedCornerShape(12.dp))
-                        .background(brush)
-                        .padding(horizontal = 6.dp, vertical = 7.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        previewEntries.chunked(previewCols).forEach { row ->
-                            Row(
+                if (useTwoPane) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(G2RoundedCornerShape(12.dp))
+                            .background(brush)
+                            .orangeOverScroll(),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        itemsIndexed(
+                            previewEntries,
+                            key = { idx, e -> "${idx}_${e.localFile ?: "${e.styleId}_${e.iconId}"}" },
+                        ) { _, entry ->
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                row.forEach { entry ->
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                                    ) {
-                                        TransformedPreviewIcon(
-                                            assetStore = hub.assetStore,
-                                            studioRepo = hub.studioRepo,
-                                            styleId = entry.styleId,
-                                            iconId = entry.iconId,
-                                            kind = entry.kind,
-                                            localFileName = entry.localFile,
-                                            appearanceCode = activeCode,
-                                            brandHex = entry.brandHex,
-                                            regionBadge = if (compareOriginal) null else entry.regionBadge,
-                                            size = stageIconSize,
-                                            outputSize = 128,
-                                            fallbackText = entry.label,
-                                            darkPlate = false,
-                                        )
-                                        OrangeText(
-                                            text = entry.label,
-                                            fontSize = 9.sp,
-                                            color = if (darkText) Color(0xFF475569) else Color(0xFFE2E8F0),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.padding(horizontal = 1.dp),
-                                        )
+                                TransformedPreviewIcon(
+                                    assetStore = hub.assetStore,
+                                    studioRepo = hub.studioRepo,
+                                    styleId = entry.styleId,
+                                    iconId = entry.iconId,
+                                    kind = entry.kind,
+                                    localFileName = entry.localFile,
+                                    appearanceCode = activeCode,
+                                    brandHex = entry.brandHex,
+                                    regionBadge = if (compareOriginal) null else entry.regionBadge,
+                                    size = stageIconSize,
+                                    outputSize = 128,
+                                    fallbackText = entry.label,
+                                    darkPlate = false,
+                                )
+                                OrangeText(
+                                    text = entry.label,
+                                    fontSize = 9.5.sp,
+                                    color = if (darkText) Color(0xFF475569) else Color(0xFFE2E8F0),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 1.dp),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(G2RoundedCornerShape(12.dp))
+                            .background(brush)
+                            .padding(horizontal = 6.dp, vertical = 7.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            previewEntries.chunked(previewCols).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    row.forEach { entry ->
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            TransformedPreviewIcon(
+                                                assetStore = hub.assetStore,
+                                                studioRepo = hub.studioRepo,
+                                                styleId = entry.styleId,
+                                                iconId = entry.iconId,
+                                                kind = entry.kind,
+                                                localFileName = entry.localFile,
+                                                appearanceCode = activeCode,
+                                                brandHex = entry.brandHex,
+                                                regionBadge = if (compareOriginal) null else entry.regionBadge,
+                                                size = stageIconSize,
+                                                outputSize = 128,
+                                                fallbackText = entry.label,
+                                                darkPlate = false,
+                                            )
+                                            OrangeText(
+                                                text = entry.label,
+                                                fontSize = 9.sp,
+                                                color = if (darkText) Color(0xFF475569) else Color(0xFFE2E8F0),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.padding(horizontal = 1.dp),
+                                            )
+                                        }
                                     }
-                                }
-                                repeat((previewCols - row.size).coerceAtLeast(0)) {
-                                    Box(modifier = Modifier.weight(1f))
+                                    repeat((previewCols - row.size).coerceAtLeast(0)) {
+                                        Box(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -284,7 +356,7 @@ internal fun DiyStudioStep(
         if (useTwoPane) {
             OrangeTwoPaneLayout(
                 showDetailOnCompact = false,
-                maxMasterWidth = 360.dp,
+                maxMasterWidth = 370.dp,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 masterPane = {
                     Box(
@@ -347,8 +419,8 @@ internal fun DiyStudioStep(
                 .padding(
                     start = startPad,
                     end = endPad,
-                    top = 6.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 6.dp,
+                    top = 5.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 5.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -357,12 +429,13 @@ internal fun DiyStudioStep(
                 text = "上一步",
                 style = OrangeButtonStyle.Secondary,
                 minHeight = 38.dp,
+                modifier = Modifier.height(38.dp),
                 onClick = onPrev,
             )
             OrangeButton(
                 text = "下一步：导出",
                 minHeight = 38.dp,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(38.dp),
                 onClick = onNext,
             )
         }

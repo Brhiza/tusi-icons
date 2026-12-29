@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -505,8 +506,8 @@ internal fun ExportCenterScreen(
                 .padding(
                     start = startPad,
                     end = endPad,
-                    top = 6.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 6.dp,
+                    top = 5.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 5.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -515,13 +516,14 @@ internal fun ExportCenterScreen(
                 text = "上一步",
                 style = OrangeButtonStyle.Secondary,
                 minHeight = 38.dp,
+                modifier = Modifier.height(38.dp),
                 onClick = onPrev,
             )
             OrangeButton(
                 text = if (hub.packingBusy) "导出中…" else primaryButtonLabel,
                 enabled = !hub.packingBusy,
                 minHeight = 38.dp,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(38.dp),
                 onClick = ::executePrimary,
             )
             // Only surface Theme Assistant handoff when the user actually has it installed.
@@ -531,6 +533,7 @@ internal fun ExportCenterScreen(
                     style = OrangeButtonStyle.Secondary,
                     enabled = !hub.packingBusy,
                     minHeight = 38.dp,
+                    modifier = Modifier.height(38.dp),
                     onClick = { hub.exportOnlineTheme(ThemeExportTarget.VIVO_ITZ, sendToAssistant = true) },
                 )
             }
