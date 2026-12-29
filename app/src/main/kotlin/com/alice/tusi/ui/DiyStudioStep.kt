@@ -189,6 +189,7 @@ internal fun DiyStudioStep(
     val effectiveTone = if (compareOriginal) StudioToneConfig() else recipe.tone
     val effectiveBackdrop = if (compareOriginal) StudioBackdropConfig() else recipe.backdrop
     val sampleEntry = previewEntries.firstOrNull()
+    val stageIconSize = if (useTwoPane) 46.dp else 40.dp
 
     val previewStageCard: @Composable () -> Unit = {
         OrangeCard(
@@ -258,7 +259,7 @@ internal fun DiyStudioStep(
                             leftList.chunked(splitCols).forEach { row ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                     row.forEach { entry ->
-                                        DiyPreviewCell(hub, entry, effectiveTone, effectiveBackdrop, darkText = true, modifier = Modifier.weight(1f))
+                                        DiyPreviewCell(hub, entry, effectiveTone, effectiveBackdrop, darkText = true, iconSize = stageIconSize, modifier = Modifier.weight(1f))
                                     }
                                     repeat((splitCols - row.size).coerceAtLeast(0)) { Box(Modifier.weight(1f)) }
                                 }
@@ -275,7 +276,7 @@ internal fun DiyStudioStep(
                             rightList.chunked(splitCols).forEach { row ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                     row.forEach { entry ->
-                                        DiyPreviewCell(hub, entry, effectiveTone, effectiveBackdrop, darkText = false, modifier = Modifier.weight(1f))
+                                        DiyPreviewCell(hub, entry, effectiveTone, effectiveBackdrop, darkText = false, iconSize = stageIconSize, modifier = Modifier.weight(1f))
                                     }
                                     repeat((splitCols - row.size).coerceAtLeast(0)) { Box(Modifier.weight(1f)) }
                                 }
@@ -310,6 +311,7 @@ internal fun DiyStudioStep(
                                         tone = effectiveTone,
                                         backdrop = effectiveBackdrop,
                                         darkText = darkText,
+                                        iconSize = stageIconSize,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -743,16 +745,23 @@ internal fun DiyStudioStep(
                 },
             )
         } else {
+            // Keep preview stage pinned at top while DIY controls scroll beneath it.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = startPad, end = endPad, top = 10.dp, bottom = 8.dp),
+            ) {
+                previewStageCard()
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .orangeOverScroll()
-                    .padding(start = startPad, end = endPad, top = 12.dp, bottom = 12.dp),
+                    .padding(start = startPad, end = endPad, top = 2.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                previewStageCard()
                 controlsPane()
             }
         }
@@ -791,13 +800,14 @@ private fun DiyPreviewCell(
     tone: StudioToneConfig,
     backdrop: StudioBackdropConfig,
     darkText: Boolean,
+    iconSize: androidx.compose.ui.unit.Dp = 46.dp,
     modifier: Modifier = Modifier,
 ) {
     val labelColor = if (darkText) Color(0xFF1F2937) else Color(0xFFF3F4F6)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         TransformedPreviewIcon(
             assetStore = hub.assetStore,
@@ -810,7 +820,7 @@ private fun DiyPreviewCell(
             backdrop = backdrop,
             brandHex = entry.brandHex,
             regionBadge = entry.regionBadge,
-            size = 46.dp,
+            size = iconSize,
             outputSize = 128,
             fallbackText = entry.label,
             darkPlate = false,

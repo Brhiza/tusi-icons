@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+import com.orange.navigation.OrangeTwoPaneLayout
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
@@ -117,7 +117,8 @@ internal fun StyleSelectStep(
     val wallIcons = remember(recipe.primaryStyleId, hub.installedApps, catalog, mapping) {
         sampleIconsForStyle(recipe.primaryStyleId, hub.installedApps, catalog, mapping, count = 12)
     }
-    val wallCols = if (useTwoPane) 6 else 4
+    val wallCols = if (useTwoPane) 4 else 6
+    val wallIconSize = if (useTwoPane) 46.dp else 38.dp
 
     val unadaptedCount = remember(hub.installedApps, recipe, catalog, mapping) {
         hub.installedApps.count {
@@ -126,110 +127,105 @@ internal fun StyleSelectStep(
     }
     val activeCov = hub.coverageByStyle[recipe.primaryStyleId]
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 160.dp),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .orangeOverScroll(),
-            contentPadding = PaddingValues(start = startPad, end = endPad, top = 12.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    val previewWallCard: @Composable () -> Unit = {
+        OrangeCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(12.dp),
         ) {
-            // Top 12-icon live preview wall for the selected style
-            item(key = "style_preview_wall", span = { GridItemSpan(maxLineSpan) }) {
-                OrangeCard(
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        OrangeText(
+                            text = "${primaryMeta?.shortName ?: recipe.primaryStyleId}预览",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (activeCov != null && activeCov.totalApps > 0) {
+                            OrangeText(
+                                text = "已适配 ${activeCov.adaptedCount}/${activeCov.totalApps}",
+                                fontSize = 11.5.sp,
+                                color = colors.primary,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    OrangeChip(
+                        label = if (darkWall) "深底" else "浅底",
+                        selected = darkWall,
+                        minHeight = 28.dp,
+                        onClick = { darkWall = !darkWall },
+                    )
+                }
+
+                val wallBg = if (darkWall) Color(0xFF14171C) else colors.pageBackground
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(G2RoundedCornerShape(14.dp))
+                        .background(wallBg)
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    wallIcons.chunked(wallCols).forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                OrangeText(
-                                    text = "${primaryMeta?.shortName ?: recipe.primaryStyleId}预览",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (activeCov != null && activeCov.totalApps > 0) {
+                            row.forEach { (iconId, label) ->
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    HybridIconImage(
+                                        assetStore = hub.assetStore,
+                                        styleId = recipe.primaryStyleId,
+                                        iconId = iconId,
+                                        size = wallIconSize,
+                                        fallbackText = label,
+                                        darkPlate = false,
+                                    )
                                     OrangeText(
-                                        text = "已适配 ${activeCov.adaptedCount}/${activeCov.totalApps}",
-                                        fontSize = 11.5.sp,
-                                        color = colors.primary,
-                                        fontWeight = FontWeight.Medium,
+                                        text = label,
+                                        fontSize = 9.5.sp,
+                                        color = if (darkWall) Color(0xFFDDE2EB) else colors.textSecondary,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 1.dp),
                                     )
                                 }
                             }
-                            OrangeChip(
-                                label = if (darkWall) "深底" else "浅底",
-                                selected = darkWall,
-                                minHeight = 28.dp,
-                                onClick = { darkWall = !darkWall },
-                            )
-                        }
-
-                        val wallBg = if (darkWall) Color(0xFF14171C) else colors.pageBackground
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(G2RoundedCornerShape(14.dp))
-                                .background(wallBg)
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            wallIcons.chunked(wallCols).forEach { row ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                ) {
-                                    row.forEach { (iconId, label) ->
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            HybridIconImage(
-                                                assetStore = hub.assetStore,
-                                                styleId = recipe.primaryStyleId,
-                                                iconId = iconId,
-                                                size = 44.dp,
-                                                fallbackText = label,
-                                                darkPlate = false,
-                                            )
-                                            OrangeText(
-                                                text = label,
-                                                fontSize = 10.sp,
-                                                color = if (darkWall) Color(0xFFDDE2EB) else colors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.padding(horizontal = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    repeat((wallCols - row.size).coerceAtLeast(0)) {
-                                        Box(modifier = Modifier.weight(1f))
-                                    }
-                                }
+                            repeat((wallCols - row.size).coerceAtLeast(0)) {
+                                Box(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
             }
+        }
+    }
 
-            // Style cards grid: 8 preview icons (2x4) per card
+    val styleCardsGrid: @Composable (Modifier, PaddingValues) -> Unit = { gridMod, pad ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 160.dp),
+            modifier = gridMod.orangeOverScroll(),
+            contentPadding = pad,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             items(packs, key = { it.styleId }) { pack ->
                 val selected = pack.styleId == recipe.primaryStyleId
                 val cov = hub.coverageByStyle[pack.styleId]
@@ -323,6 +319,43 @@ internal fun StyleSelectStep(
                     }
                 }
             }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (useTwoPane) {
+            OrangeTwoPaneLayout(
+                showDetailOnCompact = false,
+                maxMasterWidth = 370.dp,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                masterPane = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = startPad, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                    ) {
+                        previewWallCard()
+                    }
+                },
+                detailPane = {
+                    styleCardsGrid(
+                        Modifier.fillMaxSize(),
+                        PaddingValues(start = 6.dp, end = endPad, top = 12.dp, bottom = 14.dp),
+                    )
+                },
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = startPad, end = endPad, top = 10.dp, bottom = 8.dp),
+            ) {
+                previewWallCard()
+            }
+            styleCardsGrid(
+                Modifier.weight(1f).fillMaxWidth(),
+                PaddingValues(start = startPad, end = endPad, top = 2.dp, bottom = 14.dp),
+            )
         }
 
         OrangeDivider()
