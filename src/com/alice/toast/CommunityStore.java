@@ -1,6 +1,7 @@
 package com.alice.toast;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.LruCache;
@@ -13,22 +14,24 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
  * Loads, caches, and ranks approved community-submitted icons and creators.
- * Offline-first: reads bundled assets/community/index.json and newer cached remote index.
+ * Online-first via Brhiza/tusi-community with dynamic mirror acceleration and tusi.cc fallback.
  */
 final class CommunityStore {
     static final class Author {
@@ -39,9 +42,10 @@ final class CommunityStore {
         final String joinedAt;
         final int featuredCount;
         final int popularityScore;
+        final String avatarSha256;
 
         Author(String id, String name, String avatarPath, String bio, String joinedAt,
-               int featuredCount, int popularityScore) {
+               int featuredCount, int popularityScore, String avatarSha256) {
             this.id = id;
             this.name = name;
             this.avatarPath = avatarPath;
@@ -49,6 +53,7 @@ final class CommunityStore {
             this.joinedAt = joinedAt;
             this.featuredCount = Math.max(0, featuredCount);
             this.popularityScore = Math.max(0, popularityScore);
+            this.avatarSha256 = CommunityPolicy.isValidSha256(avatarSha256) ? avatarSha256 : "";
         }
     }
 
@@ -67,10 +72,12 @@ final class CommunityStore {
         final int popularity;
         final boolean featured;
         final String note;
+        final String sha256;
 
         IconEntry(String id, String style, String styleLabel, String authorId, String authorName,
                   String authorAvatar, String appName, String packageName, String component,
-                  String iconPath, String approvedAt, int popularity, boolean featured, String note) {
+                  String iconPath, String approvedAt, int popularity, boolean featured,
+                  String note, String sha256) {
             this.id = id;
             this.style = style;
             this.styleLabel = styleLabel;
@@ -85,6 +92,7 @@ final class CommunityStore {
             this.popularity = Math.max(0, popularity);
             this.featured = featured;
             this.note = note;
+            this.sha256 = CommunityPolicy.isValidSha256(sha256) ? sha256 : "";
         }
 
         String searchBlob() {
@@ -97,6 +105,9 @@ final class CommunityStore {
         static final Catalog EMPTY = new Catalog(
                 CommunityPolicy.SCHEMA_VERSION,
                 "",
+                CommunityPolicy.DEFAULT_RAW_BASE_URL,
+                CommunityPolicy.ASSET_BASE_URL,
+                Collections.emptyList(),
                 Collections.emptyMap(),
                 Collections.emptyMap(),
                 Collections.emptyList(),
@@ -104,18 +115,40 @@ final class CommunityStore {
 
         final int schemaVersion;
         final String updatedAt;
+        final String rawBaseUrl;
+        final String assetBaseUrl;
+        final List<UpdatePolicy.Source> mirrors;
         final Map<String, String> styles;
         final Map<String, Author> authors;
         final List<IconEntry> icons;
+        final Map<String, String> assetShaByPath;
         final boolean fromRemote;
 
-        Catalog(int schemaVersion, String updatedAt, Map<String, String> styles,
+        Catalog(int schemaVersion, String updatedAt, String rawBaseUrl, String assetBaseUrl,
+                List<UpdatePolicy.Source> mirrors, Map<String, String> styles,
                 Map<String, Author> authors, List<IconEntry> icons, boolean fromRemote) {
             this.schemaVersion = schemaVersion;
             this.updatedAt = updatedAt == null ? "" : updatedAt;
+            this.rawBaseUrl = CommunityPolicy.isValidRawBaseUrl(rawBaseUrl)
+                    ? rawBaseUrl : CommunityPolicy.DEFAULT_RAW_BASE_URL;
+            this.assetBaseUrl = CommunityPolicy.isValidAssetBaseUrl(assetBaseUrl)
+                    ? assetBaseUrl : CommunityPolicy.ASSET_BASE_URL;
+            this.mirrors = Collections.unmodifiableList(new ArrayList<>(mirrors));
             this.styles = Collections.unmodifiableMap(new LinkedHashMap<>(styles));
             this.authors = Collections.unmodifiableMap(new LinkedHashMap<>(authors));
             this.icons = Collections.unmodifiableList(new ArrayList<>(icons));
+            Map<String, String> shaMap = new LinkedHashMap<>();
+            for (Author author : authors.values()) {
+                if (!author.avatarPath.isEmpty() && !author.avatarSha256.isEmpty()) {
+                    shaMap.put(author.avatarPath, author.avatarSha256);
+                }
+            }
+            for (IconEntry icon : icons) {
+                if (!icon.iconPath.isEmpty() && !icon.sha256.isEmpty()) {
+                    shaMap.put(icon.iconPath, icon.sha256);
+                }
+            }
+            this.assetShaByPath = Collections.unmodifiableMap(shaMap);
             this.fromRemote = fromRemote;
         }
     }
@@ -134,7 +167,15 @@ final class CommunityStore {
         }
     }
 
+    private static final String SYNC_PREFS = "community_sync";
+    private static final String KEY_HAS_SYNCED = "has_synced_once";
+    private static final String KEY_LAST_SYNC_MS = "last_sync_ms";
+    private static final long AUTO_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private static final long BAD_MIRROR_TTL_MS = 3L * 60L * 1000L;
     private static final int MEMORY_CACHE_MAX_KB = 8 * 1024;
+    private static volatile Catalog activeCatalog = Catalog.EMPTY;
+    private static volatile String preferredMirrorKey = "";
+    private static final ConcurrentHashMap<String, Long> BAD_MIRROR_UNTIL_MS = new ConcurrentHashMap<>();
     private static final LruCache<String, Bitmap> BITMAP_CACHE = new LruCache<String, Bitmap>(MEMORY_CACHE_MAX_KB) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
@@ -143,6 +184,22 @@ final class CommunityStore {
     };
 
     private CommunityStore() {}
+
+    private static SharedPreferences syncPrefs(Context ctx) {
+        return ctx.getApplicationContext().getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE);
+    }
+
+    static boolean hasSyncedOnce(Context ctx) {
+        return syncPrefs(ctx).getBoolean(KEY_HAS_SYNCED, false);
+    }
+
+    static boolean isAutoRefreshDue(Context ctx) {
+        SharedPreferences sp = syncPrefs(ctx);
+        if (!sp.getBoolean(KEY_HAS_SYNCED, false)) return false;
+        long last = sp.getLong(KEY_LAST_SYNC_MS, 0L);
+        long now = System.currentTimeMillis();
+        return last <= 0L || now < last || now - last >= AUTO_REFRESH_INTERVAL_MS;
+    }
 
     static File rootDir(Context ctx) {
         return new File(ctx.getFilesDir(), "community");
@@ -157,12 +214,16 @@ final class CommunityStore {
     }
 
     static Catalog loadLocal(Context ctx) {
-        Catalog bundled = loadBundled(ctx);
         Catalog cached = loadCached(ctx);
-        if (cached == null) return bundled != null ? bundled : Catalog.EMPTY;
-        if (bundled == null) return cached;
-        if (cached.updatedAt.compareTo(bundled.updatedAt) >= 0) return cached;
-        return bundled;
+        Catalog resolved;
+        if (cached != null) {
+            resolved = cached;
+        } else {
+            Catalog bundled = loadBundled(ctx);
+            resolved = bundled != null ? bundled : Catalog.EMPTY;
+        }
+        activeCatalog = resolved;
+        return resolved;
     }
 
     private static Catalog loadBundled(Context ctx) {
@@ -219,6 +280,15 @@ final class CommunityStore {
                     continue;
                 }
                 writeAtomic(cachedIndexFile(ctx), body);
+                if (!remote.updatedAt.equals(current.updatedAt)) {
+                    BITMAP_CACHE.evictAll();
+                }
+                activeCatalog = remote;
+                clearBadMirrors();
+                syncPrefs(ctx).edit()
+                        .putBoolean(KEY_HAS_SYNCED, true)
+                        .putLong(KEY_LAST_SYNC_MS, System.currentTimeMillis())
+                        .apply();
                 return new RefreshResult(
                         remote,
                         true,
@@ -242,6 +312,22 @@ final class CommunityStore {
             JSONObject doc = new JSONObject(jsonText);
             if (doc.optInt("schemaVersion", 0) != CommunityPolicy.SCHEMA_VERSION) return null;
             String updatedAt = CommunityPolicy.sanitizeText(doc.optString("updatedAt", ""), 40);
+            String rawBaseUrl = doc.optString("rawBaseUrl", "").trim();
+            String assetBaseUrl = doc.optString("assetBaseUrl", "").trim();
+
+            List<UpdatePolicy.Source> mirrors = new ArrayList<>();
+            JSONArray mirrorsArr = doc.optJSONArray("mirrors");
+            if (mirrorsArr != null) {
+                for (int i = 0; i < mirrorsArr.length(); i++) {
+                    JSONObject mo = mirrorsArr.optJSONObject(i);
+                    if (mo == null) continue;
+                    String mName = CommunityPolicy.sanitizeText(mo.optString("name", ""), 32);
+                    String mPrefix = mo.optString("prefix", "").trim();
+                    if (!mName.isEmpty() && UpdatePolicy.validMirrorPrefix(mPrefix)) {
+                        mirrors.add(new UpdatePolicy.Source(mName, mPrefix, true));
+                    }
+                }
+            }
 
             Map<String, String> styles = new LinkedHashMap<>();
             JSONObject stylesObj = doc.optJSONObject("styles");
@@ -273,7 +359,9 @@ final class CommunityStore {
                     String joinedAt = CommunityPolicy.sanitizeText(o.optString("joinedAt", ""), 32);
                     int featured = o.optInt("featuredCount", 0);
                     int pop = o.optInt("popularityScore", 0);
-                    authors.put(id, new Author(id, name, avatar, bio, joinedAt, featured, pop));
+                    String avatarSha = o.optString("avatarSha256", "").trim().toLowerCase(Locale.ROOT);
+                    if (!CommunityPolicy.isValidSha256(avatarSha)) avatarSha = "";
+                    authors.put(id, new Author(id, name, avatar, bio, joinedAt, featured, pop, avatarSha));
                 }
             }
 
@@ -305,13 +393,17 @@ final class CommunityStore {
                     int popularity = o.optInt("popularity", 0);
                     boolean featured = o.optBoolean("featured", false);
                     String note = CommunityPolicy.sanitizeNote(o.optString("note", ""));
+                    String sha256 = o.optString("sha256", "").trim().toLowerCase(Locale.ROOT);
+                    if (!CommunityPolicy.isValidSha256(sha256)) sha256 = "";
                     icons.add(new IconEntry(
                             id, style, styleLabel, authorId, authorName, authorAvatar,
                             appName.isEmpty() ? pkg : appName, pkg, comp, iconPath,
-                            approvedAt, popularity, featured, note));
+                            approvedAt, popularity, featured, note, sha256));
                 }
             }
-            return new Catalog(CommunityPolicy.SCHEMA_VERSION, updatedAt, styles, authors, icons, fromRemote);
+            return new Catalog(
+                    CommunityPolicy.SCHEMA_VERSION, updatedAt, rawBaseUrl, assetBaseUrl,
+                    mirrors, styles, authors, icons, fromRemote);
         } catch (JSONException ignored) {
             return null;
         }
@@ -375,37 +467,132 @@ final class CommunityStore {
     }
 
     private static byte[] loadAssetBytes(Context ctx, String relPath, boolean allowRemote) {
+        Catalog catalog = activeCatalog;
+        String expectedSha = catalog.assetShaByPath.get(relPath);
+        if (!CommunityPolicy.isValidSha256(expectedSha)) expectedSha = "";
+
         File disk = cachedAssetFile(ctx, relPath);
         if (disk.isFile() && disk.length() > 0 && disk.length() <= CommunityPolicy.MAX_REMOTE_IMAGE_BYTES) {
             try (InputStream in = new FileInputStream(disk)) {
-                return readLimited(in, CommunityPolicy.MAX_REMOTE_IMAGE_BYTES);
+                byte[] cached = readLimited(in, CommunityPolicy.MAX_REMOTE_IMAGE_BYTES);
+                if (expectedSha.isEmpty() || matchesSha256(cached, expectedSha)) {
+                    return cached;
+                }
+                disk.delete();
             } catch (IOException ignored) {}
         }
         try (InputStream in = ctx.getAssets().open("community/" + relPath)) {
-            return readLimited(in, CommunityPolicy.MAX_REMOTE_IMAGE_BYTES);
+            byte[] bundled = readLimited(in, CommunityPolicy.MAX_REMOTE_IMAGE_BYTES);
+            if (expectedSha.isEmpty() || matchesSha256(bundled, expectedSha)) {
+                return bundled;
+            }
         } catch (IOException ignored) {}
         if (!allowRemote) return null;
-        HttpURLConnection conn = null;
-        try {
-            conn = (HttpURLConnection) new URL(CommunityPolicy.ASSET_BASE_URL + relPath).openConnection();
-            conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(8000);
-            if (conn.getResponseCode() != 200) return null;
-            byte[] bytes;
-            try (InputStream in = conn.getInputStream()) {
-                bytes = readLimited(in, CommunityPolicy.MAX_REMOTE_IMAGE_BYTES);
-            }
-            if (bytes.length > 0 && decodeBoundsValid(bytes)) {
-                writeAtomic(disk, bytes);
+
+        List<UpdatePolicy.Source> candidates = orderCandidates(
+                CommunityPolicy.candidateAssetSources(
+                        relPath, catalog.rawBaseUrl, catalog.assetBaseUrl, catalog.mirrors));
+        for (UpdatePolicy.Source source : candidates) {
+            String key = CommunityPolicy.mirrorKey(source);
+            byte[] bytes = fetchSourceBytes(source);
+            if (bytes != null
+                    && bytes.length > 0
+                    && decodeBoundsValid(bytes)
+                    && (expectedSha.isEmpty() || matchesSha256(bytes, expectedSha))) {
+                if (!key.isEmpty()) {
+                    preferredMirrorKey = key;
+                    BAD_MIRROR_UNTIL_MS.remove(key);
+                }
+                try {
+                    writeAtomic(disk, bytes);
+                } catch (IOException ignored) {}
                 return bytes;
             }
-        } catch (Exception ignored) {
-            return null;
-        } finally {
-            if (conn != null) conn.disconnect();
+            if (!key.isEmpty()) {
+                BAD_MIRROR_UNTIL_MS.put(key, System.currentTimeMillis() + BAD_MIRROR_TTL_MS);
+            }
         }
         return null;
+    }
+
+    private static List<UpdatePolicy.Source> orderCandidates(List<UpdatePolicy.Source> candidates) {
+        if (candidates.size() <= 1) return candidates;
+        long now = System.currentTimeMillis();
+        String preferred = preferredMirrorKey;
+        List<UpdatePolicy.Source> best = new ArrayList<>();
+        List<UpdatePolicy.Source> healthy = new ArrayList<>();
+        List<UpdatePolicy.Source> cooled = new ArrayList<>();
+        for (UpdatePolicy.Source source : candidates) {
+            String key = CommunityPolicy.mirrorKey(source);
+            Long until = key.isEmpty() ? null : BAD_MIRROR_UNTIL_MS.get(key);
+            if (until != null && until > now) {
+                cooled.add(source);
+            } else {
+                if (until != null) BAD_MIRROR_UNTIL_MS.remove(key);
+                if (!preferred.isEmpty() && preferred.equals(key)) {
+                    best.add(source);
+                } else {
+                    healthy.add(source);
+                }
+            }
+        }
+        List<UpdatePolicy.Source> ordered = new ArrayList<>(candidates.size());
+        ordered.addAll(best);
+        ordered.addAll(healthy);
+        ordered.addAll(cooled);
+        return ordered;
+    }
+
+    private static byte[] fetchSourceBytes(UpdatePolicy.Source source) {
+        String current = source.url;
+        for (int hop = 0; hop <= 3; hop++) {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(current).openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(6000);
+                int status = conn.getResponseCode();
+                if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                    if (!source.allowRedirect || hop == 3) return null;
+                    String next = UpdatePolicy.resolveSafeRedirect(current, conn.getHeaderField("Location"), false);
+                    if (next == null) return null;
+                    current = next;
+                    continue;
+                }
+                if (status != 200) return null;
+                String ct = conn.getContentType();
+                if (ct != null && ct.toLowerCase(Locale.ROOT).contains("text/html")) return null;
+                try (InputStream in = conn.getInputStream()) {
+                    return readLimited(in, CommunityPolicy.MAX_REMOTE_IMAGE_BYTES);
+                }
+            } catch (Exception ignored) {
+                return null;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return null;
+    }
+
+    private static boolean matchesSha256(byte[] data, String expectedHex) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
+            char[] out = new char[digest.length * 2];
+            final char[] hex = "0123456789abcdef".toCharArray();
+            for (int i = 0; i < digest.length; i++) {
+                int v = digest[i] & 0xFF;
+                out[i * 2] = hex[v >>> 4];
+                out[i * 2 + 1] = hex[v & 0x0F];
+            }
+            return expectedHex.equals(new String(out));
+        } catch (NoSuchAlgorithmException e) {
+            return false;
+        }
+    }
+
+    private static void clearBadMirrors() {
+        BAD_MIRROR_UNTIL_MS.clear();
     }
 
     private static boolean decodeBoundsValid(byte[] data) {
