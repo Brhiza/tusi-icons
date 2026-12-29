@@ -5494,3 +5494,210 @@ app_synjones_commerce	synjones.commerce	synjones.commerce.views.SplashActivity	1
 app_w2a_app_iptv800_com	w2a.app.iptv800.com	io.dcloud.PandoraEntry	1.6.1	电视直播	maildec28c
 iconcfb51ebc	com.cctv.cctv5ultimate	com.cctv.cctv5ultimate.activity.splash.StartUpActivity1	4.0.63	央视体育	maildec28c:fill
 app_xzakota_oshape_fd95ca	com.xzakota.oshape	android.app.AppDetailsActivity	0.1.5-API101	OShape	maildec28c:fill
+app_github_sol01st_nobrowser	io.github.sol01st.nobrowser	io.github.sol01st.nobrowser.Launcher	5.1.6	不用内置浏览器打开	maildec29
+app_baymaxawa_xmsfnotichannel	cn.baymaxawa.xmsfnotichannel	cn.baymaxawa.xmsfnotichannel.LauncherAlias	1.1.3	通知哨兵	maildec29
+app_alensw_picfoldes	com.alensw.PicFoldes	com.alensw.PicFolder.GalleryActivity	10.0	视频	maildec29
+app_blizzard225_wallpapersette	com.blizzard225.wallpapersetter	com.blizzard225.wallpapersetter.MainActivity	1.10.0	壁纸设置器	maildec29
+app_hupan_hookbrowser	com.hupan.hookbrowser	com.hupan.hookbrowser.ui.MainActivity	2.8.0	小米浏览器净化	maildec29
+app_hwinzniej_musichelper	com.hwinzniej.musichelper	com.hwinzniej.musichelper.MainActivity	1.6.9	歌单无界	maildec29
+app_legado_checked_booksource	com.legado.checked.bookSource	com.legado.checked.bookSource.StoragePermissionActivity	1.86	书源排重	maildec29
+app_melox_player	com.melox.player	com.melox.player.MainActivity	2.2.0-2612261420	Melox	maildec29
+app_moriafly_note	com.moriafly.note	com.moriafly.note.ui.main.MainUI	0.51.0-预售版	椒盐笔记	maildec29
+app_multipicture_next	com.multipicture.next	com.multipicture.next.MainActivity	0.1.22	多图动态壁纸	maildec29
+app_mycompany_app_soulbrowser	com.mycompany.app.soulbrowser	com.mycompany.app.web.WebViewActivity	1.4.86	Soul	maildec29
+app_pks_dencm	com.pks.dencm	com.pks.dencm.MainActivity	1.1	NCM转换	maildec29
+app_pks_deqmc	com.pks.deqmc	com.pks.deqmc.MainActivity	1.0	QMC转换	maildec29
+app_qinglanye_reader	com.qinglanye.reader	com.qinglanye.reader.LoginActivity	2.0.0	青岚夜	maildec29
+app_qingyueyin_hachimi	com.qingyueyin.hachimi	com.qing.hachimi.MainActivity	1.2.0-e0c384d	Hachimi	maildec29
+app_qqmusic_pure	com.qqmusic.pure	com.qqmusic.pure.MainActivity	2.0.1	Q音猪手	maildec29
+app_rhmsoft_edit_pro	com.rhmsoft.edit.pro	com.rhmsoft.edit.activity.MainActivity	1.12.11	QuickEdit高级版	maildec29
+app_shushan_yundu	com.shushan.yundu	com.novel.reader.SplashActivity	5.30.0	书山阅读	maildec29
+app_syyf_quickpay	com.syyf.quickpay	com.syyf.quickpay.MainActivity.alias1	2.4.1	快捷方式	maildec29
+app_wenyan_wufang	com.wenyan.wufang	com.xiaoen.shuwu.MainActivity	2.0.3	文衍无方	maildec29
+app_xdaoebike_smartbike	com.xdaoebike.smartbike	com.xdaoebike.smartbike.activity.SplashActivity	1.2.7	小刀智行	maildec29
+app_eu_hxreborn_gplayadblock	eu.hxreborn.gplayadblock	eu.hxreborn.gplayadblock.LauncherAlias	2.6.0	Google Play Store Adblock	maildec29
+app_github_jgygy_qdfree	io.github.jgygy.qdfree	io.github.jgygy.qdfree.MainActivityAlias	5.22	qdFree	maildec29
+app_ps_reso_instaeclipse	ps.reso.instaeclipse	ps.reso.instaeclipse.MainActivity	0.8.2	InstaEclipse	maildec29
+app_tn_loukious_facebookappads	tn.loukious.facebookappadsremover	tn.loukious.facebookappadsremover.ui.LauncherAlias	1.28	Facebook App Ads Remover	maildec29
+app_top_yzc26623_hmcenhanced	top.yzc26623.HMCEnhanced	com.os4.musiccover.LauncherAlias	1.2.0	HyperMusicCover-Enhanced	maildec29
+app_xyz_kejiyu_hongguo	xyz.kejiyu.hongguo	xyz.kejiyu.hongguo.LauncherAlias	1.1.3	K	maildec29
+app_cntv_app_ipanda	cn.cntv.app.ipanda	cn.cntv.app.ipanda.MainActivity	3.0.1	熊猫频道	maildec29
+app_brewwww_jasonlin	com.Brewwww.jasonlin	com.brewwww.myapp.MainActivity	1.4.3	Brewwww布噜噜	maildec29
+app_example_weatherui	com.example.weatherui	com.example.weatherui.MainActivity	4.2.0-beta.3	微风天气	maildec29
+app_iris_wxapp	com.iris.wxapp	com.iris.wxapp.MainActivity	2.4.0	霁	maildec29
+app_mediaeditor_video	com.mediaeditor.video	com.mediaeditor.video.ui.SplashActivity	5.2.4	剪影	maildec29
+app_miyue_bunnyu_bunnyu	com.miyue.bunnyu.bunnyu	com.miyue.bunnyu.bunnyu.MainActivity	2.9.7	兔U	maildec29
+app_skypro_weather	com.skypro.weather	com.skypro.app.LogoAliasC	1.3.2	Sky Pro	maildec29
+app_sports_dqty	com.sports.dqty	com.sports.douqiu.xmsport.ui.splash.SplashActivity	2.4.2	斗球体育	maildec29
+app_stone_readcd	com.stone.readcd	com.stone.readcd.ui.welcome.WelcomeActivity	3.5.2	石头阅读	maildec29
+app_weahunter_kantian	com.weahunter.kantian	com.weahunter.kantian.ui.StartPageActivity	4.1.2	看天	maildec29
+app_wujiteam_wuji	com.wujiteam.wuji	com.wujiteam.wuji.view.splash.WelcomeActivity	5.0.2	吾记日记	maildec29
+app_uni0fb7e36	uni.UNI0FB7E36	io.dcloud.PandoraEntry	1.5.8	宸宇号卡	maildec29
+app_uniea83f03	uni.UNIEA83F03	io.dcloud.PandoraEntry	1.0.59	卡业联盟	maildec29
+app_aidepro_top	aidepro.top	com.s1243808733.aide.application.activity.LightLaunchActivity	2.8.7	AIDE Pro	maildec29
+app_operit	app.operit	app.operit.MainActivity	2.0.0	Operit2	maildec29
+app_authenticator_two_factor_a	authenticator.two.factor.authentication.otp	authenticator.two.factor.authentication.otp.ui.activity.SplashActivity	1.7.9	Authenticator SafeAuth	maildec29
+app_com_cgbchina_mobileplatfor	cn.com.cgbchina.mobilePlatform	com.alipay.mobile.quinox.LauncherAlias	4.1.10	广发企业手机银行	maildec29
+app_ddegame_ddapp	cn.ddegame.ddapp	cn.meetalk.core.launch.LaunchActivity	4.8.3	东东电竞	maildec29
+app_gov_chinatax_xxxs	cn.gov.chinatax.xxxs	cn.gov.chinatax.xxxs.activity.SplashActivity	2.0.6	学习兴税	maildec29
+app_gywc_gycesu	cn.gywc.gycesu	io.dcloud.PandoraEntry	1.1.5	光源测速	maildec29
+app_nekonemo_nyaease	cn.nekonemo.nyaease	cn.nekonemo.nyaease.MainActivity	0.1.0	NyaEase	maildec29
+app_org_gdftu_matrix	cn.org.gdftu.matrix	com.gzunion.uniapp.activity.SplashActivity	6.2.5	粤工惠	maildec29
+app_rxt_zs_iro	cn.rxt.zs.iro	cn.rxt.zs.ui.LauncherActivity	1.0.56.20261009	IRO	maildec29
+app_vove7_energy_ring	cn.vove7.energy_ring	cn.vove7.energy_ring.ui.activity.MainActivity	2.5.4	EnergyRing	maildec29
+app_wsds_gamemaster	cn.wsds.gamemaster	cn.wsds.gamemaster.ui.ActivityStart	6.0.12.1	迅游加速器	maildec29
+app_hyper_axn	com.Hyper.Axn	com.Hyper.Axn.MainActivity	1.6.1	Hyper Axn	maildec29
+app_madargames_warboxsandbox	com.MadarGames.WarboxSandbox	com.byfen.archiver.plugin.PluginEntryActivity	1.92.0	战争沙盒	maildec29
+app_aios_osbot	com.aios.osbot	com.aios.osbot.MainActivity	0.3.5569.06ad31d	Xiaomi miclaw	maildec29
+app_amazfitwatchfaces_st	com.amazfitwatchfaces.st	com.amazfitwatchfaces.st.MainActivity	4.8.432	AmazFaces	maildec29
+app_amfakids_ikindergarten	com.amfakids.ikindergarten	com.amfakids.ikindergarten.view.splash.activity.SplashActivity	1.6.3	爱幼儿园	maildec29
+app_app_xzrjk36	com.app.xzrjk36	com.app.ruanzhu28ba.FirstActivity	3.7	猪八资源库	maildec29
+app_avatar_buyer_client	com.avatar.buyer.client	com.avatar.buyer.main.SplashActivity	4.9.3	阿维塔	maildec29
+app_azuma_azkideck	com.azuma.azkideck	com.azuma.azvf.app.MainActivity	1.0	AzkiDeck	maildec29
+app_azxcvn_moumou	com.azxcvn.moumou	com.azxcvn.moumou.MainActivity	1.3.9	小喵Player	maildec29
+app_bag_tool	com.bag.tool	com.bag.tool.ui.MainActivity	1.5	bag	maildec29
+app_bank_nanhairuralcommercial	com.bank.nanhairuralcommercial.mobile	com.csii.tech.PmobileMainActivity	5.4.9	南海农商银行	maildec29
+app_bd_tool_mtyy	com.bd.tool.mtyy	com.toolboxvtwo.appleboxvtwo.activity.SplashActivity	2.0.0	咖咖影视	maildec29
+app_benew_ntt	com.benew.ntt	com.benew.ntt.StartMainActivity	3.3.1	牛听听	maildec29
+app_bjetc_mobile	com.bjetc.mobile	com.bjetc.mobile.ui.splash.SplashActivity	4.2.51	乐速通	maildec29
+app_camera_ligo	com.camera.ligo	com.adai.gkdnavi.GuideActivity	3.6.4	RoadCam	maildec29
+app_cntaiping_tpapp	com.cntaiping.tpapp	com.basicapp.ui.SplashActivity	4.9.2	太平通	maildec29
+app_coolkit	com.coolkit	com.coolkit.SplashActivity	5.30.0	易微联	maildec29
+app_dachen_medicalcircle	com.dachen.medicalcircle	com.dachen.dgroupdoctor.ui.SplashActivity	4.0.17	医生圈	maildec29
+app_daimler_ris_mercedesme_cn	com.daimler.ris.mercedesme.cn.android	com.daimler.mycar.screen.splash.CNSplashActivity	1.72.3	梅赛德斯-奔驰	maildec29
+app_dualtone_dual_tone	com.dualtone.dual_tone	com.dualtone.dual_tone.MainActivity	3.6.0	双声	maildec29
+app_duplicatefilefixer	com.duplicatefilefixer	com.duplicatefilefixer.Splash	10.1.1.39	Duplicate Files Fixer	maildec29
+app_ea_gp_apexlegendsmobilefps	com.ea.gp.apexlegendsmobilefps	com.epicgames.ue4.GameActivity	1.3.672.559	Apex Legends	maildec29
+app_example_losslesscutter	com.example.losslesscutter	com.example.losslesscutter.SafCompatMainActivity	0.6.6	无损快剪	maildec29
+app_example_myiconpack15484454	com.example.myiconpack154844545487	com.template.iconpack.MainActivity	1.0.1	极光变奏曲透明版	maildec29
+app_example_newniwu	com.example.newniwu	com.template.iconpack.MainActivity	1.5	新拟物	maildec29
+app_example_xget	com.example.xget	com.example.xget.MainActivity	2.7	Xget	maildec29
+app_flymeaios_flyme10	com.flymeaios.flyme10	cn.ommiao.iconpacktemplate.SplashActivity	1.6	Flyme10	maildec29
+app_flymeaios_flyme12	com.flymeaios.flyme12	cn.ommiao.iconpacktemplate.SplashActivity	1.3	Flyme12	maildec29
+app_flymeaios_flyme9mixr	com.flymeaios.flyme9mixr	cn.ommiao.iconpacktemplate.SplashActivity	1.0.1	Flyme9 Mix R	maildec29
+app_fstop_photo	com.fstop.photo	com.fstop.photo.activity.MainActivity	5.5.501	F-Stop	maildec29
+app_gabedeveloper_cuphead	com.gabedeveloper.cuphead	com.android.support.MainActivity	1.0.0	Cuphead	maildec29
+app_gan_cubestation	com.gan.cubestation	com.gan.cubestation.SplashActivity	6.8	魔方星球	maildec29
+app_gdrcu_ebank	com.gdrcu.ebank	com.gdrcu.ebank.app.SplashActivity	2.0.2.1	广东农信企业手机银行	maildec29
+app_hbsw_scanauth	com.hbsw.scanauth	com.hbsw.scanauth.business.activity.HomeActivity	1.2.4	终端实名认证监管系统	maildec29
+app_hollyland_larkc1	com.hollyland.larkc1	com.hollyland.larkc1.MainActivity	3.2.2	猛玛音频	maildec29
+app_htc_pitroad	com.htc.pitroad	com.htc.pitroad.landingpage.activity.LandingPageActivity	1.90.1106613	Boost+	maildec29
+app_huawei_works_wemeeting	com.huawei.works.wemeeting	com.huawei.works.wemeeting.ui.MainActivity	2.7.6	WeMeeting	maildec29
+app_huixiangjia_smart	com.huixiangjia.smart	com.huixiangjia.smart.activity.LauncherActivity	7.6.0	慧享家	maildec29
+app_hundsun_stockwinner_gdzq	com.hundsun.stockwinner.gdzq	com.ebscn.jygapp.application.hsactivity.splash.SplashActivity	8.6.8	光大证券金阳光	maildec29
+app_hxdl_floatring_lite	com.hxdl.floatring.lite	com.hxdl.app.MainActivity	1.4.11-lite	环形电量 Lite	maildec29
+app_iridis_debug	com.iridis.debug	com.iris.localai.ui.LauncherDefault	3.7.112-full-debug	IRIDIS	maildec29
+app_jovision_xiaowei	com.jovision.xiaowei	com.jovision.xiaowei.welcome.JVWelcomeActivity	5.1.18	小维智慧家庭	maildec29
+app_jzj9999_rtgold	com.jzj9999.rtgold	com.jzj9999.rtgold.ui.splash.SplashActivity	1.1.3	融通金	maildec29
+app_k80u_dexoptctrl	com.k80u.dexoptctrl	com.k80u.dexoptctrl.MainActivity	2.1	DEX 编译优化	maildec29
+app_kernelscript	com.kernelscript	com.kernelscript.MainActivity	1.7	KernelScript	maildec29
+app_kevinstudio_test	com.kevinstudio.test	com.kevinstudio.test.activity.KSplashActivity	3.9.11	转盘做决定	maildec29
+app_lanrhyme_micyou	com.lanrhyme.micyou	com.lanrhyme.micyou.MainActivity	2.0.1	MicYou	maildec29
+app_leiting_slcb2	com.leiting.slcb2	com.leiting.sdk.activity.PrivacyActivity	1.0.3	失落城堡2	maildec29
+app_linkfun_tank	com.linkfun.tank	com.linkfun.tank.activity.WelcomeActivity	1.06	坦克300	maildec29
+app_lite_lanxin	com.lite.lanxin	com.lite.lanxin.startuppage.DefaultActivity	9.13.1-25955	蓝信	maildec29
+app_lowae_agrreader	com.lowae.agrreader	com.lowae.agrreader.MainActivity	2.0.0	Agr Reader	maildec29
+app_luckyblock_iconpack	com.luckyblock.iconpack	com.luckyblock.iconpack.MainActivity	1.0.1	幸运方块图标包	maildec29
+app_magnet_parser	com.magnet.parser	com.magnet.parser.ui.activity.LaunchActivity	1.6.9	种子磁力下载器	maildec29
+app_meizu_smarthome	com.meizu.smarthome	com.meizu.smarthome.MainActivity	2.24.1	lipro 智家	maildec29
+app_mess1on_combinedstatus	com.mess1on.combinedstatus	com.mess1on.combinedstatus.Launcher	V3.7-glass	三合一 Status bar	maildec29
+app_mihoyo_cloudgames_nap	com.miHoYo.cloudgames.Nap	com.mihoyo.cloudgame.ui.SplashActivity	3.4.0	云·绝区零	maildec29
+app_millennium_app	com.millennium.app	com.millennium.app.MainActivity	1.2.0	Millennium	maildec29
+app_miui_weather2_mods	com.miui.weather2.mods	com.miui.weather2.mods.ui.MainActivity	1.0.261206-1714	WeatherMods	maildec29
+app_mowei_frozenx	com.mowei.frozenx	com.mowei.frozenx.Activity.MainActivity	1.0	FrozenX	maildec29
+app_mumulink_hjmski	com.mumulink.hjmski	com.unity3d.player.UnityPlayerActivity	1.3	哈雪大帽险	maildec29
+app_music_clip	com.music.clip	com.music.clip.activity.SplashActivity	3.0.0	音频快剪	maildec29
+app_nemo_updater	com.nemo.updater	com.nemo.updater.MainActivity	1.0.2	NINC	maildec29
+app_nikakvo_phonedrive	com.nikakvo.phonedrive	com.nikakvo.phonedrive.ui.MainActivity	1.3.0	PhoneDrive	maildec29
+app_nongxin_tongyizhifu	com.nongxin.tongyizhifu	com.nongxin.tongyizhifu.SplashActivity	5.10.2	悦农e付收银台	maildec29
+app_ntq_i4un	com.ntq.i4un	com.webtoapp.ui.shell.ShellActivity	2.2.0	NTQ SMS bombing·2	maildec29
+app_photovision_camera	com.photovision.camera	com.yrk.photovision.SplashActivity	7.1.30	轻图	maildec29
+app_pisces312_streamclip	com.pisces312.streamclip	com.pisces312.streamclip.MainActivity	2.4.1	轻剪辑	maildec29
+app_qjzb_sp000004	com.qjzb.sp000004	com.qjzb.sp000004.MainActivity	2.8.5	球界直播	maildec29
+app_qsreod_bqgcjb	com.qsreod.bqgcjb	com.qingsong.read.app.MainActivity	5.0.1	笔趣阁	maildec29
+app_qtanim_module	com.qtanim.module	com.qtanim.module.MainActivity	2.2	幕启	maildec29
+app_rs_explorer_filemanager	com.rs.explorer.filemanager	com.edili.filemanager.module.activity.FirstActivity	2.3.1.2	RS文件管理器	maildec29
+app_sonickeyframe_app	com.sonickeyframe.app	com.sonickeyframe.app.MainActivity	6.5	UniWave	maildec29
+app_spaceship_screen_textcopy	com.spaceship.screen.textcopy	com.spaceship.screen.translate.page.SplashActivity	v7.5.00306	瞬译	maildec29
+app_takegai_fastcode	com.takegai.fastcode	com.takegai.fastcode.LauncherDefault	1.17	取件快码	maildec29
+app_test_yuyin	com.test.yuyin	com.ruzhou.module_host.SplashActivity	1.0.1	音域测试仪	maildec29
+app_tglight_direct	com.tglight.direct	com.tglight.direct.IconTelegram	2.1.0	Telegram - Login-free	maildec29
+app_uneed_yuni	com.uneed.yuni	yuni.mainapp.view.LaunchActivity	未知	与你	maildec29
+app_upuphone_star_launcher	com.upuphone.star.launcher	com.upuphone.xr.sapp.superconnect.ui.SplashActivity	2.42.44	MYVU	maildec29
+app_voicgo_xinghedj	com.voicgo.xinghedj	com.muwan.packing.MainActivity	1.0.0	星河电竞	maildec29
+app_watergroup_marketing	com.watergroup.marketing	com.watergroup.marketing.ui.activity.guide.SplashActivity	1.12	北京自来水	maildec29
+app_winter_nodevideo	com.winter.nodevideo	com.shallwaystudio.nodevideo.NVActivity	9.0.2	NV MAX	maildec29
+app_workbuddy2api_panel	com.workbuddy2api.panel	com.workbuddy2api.panel.MainActivity	3.13.5	WorkBuddy	maildec29
+app_wuba_town_client	com.wuba.town.client	com.wuba.home.activity.HomeActivity	13.55.3	58本地	maildec29
+app_xiaoxun_xun	com.xiaoxun.xun	com.xiaoxun.xun.activitys.XunAdSplashActivity	1.3.6.12101722	小寻	maildec29
+app_yin_podsdroid	com.yin.podsdroid	com.yin.podsdroid.MainActivity	0.9.1	AirPords	maildec29
+app_yinhai_syapp	com.yinhai.syAPP	com.yinhai.hybird.md.engine.ui.SplashActivity	7.1.9	津医保	maildec29
+app_yinhai_xjbtgjj	com.yinhai.xjbtgjj	com.yinhai.hybird.md.engine.ui.SplashActivity	1.7.9	兵团公积金	maildec29
+app_yinwang_qiankunapp	com.yinwang.qiankunapp	com.yinwang.qiankunapp.LauncherActivity	2.0.5.300	华为乾崑	maildec29
+app_yodo1_crossyroad	com.yodo1.crossyroad	com.google.firebase.MessagingUnityPlayerActivity	7.12.1	Crossy Road	maildec29
+app_yunying_qgfzmnq	com.yunying.qgfzmnq	com.yunying.qgfzmnq.main.PlayerActivity	1.1.80.1111	情感反诈模拟器	maildec29
+app_zhuomogroup_ylyk	com.zhuomogroup.ylyk	com.zhuomogroup.ylyk.module.login.splash.SplashActivity	5.9.2	友邻优课	maildec29
+app_zzkj_zhizukeji	com.zzkj.zhizukeji	com.zzkj.zhizukeji.ui.welcome.WelcomeActivity	5.19.0	智租换电	maildec29
+app_dev_skauto_mibrowserplus	dev.skauto.mibrowserplus	com.hupan.hookbrowser.ui.MainActivity	1.0.5	小米浏览器增强	maildec29
+app_dev_ujhhgtg_wekit	dev.ujhhgtg.wekit	dev.ujhhgtg.wekit.activity.MainActivityAlias	git+f86bac3e	WeKit	maildec29
+app_eu_bandainamcoent_pacman25	eu.bandainamcoent.pacman256	com.unity3d.player.UnityPlayerActivity	2.1.6	PAC-MAN 256	maildec29
+app_gov_zwfw_samr_djzc	gov.zwfw.samr.djzc	io.dcloud.PandoraEntry	2.0.3	登记注册身份验证	maildec29
+app_hbyc_china_medical_view	hbyc.china.medical.view	hbyc.china.medical.view.modules.init.InitActivity	5.2.60	壹生	maildec29
+app_icu_nullptr_nativetest	icu.nullptr.nativetest	android.app.NativeActivity	Mean Minotaur	Native Test ++	maildec29
+app_cordova_gzsjgxcordova1	io.cordova.gzsjgxcordova1	io.cordova.gzsjgxcordova1.MainActivity	2.1.39	管养通	maildec29
+app_dcloud_yige	io.dcloud.yige	io.dcloud.PandoraEntry	3.0.5	易手游	maildec29
+app_github_bancheng97_hongshu	io.github.bancheng97.hongshu	com.rat.xhs.Launcher	7.1	红薯净化	maildec29
+app_github_deltaconfig	io.github.deltaconfig	io.github.deltaconfig.MainActivity	1.7	鼠鼠工具箱	maildec29
+app_github_lidockt_nowait10s	io.github.lidockt.nowait10s	io.github.lidockt.nowait10s.MainActivity	0.1.0	HyperOS 节约10s	maildec29
+app_github_mimivex_tanuki	io.github.mimivex.tanuki	com.topjohnwu.magisk.ui.MainActivity	31.1-tanuki1	Tanuki Mask	maildec29
+app_github_shishui611_art_ziyu	io.github.shishui611_art.ziyu	io.github.xgl34222220.ziyu.MainActivityAliasDefaultStatic	1.7.0	字域	maildec29
+app_keet_app	io.keet.app	io.keet.app.MainActivity	4.28.3	Keet	maildec29
+app_voltset_sm8850	io.voltset.sm8850	io.voltset.sm8850.MainActivity	0.6.4	VoltSet	maildec29
+app_ir_ilmili_telegraph	ir.ilmili.telegraph	org.telegram.messenger.DefaultIcon	13.2.2.2	Telegraph	maildec29
+app_labs_atipiu_piulink	labs.atipiu.piulink	com.limelight.PcView	0.3.395	PiuLink	maildec29
+app_local_delta_collector	local.delta.collector	local.delta.collector.Main	1.2.0	特勤处助手	maildec29
+app_luna_safe_luna	luna.safe.luna	luna.safe.luna.MainActivity	1.4.3.5	Luna	maildec29
+app_nathanhaze_com_videoeditin	nathanhaze.com.videoediting	nathanhaze.com.videoediting.activity.HomeActivity	10.9.7	视频照片	maildec29
+app_circlehead_app	net.circlehead.app	net.circlehead.app.WelcomeAc	未知	Circle Head	maildec29
+app_xgapp_app	net.xgapp.app	com.supermario.mushroom.activity.SplashActivity	2.22	香菇加速器	maildec29
+app_new_yxhjgs	new.yxhjgs	net.fusionapp.core.WelcomeActivity	2.1.0	围炉GO	maildec29
+app_o_dyxx	o.dyxx	o.dyxx.nx.eawkxhfi.mqmraerisdxoAlias	1.2.3	dyxx	maildec29
+app_opensource_pic2acg	opensource.pic2acg	opensource.pikapika.MainActivity	1.8.32	pic2acg	maildec29
+app_telegram_plus	org.telegram.plus	org.telegram.messenger.DefaultIcon	13.4.6.2	Plus	maildec29
+app_yuzu_yuzu_emu_ea	org.yuzu.yuzu_emu.ea	org.yuzu.yuzu_emu.ui.main.MainActivity	86d26914a	yuzu	maildec29
+app_resground_china_com_chinar	resground.china.com.chinaresourceground	io.dcloud.PandoraEntry	2.1.088	有巢	maildec29
+app_sdfbraxnps_lntffuig_nqjk_t	sdfbraxnps.lntffuig.nqjk.tjwn	com.jj.live.audience.MainActivity	4.3.9	9l直播	maildec29
+app_unidb7f9f3	uni.UNIDB7F9F3	io.dcloud.PandoraEntry	2.1.0	秒去水印王	maildec29
+app_app_uni4f7d09d	uni.app.UNI4F7D09D	io.dcloud.PandoraEntry	1.0.24	XCloud音乐	maildec29
+app_us_pinguo_pat360_cameraman	us.pinguo.pat360.cameraman	us.pinguo.pat360.cameraman.home.CMFlashActivity	9.4.6	一拍即传	maildec29
+app_work_doubao_gesture	work.doubao.gesture	work.doubao.gesture.SettingsActivity	2.1.38	豆包下滑手势	maildec29
+app_xeus_timbre	xeus.timbre	xeus.timbre.ui.main.MainActivity	3.1.5	Timbre	maildec29
+app_zhongxinjiantou_szkingdom	zhongxinjiantou.szkingdom.android.newphone	kds.szkingdom.modeinit.android.init.activity.ZXJTInitActivity	10.6.2	蜻蜓点金	maildec29
+icon47ffef2e	com.advasoft.touchretouch.plus	com.advasoft.touchretouch.LicenseActivity	5.1.13	Retouch	maildec29:clone
+icon4782d543	com.instapro.android	com.instagram.android.activity.MainTabActivity1	421.0.0.51.68	InstaPro ♚	maildec29:clone
+toast_kwgt	org.kustom.widget.pro	android.app.AppDetailsActivity	E	KWGT Pro	maildec29:clone
+icon98e57426	app.revanced.android.youtube	app.revanced.android.youtube.morphe_custom_5	21.35.448	YouTube ReVanced	maildec29:clone
+app_lanpiaopiao_plantsvszo_24858d	com.LanPiaoPiao.PlantsVsZombiesRH.zzb	com.unity3d.player.UnityPlayerActivity	3.7	植物大战僵尸融合版	maildec29:clone
+os_fckvip	com.bug.hookvip	com.bug.hookvip.MainActivityAlias	5.0.8.r307.6f4f786	Fuck for VIP	maildec29:clone
+app_dsh_8c4ea3	com.dsh.client	com.deepseekharness.app.ui.MainActivity	0.2.21-20261009.0750-dsh0.2.0-rc.2	DSHA	maildec29:clone
+toast_mail_fc8c4b7d15	com.hkanD12982261127.t150302	com.salmon.film.main.ui.SplashActivity	3.5.1	好好看	maildec29:clone
+toast_mail_fc8c4b7d15	com.hkanD4128260720.t154818	com.salmon.film.main.ui.SplashActivity	3.5.0	好好看	maildec29:clone
+app_lgygee_tohjkr_270f00	com.jp.app	com.jp.bootstrap.MainActivity	5.0.97	荐片	maildec29:clone
+app_xycz_simple_live_89c869	com.kk.simple_live	com.kk.simple_live.MainActivity	2.0.15	Simple Live	maildec29:clone
+icon6571ff43	com.mxtech.videoplayer.ae	com.mxtech.videoplayer.ad.ActivityWelcomeMX	2.2.1-Mod	MX 播放器	maildec29:clone
+icon08c2ed90	com.mygithub0.tvbox0.osdX	com.github.tvbox.osc.ui.activity.HomeActivity	5.0.23	影视仓	maildec29:clone
+app_github_mytv_music_e6b002	com.mytv.mymusic	com.github.mytv.music.MainActivity	1.2	myMusic	maildec29:clone
+iconee382298	com.twitter.androie	com.x.android.main.MainActivity	12.29.1-prod.01	X	maildec29:clone
+icon24727171	daniillnull.nulls.brawlstars	com.supercell.brawlstars.GameApp	70.877	Null’s Brawl	maildec29:clone
+toast_mail_62b3173bec	github.naivg.bilimusic	github.naivg.bilimusic.MainActivity	1.12.3	BiliMusic	maildec29:clone
+app_abwxzeq_dbffge	lpq.szqivrm.onjylp	com.example.manwa4.MainActivity	未知	manwa4	maildec29:clone
+app_mewx_wenku8flutter_8b7352	org.mewx.wenku8	org.mewx.wenku8.activity.MainActivity	2.2.1	轻小说文库	maildec29:clone
+app_ambrose_overwall_58d801	com.ambrose.overwall	com.ambrose.overwall.core.application.MainActivity	5.0.7	GoFlyVPN	maildec29:fill
+icon9d6dc8c1	com.campmobile.snowcamera	com.snowcorp.snow.appicon.LauncherDefault	15.6.5	B612咔叽	maildec29:fill
+cn_eggy	com.netease.party.vivo	com.netease.party.vivo.unisdk.switchlaunchicon.alias_default	1.0.313	蛋仔派对	maildec29:fill
+icon3e617b7c	com.sinovatech.gxmobile.ui	com.mc10086.cmcc.base.StartPageActivity	12.0.5	中国移动广西	maildec29:fill
+icon01c7c837	com.zuoyebang.knowledge	com.zuoyebang.knowledge.AliasActivityDefault	14.48.2	作业帮家长版	maildec29:fill
+cn_kouyu	com.arivoc.kouyu	com.arivoc.kouyu100.WelcomeActivity	5.5.60038	口语100	maildec29:fill
+iconbac41c9a	com.tencent.nbagametime	com.tencent.nbagametime.component.splash.SplashActivity	7.22.6	NBA	maildec29:fill
+icon26421401	com.tencent.ttpic	com.tencent.ttpic.main.MainActivity	7.2.0.6.371	天天P图	maildec29:fill
+toast_citic_securities	com.zxscnew	com.zztzt.android.simple.activity.tztRootLayoutActivity	8.00.005	中信证券	maildec29:fill
