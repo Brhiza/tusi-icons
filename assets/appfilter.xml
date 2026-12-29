@@ -12963,7 +12963,7 @@
     <item component="ComponentInfo{com.ambrose.overwall/com.ambrose.overwall.core.application.MainActivity}" drawable="app_ambrose_overwall_58d801" />
     <item component="ComponentInfo{com.campmobile.snowcamera/com.snowcorp.snow.appicon.LauncherDefault}" drawable="icon9d6dc8c1" />
     <item component="ComponentInfo{com.netease.party.vivo/com.netease.party.vivo.unisdk.switchlaunchicon.alias_default}" drawable="cn_eggy" />
-    <item component="ComponentInfo{com.sinovatech.gxmobile.ui/com.mc10086.cmcc.base.StartPageActivity}" drawable="icon3e617b7c" />
+    <item component="ComponentInfo{com.sinovatech.gxmobile.ui/com.mc10086.cmcc.base.StartPageActivity}" drawable="app_gxmobile_ui" />
     <item component="ComponentInfo{com.zuoyebang.knowledge/com.zuoyebang.knowledge.AliasActivityDefault}" drawable="icon01c7c837" />
     <item component="ComponentInfo{com.arivoc.kouyu/com.arivoc.kouyu100.WelcomeActivity}" drawable="cn_kouyu" />
     <item component="ComponentInfo{com.tencent.nbagametime/com.tencent.nbagametime.component.splash.SplashActivity}" drawable="iconbac41c9a" />
