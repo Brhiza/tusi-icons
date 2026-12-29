@@ -25,17 +25,17 @@ from templates import TINY, write_bundle  # noqa: E402
 
 NS = "{http://schemas.android.com/apk/res/android}"
 LOCAL_SLOT_COUNT = 1024
-PACKAGE_NAME = "com.alice.toast.assistant.custom"
+PACKAGE_NAME = "com.alice.tusi.custom"
 APP_LABEL = "吐司自选图标包"
-DEFAULT_OUT = ROOT.parent / "toast-theme-assistant" / "app" / "src" / "main" / "assets" / "custom_assistant.dat"
+DEFAULT_OUT = ROOT.parent / "toast-worktrees" / "tusi-app" / "app" / "src" / "main" / "assets" / "custom_tusi.dat"
 
 MIN_XML = b'<?xml version="1.0" encoding="utf-8"?>\n<resources/>\n'
 
 
-def build_manifest_xml() -> str:
+def build_manifest_xml(package_name: str = PACKAGE_NAME) -> str:
     return (
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
-        f'package="{PACKAGE_NAME}" android:versionCode="1" android:versionName="1.0.0">\n'
+        f'package="{package_name}" android:versionCode="1" android:versionName="1.0.0">\n'
         '    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>\n'
         f'    <application android:label="{APP_LABEL}" android:allowBackup="false" '
         'android:hasCode="false" '
@@ -65,12 +65,12 @@ def build_manifest_xml() -> str:
     )
 
 
-def build_template(out_path: Path) -> None:
+def build_template(out_path: Path, package_name: str = PACKAGE_NAME) -> None:
     _, bt, jar = sdk_tools()
     with tempfile.TemporaryDirectory(dir=ROOT, prefix=".assistant-tpl.") as tmp:
         work = Path(tmp)
         manifest_path = work / "AndroidManifest.xml"
-        manifest_path.write_text(build_manifest_xml(), encoding="utf-8")
+        manifest_path.write_text(build_manifest_xml(package_name), encoding="utf-8")
 
         # Validate XML syntax before invoking aapt2.
         ET.parse(manifest_path)
@@ -133,8 +133,9 @@ def build_template(out_path: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--package", default=PACKAGE_NAME)
     args = ap.parse_args()
-    build_template(args.out)
+    build_template(args.out, args.package)
     return 0
 
 
