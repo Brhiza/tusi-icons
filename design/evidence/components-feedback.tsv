@@ -5704,3 +5704,253 @@ toast_citic_securities	com.zxscnew	com.zztzt.android.simple.activity.tztRootLayo
 app_neverlit_idle	com.neverlit.idle	com.neverlit.idle.MainActivity	1.2.4	点亮岛	maildec29b:new
 app_byd_fangchengbao	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.FeverLaunchActivity	9.18.1	比亚迪方程豹	maildec29b:byd_alias
 icon79e13b91	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.DenzaLaunchActivity	9.18.1	比亚迪腾势	maildec29b:fill_denza
+icon556c7c9c	com.HaoTuBang.H3DBodyFree	com.disanrenti.threedbody.modules.login.activity.SpalashActivity	反馈 8.8.51（maildec29c 可补入口），按反馈入口补齐
+iconcc360a83	cn.dxy.medicinehelper	cn.dxy.medicinehelper.activity.DrugLaunchComposeActivity	反馈 17.0.1（maildec29c 可补入口），按反馈入口补齐
+icond48f654d	cn.yonghui.hyd	cn.yonghui.hyd.Alias24	反馈 12.12.0.6（maildec29c 可补入口），按反馈入口补齐
+toast_ali_mail	com.alibaba.cloudmail	com.alibaba.alimei.lanucher.activity.Welcome	反馈 4.13.1（maildec29c 可补入口），按反馈入口补齐
+toast_bdfun	com.aritxonly.bdfun	com.aritxonly.bdfun.LauncherPink	反馈 1.3.3（maildec29c 可补入口），按反馈入口补齐
+app_aritxonly_myhypermodif_d9c6af	com.aritxonly.myhypermodifier	com.aritxonly.myhypermodifier.SettingsActivity	反馈 1.5.0（maildec29c 可补入口），按反馈入口补齐
+toast_mail_84ceaa7635	com.dengziwl.bk	com.dengziwl.bk.MainActivity	反馈 3.0.7（maildec29c 可补入口），按反馈入口补齐
+app_editbook_audioeditor_a4ca52	com.editbook.audioeditor	o.Q	反馈 1.3.7（maildec29c 可补入口），按反馈入口补齐
+app_editbook_vocalseditor_debe05	com.editbook.vocalseditor	dd.G	反馈 1.0.8（maildec29c 可补入口），按反馈入口补齐
+icon4bd10688	com.huawei.hidisk	com.huawei.android.hicloud.ui.activity.NewHiSyncSettingAliasActivity	反馈 15.3.0.304（maildec29c 可补入口），按反馈入口补齐
+icon488606d5	com.iss.shenzhenmetro	com.pingan.smt.ui.activity.SplashActivity	反馈 3.6.8（maildec29c 可补入口），按反馈入口补齐
+app_md3music_md3music	com.md3music.md3music	com.md3music.md3music.MainActivity	反馈 5.1.2（maildec29c 可补入口），按反馈入口补齐
+icon2e75b84c	com.meizu.voiceassistant	com.flyme.agentos.app.phone.MainActivity	反馈 13.2.1（maildec29c 可补入口），按反馈入口补齐
+toast_mail_6a13a01d3c	com.miku.tool	com.yy.myuko.app.MainActivityTinker	反馈 1.0.17（maildec29c 可补入口），按反馈入口补齐
+icon9e8e7378	com.mxtech.videoplayer.pro	com.mxtech.videoplayer.pro.ActivityWelcomeMX	反馈 1.93.3（maildec29c 可补入口），按反馈入口补齐
+iconc3d7c4e3	com.xiaomi.mimobile	com.xiaomi.mimobile.activity.ActivateGuideActivity	反馈 5.1.1（maildec29c 可补入口），按反馈入口补齐
+toast_feedback_hassle	com.xpanmode.app	com.xpanmode.app.LauncherDefault	反馈 8.0 Noel（maildec29c 可补入口），按反馈入口补齐
+iconf7872952	com.agc.gcam91	com.android.camera.CameraLauncher	反馈 9.1.098.571038950.24（maildec29c 同名同包复用），按反馈入口补齐
+app_kkdyc1v261205_t00021	com.sbskk.k21	com.salmon.film.main.ui.SplashActivity	反馈 3.3.3（maildec29c 同名同包复用），按反馈入口补齐
+toast_mail_54a7b09678	com.abglvcha.main	com.lvcha.main.activity.WelcomeActivity	反馈 3.1.1（maildec29c 同名同包复用），按反馈入口补齐
+iconf7872952	com.agc.gcam99sgzk	com.android.camera.CameraLauncher	反馈 9.6.080.695519101.19（maildec29c 同名同包复用），按反馈入口补齐
+icone0e3528d	com.apkpure.appp	com.app.apkpure.activities.ActivitySplash	反馈 4.3.4（maildec29c 同名同包复用），按反馈入口补齐
+icon71dd7d19	com.dingfeng_sf92.app	com.dingfeng_sf92.app.MainActivity	反馈 1.1.1（maildec29c 同名同包复用），按反馈入口补齐
+app_feiyu_carrot3_nearme_g_297093	com.feiyu.carrot3	com.u8.sdk.permission.U8PermissionActivity	反馈 6.4.1（maildec29c 同名同包复用），按反馈入口补齐
+icon5bda38a0	com.getmodpc.telegram	org.telegram.messenger.AquaIcon	反馈 13.7.1（maildec29c 同名同包复用），按反馈入口补齐
+icon217138ee	com.hf21a4d081.cc69c82153.f770adcff420261117.rt45	com.o41c07c0a5.j5c12e6655.ui.page.splash.SplashActivity	反馈 2.6.4（maildec29c 同名同包复用），按反馈入口补齐
+toast_mail_fc8c4b7d15	com.hhk.hh10	com.salmon.film.main.ui.SplashActivity	反馈 3.3.3（maildec29c 同名同包复用），按反馈入口补齐
+toast_mail_fc8c4b7d15	com.hkanC300000V261116.T090042	com.salmon.film.main.ui.SplashActivity	反馈 3.5.1（maildec29c 同名同包复用），按反馈入口补齐
+app_look_mbox20261218	com.look.mbox20261204	com.look.avbox.MainActivity	反馈 1.0.5（maildec29c 同名同包复用），按反馈入口补齐
+icon2e6c1c35	com.nowcasting.huawei	com.nowcasting.activity.SplashActivity	彩云天气Pro（反馈 7.62.2 与公开仓双核实）
+app_rjkapp_ddfxk10_150949	com.rjkapp.ddfxk9	com.appstore.activity.FirstActivity	反馈 1.1.6（maildec29c 同名同包复用），按反馈入口补齐
+toast_mail_2f1b2d37aa	com.sun.quickpay	com.sun.magic.widget.MainActivity	反馈 3.5.2（maildec29c 同名同包复用），按反馈入口补齐
+iconefda879a	com.tencent.qqfarm	com.tencent.gcloud.msdk.core.policy.MSDKPolicyActivity	反馈 4.0.18（maildec29c 同名同包复用），按反馈入口补齐
+toast_feedback_guazi	com.y1d4526bd2.ue8b4b1439.b44ec1d52920261107	com.i9c48245cf.n6daf0d565.activity.splash.SplashActivity	反馈 3.0.6.4（maildec29c 同名同包复用），按反馈入口补齐
+os_yslzm	com.zulong.yslzm.nearme.gamecenter	com.epicgames.ue4.SplashActivity	反馈 2.5.8（maildec29c 同名同包复用），按反馈入口补齐
+toast_mail_afc7883bbe	dark.ZzeOw.BsZTK	com.wycg.icg.MainActivity	反馈 3.9.0（maildec29c 同名同包复用），按反馈入口补齐
+app_x251eh_b031ws_y02jm_yl_a42d06	org.potato.messenger.play	org.potato.ui.SplashScreenActivity	反馈 2.44.201002（maildec29c 同名同包复用），按反馈入口补齐
+app_csii_hrxj_bca2d2	com.csii.hrxj	com.csii.hrxj.MainActivity	反馈 7.4.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_yaozh_963ed1	com.yaozh.android	com.yaozh.android.ui.guide.GuideActivity	反馈 4.6.8.0 / 4.9.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_zhang3_tool_6e448f	com.zhang3.tool	com.zhang3.tool.MainActivity	反馈 1.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_billicomm_watch_e61cbb	cn.billicomm.watch	cn.billicomm.watch.MainActivity	反馈 3.0.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_medlive_guideline_480e7c	cn.medlive.guideline.android	cn.medlive.guideline.activity.LoadingActivity	反馈 9.4.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ocdw_oczhilian_ee13a4	cn.ocdw.app.oczhilian	io.dcloud.PandoraEntry	反馈 1.21.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_yxj_tool_b5eefe	cn.org.yxj.tool	cn.org.yxj.tool.splash.SplashActivity	反馈 2.5.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_telbox_chinesehandco_d451bb	cn.telbox.chinesehandcopy	cn.telbox.chinesehandcopy.MainActivity	反馈 2.2.12（maildec29c），按反馈名称、包名、启动类与附图适配
+app_yishifuwu_ysysapp_00d52c	cn.yishifuwu.ysysapp	cn.yishifuwu.ysysapp.MainActivity	反馈 3.1.07（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ddyc_lotterytool_5d7c9e	com.ddyc.lotterytool	com.ddyc.lotterytool.module.startup.StartupActivity	反馈 4.4.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_fxl_modernzhdict_bd66be	com.fxl.modernzhdict	com.fxl.modernzhdict.activity.SplashActivity	反馈 4.4.12（maildec29c），按反馈名称、包名、启动类与附图适配
+app_gzyunke_lianlian_57463a	com.gzyunke.lianlian	com.gzyunke.lianlian.MainActivity	反馈 26.12.22（maildec29c），按反馈名称、包名、启动类与附图适配
+app_jumi_tv_fa1f44	com.jumi.tv	com.shenma.tvlauncher.SplashActivity	反馈 1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_mgmobile_docmanager_0aa728	com.mgmobile.docmanager	com.megofun.frame.app.mvp.ui.activity.MainEntryActivity	反馈 V1.2.0.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_newskyer_draw_4b0a1e	com.newskyer.draw	com.newskyer.draw.activity.SplashActivity	反馈 6.6.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_oscpjc_mzm_7579b0	com.oscpjc.mzm	com.shenma.tvlauncher.phone.SplashActivity	反馈 1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_health_doctor_608e9f	com.people.health.doctor	com.people.health.doctor.activities.WelcomeActivity	反馈 2.2.101（maildec29c），按反馈名称、包名、启动类与附图适配
+app_qsongq_fjqexpress_29a068	com.qsongq.fjqexpress	com.qsongq.qexpress.launcher.LauncherLogoDefault	反馈 21.0.0.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_sentinel_timeguard_8ee9f4	com.sentinel.timeguard	com.sentinel.timeguard.feature.privacyconsent.PrivacyConsentActivity	反馈 1.0.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_shoujiduoduo_story_f56c53	com.shoujiduoduo.story	com.duoduo.child.story.ui.activity.SplashActivity	反馈 1.5.6.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ssc_eid_c4eccc	com.ssc.eid	com.ssc.eid.activity.SplashActivity	反馈 V1.4.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_tongchuan_5d2817	com.tongchuan.app	com.uzmap.pkg.LauncherUI	反馈 1.0.75（maildec29c），按反馈名称、包名、启动类与附图适配
+app_tws_acefast_3dfd6a	com.tws.acefast	com.audio.houshuxia.ui.SplashActivity	反馈 2.0.23（maildec29c），按反馈名称、包名、启动类与附图适配
+app_union_744c7e	com.union.android.app	com.union.gbapp.app.GuideActivity	反馈 1.2.71（maildec29c），按反馈名称、包名、启动类与附图适配
+app_wxb_huiben_8ca58e	com.wxb.huiben	com.wxb.huiben.activity.SplashActivity	反馈 3.11.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_zhonglian_oa_80cddf	com.zhonglian.oa	com.zhonglian.oa.activity.MainActivity	反馈 7.0.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_charge_b30be2	cn.charge	cn.charge.ktx.splash.SplashActivity	反馈 4.1.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_econtrol_internation_7aafee	cn.com.broadlink.econtrol.international	cn.com.broadlink.unify.app.main.activity.LoadingActivity	反馈 1.8.42.e58f1ac81（maildec29c），按反馈名称、包名、启动类与附图适配
+app_jxw888_xianyu_d0e651	cn.jxw888.xianyu	cn.jxw888.xianyu.MainActivity	反馈 1.9.20（maildec29c），按反馈名称、包名、启动类与附图适配
+app_iconpack_ios18_350044	cn.ommiao.iconpack.ios18	cn.ommiao.iconpacktemplate.SplashActivity	反馈 1.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_signet_coss_10960c	cn.org.bjca.signet.coss.app	cn.org.bjca.signet.coss.app.activity.SplashActivity	反馈 2.6.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_paperfly_mtdl_81c018	cn.paperfly.mtdl	cn.paperfly.mtdl.SplashActivity	反馈 2.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_pickup_launcher_5aa9da	cn.pickup.launcher	cn.pickup.launcher.MainActivity	反馈 1.1.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ommiao_iconpacktempl_026529	cndkkdkdkd.ommiao.iconpacktemplatf	cn.ommiao.iconpacktemplate.SplashActivity	反馈 1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_johnny_wcx_f3cd05	com.Johnny.wcx	com.Johnny.wcx.activity.MainActivityAlias	反馈 v351（maildec29c），按反馈名称、包名、启动类与附图适配
+app_uni52d9c10_f21332	com.UNI52D9C10	io.dcloud.PandoraEntry	反馈 6.0.29（maildec29c），按反馈名称、包名、启动类与附图适配
+app_absinthe_anywhere_b2fce3	com.absinthe.anywhere_	com.absinthe.anywhere_.MainAliasActivity	反馈 2.5.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_aikuai_ecloud_cd15dc	com.aikuai.ecloud	com.aikuai.ecloud.view.SplashActivity	反馈 5.1.16（maildec29c），按反馈名称、包名、启动类与附图适配
+app_alibaba_nano_25ca8f	com.alibaba.nano	com.github.kr328.clash.MainActivityAlias	反馈 2.11.28（maildec29c），按反馈名称、包名、启动类与附图适配
+app_corpormbank_b7b339	com.android.corpormbank	com.android.bankabc.activity.SplashActivity	反馈 7.1.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_pdd2025sf_504cf2	com.android.pdd2025sf	com.android.s.ui.main.LauncherActivity	反馈 1.0.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_aojoy_airscript_3fcdb8	com.aojoy.airscript	com.aojoy.airscript.activity.SplasAtivity	反馈 4.0.12（maildec29c），按反馈名称、包名、启动类与附图适配
+app_big_8cc2a7	com.big.video	com.big.video.ui.main.MainActivity	反馈 1.0.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_bilibili_nslg_ca693a	com.bilibili.nslg	com.bilibili.nslg.EntryActivity	反馈 1.40.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_bj_aibionictouch_d3591a	com.bj.aibionictouch	com.bj.aibionictouch.BootActivity	反馈 1.0.48_61226（maildec29c），按反馈名称、包名、启动类与附图适配
+app_botwrecomp_3bf4b2	com.botwrecomp.android	com.botwrecompandroid.BOTWRecompAndroidActivity	反馈 0.9.2-beta（maildec29c），按反馈名称、包名、启动类与附图适配
+app_brakefield_painter_dc419f	com.brakefield.painter	com.brakefield.painter.activities.ActivityStartup	反馈 7.1.15（maildec29c），按反馈名称、包名、启动类与附图适配
+app_story_mi_acad76	com.ccyiyo.story.mi	com.unity3d.player.UnityPlayerActivity	反馈 3.4.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_cdxt_doctorsite_2cf2f6	com.cdxt.doctorSite	io.dcloud.PandoraEntry	反馈 6.0.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_cdxt_muinursesite_f2f607	com.cdxt.muinursesite	io.dcloud.PandoraEntry	反馈 2.4.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_cf_dbank_08c84d	com.cf.dbank	com.cf.dbank.ui.activity.ChooseIPActivity	反馈 2.8.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_chaochaoshishi_nosh_a8e032	com.chaochaoshishi.nosh	com.chaochaoshishi.nosh.bootstrap.MainActivity	反馈 1.5.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_chenupt_day_f5104f	com.chenupt.day	com.chenupt.day.launch.SplashActivity11	反馈 1.98.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_chinapost_life_868776	com.chinapost.life	com.chinapost.life.splash.mvp.ui.activity.SplashActivity	反馈 1.7.0.26（maildec29c），按反馈名称、包名、启动类与附图适配
+app_circular_evox_0c0481	com.circular.evox	com.circular.evox.LauncherAlias	反馈 8.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_compass_64dd6e	com.compass.browser	com.compass.browser.MainActivity	反馈 1.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_compose_via_40662d	com.compose.via	com.compose.via.MainActivity	反馈 1.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_universal_owner_eeb377	com.copm.universal.owner	com.copm.universal.owner.AliasDefaultActivity	反馈 2.0.8（maildec29c），按反馈名称、包名、启动类与附图适配
+app_cqhook_62eaae	com.cqhook.app	com.cq.cqhook.Panel	反馈 3.6.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_cravenet_spotpremium_870b63	com.cravenet.spotpremium	com.cravenet.craveplay.MainActivity	反馈 1.63（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ctm_3cf394	com.ctm	com.ctm.splash.page.SplashActivity	反馈 6.4.66（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ddm_wbk_680740	com.ddm.wbk	com.iapp.app.run.mian	反馈 3.8（maildec29c），按反馈名称、包名、启动类与附图适配
+app_deye_9bd2a1	com.deye	com.deye.activity.SplashActivity	反馈 4.3.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_dieheart_607085	com.dieheart.music	com.shixin.music.MainActivity	反馈 520（maildec29c），按反馈名称、包名、启动类与附图适配
+app_digitalgd_yst_6c7d7a	com.digitalgd.yst	com.digitalgd.module.launcher.view.LauncherActivity	反馈 2.37.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_dingfengsf128_5c8285	com.dingfeng_sf128.app	com.dingfeng_sf128.app.MainActivity	反馈 1.0.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_zfwx_activity_ac731c	com.dj.zfwx.client.activity	com.dj.zfwx.client.activity.FlashViewActivity	反馈 5.83（maildec29c），按反馈名称、包名、启动类与附图适配
+app_dxf_jgwp_7464ec	com.dxf.jgwp	com.dxf.jgwp.MainActivity	反馈 2.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_easyinvoice_7fd924	com.easyinvoice	com.easyinvoice.SplashActivity	反馈 3.2.19（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ecloudinfo_hulizhush_ae66f8	com.ecloudinfo.hulizhushou	com.ecloudinfo.hulizhushou.MainActivity	反馈 7.7.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_editbook_videoeditor_f32566	com.editbook.videoeditor	dd.H	反馈 1.1.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_engeling_bitmanager_9410d3	com.engeling.bitmanager	com.engeling.bitmanager.MainActivity	反馈 3.1.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_example_appandroid_4a7e35	com.example.app_android	com.example.app_android.MainActivity	反馈 3.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_example_bookmarkchec_22c87e	com.example.bookmarkchecker	com.example.bookmarkchecker.MainActivity	反馈 1.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_example_booksourcehu_28bf54	com.example.booksourcehub	com.example.booksourcehub.MainActivity	反馈 1.2.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_example_myiconpack36_af6660	com.example.myiconpack365	com.template.iconpack.MainActivity	反馈 1.0.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_farmer_cloud_6303ee	com.farmer.cloud	com.follow.clash.MainActivity	反馈 3.2.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_fbank_8f9f7f	com.fbank.mobile	com.mobilebank.MainActivity	反馈 7.0.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_fingersoft_hcr2_55f32c	com.fingersoft.hcr2	com.fingersoft.hcr2.AppActivity	反馈 1.77.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_happylife_fangtai_502599	com.fq.android.happylife.fangtai	com.fq.android.happylife.fangtai.happylife.view.splash.SplashActivity	反馈 3.4.04（maildec29c），按反馈名称、包名、启动类与附图适配
+app_fqapp_fqapp_15b501	com.fqapp.fqapp	com.fqapp.fqapp.LauncherDefault	反馈 1.0.208（maildec29c），按反馈名称、包名、启动类与附图适配
+app_fuguang_wallpaper_22a54b	com.fuguang.wallpaper	com.fuguang.wallpaper.MainActivity	反馈 1.9.77（maildec29c），按反馈名称、包名、启动类与附图适配
+app_fundevs_mediaconvert_0a2c25	com.fundevs.app.mediaconverter	com.fundevs.app.mediaconverter.SplashActivity	反馈 2.8.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ui_dg_fa2599	com.futurefleet.dongguantongbus.ui.dg	com.unionpay.smartDG.activity.UPSplashActivity	反馈 4.8.8（maildec29c），按反馈名称、包名、启动类与附图适配
+app_galleryai_1c35b4	com.galleryai	com.galleryai.LauncherDefault	反馈 7.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ghostmapz_5327b3	com.ghostmapz.app	com.ghostmapz.app.MainActivity	反馈 1.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_gongchuang_ui_d83a5b	com.gongchuang.ui	com.gongchuang.ui.SettingsActivity	反馈 1.0.25（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hebeijishiban_activi_2764d7	com.hanweb.android.hebeijishiban.activity	com.ccb.fintech.app.productions.hbga.ui.starter.StartPageActivity	反馈 3.5.8（maildec29c），按反馈名称、包名、启动类与附图适配
+app_haoyisheng_240745	com.haoyisheng.mobile.app	com.haoyisheng.mobile.app.views.activity.AppInitActivity	反馈 6.4.41（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hb_xiaobien_4e34ea	com.hb.xiaobien	com.hb.xiaobien.MainActivity	反馈 6.1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hbrb_jiyun_e419f6	com.hbrb.jiyun	com.xinhuamm.basic.main.guide.SplashActivity	反馈 4.0.07（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hbuser_cd7215	com.hbuser	com.hbuser.MainActivity	反馈 1.0.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hfgdjt_hfmetro_67738e	com.hfgdjt.hfmetro	com.bwton.metro.lanuch.LanuchActivity	反馈 6.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hidethanox_module_ad9eb5	com.hidethanox.module	com.hidethanox.module.MainActivity	反馈 4.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hikvision_minerva_d089cb	com.hikvision.minerva	com.hikvision.minerva.ui.StartActivity	反馈 1.34.8（maildec29c），按反馈名称、包名、启动类与附图适配
+app_honor_club_bc604e	com.honor.club	com.honor.club.SplashActivity	反馈 1.0.19.102（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ar_measure_f02ae5	com.huawei.ar.measure	com.huawei.ar.measure.LauncherActivity	反馈 14.0.0.305（maildec29c），按反馈名称、包名、启动类与附图适配
+app_huayi_jijiaoguanli_143aab	com.huayi.jijiaoguanli	com.huayi.jijiaoguanli.ui.SplashActivity	反馈 1.35.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hundsun_hsbrowsertes_32f4c1	com.hundsun.mobile.hsbrowsertest	com.alipay.mobile.quinox.LauncherActivity	反馈 5.2.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ichano_athome_e84e77	com.ichano.athome.camera	com.ichano.athome.camera.LoadingActivity	反馈 5.9.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_iconpack_studio_717e06	com.iconpack.studio	com.iconpack.studio.MainActivity	反馈 1.6.7i（maildec29c），按反馈名称、包名、启动类与附图适配
+app_imxiaoyu_masteroffor_a98e60	com.imxiaoyu.masterofformat	com.imxiaoyu.masterofformat.domain.MainActivity	反馈 1.9.8（maildec29c），按反馈名称、包名、启动类与附图适配
+app_imzhiqiang_time_e5481c	com.imzhiqiang.time	com.imzhiqiang.time.guide.GuideActivity	反馈 1.11.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_inkvol_a6c75b	com.inkvol.app	com.inkvol.app.MainActivity	反馈 1.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ionewu_jdxb_22b5dd	com.ionewu.android.jdxb	com.ionewu.android.jdxb.MainActivity	反馈 4.5.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_itouping_aqplay_9576b7	com.itouping.aqplay	com.itouping.aqplay.ui.activity.SplashActivity	反馈 1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_jk_fitness_468fe3	com.jk.fitness	com.jk.fitness.MainActivity	反馈 4.1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_job10000_job910video_4542f9	com.job10000.job910video	com.job10000.job910video.MainActivity	反馈 3.1.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_jsj_autojs_d10203	com.jsj.autojs	com.jsj.autojs.activity.MainAct3958	反馈 24.08.04（maildec29c），按反馈名称、包名、启动类与附图适配
+app_kairuotu_here_403a78	com.kairuotu.here	com.kairuotu.here.ui.screen.discover.DiscoverActivity	反馈 1.4.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_kaka_kkapp_6c8db9	com.kaka.kkapp	com.qkwl.lvd.ui.FirstActivity	反馈 3.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_kaoshibao_qiye_f22b61	com.kaoshibao.qiye	ksbd.app.category.SplashActivity	反馈 2.4.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_koolearn_zhenxuan_d9d14d	com.koolearn.zhenxuan	com.dfzx.zhenxuan.ui.splash.SplashActivity	反馈 2.32.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_lanjiyin_lanjiyin_f291f5	com.lanjiyin.lanjiyin	com.lanjiyin.lanjiyin.activity.SplashActivity	反馈 8.1.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_leadjoy_bd7753	com.leadjoy.app	com.leadjoy.app.MainActivity	反馈 1.1.10（maildec29c），按反馈名称、包名、启动类与附图适配
+app_leijian_clouddownloa_8d81f1	com.leijian.clouddownload	com.leijian.clouddownload.ui.act.SplashActivity	反馈 18.62（maildec29c），按反馈名称、包名、启动类与附图适配
+app_lemai_jiyibaohm_0c4236	com.lemai.jiyibao_hm	com.lemai.jiyibao_test.MainActivity	反馈 2.0.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_lemusic_bcf228	com.lemusic.mobile	cn.toside.music.mobile.MainActivity	反馈 1.2.7（maildec29c），按反馈名称、包名、启动类与附图适配
+app_lenovo_smartpan_dc9973	com.lenovo.smartpan	com.lenovo.smartpan.ui.LauncherActivity	反馈 3.5.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_lhjyxy99_gitapps_b3d9ec	com.lhjyxy99.gitapps	com.lhjyxy99.gitapps.MainActivity	反馈 1.6.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_liveww_3b2197	com.liveww.www	com.liveww.www.MainActivity	反馈 2.0.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_magicbelt_ninepatch_150b79	com.magicbelt.ninepatch	com.magicbelt.ninepatch.MainActivity	反馈 9.0.2022.0306（maildec29c），按反馈名称、包名、启动类与附图适配
+app_mediafly_mediafly_a9c917	com.mediafly.app.media_fly	com.mediafly.app.media_fly.MainActivity	反馈 1.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_midea_mmp2_83cd73	com.midea.mmp2	com.meicloud.start.activity.SplashActivity	反馈 6.0.0.240619001（maildec29c），按反馈名称、包名、启动类与附图适配
+app_missu_anquanqi_5b9513	com.missu.anquanqi	com.missu.anquanqi.RhythmActivity	反馈 2.4.29（maildec29c），按反馈名称、包名、启动类与附图适配
+app_mtxny_cloudibms_c66a4d	com.mtxny.cloudibms	com.storm.flutter_smart_cloud.MapActivity	反馈 1.3.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ltds_f78f71	com.music.ltds	com.music.ltds.MainActivity	反馈 1.0.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_nbcb_tmsmobile_b6cc1f	com.nbcb.tmsmobile	com.yitong.mobile.biz.launcher.SplashActivity_Show	反馈 2.2.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_nbmetro_smartmetro_168636	com.nbmetro.smartmetro	com.nbmetro.smartmetro.WelcomeAppActivity	反馈 5.3.14（maildec29c），按反馈名称、包名、启动类与附图适配
+app_clients_apex_fdea91	com.nfsqapp.clients.apex	com.nfsqapp.clients.apex.MainActivity	反馈 7.5.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_novel_7f0daf	com.novel.reader	com.novel.reader.SplashActivity	反馈 4.19.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_nuo1000_yoho_4baa9c	com.nuo1000.yoho	com.nuo1000.yoho.ui.activity.SplashActivity	反馈 3.9.6.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_okbyrk_zjdr_f1df8a	com.okbyrk.zjdr	com.okbyrk.zjdr.MainActivity	反馈 2.1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_openappfilter_opassi_3cb425	com.openappfilter.opassistant	io.dcloud.PandoraEntry	反馈 1.1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_oxohang_fanfreeform_73a54e	com.oxohang.fanfreeform	com.oxohang.fanfreeform.LauncherAlias	反馈 1.5-debug（maildec29c），按反馈名称、包名、启动类与附图适配
+app_oxprobabillity_haloh_992d36	com.oxprobabillity.halohud	com.halohud.android.MainActivity	反馈 1.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_panpandada_coloros16_6e19e0	com.panpandada.coloros16	com.panpandada.coloros16.MainActivity	反馈 1.0 beta（maildec29c），按反馈名称、包名、启动类与附图适配
+app_petal_litegames_59dbbd	com.petal.litegames	com.huawei.litegames.LiteGamesActivity	反馈 1.0.0.300（maildec29c），按反馈名称、包名、启动类与附图适配
+app_chukong_mi_6450b7	com.playrix.township.chukong.mi	com.playrix.township.chukong.UniplaySplashActivity	反馈 13.6.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_pxkjformal_parallelc_36f7c5	com.pxkjformal.parallelcampus	com.pxkjformal.parallelcampus.home.activity.SplashActivity	反馈 4.3.122（maildec29c），按反馈名称、包名、启动类与附图适配
+app_qkkj_qtmusic_97da5f	com.qkkj.qtmusic	io.dcloud.PandoraEntry	反馈 1.4.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_r_rplayer_09a705	com.r.rplayer	com.r.rplayer.ui.SplashActivity	反馈 1.6.1.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_richtap_eedd68	com.richtap.app	com.richtap.app.MainActivity	反馈 3.5.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_freqcap_my_eca35d	com.ruoqing.freqcap.my	com.ruoqing.freqcap.MainActivity	反馈 1.7.0-fix1-MY（maildec29c），按反馈名称、包名、启动类与附图适配
+app_scamera_cb19c6	com.scamera.app	com.scamera.app.gallery.ui.GalleryActivityLauncher	反馈 0.98（maildec29c），按反馈名称、包名、启动类与附图适配
+app_scamera_afb766	com.scamera.app	com.scamera.app.ui.SplashActivity	反馈 0.98（maildec29c），按反馈名称、包名、启动类与附图适配
+app_shancha_syx6832_fea0ef	com.shancha.syx6832	com.shancha.syx6832.MainActivity	反馈 v4.2-6832（maildec29c），按反馈名称、包名、启动类与附图适配
+app_shixin_yysq_0e96fe	com.shixin.yysq	com.shixin.yysp.MainActivity	反馈 1.6.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_sinpo_xnfc_14787a	com.sinpo.xnfc	com.sinpo.xnfc.MainActivity	反馈 2.4.170301（maildec29c），按反馈名称、包名、启动类与附图适配
+app_paotui_customer_8c3e5d	com.slkj.paotui.customer	com.finals.activity.SplashActivity	反馈 9.3.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_sms_smsmemberappjkdg_c32520	com.sms.smsmemberappjkdg	com.sms.smsmemberapp.ui.LoginActivity	反馈 2.12.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_suning_snbank_b0bac9	com.suning.mobile.snbank	com.suning.mobile.snbank.launch.activity.SplashActivity	反馈 5.42.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_taihe_fans_918923	com.taihe.fans	com.taihe.fans.ui.WelcomeActivity	反馈 2.6.8（maildec29c），按反馈名称、包名、启动类与附图适配
+app_taksss_carlinkmonito_8ca198	com.taksss.carlinkmonitor	com.taksss.carlinkmonitor.DbgActivity	反馈 0.1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_taksssss_carone_77ec3f	com.taksssss.carone	com.taksssss.carone.DbgActivity	反馈 1.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_hd_sh_75cadc	com.tencent.tmgp.cn.jj.chess2.hd.sh	com.tencent.tmgp.cn.jj.chess2.hd.sh.MainActivity	反馈 1.7.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_tiantonglaw_readlaw_03e80c	com.tiantonglaw.readlaw	com.tiantonglaw.readlaw.WsLauncher	反馈 9.9.53（maildec29c），按反馈名称、包名、启动类与附图适配
+app_totkrecompandroid_b3b23a	com.totkrecompandroid	com.totkrecompandroid.TOTKRecompAndroidActivity	反馈 0.6.0-beta（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ubnt_usurvey_2bc32f	com.ubnt.usurvey	com.ubnt.usurvey.ui.splash.SplashActivity	反馈 2.14.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_vrem_wifianalyzer_91ef01	com.vrem.wifianalyzer	com.vrem.wifianalyzer.MainActivity	反馈 3.2.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_w2a_echp_07a04e	com.w2a.echp	com.webtoapp.ui.shell.ShellActivity	反馈 1.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_weaver_eoffice11_cc63cf	com.weaver.eoffice11	com.weaver.app.businesskit.module.login.StartActivity	反馈 11.0.60（maildec29c），按反馈名称、包名、启动类与附图适配
+app_weilai_manager_b49de0	com.weilai.manager	com.duorong.module_main.ui.loading.LoadingActivity	反馈 1.13.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_window_hook_4f0dcb	com.window.hook	com.window.hook.MainActivityAlias	反馈 1.0.7.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_winupon_weike_c1fc1e	com.winupon.weike.android	com.winupon.weike.android.Main	反馈 9.13.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_wujie_connect_4ca89d	com.wujie.connect	com.wujie.connect.main.SplashActivity	反馈 1.3.36.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xiaoboluo_d2r_e66b52	com.xiaoboluo.d2r	com.xiaoboluo.d2r.DmActivity	反馈 2.2.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xiuyu_tingnaoai_51e5d9	com.xiuyu.tingnaoai	com.xiuyu.tingnaoai.MainActivity	反馈 7.0.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xkw_9cba25	com.xkw.client	com.zxxk.page.main.LauncherActivity	反馈 3.11.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xuetangx_xuetangclou_1809fa	com.xuetangx.xuetangcloud	com.xuetangx.xuetangcloud.MainActivity	反馈 1.2.26（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xuetian_jiaoyu_ea48ba	com.xuetian.jiaoyu	com.xuetian.jiaoyu.SplashActivity	反馈 3.2.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xycz_simplelivetv_eeb71d	com.xycz.simple_live_tv	com.xycz.simple_live_tv.MainActivity	反馈 1.3.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xyhj_hanju_449850	com.xyhj.hanju	com.xyhj.hanju.ui.activity.WelcomeActivity	反馈 1.7.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ybj_healthmonitor_dddb9f	com.ybj.healthmonitor	com.ybj.healthmonitor.mvp.ui.activity.SplashActivity	反馈 3.2.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_lelian_uututv_d2b886	com.yf.lelian.uututv	com.uututv.app.uutu_flutter.MainActivity	反馈 5.1.3（maildec29c），按反馈名称、包名、启动类与附图适配
+app_yiwen_edu_743fc7	com.yiwen.edu	com.yiwen.module.app.activity.WelcomeActivity	反馈 3.2.2（maildec29c），按反馈名称、包名、启动类与附图适配
+app_yucca_sextant_52ead7	com.yucca.sextant	com.meridian.guard.A0	反馈 2.0.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_yunji_setting_8f2b85	com.yunji.setting	com.yunji.setting.LaunchActivity	反馈 1.6.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_zb_v2313_c13225	com.zb.v2_3_13	com.zhubo.zhubo001.mvp.ui.activity.SplashActivity	反馈 1.2.9（maildec29c），按反馈名称、包名、启动类与附图适配
+app_zdb_shahe_5c60df	com.zdb.shahe	com.infinity.appguard.LauncherIconDefault	反馈 1.3.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_zhangyu_iosiconpack_88c2ec	com.zhangyu.iosiconpack	com.zhangyu.iosiconpack.MainActivity	反馈 1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_zhutishenqia9_02b6d6	com.zhutishenqiA9.cn	com.stardust.autojs.inrt.SplashActivity	反馈 9.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_com5vnetwork_umi_65cee7	com5vnetwork.umi	com5vnetwork.umi.MainActivity	反馈 0.8.4（maildec29c），按反馈名称、包名、启动类与附图适配
+app_xbb067_x94bd3_8c70c1	dark.xbb067.x94bd3	com.grass.mh.SplashActivity	反馈 2.3.6（maildec29c），按反馈名称、包名、启动类与附图适配
+app_filmpack_mod_ea7e92	dev.cxo.filmpack.mod	dev.cxo.filmpack.app.MainActivity	反馈 1.1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_dev_ipabox_4030e6	dev.ipabox.app	dev.ipabox.app.LauncherActivity	反馈 0.23.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_tubemate_v3_9e7c0f	devian.tubemate.v3	devian.tubemate.v3.Main	反馈 3.4.20（maildec29c），按反馈名称、包名、启动类与附图适配
+app_gulu_gulugulu_5c30d6	gulu.gulugulu	com.aaron.sidegesture.MainActivity	反馈 1.6.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_uwu_reareye_cb82c5	hk.uwu.reareye	hk.uwu.reareye.ui.MainActivityAlias	反馈 2.0.0-1d20bc2-r271-release（maildec29c），按反馈名称、包名、启动类与附图适配
+app_iconpack_pixel_7a1b15	icon.iconpack.pixel	com.candybar.dev.activities.MainActivity	反馈 3.21.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_ig_insaver_8bdb0e	instagram.video.downloader.story.saver.ig.insaver	instasaver.instagram.video.downloader.photo.ui.startup.StartupActivity	反馈 2.14.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_github_weaver_d48e41	io.github.Weaver	io.github.Weaver.pages.home.HomeActivity	反馈 4.2.35（maildec29c），按反馈名称、包名、启动类与附图适配
+app_github_hypertoolspro_410bbc	io.github.hypertoolspro	io.github.hypertoolspro.MainActivityAlias	反馈 3.0.897（maildec29c），按反馈名称、包名、启动类与附图适配
+app_linbailo_tokclaim_380bf5	io.github.linbailo.tokclaim	io.github.linbailo.tokclaim.LauncherAlias	反馈 3.3.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_mangi_mijiadirect_87c547	io.github.mangi.mijiadirect	io.github.mangi.mijiadirect.MainActivityAlias	反馈 1.5.5-coui（maildec29c），按反馈名称、包名、启动类与附图适配
+app_miambao_cardface_c9929f	io.github.miambao.cardface	io.github.miambao.cardface.StartMainActivity	反馈 2.1.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_yudigaga_wetypemiuix_f44122	io.github.yudigaga.wetypemiuix	local.wetypemiuix.LauncherAlias	反馈 0.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_legado_releasepp_2dd47b	io.legado.app.releasePP	io.legado.app.ui.welcome.WelcomeActivity	反馈 3.26.11212317（maildec29c），按反馈名称、包名、启动类与附图适配
+app_microshow_9317e5	io.microshow.music	io.microshow.music.acitivty.SplashActivity	反馈 3.5.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_gkd_plus_8e4250	li.songe.gkd.plus	li.gkd.app.MainActivity	反馈 1.13.2-plus.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_dy_player_c50d46	me.lingci.dy.player.debug	me.lingci.dy.player.DefaultAlias	反馈 0.3.0-d（maildec29c），按反馈名称、包名、启动类与附图适配
+app_qq3355_cloudmusicplu_c0993b	mfcx.qq3355.cloudmusicplus	mfcx.qq3355.cloudmusicplus.MainActivityAlias	反馈 9.1.92（maildec29c），按反馈名称、包名、启动类与附图适配
+app_apps_vd_5fca4e	mobidev.apps.vd	mobidev.apps.vd.activity.MasterActivity	反馈 2.9.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_tarsin_localviewer_566d13	moe.tarsin.localviewer.debug	com.hippo.ehviewer.ui.MainActivity	反馈 1.14.17.1（maildec29c），按反馈名称、包名、启动类与附图适配
+app_barebrowser_5b9600	org.barebrowser	com.google.android.apps.chrome.Main	反馈 2.3.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_diablo3_port_eebf00	org.diablo3.port	com.xiaoboluo.d2r.DmActivity	反馈 0.2.4-debug（maildec29c），按反馈名称、包名、启动类与附图适配
+app_modafox_6edeec	org.modafox.browser	org.modafox.browser.browser.MainActivity	反馈 1.8.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_modafox_6edeec	org.modafox.browser.dev	org.modafox.browser.browser.MainActivity	反馈 1.7.2-beta1（maildec29c 批内合并 ModaFox Dev），按反馈入口补齐
+app_cndokx_onpacktemopla_3af16b	originos.cndokx.onpacktemoplatf	cn.ommiao.iconpacktemplate.SplashActivity	反馈 originos2.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_selfie_beauty_64265f	photo.filter.selfie.beauty.camera	com.ijoysoft.camera.activity.WelcomeActivity	反馈 5.7.5（maildec29c），按反馈名称、包名、启动类与附图适配
+app_djwsj_nekora_34620a	top.djwsj.nekora	top.djwsj.main.ui.LauncherAlias	反馈 1.0.12（maildec29c），按反馈名称、包名、启动类与附图适配
+app_world_mnetplus_996f2e	world.mnetplus	world.mnetplus.MainActivity	反馈 3.71.0（maildec29c），按反馈名称、包名、启动类与附图适配
+app_imxiaoyu_musiceditor_24c7a4	www.imxiaoyu.com.musiceditor	www.imxiaoyu.com.musiceditor.domain.MainActivity	反馈 6.5.2（maildec29c），按反馈名称、包名、启动类与附图适配
