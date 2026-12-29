@@ -16,6 +16,7 @@ import java.math.BigInteger
 import java.nio.file.Files
 import java.security.KeyPairGenerator
 import java.util.Date
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
@@ -90,6 +91,37 @@ class CustomApkPackerTest {
             val raw = signed.readBytes()
             val magicPos = String(raw, Charsets.ISO_8859_1).indexOf("APK Sig Block 42")
             assertTrue("APK v2 signing block magic must be present", magicPos > 0)
+            ZipFile(signed).use { zip ->
+                val arsc = zip.getEntry("resources.arsc")
+                assertNotNull("resources.arsc must exist", arsc)
+                assertEquals("resources.arsc must be STORED", ZipEntry.STORED, arsc.method)
+                assertEquals("resources.arsc size must match compressedSize", arsc.size, arsc.compressedSize)
+            }
+            // Verify local file header payload offset for resources.arsc is 4-byte aligned.
+            fun u16(off: Int): Int = (raw[off].toInt() and 0xFF) or ((raw[off + 1].toInt() and 0xFF) shl 8)
+            fun u32(off: Int): Long =
+                (raw[off].toLong() and 0xFFL) or
+                    ((raw[off + 1].toLong() and 0xFFL) shl 8) or
+                    ((raw[off + 2].toLong() and 0xFFL) shl 16) or
+                    ((raw[off + 3].toLong() and 0xFFL) shl 24)
+            var pos = 0
+            var foundArsc = false
+            while (pos + 30 <= raw.size && u32(pos) == 0x04034B50L) {
+                val method = u16(pos + 8)
+                val compSize = u32(pos + 18)
+                val nameLen = u16(pos + 26)
+                val extraLen = u16(pos + 28)
+                val name = String(raw, pos + 30, nameLen, Charsets.UTF_8)
+                val dataOff = pos + 30 + nameLen + extraLen
+                if (name == "resources.arsc") {
+                    assertEquals("resources.arsc local header method must be STORED", 0, method)
+                    assertEquals("resources.arsc payload offset must be 4-byte aligned", 0, dataOff % 4)
+                    foundArsc = true
+                    break
+                }
+                pos = (dataOff + compSize).toInt()
+            }
+            assertTrue("resources.arsc local file header must be found", foundArsc)
         } finally {
             dir.deleteRecursively()
         }

@@ -32,6 +32,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -45,6 +46,7 @@ import java.security.cert.Certificate
 import java.util.Calendar
 import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
@@ -389,27 +391,28 @@ class CustomApkPacker(
             val drawableBin = PackMapping.drawableBinaryXml(slotNames)
 
             unsignedOut.parentFile?.mkdirs()
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(unsignedOut), 65536)).use { zos ->
+            val counter = CountingOutputStream(BufferedOutputStream(FileOutputStream(unsignedOut), 65536))
+            ZipOutputStream(counter).use { zos ->
                 zos.setLevel(Deflater.DEFAULT_COMPRESSION)
                 for ((name, bytes) in bundle.entries) {
                     if (cancelled.get()) throw IOException("已取消打包")
-                    putBytes(zos, name, bytes)
+                    putBytes(zos, counter, name, bytes)
                 }
-                putBytes(zos, "assets/appfilter.xml", appfilterText)
-                putBytes(zos, "res/xml/appfilter.xml", appfilterBin)
-                putBytes(zos, "assets/drawable.xml", drawableText)
-                putBytes(zos, "res/xml/drawable.xml", drawableBin)
+                putBytes(zos, counter, "assets/appfilter.xml", appfilterText)
+                putBytes(zos, counter, "res/xml/appfilter.xml", appfilterBin)
+                putBytes(zos, counter, "assets/drawable.xml", drawableText)
+                putBytes(zos, counter, "res/xml/drawable.xml", drawableBin)
 
                 // Store already-compressed images without re-deflating.
                 zos.setLevel(0)
-                putBytes(zos, "res/mipmap-xxhdpi-v4/ic_launcher.png", launcherIconPng ?: bundle.placeholderPng)
-                putBytes(zos, "${DRAWABLE_PREFIX}toast_mask_back.png", bundle.placeholderPng)
-                putBytes(zos, "${DRAWABLE_PREFIX}toast_mask_cut.png", bundle.placeholderPng)
-                putBytes(zos, "${DRAWABLE_PREFIX}toast_mask_upon.png", bundle.placeholderPng)
+                putBytes(zos, counter, "res/mipmap-xxhdpi-v4/ic_launcher.png", launcherIconPng ?: bundle.placeholderPng)
+                putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_mask_back.png", bundle.placeholderPng)
+                putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_mask_cut.png", bundle.placeholderPng)
+                putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_mask_upon.png", bundle.placeholderPng)
                 for (i in 0 until maxSlots) {
                     if (cancelled.get()) throw IOException("已取消打包")
                     val bytes = if (i < usableSlots) slotPngs[i] else bundle.placeholderPng
-                    putBytes(zos, "${DRAWABLE_PREFIX}toast_local_$i.png", bytes)
+                    putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_local_$i.png", bytes)
                 }
             }
             return usableSlots
@@ -463,8 +466,44 @@ class CustomApkPacker(
             }
         }
 
-        private fun putBytes(zos: ZipOutputStream, name: String, data: ByteArray) {
+        private class CountingOutputStream(out: OutputStream) : FilterOutputStream(out) {
+            var count: Long = 0L
+                private set
+
+            override fun write(b: Int) {
+                out.write(b)
+                count += 1L
+            }
+
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                out.write(b, off, len)
+                count += len.toLong()
+            }
+        }
+
+        private fun putBytes(zos: ZipOutputStream, counter: CountingOutputStream, name: String, data: ByteArray) {
             val entry = ZipEntry(name)
+            if (name == "resources.arsc") {
+                // Android 11+ (targetSdk 30+) requires resources.arsc to be STORED and 4-byte aligned.
+                val crc = CRC32()
+                crc.update(data)
+                entry.method = ZipEntry.STORED
+                entry.size = data.size.toLong()
+                entry.compressedSize = data.size.toLong()
+                entry.crc = crc.value
+                val nameBytes = name.toByteArray(StandardCharsets.UTF_8).size.toLong()
+                val headerSize = 30L + nameBytes
+                val rem = ((counter.count + headerSize) % 4L).toInt()
+                if (rem != 0) {
+                    val dataLen = 4 - rem
+                    val extra = ByteArray(4 + dataLen)
+                    extra[0] = 0x35
+                    extra[1] = 0xD9.toByte()
+                    extra[2] = (dataLen and 0xFF).toByte()
+                    extra[3] = ((dataLen ushr 8) and 0xFF).toByte()
+                    entry.extra = extra
+                }
+            }
             zos.putNextEntry(entry)
             zos.write(data)
             zos.closeEntry()
