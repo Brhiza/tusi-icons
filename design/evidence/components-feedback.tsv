@@ -5701,3 +5701,6 @@ cn_kouyu	com.arivoc.kouyu	com.arivoc.kouyu100.WelcomeActivity	5.5.60038	口语10
 iconbac41c9a	com.tencent.nbagametime	com.tencent.nbagametime.component.splash.SplashActivity	7.22.6	NBA	maildec29:fill
 icon26421401	com.tencent.ttpic	com.tencent.ttpic.main.MainActivity	7.2.0.6.371	天天P图	maildec29:fill
 toast_citic_securities	com.zxscnew	com.zztzt.android.simple.activity.tztRootLayoutActivity	8.00.005	中信证券	maildec29:fill
+app_neverlit_idle	com.neverlit.idle	com.neverlit.idle.MainActivity	1.2.4	点亮岛	maildec29b:new
+app_byd_fangchengbao	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.FeverLaunchActivity	9.18.1	比亚迪方程豹	maildec29b:byd_alias
+icon79e13b91	com.byd.aeri.caranywhere	com.byd.aeri.splash.module_splash.activity.DenzaLaunchActivity	9.18.1	比亚迪腾势	maildec29b:fill_denza
