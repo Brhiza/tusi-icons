@@ -1,4 +1,4 @@
-"""Community icon submission inspection, approval, index rebuilding, and site export."""
+"""Community icon submission review, approval, revocation, publishing, and site export."""
 from datetime import datetime, timezone
 import hashlib
 import io
@@ -6,14 +6,19 @@ import json
 from pathlib import Path
 import re
 import shutil
-from zipfile import ZipFile
+import subprocess
+from zipfile import BadZipFile, ZipFile
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 SCHEMA_VERSION = 1
 AUTHORS_FILE = 'authors.tsv'
 SUBMISSIONS_FILE = 'submissions.tsv'
 INDEX_FILE = 'index.json'
+AUTHORS_COLS = 7
+SUBMISSION_COLS = 11
+RAW_BASE_URL = 'https://raw.githubusercontent.com/Brhiza/tusi-community/main/'
+ASSET_BASE_URL = 'https://tusi.cc/community/'
 AUTHOR_ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{1,31}$')
 STYLE_KEY_RE = re.compile(r'^[a-z][a-z0-9_]*$')
 PKG_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$')
@@ -31,6 +36,14 @@ DEFAULT_STYLES = {
     'liuli': '吐司琉璃',
     'ios6': '吐司水晶',
 }
+
+_FONT_CANDIDATES = (
+    '/System/Library/Fonts/PingFang.ttc',
+    '/System/Library/Fonts/STHeiti Light.ttc',
+    '/System/Library/Fonts/Hiragino Sans GB.ttc',
+    '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+    '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
+)
 
 
 def _now_iso() -> str:
@@ -53,7 +66,7 @@ def _safe_zip_name(name: str) -> bool:
 
 def _load_style_labels(root: Path) -> dict:
     labels = dict(DEFAULT_STYLES)
-    studio_styles = root.parent / 'tusi-studio/studio/styles.json'
+    studio_styles = Path(root).parent / 'tusi-studio/studio/styles.json'
     if studio_styles.is_file():
         try:
             raw = json.loads(studio_styles.read_text(encoding='utf-8'))
@@ -68,7 +81,7 @@ def _load_style_labels(root: Path) -> dict:
 
 
 def _community_dir(root: Path) -> Path:
-    return Path(root) / 'assets/community'
+    return Path(root)
 
 
 def _read_tsv_rows(path: Path, expected_cols: int) -> list:
@@ -91,6 +104,21 @@ def _write_tsv_rows(path: Path, rows: list):
     tmp = path.with_suffix(path.suffix + '.tmp')
     tmp.write_text(text, encoding='utf-8')
     tmp.replace(path)
+
+
+def _remove_rel_file(cdir: Path, rel_path: str) -> bool:
+    if not rel_path:
+        return False
+    base = cdir.resolve()
+    target = (base / rel_path).resolve()
+    try:
+        target.relative_to(base)
+    except ValueError:
+        return False
+    if target.is_file():
+        target.unlink()
+        return True
+    return False
 
 
 def _read_submission_zip(zip_path: Path):
@@ -139,11 +167,11 @@ def inspect_zip(zip_path: Path, root: Path = None) -> dict:
     manifest, files = _read_submission_zip(zip_path)
     existing_keys = set()
     if root is not None:
-        for row in _read_tsv_rows(_community_dir(root) / SUBMISSIONS_FILE, 10):
+        for row in _read_tsv_rows(_community_dir(root) / SUBMISSIONS_FILE, SUBMISSION_COLS):
             existing_keys.add((row[1], row[2], row[4]))
     author = manifest.get('author') or {}
     style = _clean(manifest.get('style', ''), 32)
-    author_id = _clean(author.get('id', ''), 32)
+    author_id = _clean(author.get('id', ''), 32).lower()
     items_report = []
     for item in manifest.get('items') or []:
         idx = int(item.get('index', len(items_report) + 1))
@@ -192,7 +220,7 @@ def inspect_zip(zip_path: Path, root: Path = None) -> dict:
     }
 
 
-def _save_webp(img: Image.Image, target: Path, edge: int, crop_square: bool = False):
+def _save_webp(img: Image.Image, target_dir: Path, stem_prefix: str, edge: int, crop_square: bool = False):
     rgba = img.convert('RGBA')
     if crop_square:
         side = min(rgba.width, rgba.height)
@@ -208,22 +236,138 @@ def _save_webp(img: Image.Image, target: Path, edge: int, crop_square: bool = Fa
                 (max(1, round(rgba.width * scale)), max(1, round(rgba.height * scale))),
                 Image.Resampling.LANCZOS,
             )
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(target.suffix + '.tmp')
-    rgba.save(tmp, format='WEBP', quality=92, method=6)
+    buf = io.BytesIO()
+    rgba.save(buf, format='WEBP', quality=92, method=6)
+    payload = buf.getvalue()
+    sha256 = hashlib.sha256(payload).hexdigest()
+    filename = f'{stem_prefix}_{sha256[:8]}.webp'
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / filename
+    tmp = target.with_suffix('.webp.tmp')
+    tmp.write_bytes(payload)
     tmp.replace(target)
+    for stale in target_dir.glob(f'{stem_prefix}_*.webp'):
+        if stale.name != filename and stale.is_file():
+            stale.unlink()
+    legacy = target_dir / f'{stem_prefix}.webp'
+    if legacy.is_file() and legacy.name != filename:
+        legacy.unlink()
+    return filename, sha256
+
+
+def _load_font(size: int):
+    for path in _FONT_CANDIDATES:
+        if Path(path).is_file():
+            try:
+                return ImageFont.truetype(path, size)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def review_inbox(root: Path, inbox_dir: Path, preview_out: Path = None) -> dict:
+    """Scan submission ZIPs in inbox_dir and render a visual review contact sheet."""
+    inbox = Path(inbox_dir)
+    if not inbox.is_dir():
+        raise ValueError(f'收件箱目录不存在：{inbox}')
+    zips = sorted(p for p in inbox.iterdir() if p.is_file() and p.suffix.lower() == '.zip')
+    packages = []
+    cells = []
+    for zp in zips:
+        try:
+            report = inspect_zip(zp, root=root)
+            manifest, files = _read_submission_zip(zp)
+        except (ValueError, OSError, BadZipFile, json.JSONDecodeError) as exc:
+            packages.append({'zip': zp.name, 'error': str(exc), 'items': []})
+            continue
+        packages.append({'zip': zp.name, **report})
+        raw_items = {int(it.get('index', idx + 1)): it for idx, it in enumerate(manifest.get('items') or [])}
+        consent_ok = report['licenseConsent']['agreed']
+        for item in report['items']:
+            raw_item = raw_items.get(item['index'], {})
+            raw_bytes = files.get(str(raw_item.get('icon', '')))
+            cells.append({
+                'zip': zp.name,
+                'author': report['author']['name'] or report['author']['id'],
+                'style': report['style'],
+                'consent_ok': consent_ok,
+                'item': item,
+                'raw': raw_bytes,
+            })
+
+    out_path = Path(preview_out) if preview_out else (inbox / '_review_sheet.png')
+    if cells:
+        cols = 5
+        cell_w, cell_h = 224, 256
+        gap = 14
+        pad = 20
+        rows = (len(cells) + cols - 1) // cols
+        canvas_w = pad * 2 + cols * cell_w + (cols - 1) * gap
+        canvas_h = pad * 2 + 40 + rows * cell_h + (rows - 1) * gap
+        sheet = Image.new('RGBA', (canvas_w, canvas_h), (244, 246, 249, 255))
+        draw = ImageDraw.Draw(sheet)
+        font_title = _load_font(20)
+        font_sm = _load_font(14)
+        font_xs = _load_font(12)
+        draw.text((pad, 16), f'社区投稿审图板：{len(packages)} 包 / {len(cells)} 枚', fill=(24, 32, 48), font=font_title)
+
+        for i, cell in enumerate(cells):
+            r, c = divmod(i, cols)
+            x0 = pad + c * (cell_w + gap)
+            y0 = pad + 40 + r * (cell_h + gap)
+            draw.rounded_rectangle((x0, y0, x0 + cell_w, y0 + cell_h), radius=14, fill=(255, 255, 255), outline=(220, 226, 235))
+            box_x, box_y, box_s = x0 + 44, y0 + 28, 136
+            draw.rounded_rectangle((box_x, box_y, box_x + box_s, box_y + box_s), radius=12, fill=(236, 240, 246))
+            if cell['raw']:
+                try:
+                    with Image.open(io.BytesIO(cell['raw'])) as im:
+                        rgba = im.convert('RGBA')
+                        rgba.thumbnail((116, 116), Image.Resampling.LANCZOS)
+                        px = box_x + (box_s - rgba.width) // 2
+                        py = box_y + (box_s - rgba.height) // 2
+                        sheet.alpha_composite(rgba, (px, py))
+                except Exception:
+                    draw.text((box_x + 34, box_y + 56), '坏图', fill=(210, 48, 48), font=font_sm)
+            it = cell['item']
+            draw.text((x0 + 12, y0 + 8), f'#{it["index"]} · {cell["style"]}', fill=(37, 99, 235), font=font_xs)
+            name_txt = _clean(it['appName'] or it['packageName'], 14)
+            draw.text((x0 + 12, y0 + 174), name_txt, fill=(24, 32, 48), font=font_sm)
+            meta_txt = f'{it["width"]}x{it["height"]} · 透明 {round(it["transparentRatio"] * 100)}%'
+            draw.text((x0 + 12, y0 + 196), meta_txt, fill=(96, 108, 126), font=font_xs)
+            flags = []
+            if not cell['consent_ok']:
+                flags.append('未授权')
+            if not it['ok']:
+                flags.append('尺寸异常')
+            if not it['packageValid']:
+                flags.append('包名无效')
+            if it['duplicate']:
+                flags.append('重复')
+            badge_txt = ' / '.join(flags) if flags else f'可审 · {cell["author"][:8]}'
+            badge_col = (210, 48, 48) if flags else (22, 163, 74)
+            draw.text((x0 + 12, y0 + 220), badge_txt, fill=badge_col, font=font_xs)
+
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out_path.with_suffix('.png.tmp')
+        sheet.convert('RGB').save(tmp, format='PNG')
+        tmp.replace(out_path)
+        preview_str = str(out_path)
+    else:
+        preview_str = ''
+
+    return {'packages': packages, 'totalItems': len(cells), 'previewPath': preview_str}
 
 
 def rebuild_index(root: Path) -> dict:
-    """Deterministically rebuild assets/community/index.json from TSV ledgers."""
+    """Deterministically rebuild index.json from TSV ledgers."""
     cdir = _community_dir(root)
     style_labels = _load_style_labels(Path(root))
-    author_rows = _read_tsv_rows(cdir / AUTHORS_FILE, 6)
-    sub_rows = _read_tsv_rows(cdir / SUBMISSIONS_FILE, 10)
+    author_rows = _read_tsv_rows(cdir / AUTHORS_FILE, AUTHORS_COLS)
+    sub_rows = _read_tsv_rows(cdir / SUBMISSIONS_FILE, SUBMISSION_COLS)
 
     authors_map = {}
     for row in author_rows:
-        aid, name, avatar, bio, joined_at, bonus_raw = row
+        aid, name, avatar, bio, joined_at, bonus_raw, avatar_sha = row
         if not AUTHOR_ID_RE.fullmatch(aid):
             continue
         bonus = int(bonus_raw) if bonus_raw.isdigit() else 0
@@ -231,6 +375,7 @@ def rebuild_index(root: Path) -> dict:
             'id': aid,
             'name': _clean(name, 24) or aid,
             'avatar': avatar,
+            'avatarSha256': avatar_sha.lower() if re.fullmatch(r'[0-9a-fA-F]{64}', avatar_sha) else '',
             'bio': _clean(bio, 60),
             'joinedAt': joined_at,
             'iconCount': 0,
@@ -243,7 +388,7 @@ def rebuild_index(root: Path) -> dict:
     icons = []
     latest_ts = ''
     for row in sub_rows:
-        entry_id, style, aid, app_name, pkg, comp, icon_path, approved_at, pop_raw, feat_raw = row
+        entry_id, style, aid, app_name, pkg, comp, icon_path, approved_at, pop_raw, feat_raw, sha256 = row
         if not entry_id or not style or not icon_path:
             continue
         pop = int(pop_raw) if pop_raw.isdigit() else 0
@@ -267,6 +412,7 @@ def rebuild_index(root: Path) -> dict:
             'packageName': pkg,
             'component': comp,
             'iconPath': icon_path,
+            'sha256': sha256.lower() if re.fullmatch(r'[0-9a-fA-F]{64}', sha256) else '',
             'approvedAt': approved_at,
             'popularity': pop,
             'featured': featured,
@@ -283,6 +429,8 @@ def rebuild_index(root: Path) -> dict:
     index_doc = {
         'schemaVersion': SCHEMA_VERSION,
         'updatedAt': latest_ts or _now_iso(),
+        'rawBaseUrl': RAW_BASE_URL,
+        'assetBaseUrl': ASSET_BASE_URL,
         'styles': style_labels,
         'authors': authors_out,
         'icons': icons,
@@ -304,7 +452,7 @@ def approve_zip(
     popularity: int = 1,
     require_consent: bool = True,
 ) -> dict:
-    """Approve all or selected icons from a submission ZIP into assets/community/."""
+    """Approve all or selected icons from a submission ZIP into the community repo."""
     root = Path(root)
     cdir = _community_dir(root)
     manifest, files = _read_submission_zip(zip_path)
@@ -324,13 +472,14 @@ def approve_zip(
     author_bio = _clean(author.get('bio', ''), 60)
 
     avatar_rel = ''
+    avatar_sha = ''
     avatar_key = author.get('avatar')
     if avatar_key and avatar_key in files:
-        avatar_rel = f'avatars/{author_id}.webp'
         with Image.open(io.BytesIO(files[avatar_key])) as av_img:
-            _save_webp(av_img, cdir / avatar_rel, 128, crop_square=True)
+            av_file, avatar_sha = _save_webp(av_img, cdir / 'avatars', author_id, 128, crop_square=True)
+        avatar_rel = f'avatars/{av_file}'
 
-    author_rows = _read_tsv_rows(cdir / AUTHORS_FILE, 6)
+    author_rows = _read_tsv_rows(cdir / AUTHORS_FILE, AUTHORS_COLS)
     now = _now_iso()
     updated_author = False
     for row in author_rows:
@@ -338,15 +487,16 @@ def approve_zip(
             row[1] = author_name
             if avatar_rel:
                 row[2] = avatar_rel
+                row[6] = avatar_sha
             if author_bio:
                 row[3] = author_bio
             updated_author = True
             break
     if not updated_author:
-        author_rows.append([author_id, author_name, avatar_rel, author_bio, now, '0'])
+        author_rows.append([author_id, author_name, avatar_rel, author_bio, now, '0', avatar_sha])
     _write_tsv_rows(cdir / AUTHORS_FILE, author_rows)
 
-    sub_rows = _read_tsv_rows(cdir / SUBMISSIONS_FILE, 10)
+    sub_rows = _read_tsv_rows(cdir / SUBMISSIONS_FILE, SUBMISSION_COLS)
     by_dedupe = {(r[1], r[2], r[4]): idx for idx, r in enumerate(sub_rows)}
     selected = set(only_indices) if only_indices else None
     approved = []
@@ -363,14 +513,17 @@ def approve_zip(
         app_name = _clean(item.get('appName', ''), 40) or pkg
         dedupe_key = (style, author_id, pkg or app_name)
         entry_id = hashlib.sha1(f'{style}:{author_id}:{pkg or app_name}'.encode('utf-8')).hexdigest()[:12]
-        icon_rel = f'icons/{style}/{entry_id}.webp'
         with Image.open(io.BytesIO(raw)) as icon_img:
-            _save_webp(icon_img, cdir / icon_rel, 288, crop_square=False)
+            icon_file, icon_sha = _save_webp(icon_img, cdir / 'icons' / style, entry_id, 288, crop_square=False)
+        icon_rel = f'icons/{style}/{icon_file}'
         new_row = [
             entry_id, style, author_id, app_name, pkg, comp, icon_rel,
-            now, str(max(0, int(popularity))), '1' if featured else '0',
+            now, str(max(0, int(popularity))), '1' if featured else '0', icon_sha,
         ]
         if dedupe_key in by_dedupe:
+            old_row = sub_rows[by_dedupe[dedupe_key]]
+            if old_row[6] and old_row[6] != icon_rel:
+                _remove_rel_file(cdir, old_row[6])
             sub_rows[by_dedupe[dedupe_key]] = new_row
         else:
             by_dedupe[dedupe_key] = len(sub_rows)
@@ -380,6 +533,120 @@ def approve_zip(
     _write_tsv_rows(cdir / SUBMISSIONS_FILE, sub_rows)
     index_doc = rebuild_index(root)
     return {'approved': approved, 'authorId': author_id, 'totalIcons': len(index_doc['icons'])}
+
+
+def revoke(root: Path, entry_id: str = None, author_id: str = None, remove_avatar: bool = False) -> dict:
+    """Revoke one submission entry or all entries for an author and rebuild index."""
+    if not entry_id and not author_id:
+        raise ValueError('必须指定 --entry 或 --author')
+    cdir = _community_dir(root)
+    sub_rows = _read_tsv_rows(cdir / SUBMISSIONS_FILE, SUBMISSION_COLS)
+    kept_subs = []
+    removed_icons = 0
+    for row in sub_rows:
+        match_entry = bool(entry_id and row[0] == entry_id)
+        match_author = bool(author_id and row[2] == author_id)
+        if match_entry or match_author:
+            _remove_rel_file(cdir, row[6])
+            removed_icons += 1
+        else:
+            kept_subs.append(row)
+    _write_tsv_rows(cdir / SUBMISSIONS_FILE, kept_subs)
+
+    removed_avatar = False
+    removed_author = False
+    if author_id and remove_avatar:
+        author_rows = _read_tsv_rows(cdir / AUTHORS_FILE, AUTHORS_COLS)
+        remaining_for_author = sum(1 for r in kept_subs if r[2] == author_id)
+        kept_authors = []
+        for row in author_rows:
+            if row[0] == author_id:
+                if row[2]:
+                    removed_avatar = _remove_rel_file(cdir, row[2]) or removed_avatar
+                row[2] = ''
+                row[6] = ''
+                if remaining_for_author == 0:
+                    removed_author = True
+                    continue
+            kept_authors.append(row)
+        _write_tsv_rows(cdir / AUTHORS_FILE, kept_authors)
+
+    doc = rebuild_index(root)
+    return {
+        'removedIcons': removed_icons,
+        'removedAvatar': removed_avatar,
+        'removedAuthor': removed_author,
+        'totalIcons': len(doc['icons']),
+    }
+
+
+def edit_author(root: Path, author_id: str, name=None, bio=None, bonus=None, clear_avatar: bool = False) -> dict:
+    """Update creator metadata or clear avatar and rebuild index."""
+    cdir = _community_dir(root)
+    author_rows = _read_tsv_rows(cdir / AUTHORS_FILE, AUTHORS_COLS)
+    target = next((r for r in author_rows if r[0] == author_id), None)
+    if target is None:
+        raise ValueError(f'未找到创作者：{author_id}')
+    if name is not None:
+        cleaned = _clean(name, 24)
+        if not cleaned:
+            raise ValueError('昵称不能为空')
+        target[1] = cleaned
+    if bio is not None:
+        target[3] = _clean(bio, 60)
+    if bonus is not None:
+        if int(bonus) < 0:
+            raise ValueError('热度加分不能为负数')
+        target[5] = str(int(bonus))
+    if clear_avatar:
+        if target[2]:
+            _remove_rel_file(cdir, target[2])
+        target[2] = ''
+        target[6] = ''
+    _write_tsv_rows(cdir / AUTHORS_FILE, author_rows)
+    rebuild_index(root)
+    return {'id': target[0], 'name': target[1], 'bio': target[3], 'bonus': int(target[5] or '0'), 'avatar': target[2]}
+
+
+def set_icon(root: Path, entry_id: str, featured=None, popularity=None) -> dict:
+    """Update featured flag or popularity score for an icon entry and rebuild index."""
+    cdir = _community_dir(root)
+    sub_rows = _read_tsv_rows(cdir / SUBMISSIONS_FILE, SUBMISSION_COLS)
+    target = next((r for r in sub_rows if r[0] == entry_id), None)
+    if target is None:
+        raise ValueError(f'未找到图标条目：{entry_id}')
+    if featured is not None:
+        target[9] = '1' if featured else '0'
+    if popularity is not None:
+        target[8] = str(max(0, int(popularity)))
+    _write_tsv_rows(cdir / SUBMISSIONS_FILE, sub_rows)
+    rebuild_index(root)
+    return {'id': target[0], 'featured': target[9] == '1', 'popularity': int(target[8] or '0')}
+
+
+def publish(root: Path, message: str = None, push: bool = False) -> dict:
+    """Rebuild index, commit pending changes in the community Git repo, and optionally push."""
+    cdir = _community_dir(root).resolve()
+    doc = rebuild_index(cdir)
+    if not (cdir / '.git').exists():
+        raise ValueError(f'目录不是 Git 仓库：{cdir}')
+    subprocess.run(['git', '-C', str(cdir), 'add', '-A'], check=True)
+    diff_rc = subprocess.run(['git', '-C', str(cdir), 'diff', '--cached', '--quiet']).returncode
+    committed = False
+    if diff_rc != 0:
+        msg = _clean(message, 120) if message else f'community: update index ({doc["updatedAt"]})'
+        subprocess.run(['git', '-C', str(cdir), 'commit', '-m', msg], check=True)
+        committed = True
+    pushed = False
+    if push:
+        subprocess.run(['git', '-C', str(cdir), 'push'], check=True, timeout=60)
+        pushed = True
+    return {
+        'committed': committed,
+        'pushed': pushed,
+        'totalAuthors': len(doc['authors']),
+        'totalIcons': len(doc['icons']),
+    }
 
 
 def export_site(root: Path, site_dir: Path) -> Path:
