@@ -46,8 +46,8 @@ class CanvasCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             prod = _make_pack(root, 'toast')
-            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 272)
-            _write_icon(root / 'assets/series/series_icon_a.png', 272)
+            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 280)
+            _write_icon(root / 'assets/series/series_icon_a.png', 280)
             res = canvas_check.verify_pack(root, prod)
             self.assertEqual(res['stats']['drawables'][0], 1)
             self.assertEqual(res['stats']['series'][0], 1)
@@ -56,8 +56,8 @@ class CanvasCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             prod = _make_pack(root, 'toast')
-            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 272)
-            _write_icon(root / 'assets/series/series_icon_a.png', 230)
+            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 280)
+            _write_icon(root / 'assets/series/series_icon_a.png', 236)
             with self.assertRaisesRegex(ValueError, 'series'):
                 canvas_check.verify_pack(root, prod)
 
@@ -65,8 +65,8 @@ class CanvasCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             prod = _make_pack(root, 'sugar')
-            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 236)
-            _write_icon(root / 'res/drawable-nodpi/icon_b.png', 190)
+            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 280)
+            _write_icon(root / 'res/drawable-nodpi/icon_b.png', 236)
             with self.assertRaisesRegex(ValueError, 'icon_b.png'):
                 canvas_check.verify_pack(root, prod)
 
@@ -74,7 +74,7 @@ class CanvasCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             prod = _make_pack(root, 'sugar')
-            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 236)
+            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 280)
             _write_icon(root / 'res/drawable-nodpi/tiny.png', 10, canvas_side=64)
             res = canvas_check.verify_pack(root, prod)
             self.assertEqual(res['stats']['drawables'][0], 1)
@@ -98,7 +98,7 @@ class CanvasCheckTest(unittest.TestCase):
             )
             (root / 'design').mkdir(parents=True)
             (root / 'design/originals.tsv').write_text('-\ts_test\tTest\t工具\t-\thttps://example.com/' + 'a'*40 + '/t.png\t' + '0'*64 + '\n', encoding='utf-8')
-            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 236)
+            _write_icon(root / 'res/drawable-nodpi/icon_a.png', 280)
             _write_icon(root / 'assets/smartisan/s_test.png', 114)
             prod = Product(root)
             with self.assertRaisesRegex(ValueError, 'originals'):

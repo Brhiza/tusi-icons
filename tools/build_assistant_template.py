@@ -2,10 +2,10 @@
 """Build the generic self-pack TPL1 template bundled into toast-theme-assistant.
 
 Generates app/src/main/assets/custom_assistant.dat containing compiled skeleton
-resources (resources.arsc, AndroidManifest.xml, classes.dex) with 1,024 local
+resources (resources.arsc, AndroidManifest.xml) with 1,024 local
 icon slots and 3 mask layer slots so the assistant can synthesize and v2-sign
-lightweight custom icon pack APKs directly on device without installing any
-full icon pack APK.
+code-free resource-only custom icon pack APKs directly on device without installing
+any full icon pack APK.
 """
 from __future__ import annotations
 
@@ -38,10 +38,11 @@ def build_manifest_xml() -> str:
         f'package="{PACKAGE_NAME}" android:versionCode="1" android:versionName="1.0.0">\n'
         '    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>\n'
         f'    <application android:label="{APP_LABEL}" android:allowBackup="false" '
+        'android:hasCode="false" '
         'android:usesCleartextTraffic="false" android:resizeableActivity="true" '
         'android:icon="@mipmap/ic_launcher" '
         'android:theme="@android:style/Theme.Material.Light.Dialog.Alert">\n'
-        '        <activity android:name="com.alice.toast.custom.PackInfo" android:exported="true">\n'
+        '        <activity android:name="android.app.Activity" android:exported="true">\n'
         '            <intent-filter>\n'
         '                <action android:name="org.adw.ActivityStarter.THEMES"/>\n'
         '                <action android:name="org.adw.launcher.THEMES"/>\n'
@@ -73,26 +74,6 @@ def build_template(out_path: Path) -> None:
 
         # Validate XML syntax before invoking aapt2.
         ET.parse(manifest_path)
-
-        source = ROOT / "tools" / "PackInfo.java"
-        config = work / "PackInfoConfig.java"
-        config.write_text(
-            "package com.alice.toast.custom;\n"
-            "final class PackInfoConfig {\n"
-            "    static final boolean SMARTISAN = false;\n"
-            '    static final String ORIGINALS_COPYRIGHT = "";\n'
-            "}\n",
-            encoding="utf-8",
-        )
-        subprocess.run(
-            ["javac", "--release", "11", "-encoding", "UTF-8", "-classpath", jar, "-d", work, source, config],
-            check=True,
-        )
-        classes = sorted((work / "com/alice/toast/custom").glob("*.class"))
-        subprocess.run(
-            [bt / "d8", "--release", "--min-api", "26", "--lib", jar, "--output", work, *classes],
-            check=True,
-        )
 
         tiny = work / "tiny.png"
         tiny.write_bytes(TINY)
@@ -129,7 +110,6 @@ def build_template(out_path: Path) -> None:
             check=True,
         )
 
-        dex_bytes = (work / "classes.dex").read_bytes()
         prefix = "res/drawable-nodpi-v4/"
         with ZipFile(skeleton) as src:
             names = set(src.namelist())
@@ -143,7 +123,6 @@ def build_template(out_path: Path) -> None:
             entries = [
                 ("resources.arsc", src.read("resources.arsc")),
                 ("AndroidManifest.xml", src.read("AndroidManifest.xml")),
-                ("classes.dex", dex_bytes),
             ]
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
