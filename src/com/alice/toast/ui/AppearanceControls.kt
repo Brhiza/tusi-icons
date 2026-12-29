@@ -8,11 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -34,29 +32,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orange.core.motion.orangeEdgeFade
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
-import com.orange.ui.OrangeButton
-import com.orange.ui.OrangeButtonStyle
-import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeCheckbox
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeSlider
 import com.orange.ui.OrangeText
 import kotlin.math.roundToInt
-
-private val STAGE_LIGHT_PRIMARY = Color(0xFF1F242D)
-private val STAGE_LIGHT_SECONDARY = Color(0xFF566070)
 
 /** Single luminance threshold used to choose light/dark foreground contrast across appearance controls. */
 internal object ColorContrastPolicy {
@@ -75,44 +66,14 @@ internal fun formatAngleLabel(angle: Int): String = when (((angle % 360) + 360) 
     else -> "${((angle % 360) + 360) % 360}°"
 }
 
-/** Shared list of up to 9 real sample icons for preview stages and recipe miniatures. */
-internal fun studioSampleIconOptions(state: ToastAppState): List<Pair<String, String>> {
-    val preferredSpecs = listOf(
-        "iconbe3df197" to "微信",
-        "icon9b94ba82" to "支付宝",
-        "icon2613de68" to "B站",
-        "icona348903a" to "网易云",
-        "cn_douyin" to "抖音",
-        "iconb9b8465e" to "知乎",
-        "cn_meituan" to "美团",
-        "cn_red" to "小红书",
-        "icone350847b" to "高德",
-    )
-    val found = ArrayList<Pair<String, String>>(9)
-    for ((id, label) in preferredSpecs) {
-        if (state.hasIcon(id)) {
-            found.add("t/$id" to label)
-        }
-    }
-    if (found.isEmpty()) {
-        state.library.asSequence().filter { !it.officialOnly }.take(9).forEach {
-            found.add("t/${it.id}" to it.shortLabel)
-        }
-    }
-    if (found.isEmpty()) {
-        found.add("t/toast_self" to "自身")
-    }
-    return found
-}
-
 @Composable
-internal fun BackdropSectionTitle(label: String) {
+internal fun StudioSectionTitle(label: String) {
     OrangeText(
         label,
-        fontSize = 13.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
-        color = OrangeTheme.colors.textPrimary,
-        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+        color = OrangeTheme.colors.textSecondary,
+        modifier = Modifier.padding(top = 10.dp, bottom = 5.dp),
     )
 }
 
@@ -129,7 +90,7 @@ internal fun BackdropChoiceRow(options: List<Pair<String, Int>>, selected: Int, 
                 label = label,
                 selected = selected == value,
                 onClick = { onSelect(value) },
-                minHeight = 32.dp,
+                minHeight = UiHeight.Chip,
             )
         }
     }
@@ -137,7 +98,7 @@ internal fun BackdropChoiceRow(options: List<Pair<String, Int>>, selected: Int, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BackdropColorSwatches(selected: Int, onSelect: (Int) -> Unit) {
+private fun BackdropColorSwatches(selected: Int, onSelect: (Int) -> Unit) {
     val colors = OrangeTheme.colors
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -337,7 +298,7 @@ internal fun ToneSliderRow(
             color = colors.textPrimary,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(72.dp),
         )
         OrangeSlider(
             value = value,
@@ -522,58 +483,55 @@ internal fun ForegroundFxSliders(
 internal fun DuotonePaletteStrip(
     selectedStart: Int,
     selectedEnd: Int,
-    fadeColor: Color,
     palettes: List<DuotonePalette> = DUOTONE_PALETTES,
     onSelect: (DuotonePalette) -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    Box(modifier = Modifier.fillMaxWidth()) {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(end = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items(palettes, key = { it.name }) { pal ->
-                val checked = selectedStart == pal.startColor && selectedEnd == pal.endColor
-                Row(
-                    modifier = Modifier
-                        .clip(G2RoundedCornerShape(16.dp))
-                        .background(if (checked) colors.primary.copy(alpha = 0.14f) else colors.buttonGrayFill)
-                        .border(
-                            width = if (checked) 1.5.dp else 1.dp,
-                            color = if (checked) colors.primary else colors.divider,
-                            shape = G2RoundedCornerShape(16.dp),
-                        )
-                        .clickable { onSelect(pal) }
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Color(pal.startColor), Color(pal.endColor))))
-                            .border(1.dp, colors.textPrimary.copy(alpha = 0.2f), CircleShape),
+    val rowState = rememberLazyListState()
+    val pillShape = remember { G2RoundedCornerShape(UiRadius.Card) }
+    LazyRow(
+        state = rowState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .orangeEdgeFade(
+                fadeStart = rowState.canScrollBackward,
+                fadeEnd = rowState.canScrollForward,
+                fadeWidth = 20.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(palettes, key = { it.name }) { pal ->
+            val checked = selectedStart == pal.startColor && selectedEnd == pal.endColor
+            Row(
+                modifier = Modifier
+                    .clip(pillShape)
+                    .background(if (checked) colors.primary.copy(alpha = 0.14f) else colors.inputSurface)
+                    .then(
+                        if (checked) Modifier.border(1.dp, colors.primary.copy(alpha = 0.5f), pillShape)
+                        else Modifier,
                     )
-                    OrangeText(
-                        pal.name,
-                        fontSize = 11.sp,
-                        fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
-                        color = if (checked) colors.primary else colors.textPrimary,
-                        maxLines = 1,
-                    )
-                }
+                    .clickable { onSelect(pal) }
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(Color(pal.startColor), Color(pal.endColor))))
+                        .border(1.dp, colors.textPrimary.copy(alpha = 0.2f), CircleShape),
+                )
+                OrangeText(
+                    pal.name,
+                    fontSize = 11.sp,
+                    fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                    color = if (checked) colors.primary else colors.textPrimary,
+                    maxLines = 1,
+                )
             }
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(18.dp)
-                .height(30.dp)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, fadeColor))),
-        )
     }
 }
 
@@ -581,10 +539,10 @@ internal fun DuotonePaletteStrip(
 internal fun MonetQuickColorStrip(
     selected: Int,
     wallpaperColors: List<Int>,
-    fadeColor: Color,
     onSelect: (Int) -> Unit,
 ) {
     val colors = OrangeTheme.colors
+    val rowState = rememberLazyListState()
     val palette = remember(wallpaperColors) {
         buildList {
             wallpaperColors.forEachIndexed { idx, c -> add("壁纸色 ${idx + 1}" to c) }
@@ -593,55 +551,65 @@ internal fun MonetQuickColorStrip(
             }
         }
     }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(end = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items(palette, key = { "${it.first}_${it.second}" }) { (label, value) ->
-                val checked = selected == value
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .selectable(selected = checked, role = Role.RadioButton, onClick = { onSelect(value) })
-                        .semantics { contentDescription = label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (checked) {
-                        Box(Modifier.size(28.dp).border(2.dp, colors.textPrimary, CircleShape))
-                    }
-                    Box(
-                        Modifier
-                            .size(22.dp)
-                            .background(Color(value), CircleShape)
-                            .border(1.dp, colors.textPrimary.copy(alpha = 0.24f), CircleShape),
-                    )
+    LazyRow(
+        state = rowState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .orangeEdgeFade(
+                fadeStart = rowState.canScrollBackward,
+                fadeEnd = rowState.canScrollForward,
+                fadeWidth = 20.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(palette, key = { "${it.first}_${it.second}" }) { (label, value) ->
+            val checked = selected == value
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .selectable(selected = checked, role = Role.RadioButton, onClick = { onSelect(value) })
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (checked) {
+                    Box(Modifier.size(28.dp).border(2.dp, colors.textPrimary, CircleShape))
                 }
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .background(Color(value), CircleShape)
+                        .border(1.dp, colors.textPrimary.copy(alpha = 0.24f), CircleShape),
+                )
             }
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(18.dp)
-                .height(32.dp)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, fadeColor))),
-        )
     }
 }
 
-/** Shared foreground material chips with complete single/dual/metal color pickers. */
+/** Shared palette table lookup for foreground crafts supporting dual/remapped colors. */
+internal fun palettesForForegroundStyle(fgStyle: Int): List<DuotonePalette> = when (fgStyle) {
+    IconTone.FG_METAL_RELIEF -> METAL_RELIEF_PALETTES
+    IconTone.FG_DUOTONE_REMAP -> MAC84_PALETTES
+    IconTone.FG_METAL_REMAP -> BLACKGOLD_PALETTES
+    IconTone.FG_ACCENT_REMAP -> BRAUN_PALETTES
+    IconTone.FG_STICKER_BORDER -> STICKER_PALETTES
+    IconTone.FG_DOT_MATRIX -> DOTMATRIX_PALETTES
+    IconTone.FG_MINIMAL_IOS18 -> MINIMAL_PALETTES
+    IconTone.FG_VOXEL_Y2K -> VOXEL_Y2K_PALETTES
+    IconTone.FG_RISOGRAPH -> RISO_INK_PALETTES
+    IconTone.FG_GRADIENT_MAP -> GRADIENT_MAP_PALETTES
+    IconTone.FG_HALFTONE_DITHER -> MAC84_PALETTES
+    else -> DUOTONE_PALETTES
+}
+
+/** Shared foreground material color-picker controls. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ForegroundMaterialSection(
     state: ToastAppState,
     tone: IconTone,
-    hasPlate: Boolean,
-    fadeColor: Color,
-    title: String = "前景材质",
-    showMaterialChips: Boolean = true,
+    title: String = "配色微调",
     onUpdateTone: (IconTone) -> Unit,
 ) {
     var editFgEnd by remember(tone.fgStyle) { mutableStateOf(false) }
@@ -661,28 +629,8 @@ internal fun ForegroundMaterialSection(
         tone.fgStyle == IconTone.FG_RISOGRAPH ||
         tone.fgStyle == IconTone.FG_HALFTONE_DITHER ||
         tone.fgStyle == IconTone.FG_GRADIENT_MAP
-    if (!showMaterialChips && !hasPickerBlock) return
-    BackdropSectionTitle(title)
-    if (showMaterialChips) {
-        val displayedFg = if (!hasPlate && tone.fgStyle == IconTone.FG_AUTO) IconTone.FG_ORIGINAL else tone.fgStyle
-        BackdropChoiceRow(
-            foregroundMaterialsForPack(hasPlate),
-            displayedFg,
-        ) { fg ->
-            val next = when (fg) {
-                IconTone.FG_LINE_NEON -> tone.copy(fgStyle = fg, fgTint = 50, fgEmboss = if (tone.fgEmboss == 0) 55 else tone.fgEmboss, fgGlow = if (tone.fgGlow == 0) 68 else tone.fgGlow)
-                IconTone.FG_DUOTONE_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF1A1A1A.toInt(), fgSecondaryColor = 0xFFF4EFE6.toInt(), fgTint = 0)
-                IconTone.FG_METAL_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFE6C173.toInt(), fgSecondaryColor = 0xFF14161B.toInt(), fgTint = 56)
-                IconTone.FG_ACCENT_REMAP -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFE85B20.toInt(), fgSecondaryColor = 0xFFEAE7E0.toInt(), fgTint = 66)
-                IconTone.FG_STICKER_BORDER -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF7DD3FC.toInt(), fgSecondaryColor = 0xFFFF7CE5.toInt(), fgTint = 100, fgEmboss = 72, colorHarmony = IconTone.HARMONY_CYBER_COOL, colorHarmonyStrength = 100)
-                IconTone.FG_DOT_MATRIX -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF38BDF8.toInt(), fgSecondaryColor = 0xFF0B0E14.toInt(), fgTint = 78, fgEmboss = 52, fgGlow = 46, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
-                IconTone.FG_MINIMAL_IOS18 -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgTint = 50, fgEmboss = 42, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
-                IconTone.FG_VOXEL_Y2K -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFA855F7.toInt(), fgSecondaryColor = 0xFF7E22CE.toInt(), fgTint = 68, fgEmboss = 42, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
-                else -> tone.copy(fgStyle = fg)
-            }
-            onUpdateTone(next)
-        }
-    }
+    if (!hasPickerBlock) return
+    StudioSectionTitle(title)
     when {
         tone.fgStyle == IconTone.FG_MONO_CUSTOM || tone.fgStyle == IconTone.FG_OUTLINE_CUSTOM || tone.fgStyle == IconTone.FG_EXTRUDE_3D -> {
             BackdropColorPicker(
@@ -698,7 +646,6 @@ internal fun ForegroundMaterialSection(
             DuotonePaletteStrip(
                 selectedStart = tone.fgCustomColor,
                 selectedEnd = tone.fgSecondaryColor,
-                fadeColor = fadeColor,
                 palettes = DUOTONE_PALETTES,
                 onSelect = { pal ->
                     onUpdateTone(tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor))
@@ -709,12 +656,12 @@ internal fun ForegroundMaterialSection(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OrangeChip(label = "起色", selected = !editFgEnd, minHeight = 28.dp, onClick = { editFgEnd = false })
-                OrangeChip(label = "终色", selected = editFgEnd, minHeight = 28.dp, onClick = { editFgEnd = true })
+                OrangeChip(label = "起色", selected = !editFgEnd, minHeight = UiHeight.ChipCompact, onClick = { editFgEnd = false })
+                OrangeChip(label = "终色", selected = editFgEnd, minHeight = UiHeight.ChipCompact, onClick = { editFgEnd = true })
                 OrangeChip(
                     label = "单色对齐",
                     selected = tone.fgSecondaryColor == tone.fgCustomColor,
-                    minHeight = 28.dp,
+                    minHeight = UiHeight.ChipCompact,
                     onClick = { onUpdateTone(tone.copy(fgSecondaryColor = tone.fgCustomColor)) },
                 )
             }
@@ -726,26 +673,8 @@ internal fun ForegroundMaterialSection(
                 onUpdateTone(if (editFgEnd) tone.copy(fgSecondaryColor = color) else tone.copy(fgCustomColor = color))
             }
         }
-        tone.fgStyle == IconTone.FG_DUOTONE || tone.fgStyle == IconTone.FG_METAL_RELIEF ||
-            tone.fgStyle == IconTone.FG_DUOTONE_REMAP || tone.fgStyle == IconTone.FG_METAL_REMAP ||
-            tone.fgStyle == IconTone.FG_ACCENT_REMAP || tone.fgStyle == IconTone.FG_STICKER_BORDER ||
-            tone.fgStyle == IconTone.FG_DOT_MATRIX || tone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
-            tone.fgStyle == IconTone.FG_VOXEL_Y2K || tone.fgStyle == IconTone.FG_RISOGRAPH ||
-            tone.fgStyle == IconTone.FG_HALFTONE_DITHER || tone.fgStyle == IconTone.FG_GRADIENT_MAP -> {
-            val palettes = when (tone.fgStyle) {
-                IconTone.FG_METAL_RELIEF -> METAL_RELIEF_PALETTES
-                IconTone.FG_DUOTONE_REMAP -> MAC84_PALETTES
-                IconTone.FG_METAL_REMAP -> BLACKGOLD_PALETTES
-                IconTone.FG_ACCENT_REMAP -> BRAUN_PALETTES
-                IconTone.FG_STICKER_BORDER -> STICKER_PALETTES
-                IconTone.FG_DOT_MATRIX -> DOTMATRIX_PALETTES
-                IconTone.FG_MINIMAL_IOS18 -> MINIMAL_PALETTES
-                IconTone.FG_VOXEL_Y2K -> VOXEL_Y2K_PALETTES
-                IconTone.FG_RISOGRAPH -> RISO_INK_PALETTES
-                IconTone.FG_GRADIENT_MAP -> GRADIENT_MAP_PALETTES
-                IconTone.FG_HALFTONE_DITHER -> MAC84_PALETTES
-                else -> DUOTONE_PALETTES
-            }
+        else -> {
+            val palettes = palettesForForegroundStyle(tone.fgStyle)
             val (firstLabel, secondLabel) = when (tone.fgStyle) {
                 IconTone.FG_DUOTONE_REMAP -> "暗部色" to "亮部色"
                 IconTone.FG_METAL_REMAP -> "金属色" to "底壳色"
@@ -763,7 +692,6 @@ internal fun ForegroundMaterialSection(
             DuotonePaletteStrip(
                 selectedStart = tone.fgCustomColor,
                 selectedEnd = tone.fgSecondaryColor,
-                fadeColor = fadeColor,
                 palettes = palettes,
                 onSelect = { pal ->
                     val next = if (tone.fgStyle == IconTone.FG_STICKER_BORDER) {
@@ -788,19 +716,19 @@ internal fun ForegroundMaterialSection(
                     OrangeChip(
                         label = "原彩灯珠",
                         selected = !mono && !nothingRed,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)) },
                     )
                     OrangeChip(
                         label = "单色灯珠",
                         selected = mono,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)) },
                     )
                     OrangeChip(
                         label = "Nothing红白",
                         selected = nothingRed,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = {
                             onUpdateTone(
                                 tone.copy(
@@ -817,13 +745,13 @@ internal fun ForegroundMaterialSection(
                     OrangeChip(
                         label = "原彩提取",
                         selected = !custom,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)) },
                     )
                     OrangeChip(
                         label = "自选着色",
                         selected = custom,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)) },
                     )
                 } else if (tone.fgStyle == IconTone.FG_VOXEL_Y2K) {
@@ -831,23 +759,23 @@ internal fun ForegroundMaterialSection(
                     OrangeChip(
                         label = "原彩透块",
                         selected = !recolor,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)) },
                     )
                     OrangeChip(
                         label = "彩壳重染",
                         selected = recolor,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)) },
                     )
                 }
-                OrangeChip(label = firstLabel, selected = !editFgEnd, minHeight = 28.dp, onClick = { editFgEnd = false })
-                OrangeChip(label = secondLabel, selected = editFgEnd, minHeight = 28.dp, onClick = { editFgEnd = true })
+                OrangeChip(label = firstLabel, selected = !editFgEnd, minHeight = UiHeight.ChipCompact, onClick = { editFgEnd = false })
+                OrangeChip(label = secondLabel, selected = editFgEnd, minHeight = UiHeight.ChipCompact, onClick = { editFgEnd = true })
                 if (tone.fgStyle == IconTone.FG_DUOTONE_REMAP) {
                     OrangeChip(
                         label = "反色互换",
                         selected = false,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = {
                             onUpdateTone(tone.copy(fgCustomColor = tone.fgSecondaryColor, fgSecondaryColor = tone.fgCustomColor))
                         },
@@ -857,7 +785,7 @@ internal fun ForegroundMaterialSection(
                     OrangeChip(
                         label = "幻彩镭射",
                         selected = holo,
-                        minHeight = 28.dp,
+                        minHeight = UiHeight.ChipCompact,
                         onClick = {
                             onUpdateTone(
                                 tone.copy(
@@ -880,591 +808,190 @@ internal fun ForegroundMaterialSection(
     }
 }
 
-/** Shared color-harmony selector, intensity slider, and wallpaper anchor swatch picker. */
+/** Shared color-harmony selector, optional minimal palette strip, and collapsible pre-tone presets/sliders. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ColorHarmonySection(
+internal fun StudioColorHarmonyAndPreToneSection(
     state: ToastAppState,
+    sampleKey: String,
     tone: IconTone,
-    fadeColor: Color,
-    title: String = "氛围色系",
+    showMinimalPalette: Boolean = false,
+    showPreToneSection: Boolean = true,
+    fallbackUnsupportedToOriginal: Boolean = true,
     onUpdateTone: (IconTone) -> Unit,
 ) {
-    val supportsHarmony = tone.fgStyle == IconTone.FG_ORIGINAL ||
-        tone.fgStyle == IconTone.FG_AUTO ||
-        tone.fgStyle == IconTone.FG_TINTED_GLASS ||
-        tone.fgStyle == IconTone.FG_DEBOSSED ||
-        tone.fgStyle == IconTone.FG_INK_OUTLINE ||
-        tone.fgStyle == IconTone.FG_LINE_NEON
-    if (!supportsHarmony) return
+    var showPreTone by remember { mutableStateOf(false) }
 
-    BackdropSectionTitle(title)
-    BackdropChoiceRow(COLOR_HARMONIES, tone.colorHarmony) { mode ->
-        val anchor = when {
-            mode == IconTone.HARMONY_WALLPAPER -> state.wallpaperPaletteColors.firstOrNull() ?: tone.fgCustomColor
-            mode == IconTone.HARMONY_SPLIT_TONE -> if (tone.colorHarmony == mode) tone.fgCustomColor else 0xFF1F4B5C.toInt()
-            mode == IconTone.HARMONY_HUE_SHIFT -> if (tone.colorHarmony == mode) tone.fgCustomColor else colorFromHueShiftDegrees(28)
-            else -> tone.fgCustomColor
-        }
-        val secondary = if (mode == IconTone.HARMONY_SPLIT_TONE && tone.colorHarmony != mode) 0xFFFFC98B.toInt() else tone.fgSecondaryColor
-        onUpdateTone(
-            tone.copy(
-                colorHarmony = mode,
-                fgCustomColor = anchor,
-                fgSecondaryColor = secondary,
-                colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
-                else if (tone.colorHarmonyStrength < 20) 76 else tone.colorHarmonyStrength,
-            ),
+    if (showMinimalPalette && tone.fgStyle == IconTone.FG_MINIMAL_IOS18) {
+        StudioSectionTitle("暗黑图标配色")
+        DuotonePaletteStrip(
+            selectedStart = tone.fgCustomColor,
+            selectedEnd = tone.fgSecondaryColor,
+            palettes = MINIMAL_PALETTES,
+            onSelect = { pal ->
+                onUpdateTone(
+                    tone.copy(
+                        fgCustomColor = pal.startColor,
+                        fgSecondaryColor = pal.endColor,
+                        colorHarmony = IconTone.HARMONY_WALLPAPER,
+                        colorHarmonyStrength = 100,
+                    ),
+                )
+            },
         )
+        Spacer(Modifier.height(6.dp))
     }
+
+    StudioSectionTitle("氛围色系")
+    ColorHarmonyVisualGrid(
+        loader = state.iconLoader,
+        sampleKey = sampleKey,
+        tone = tone,
+        wallpaperPrimary = state.wallpaperPaletteColors.firstOrNull(),
+        onSelectHarmony = { mode ->
+            val anchor = when {
+                mode == IconTone.HARMONY_WALLPAPER -> state.wallpaperPaletteColors.firstOrNull() ?: tone.fgCustomColor
+                mode == IconTone.HARMONY_SPLIT_TONE -> if (tone.colorHarmony == mode) tone.fgCustomColor else 0xFF1F4B5C.toInt()
+                mode == IconTone.HARMONY_HUE_SHIFT -> if (tone.colorHarmony == mode) tone.fgCustomColor else colorFromHueShiftDegrees(28)
+                else -> tone.fgCustomColor
+            }
+            val secondary = if (mode == IconTone.HARMONY_SPLIT_TONE && tone.colorHarmony != mode) 0xFFFFC98B.toInt() else tone.fgSecondaryColor
+            val supportsHarmony = tone.fgStyle == IconTone.FG_ORIGINAL ||
+                tone.fgStyle == IconTone.FG_AUTO ||
+                tone.fgStyle == IconTone.FG_TINTED_GLASS ||
+                tone.fgStyle == IconTone.FG_DEBOSSED ||
+                tone.fgStyle == IconTone.FG_INK_OUTLINE ||
+                tone.fgStyle == IconTone.FG_LINE_NEON ||
+                tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+                tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+                tone.fgStyle == IconTone.FG_CEL_GOUACHE
+            val nextFg = when {
+                !fallbackUnsupportedToOriginal -> tone.fgStyle
+                mode == IconTone.HARMONY_NONE -> tone.fgStyle
+                mode == IconTone.HARMONY_NOTHING_RED && tone.fgStyle == IconTone.FG_DOT_MATRIX -> IconTone.FG_DOT_MATRIX
+                supportsHarmony -> tone.fgStyle
+                else -> IconTone.FG_ORIGINAL
+            }
+            onUpdateTone(
+                tone.copy(
+                    fgStyle = nextFg,
+                    colorHarmony = mode,
+                    fgCustomColor = anchor,
+                    fgSecondaryColor = secondary,
+                    colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
+                    else if (tone.colorHarmonyStrength < 20) 76 else tone.colorHarmonyStrength,
+                ),
+            )
+        },
+    )
     ColorHarmonyFineControls(
         state = state,
         tone = tone,
-        fadeColor = fadeColor,
         onUpdateTone = onUpdateTone,
     )
-}
 
-/** Shared live preview stage for full-screen style/tone studios (5-icon row on phone, 3×3 grid on wide/foldable, optional light/dark split). */
-@Composable
-internal fun StudioLivePreviewStage(
-    state: ToastAppState,
-    icons: List<Pair<String, String>>,
-    compact: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colors = OrangeTheme.colors
-    val stageShape = G2RoundedCornerShape(22.dp)
-    if (state.splitPreviewStage) {
-        val leftIcons = if (compact) icons.take(2) else icons.take(4)
-        val rightIcons = if (compact) icons.drop(2).take(2).ifEmpty { leftIcons } else icons.drop(4).take(4).ifEmpty { leftIcons }
-        Row(
-            modifier = modifier
-                .clip(stageShape)
-                .border(1.dp, colors.divider, stageShape),
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(GlassLightShowcaseBrush),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (compact) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        leftIcons.forEach { (key, label) ->
-                            StudioPreviewIconCell(state = state, key = key, label = label, darkText = true, iconSize = 48)
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceEvenly,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        leftIcons.chunked(2).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                row.forEach { (key, label) ->
-                                    StudioPreviewIconCell(state = state, key = key, label = label, darkText = true, iconSize = 54)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(colors.divider))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(GlassShowcaseBrush),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (compact) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        rightIcons.forEach { (key, label) ->
-                            StudioPreviewIconCell(state = state, key = key, label = label, darkText = false, iconSize = 48)
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceEvenly,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        rightIcons.chunked(2).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                row.forEach { (key, label) ->
-                                    StudioPreviewIconCell(state = state, key = key, label = label, darkText = false, iconSize = 54)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
-    val darkText = state.previewBackdropMode == PreviewBackdropMode.LIGHT
-
-    GlassShowcaseSurface(
-        state = state,
-        allowLiveWindow = false,
-        modifier = modifier
-            .clip(stageShape)
-            .border(1.dp, colors.divider, stageShape),
-    ) {
-        if (compact) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                icons.forEach { (key, label) ->
-                    StudioPreviewIconCell(state = state, key = key, label = label, darkText = darkText, iconSize = 50)
-                }
-            }
-        } else {
-            val rows = remember(icons) { icons.chunked(3) }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                rows.forEach { rowIcons ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        rowIcons.forEach { (key, label) ->
-                            StudioPreviewIconCell(state = state, key = key, label = label, darkText = darkText, iconSize = 58)
-                        }
-                    }
-                }
-            }
+    if (showPreToneSection) {
+        StudioCollapsibleSectionHeader(
+            title = "原图调色",
+            summary = "亮度 / 色温 / 饱和 / 对比",
+            expanded = showPreTone,
+            onToggle = { showPreTone = !showPreTone },
+        )
+        if (showPreTone) {
+            StudioPreTonePresetRow(tone = tone, onUpdateTone = onUpdateTone)
+            Spacer(Modifier.height(6.dp))
+            ToneColorSliders(tone = tone, includeScale = false, onChange = onUpdateTone)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StudioPreviewIconCell(
-    state: ToastAppState,
-    key: String,
-    label: String,
-    darkText: Boolean,
-    iconSize: Int,
-) {
-    val textColor = if (darkText) Color(0xFF1E293B) else Color(0xFFF8FAFC)
-    Column(
-        modifier = Modifier.width((iconSize + 14).dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        ToastIconImage(
-            loader = state.iconLoader,
-            key = key,
-            tone = state.effectiveToneFor(key),
-            size = iconSize.dp,
-            backdrop = state.effectiveBackdropFor(key),
-        )
-        Spacer(Modifier.height(5.dp))
-        OrangeText(
-            text = label,
-            fontSize = if (iconSize >= 56) 11.sp else 10.sp,
-            fontWeight = FontWeight.Medium,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            style = if (darkText) TextStyle.Default else GlassWallpaperLabelStyle,
-        )
-    }
-}
-
-/** Shared horizontal wallpaper mode + harmony action bar for studios. */
-@Composable
-internal fun StudioWallpaperQuickRow(
-    state: ToastAppState,
-    activeTag: String,
-    fadeColor: Color,
-    onPickWallpaper: () -> Unit,
-    onApplyWallpaperHarmony: () -> Unit,
-) {
-    val colors = OrangeTheme.colors
-    Box(modifier = Modifier.fillMaxWidth()) {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(end = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            item(key = "active_tag") {
-                OrangeText(
-                    text = activeTag,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
-                    maxLines = 1,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-            item(key = "bg_system") {
-                OrangeChip(
-                    label = "系统",
-                    selected = state.previewBackdropMode == PreviewBackdropMode.SYSTEM,
-                    minHeight = 28.dp,
-                    onClick = { state.setPreviewBackdropModeValue(PreviewBackdropMode.SYSTEM) },
-                )
-            }
-            item(key = "bg_custom") {
-                OrangeChip(
-                    label = "相册",
-                    selected = state.previewBackdropMode == PreviewBackdropMode.CUSTOM,
-                    minHeight = 28.dp,
-                    onClick = {
-                        if (state.customWallpaperBitmap == null) onPickWallpaper()
-                        else state.setPreviewBackdropModeValue(PreviewBackdropMode.CUSTOM)
-                    },
-                )
-            }
-            if (state.customWallpaperBitmap != null) {
-                item(key = "bg_pick") {
-                    OrangeChip(
-                        label = "换图",
-                        minHeight = 28.dp,
-                        onClick = onPickWallpaper,
-                    )
-                }
-            }
-            item(key = "bg_preset") {
-                OrangeChip(
-                    label = "深蓝",
-                    selected = state.previewBackdropMode == PreviewBackdropMode.PRESET,
-                    minHeight = 28.dp,
-                    onClick = { state.setPreviewBackdropModeValue(PreviewBackdropMode.PRESET) },
-                )
-            }
-            item(key = "bg_light") {
-                OrangeChip(
-                    label = "浅雾",
-                    selected = !state.splitPreviewStage && state.previewBackdropMode == PreviewBackdropMode.LIGHT,
-                    minHeight = 28.dp,
-                    onClick = {
-                        state.splitPreviewStage = false
-                        state.setPreviewBackdropModeValue(PreviewBackdropMode.LIGHT)
-                    },
-                )
-            }
-            item(key = "bg_split") {
-                OrangeChip(
-                    label = "分屏",
-                    selected = state.splitPreviewStage,
-                    minHeight = 28.dp,
-                    onClick = { state.splitPreviewStage = !state.splitPreviewStage },
-                )
-            }
-            if (state.wallpaperPaletteColors.isNotEmpty()) {
-                item(key = "harmony") {
-                    OrangeChip(
-                        label = "随壁纸配色",
-                        minHeight = 28.dp,
-                        onClick = onApplyWallpaperHarmony,
-                    )
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(18.dp)
-                .height(28.dp)
-                .background(Brush.horizontalGradient(listOf(Color.Transparent, fadeColor))),
-        )
-    }
-}
-
-/** Shared visual preset card for both GlassStylesPage and ToneStudioPage. */
-@Composable
-internal fun StudioPresetGridCard(
-    loader: IconLoader,
-    sampleKey: String,
-    label: String,
-    backdrop: IconBackdrop?,
+internal fun StudioPreTonePresetRow(
     tone: IconTone,
-    tuning: GlassIconTuning = GlassIconTuning.EMPTY,
-    brandColors: BrandColorTable = BrandColorTable.EMPTY,
-    darkStage: Boolean,
-    selected: Boolean,
-    favorite: Boolean = false,
-    onToggleFavorite: (() -> Unit)? = null,
-    onClick: () -> Unit,
+    onUpdateTone: (IconTone) -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        TONE_PRESETS.forEachIndexed { idx, tonePreset ->
+            val selected = if (idx == 0) {
+                tone.isColorDefault && tone.preShadows == 0
+            } else {
+                tone.brightness == tonePreset.tone.brightness &&
+                    tone.warmth == tonePreset.tone.warmth &&
+                    tone.saturation == tonePreset.tone.saturation &&
+                    tone.contrast == tonePreset.tone.contrast
+            }
+            OrangeChip(
+                label = tonePreset.name,
+                selected = selected,
+                minHeight = UiHeight.ChipCompact,
+                onClick = {
+                    if (idx == 0) {
+                        onUpdateTone(tone.copy(brightness = 0, warmth = 0, saturation = 100, contrast = 0, preShadows = 0))
+                    } else {
+                        onUpdateTone(
+                            tone.copy(
+                                brightness = tonePreset.tone.brightness,
+                                warmth = tonePreset.tone.warmth,
+                                saturation = tonePreset.tone.saturation,
+                                contrast = tonePreset.tone.contrast,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** Compact collapsible header row used to tuck advanced sliders and secondary options inside the studio. */
+@Composable
+internal fun StudioCollapsibleSectionHeader(
+    title: String,
+    summary: String = "",
+    expanded: Boolean,
+    onToggle: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    val cardShape = G2RoundedCornerShape(18.dp)
-    val stageShape = G2RoundedCornerShape(14.dp)
-    val activeBackdrop = backdrop?.takeIf { if (Product.BACKDROP) it.isEnabled else it.hasOverlay() }
-    val tuningActive = !tuning.isEmpty && (activeBackdrop != null || !tone.isDefault)
-    val brandHint = remember(sampleKey, brandColors) {
-        if (!brandColors.isEmpty()) brandColors.colorForKey(sampleKey) else 0
-    }
-    val tunedBackdrop = remember(sampleKey, activeBackdrop?.cacheKey(), tuning, tuningActive, brandHint) {
-        val baseBd = if (activeBackdrop != null && tuningActive) tuning.applyBackdrop(sampleKey, activeBackdrop)
-        else activeBackdrop
-        if (baseBd != null && baseBd.tintOverride == 0 && brandHint != 0) baseBd.withTintOverride(brandHint)
-        else baseBd
-    }
-    val previewTone = remember(sampleKey, tone.cacheKey(), tunedBackdrop?.cacheKey(), tuning, tuningActive, brandHint) {
-        val base = tone.copy(scale = IconTone.DEFAULT_SCALE)
-        val tuned = if (tuningActive) tuning.applyTone(sampleKey, base, tunedBackdrop) ?: base else base
-        if (tuned.brandHint == 0 && brandHint != 0) tuned.withBrandHint(brandHint) else tuned
-    }
-    Column(
+    val shape = G2RoundedCornerShape(UiRadius.Card)
+    Spacer(Modifier.height(8.dp))
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(cardShape)
-            .background(if (selected) colors.primary.copy(alpha = 0.08f) else colors.cardSurface)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) colors.primary else colors.divider,
-                shape = cardShape,
-            )
-            .clickable(onClick = onClick)
-            .padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .clip(shape)
+            .background(if (expanded) colors.primary.copy(alpha = 0.08f) else colors.buttonGrayFill)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(78.dp)
-                .clip(stageShape)
-                .background(if (darkStage) GlassShowcaseBrush else GlassLightShowcaseBrush),
-            contentAlignment = Alignment.Center,
-        ) {
-            ToastIconImage(
-                loader = loader,
-                key = sampleKey,
-                tone = previewTone,
-                size = 56.dp,
-                backdrop = tunedBackdrop,
-            )
-            if (onToggleFavorite != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(3.dp)
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (favorite) colors.primary.copy(alpha = 0.22f)
-                            else if (darkStage) Color(0x44000000) else Color(0x66FFFFFF),
-                        )
-                        .clickable(onClick = onToggleFavorite),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ToastStarIcon(
-                        filled = favorite,
-                        size = 13.dp,
-                        tint = if (favorite) Color(0xFFFBBF24) else if (darkStage) Color(0xCCFFFFFF) else Color(0x99334155),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
         OrangeText(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (selected) colors.primary else colors.textPrimary,
+            text = title,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (expanded) colors.primary else colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            modifier = Modifier.weight(1f),
         )
-    }
-}
-
-/** Shared bottom action bar for GlassStylesPage and ToneStudioPage. */
-@Composable
-internal fun StudioActionBar(
-    canReset: Boolean,
-    hasDraftChanges: Boolean,
-    comparingOriginal: Boolean,
-    onReset: () -> Unit,
-    onToggleCompare: () -> Unit,
-) {
-    val colors = OrangeTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth().height(40.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (canReset) {
-            OrangeButton(
-                onClick = onReset,
-                style = OrangeButtonStyle.Secondary,
-                minHeight = 36.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                OrangeText("重置", fontSize = 13.sp, color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        if (hasDraftChanges) {
-            OrangeChip(
-                label = if (comparingOriginal) "原样" else "对比",
-                selected = comparingOriginal,
-                minHeight = 36.dp,
-                onClick = onToggleCompare,
-            )
-        }
-        Spacer(Modifier.weight(1f))
-        OrangeText(
-            "已实时生效",
-            fontSize = 12.sp,
-            color = colors.textTertiary,
-            fontWeight = FontWeight.Medium,
-        )
-    }
-}
-
-/** Shared banner card linking to per-icon overrides management. */
-@Composable
-internal fun StudioOverridesHintCard(
-    overrideCount: Int,
-    onClick: () -> Unit,
-) {
-    if (overrideCount <= 0) return
-    val colors = OrangeTheme.colors
-    Spacer(Modifier.height(8.dp))
-    OrangeCard(
-        containerColor = colors.primary.copy(alpha = 0.08f),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-        onClick = onClick,
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (summary.isNotEmpty() && !expanded) {
             OrangeText(
-                "另有 $overrideCount 枚单枚微调优先于全局",
-                fontSize = 12.sp,
-                color = colors.primary,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
+                text = summary,
+                fontSize = 11.sp,
+                color = colors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            OrangeText("管理", fontSize = 12.sp, color = colors.primary, fontWeight = FontWeight.Bold)
+        }
+        if (expanded) {
+            ToastChevronUpIcon(size = 15.dp, tint = colors.primary)
+        } else {
+            ToastChevronDownIcon(size = 15.dp, tint = colors.textSecondary)
         }
     }
-}
-
-/** Shared side-by-side reference vs. edited icon comparison stage for single-icon tuning sheets. */
-@Composable
-internal fun DualIconCompareStage(
-    state: ToastAppState,
-    refKey: String,
-    refLabel: String,
-    canCycleRef: Boolean,
-    onCycleRef: () -> Unit,
-    targetKey: String,
-    targetLabel: String,
-    previewTone: IconTone?,
-    previewBackdrop: IconBackdrop?,
-    refTone: IconTone?,
-    refBackdrop: IconBackdrop?,
-    darkBg: Boolean,
-) {
-    val stageBackdrop = previewBackdrop ?: IconBackdrop.NONE
-    val glassWall = !darkBg && IconBackdrop.needsDarkPreview(stageBackdrop, previewTone)
-    val lightText = darkBg || glassWall
-    val stageContent: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(G2RoundedCornerShape(12.dp))
-                    .then(if (canCycleRef) Modifier.clickable(onClick = onCycleRef) else Modifier)
-                    .padding(vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                ToastIconImage(
-                    state.iconLoader,
-                    refKey,
-                    refTone,
-                    68.dp,
-                    backdrop = refBackdrop,
-                )
-                Spacer(Modifier.height(5.dp))
-                OrangeText(
-                    refLabel,
-                    fontSize = 11.sp,
-                    color = if (lightText) Color(0xFFD7D9DF) else STAGE_LIGHT_SECONDARY,
-                    style = if (glassWall) GlassWallpaperLabelStyle else TextStyle.Default,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(68.dp)
-                    .background(if (lightText) Color(0x33FFFFFF) else Color(0x22000000)),
-            )
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                ToastIconImage(
-                    state.iconLoader,
-                    targetKey,
-                    previewTone,
-                    68.dp,
-                    backdrop = previewBackdrop,
-                )
-                Spacer(Modifier.height(5.dp))
-                OrangeText(
-                    targetLabel,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (lightText) Color.White else STAGE_LIGHT_PRIMARY,
-                    style = if (glassWall) GlassWallpaperLabelStyle else TextStyle.Default,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-    if (glassWall) {
-        GlassShowcaseSurface(
-            state = state,
-            allowLiveWindow = false,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(G2RoundedCornerShape(18.dp)),
-        ) {
-            stageContent()
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(G2RoundedCornerShape(18.dp))
-                .background(if (darkBg) SolidColor(Color(0xFF292C34)) else SolidColor(Color(0xFFE6E9ED))),
-        ) {
-            stageContent()
-        }
-    }
+    if (expanded) Spacer(Modifier.height(4.dp))
 }
