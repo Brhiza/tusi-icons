@@ -1,24 +1,19 @@
 package com.alice.toast
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
-import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
-import java.io.InputStreamReader
-import java.nio.charset.StandardCharsets
 import java.text.Collator
 import java.util.Locale
 import java.util.TreeMap
@@ -35,116 +30,21 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-const val TOAST_ALL = "全部"
-const val TOAST_NO_LAUNCHER = "无独立入口"
-val TOAST_COPYRIGHT: String
-    get() = Product.ORIGINALS_COPYRIGHT
-
-internal enum class WorkbenchView(val label: String) {
-    MY_APPS("本机应用"),
-    LIBRARY("全部图库"),
-    COMMUNITY("用户上传"),
-}
-
-internal enum class AppsFilter(val label: String) {
-    ALL("全部"),
-    PENDING("待适配"),
-    CUSTOM("已自选"),
-    BY_PACKAGE("按包名"),
-}
-
-internal enum class LibraryMode(private val rawLabel: String) {
-    ORIGINAL("原创"),
-    GENERIC("通用"),
-    SMARTISAN("原版"),
-    FAVORITES("收藏");
-
-    val label: String
-        get() = if (this == SMARTISAN) Product.ORIGINALS_LABEL else rawLabel
-}
-
-private val SHORT_LABELS = mapOf(
-    "Google Play 游戏" to "Play 游戏",
-    "Google 云端硬盘" to "Google 云盘",
-)
-
-@Immutable
-data class ToastIconEntry(
-    val id: String,
-    val name: String,
-    val nameLower: String,
-    val section: String,
-    val packages: String,
-    val original: String,
-    val keywords: String,
-    val launcherNote: String,
-    val officialOnly: Boolean,
-) {
-    val shortLabel: String get() = SHORT_LABELS[name] ?: name
-    fun matchesSection(type: String): Boolean =
-        type == TOAST_ALL || section == type || (type == TOAST_NO_LAUNCHER && launcherNote.isNotEmpty())
-    fun searchRank(q: String): Int = when {
-        nameLower == q -> 0
-        nameLower.startsWith(q) -> 1
-        nameLower.contains(q) -> 2
-        else -> 3
-    }
-    fun replaced(enabled: Boolean): Boolean = enabled && original.isNotEmpty()
-    fun key(enabled: Boolean): String = if (replaced(enabled)) "s/$original" else "t/$id"
-}
-
-data class SingleToneTarget(val key: String, val label: String)
-data class AssignIconTarget(val iconKey: String, val iconLabel: String)
-data class RedrawTarget(val iconId: String, val iconName: String, val component: String, val appLabel: String)
-@Immutable
-internal data class IconVariantOption(val key: String, val label: String)
-internal data class FeedbackSession(
-    val redrawOnly: Boolean,
-    val focusedAppId: String? = null,
-    val preselectedAppIds: Set<String> = emptySet(),
-    val extraApps: List<CustomUiApps.Entry> = emptyList(),
-)
-
-internal sealed class AppSubPage {
-    data class Feedback(val session: FeedbackSession) : AppSubPage()
-    data class InstalledPackPicker(val target: CustomUiApps.Entry) : AppSubPage()
-    data class SystemPackages(val initialQuery: String = "") : AppSubPage()
-    data class CommunitySubmit(
-        val initialApp: CustomUiApps.Entry? = null,
-        val initialLocalKey: String? = null,
-    ) : AppSubPage()
-    data object About : AppSubPage()
-    data object GlassStyles : AppSubPage()
-    data object ToneStudio : AppSubPage()
-}
-data class LocalConfirmState(val bitmap: Bitmap, val entryId: String, val entryLabel: String)
-data class ExportResultState(
-    val failed: Boolean,
-    val message: String,
-    val installApkFile: File? = null,
-    val needsInstallPermission: Boolean = false,
-    val needsUninstallConflict: Boolean = false,
-    val isFeedbackZip: Boolean = false,
-    val savedUri: Uri? = null,
-    val savedMime: String? = null,
-    val isVivoItz: Boolean = false,
-    val sentRedrawKeys: List<String> = emptyList(),
-)
-
 internal class ToastAppState(
     context: Context,
     val picking: Boolean,
 ) {
-    private val appContext = context.applicationContext
-    private val packPrefs = appContext.getSharedPreferences("personal_pack", Context.MODE_PRIVATE)
+    internal val appContext = context.applicationContext
+    internal val packPrefs = appContext.getSharedPreferences("personal_pack", Context.MODE_PRIVATE)
     private val appearancePrefs = IconTone.appearancePrefs(appContext)
     private val favPrefs = appContext.getSharedPreferences("favorites", Context.MODE_PRIVATE)
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val prefsMutex = Mutex()
-    private val isShutdown = AtomicBoolean(false)
+    internal val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val prefsMutex = Mutex()
+    internal val isShutdown = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingForceAppsReload = false
     private var openPackIconsJob: Job? = null
+    private var loadInstalledPacksJob: Job? = null
     val iconLoader = IconLoader(appContext).also { it.preloadResIds() }
     val redrawStore = RedrawStore(appContext)
 
@@ -190,7 +90,7 @@ internal class ToastAppState(
     var systemPackagesError by mutableStateOf<String?>(null)
 
     var choices by mutableStateOf<Map<String, String>>(loadInitialChoices())
-        private set
+        internal set
     var preferOriginals by mutableStateOf(if (Product.SMARTISAN) packPrefs.getBoolean("prefer_original", false) else false)
         private set
     var seriesIcons by mutableStateOf(SeriesIcons.EMPTY)
@@ -208,17 +108,24 @@ internal class ToastAppState(
     private var cachedStyleGlobal: IconTone? = null
     private var cachedStyleBackdrop: IconBackdrop? = null
     private var cachedStyleProfile: IconTone.Profile? = null
+    private var cachedRawSanitizeInput: IconBackdrop? = null
+    private var cachedRawSanitizeOutput: IconBackdrop? = null
     private val resolvedBackdropCache = HashMap<String, IconBackdrop?>()
     private val resolvedToneCache = HashMap<String, IconTone?>()
     var redrawItems by mutableStateOf<List<RedrawStore.Item>>(redrawStore.list())
         private set
-    var redrawIconIds by mutableStateOf<Set<String>>(redrawItems.mapTo(HashSet()) { it.iconId })
-        private set
+    private var redrawIconIds by mutableStateOf<Set<String>>(redrawItems.mapTo(HashSet()) { it.iconId })
     var vivoCompat192 by mutableStateOf(packPrefs.getBoolean("vivo_compat_192", false))
         private set
     var exportDynamicIcons by mutableStateOf(packPrefs.getBoolean("export_dynamic_icons", true))
         private set
     var exportFullTheme by mutableStateOf(packPrefs.getBoolean("export_full_theme", true))
+        private set
+    var exportUnadaptedMask by mutableStateOf(packPrefs.getBoolean("export_unadapted_mask", false))
+        private set
+    var exportUnadaptedMaskMode by mutableStateOf(
+        UnadaptedIconMask.Mode.fromKey(packPrefs.getString("export_unadapted_mask_mode", "both"))
+    )
         private set
     var dynamicSupport by mutableStateOf(ThemeExport.DynamicSupport.NONE)
         private set
@@ -236,26 +143,33 @@ internal class ToastAppState(
     // Modal sheets & dialogs
     var showIconDetailSheet by mutableStateOf(false)
     var showAppDetailSheet by mutableStateOf(false)
-    var showSizeDock by mutableStateOf(false)
-    var appearanceSessionBackdrop by mutableStateOf<IconBackdrop?>(null)
-    var appearanceSessionTone by mutableStateOf<IconTone?>(null)
-    var lastAppliedPresetBackdrop by mutableStateOf<IconBackdrop?>(null)
-    var lastAppliedPresetTone by mutableStateOf<IconTone?>(null)
+    private var appearanceSessionBackdrop by mutableStateOf<IconBackdrop?>(null)
+    private var appearanceSessionTone by mutableStateOf<IconTone?>(null)
+    private var lastAppliedPresetBackdrop by mutableStateOf<IconBackdrop?>(null)
+    private var lastAppliedPresetTone by mutableStateOf<IconTone?>(null)
     var comparingOriginalAppearance by mutableStateOf(false)
     var splitPreviewStage by mutableStateOf(false)
-    var activeSubPage by mutableStateOf<AppSubPage?>(null)
+    val subPageStack = mutableStateListOf<AppSubPage>()
+    val activeSubPage: AppSubPage?
+        get() = subPageStack.lastOrNull()
+    var myAppsMultiSelect by mutableStateOf(false)
     var hasPendingChanges by mutableStateOf(packPrefs.getBoolean("pending_export_changes", false))
         private set
     var quickPickerTarget by mutableStateOf<CustomUiApps.Entry?>(null)
+    var quickPickerInitialMode by mutableStateOf(LibraryMode.ORIGINAL)
     var assignIconTarget by mutableStateOf<AssignIconTarget?>(null)
     var assignCommunityTarget by mutableStateOf<CommunityStore.IconEntry?>(null)
     var communityCatalog by mutableStateOf(CommunityStore.Catalog.EMPTY)
-        private set
-    private var communityLoadedLocal = false
+        internal set
+    internal var communityLoadedLocal = false
     var communityLoading by mutableStateOf(false)
-        private set
+        internal set
     var communityRefreshing by mutableStateOf(false)
-        private set
+        internal set
+    var communityQuickUploadBusy by mutableStateOf(false)
+        internal set
+    var communityApplyBusy by mutableStateOf(false)
+        internal set
     var communityQuery by mutableStateOf("")
     var communityStyleFilter by mutableStateOf<String?>(Product.STYLE)
     var communityRankMode by mutableStateOf(CommunityPolicy.RankMode.CONTRIBUTION)
@@ -265,8 +179,6 @@ internal class ToastAppState(
     var showCommunityLeaderboardSheet by mutableStateOf(false)
     var pendingCommunityZipFile: File? = null
     var showClearAllChoicesConfirm by mutableStateOf(false)
-    var showExportSheet by mutableStateOf(false)
-    var showSeriesSheet by mutableStateOf(false)
     var showSponsorSheet by mutableStateOf(false)
     var showAppearanceRecipeSheet by mutableStateOf(false)
     var showOverridesSheet by mutableStateOf(false)
@@ -280,7 +192,6 @@ internal class ToastAppState(
         private set
     var canRedoAppearance by mutableStateOf(false)
         private set
-    var singleToneTarget by mutableStateOf<SingleToneTarget?>(null)
     var redrawTarget by mutableStateOf<RedrawTarget?>(null)
     var installedPacksMap by mutableStateOf<Map<String, String>>(emptyMap())
     var openingPackTitle by mutableStateOf<String?>(null)
@@ -291,11 +202,7 @@ internal class ToastAppState(
     var pendingInstallApk by mutableStateOf<File?>(null)
     var pendingConflictUninstall: Boolean = false
     var installedCustomPack by mutableStateOf<CustomPack.InstalledInfo?>(null)
-        private set
-
-    fun refreshInstalledCustomPack() {
-        installedCustomPack = CustomPack.inspectInstalled(appContext)
-    }
+        internal set
     var updateDialogData by mutableStateOf<JSONObject?>(null)
 
     var previewBackdropMode by mutableStateOf(loadPreviewBackdropMode())
@@ -312,19 +219,19 @@ internal class ToastAppState(
     val hasBackdropStudio: Boolean
         get() = Product.BACKDROP
 
-    val isGlassPack: Boolean
-        get() = "glass" == Product.STYLE
-
     val liveSystemWallpaperActive: Boolean
-        get() = !picking && activeSubPage == null && effectiveShowcaseActive() &&
+        get() = !picking && activeSubPage == null &&
+            workbenchView != WorkbenchView.COMMUNITY &&
+            !(workbenchView == WorkbenchView.LIBRARY && libraryMode == LibraryMode.SMARTISAN && !effectiveBackdrop().official && !effectiveGlobalTone().official) &&
+            effectiveShowcaseActive() &&
             previewBackdropMode == PreviewBackdropMode.SYSTEM
 
     // Export background job state
     var exportBusy by mutableStateOf(false)
-        private set
+        internal set
     var exportStatus by mutableStateOf("正在准备图标…")
-        private set
-    private var exportCancelToken = AtomicBoolean(false)
+        internal set
+    internal var exportCancelToken = AtomicBoolean(false)
 
     // Feedback & SAF pending targets (persisted across Activity recreation)
     var pendingFeedbackFile: File? = null
@@ -339,52 +246,14 @@ internal class ToastAppState(
         pendingImportTargetLabel = entry?.label
     }
 
-    fun savePendingState(outState: Bundle) {
-        pendingExportFormat?.let { outState.putString("pending_export_fmt", it.name) }
-        outState.putBoolean("pending_export_dev_only", pendingExportDeviceOnly)
-        pendingImportTargetId?.let { outState.putString("pending_import_id", it) }
-        pendingImportTargetLabel?.let { outState.putString("pending_import_label", it) }
-        pendingFeedbackFile?.takeIf { it.isFile }?.let { outState.putString("pending_feedback_path", it.absolutePath) }
-        if (pendingFeedbackRedrawKeys.isNotEmpty()) {
-            outState.putStringArrayList("pending_feedback_redraws", ArrayList(pendingFeedbackRedrawKeys))
-        }
-        pendingInstallApk?.takeIf { it.isFile }?.let { outState.putString("pending_install_apk", it.absolutePath) }
-        outState.putBoolean("pending_conflict_uninstall", pendingConflictUninstall)
-        outState.putString("workbench_view", workbenchView.name)
-        outState.putString("apps_filter", appsFilter.name)
-    }
-
-    fun restorePendingState(inState: Bundle) {
-        pendingExportFormat = inState.getString("pending_export_fmt")?.let { name ->
-            runCatching { ExportDialog.valueOf(name) }.getOrNull()
-        }
-        pendingExportDeviceOnly = inState.getBoolean("pending_export_dev_only", false)
-        pendingImportTargetId = inState.getString("pending_import_id")
-        pendingImportTargetLabel = inState.getString("pending_import_label")
-        pendingFeedbackFile = inState.getString("pending_feedback_path")
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-        pendingFeedbackRedrawKeys = inState.getStringArrayList("pending_feedback_redraws")?.toList().orEmpty()
-        pendingInstallApk = inState.getString("pending_install_apk")
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-        pendingConflictUninstall = inState.getBoolean("pending_conflict_uninstall", false)
-        inState.getString("workbench_view")?.let { name ->
-            runCatching { WorkbenchView.valueOf(name) }.getOrNull()?.let { workbenchView = it }
-        }
-        inState.getString("apps_filter")?.let { name ->
-            runCatching { AppsFilter.valueOf(name) }.getOrNull()?.let { appsFilter = it }
-        }
-    }
-
     // Updates state
     val versionName: String = Updates.versionName(appContext)
     var autoUpdate by mutableStateOf(Updates.isAutomatic(appContext))
         private set
     var hasPendingUpdateReminder by mutableStateOf(Updates.hasPending(appContext))
-        private set
+        internal set
     var checkingUpdate by mutableStateOf(false)
-        private set
+        internal set
 
     private fun loadInitialChoices(): Map<String, String> {
         val map = TreeMap<String, String>()
@@ -492,14 +361,6 @@ internal class ToastAppState(
         }
     }
 
-    fun refreshCustomBackdropPlates() {
-        appScope.launch {
-            customBackdropPlates = withContext(Dispatchers.IO) {
-                BackdropImageStore.listCustomPlates(appContext)
-            }
-        }
-    }
-
     fun importCustomBackdrop(uri: Uri) {
         appScope.launch {
             val imported = withContext(Dispatchers.IO) { BackdropImageStore.importCustomPlate(appContext, uri) }
@@ -528,8 +389,7 @@ internal class ToastAppState(
                     fgGlow = 0,
                     fgShadow = if (imported.isDark) 54 else 28,
                 )
-                updateBackdropDraft(nextBd)
-                updateToneDraft(nextTn)
+                updateAppearanceLive(nextBd, nextTn)
                 toast("已导入自定义底板：${imported.label}")
             }
         }
@@ -543,8 +403,7 @@ internal class ToastAppState(
             val curBd = effectiveBackdrop()
             if (curBd.plateImageKey == BackdropImageStore.CUSTOM_KEY_PREFIX + id) {
                 val (nb, nt) = applyImagePlateVariantDefaults(curBd, 0, effectiveGlobalTone())
-                updateBackdropDraft(nb)
-                updateToneDraft(nt)
+                updateAppearanceLive(nb, nt)
             }
             toast("已删除自定义底板")
         }
@@ -615,7 +474,6 @@ internal class ToastAppState(
                 val snapshot = PackAssetsRepository.load(appContext)
                 val loadedTuning = IconTone.Profile.loadGlassTuning(appContext)
                 val loadedBrandColors = IconTone.Profile.loadBrandColors(appContext)
-                val loadedProfile = IconTone.Profile.load(appearancePrefs, loadedTuning, loadedBrandColors)
                 val loadedDynamicSupport = ThemeExport.detectDynamicSupport(appContext)
                 val loadedFullThemeSupport = ThemeExport.detectFullThemeSupport(appContext)
                 val aliases = snapshot.searchAliases
@@ -699,7 +557,14 @@ internal class ToastAppState(
                 runOnMain {
                     glassIconTuning = loadedTuning
                     brandColors = loadedBrandColors
-                    toneProfile = loadedProfile
+                    toneProfile = IconTone.Profile(
+                        toneProfile.global,
+                        sanitizeBackdropForPack(toneProfile.backdrop),
+                        toneProfile.overrides,
+                        toneProfile.styleOverrides,
+                        loadedTuning,
+                        loadedBrandColors,
+                    )
                     dynamicSupport = loadedDynamicSupport
                     fullThemeSupport = loadedFullThemeSupport
                     library = data
@@ -785,11 +650,15 @@ internal class ToastAppState(
         LibraryMode.ORIGINAL -> !icon.officialOnly
     }
 
-    fun filteredLibrary(sectionOverride: String = librarySection, queryOverride: String = libraryQuery): List<ToastIconEntry> {
+    fun filteredLibrary(
+        mode: LibraryMode,
+        sectionOverride: String = librarySection,
+        queryOverride: String = libraryQuery,
+    ): List<ToastIconEntry> {
         val q = queryOverride.trim().lowercase(Locale.ROOT)
-        val raw = library.filter { it.keywords.contains(q) && inLibraryMode(it) && it.matchesSection(sectionOverride) }
+        val raw = library.filter { it.keywords.contains(q) && inLibraryMode(it, mode) && it.matchesSection(sectionOverride) }
         val sorted = if (q.isNotEmpty()) raw.sortedBy { it.searchRank(q) } else raw
-        if (libraryMode != LibraryMode.SMARTISAN) return sorted
+        if (mode != LibraryMode.SMARTISAN) return sorted
         val seen = HashSet<String>()
         return sorted.filter { seen.add(it.original) }
     }
@@ -818,7 +687,7 @@ internal class ToastAppState(
 
     fun hasIcon(id: String): Boolean = id in libraryIds
 
-    fun sampleToastKeys(count: Int): List<String> =
+    private fun sampleToastKeys(count: Int): List<String> =
         library.asSequence().filter { !it.officialOnly }.take(count).map { "t/${it.id}" }.toList()
 
     fun singleToneReferenceKeys(excludeKey: String): List<String> {
@@ -892,14 +761,35 @@ internal class ToastAppState(
         packPrefs.edit().putBoolean("export_full_theme", on).apply()
     }
 
+    fun setExportUnadaptedMaskValue(on: Boolean) {
+        exportUnadaptedMask = on
+        packPrefs.edit().putBoolean("export_unadapted_mask", on).apply()
+    }
+
+    fun setExportUnadaptedMaskModeValue(mode: UnadaptedIconMask.Mode) {
+        val safe = if (mode == UnadaptedIconMask.Mode.OFF) UnadaptedIconMask.Mode.BOTH else mode
+        exportUnadaptedMaskMode = safe
+        packPrefs.edit().putString("export_unadapted_mask_mode", safe.key).apply()
+    }
+
+    fun effectiveUnadaptedMaskMode(format: ExportDialog): UnadaptedIconMask.Mode {
+        if (!exportUnadaptedMask) return UnadaptedIconMask.Mode.OFF
+        if (format == ExportDialog.PNG) return UnadaptedIconMask.Mode.LOCAL_ONLY
+        return exportUnadaptedMaskMode
+    }
+
     fun trimMemory(aggressive: Boolean) {
         iconLoader.trimMemory(aggressive)
         IconForegroundPipeline.clearCaches()
+        UnadaptedIconMask.clearPreviewCache()
         resolvedBackdropCache.clear()
         resolvedToneCache.clear()
         cachedStyleGlobal = null
         cachedStyleBackdrop = null
         cachedStyleProfile = null
+        if (aggressive && activeSubPage !is AppSubPage.SystemPackages) {
+            systemPackages = null
+        }
     }
 
     fun setPreferOriginalsValue(on: Boolean) {
@@ -927,12 +817,55 @@ internal class ToastAppState(
         markPendingChanges()
     }
 
-    fun effectiveSeriesOverrides(): Map<String, String> {
+    internal fun effectiveSeriesOverrides(): Map<String, String> {
         val base = LinkedHashMap(seriesIcons.overridesFor(enabledSeries))
         if (RegionSeries.SERIES_ID in enabledSeries && !regionSeries.isEmpty()) {
             base.putAll(regionSeries.overridesFor(base))
         }
         return base
+    }
+
+    internal fun dismissActiveModalSheets() {
+        showAppDetailSheet = false
+        showIconDetailSheet = false
+        showCommunityDetailSheet = false
+        showCommunityLeaderboardSheet = false
+        showOverridesSheet = false
+        showAppearanceRecipeSheet = false
+        showSponsorSheet = false
+        quickPickerTarget = null
+        quickPickerInitialMode = LibraryMode.ORIGINAL
+        assignIconTarget = null
+        assignCommunityTarget = null
+    }
+
+    internal fun pushSubPage(page: AppSubPage) {
+        if (subPageStack.lastOrNull() == page) return
+        subPageStack.add(page)
+    }
+
+    private fun clearAppearanceSession() {
+        appearanceSessionBackdrop = null
+        appearanceSessionTone = null
+        lastAppliedPresetBackdrop = null
+        lastAppliedPresetTone = null
+        comparingOriginalAppearance = false
+        clearAppearanceUndoHistory()
+    }
+
+    private fun popSubPage() {
+        if (subPageStack.isEmpty()) return
+        val removed = subPageStack.removeAt(subPageStack.lastIndex)
+        when (removed) {
+            is AppSubPage.InstalledPackPicker -> {
+                loadInstalledPacksJob?.cancel()
+                loadInstalledPacksJob = null
+                cancelOpenPackIcons()
+            }
+            is AppSubPage.SystemPackages -> systemPackages = null
+            is AppSubPage.AppearanceStudio -> clearAppearanceSession()
+            else -> Unit
+        }
     }
 
     fun openFeedback(
@@ -941,11 +874,13 @@ internal class ToastAppState(
         preselectedAppIds: Set<String> = emptySet(),
         extraApps: List<CustomUiApps.Entry> = emptyList(),
     ) {
-        activeSubPage = AppSubPage.Feedback(FeedbackSession(redrawOnly, focusedAppId, preselectedAppIds, extraApps))
+        dismissActiveModalSheets()
+        pushSubPage(AppSubPage.Feedback(FeedbackSession(redrawOnly, focusedAppId, preselectedAppIds, extraApps)))
     }
 
     fun openSystemPackages(initialQuery: String = "") {
-        activeSubPage = AppSubPage.SystemPackages(initialQuery.trim())
+        dismissActiveModalSheets()
+        pushSubPage(AppSubPage.SystemPackages(initialQuery.trim()))
         ensureSystemPackagesLoaded()
     }
 
@@ -969,66 +904,59 @@ internal class ToastAppState(
     }
 
     fun openAbout() {
-        activeSubPage = AppSubPage.About
+        dismissActiveModalSheets()
+        pushSubPage(AppSubPage.About)
     }
 
-    fun openGlassStyles(keepDraft: Boolean = false) {
+    fun openAppearanceStudio(initialTab: Int = 0) {
+        dismissActiveModalSheets()
         selectedApp = null
         selectedIcon = null
-        showSizeDock = false
-        if (!keepDraft || appearanceSessionBackdrop == null || appearanceSessionTone == null) {
-            appearanceSessionBackdrop = toneProfile.backdrop
-            appearanceSessionTone = toneProfile.global
-        }
+        selectedCommunityIcon = null
+        appearanceSessionBackdrop = toneProfile.backdrop
+        appearanceSessionTone = toneProfile.global
         comparingOriginalAppearance = false
         clearAppearanceUndoHistory()
-        activeSubPage = AppSubPage.GlassStyles
+        pushSubPage(AppSubPage.AppearanceStudio(initialTab))
     }
 
-    fun openToneStudio(keepDraft: Boolean = false) {
-        selectedApp = null
-        selectedIcon = null
-        showSizeDock = false
-        if (!keepDraft || appearanceSessionBackdrop == null || appearanceSessionTone == null) {
-            appearanceSessionBackdrop = toneProfile.backdrop
-            appearanceSessionTone = toneProfile.global
-        }
-        comparingOriginalAppearance = false
-        clearAppearanceUndoHistory()
-        activeSubPage = AppSubPage.ToneStudio
+    fun openSingleIconStudio(target: SingleToneTarget) {
+        dismissActiveModalSheets()
+        pushSubPage(AppSubPage.SingleIconStudio(target))
+    }
+
+    fun openExportCenter() {
+        dismissActiveModalSheets()
+        refreshInstalledCustomPack()
+        pushSubPage(AppSubPage.ExportCenter)
+    }
+
+    fun openSeriesCenter() {
+        dismissActiveModalSheets()
+        ensureAppsLoaded()
+        pushSubPage(AppSubPage.SeriesCenter)
     }
 
     fun closeAppearanceStudio() {
-        activeSubPage = null
-        closeSizeDock()
+        if (subPageStack.lastOrNull() is AppSubPage.AppearanceStudio) {
+            popSubPage()
+        } else {
+            clearAppearanceSession()
+        }
     }
 
     fun closeSubPage() {
-        openPackIconsJob?.cancel()
-        openPackIconsJob = null
-        openingPackTitle = null
-        browsingPackIcons = null
-        activeSubPage = null
+        popSubPage()
     }
 
-    private fun markPendingChanges() {
+    internal fun markPendingChanges() {
         if (!hasPendingChanges) hasPendingChanges = true
         packPrefs.edit().putBoolean("pending_export_changes", true).apply()
     }
 
-    private fun clearPendingChanges() {
+    internal fun clearPendingChanges() {
         if (hasPendingChanges) hasPendingChanges = false
         packPrefs.edit().putBoolean("pending_export_changes", false).apply()
-    }
-
-    fun openSizeDock() {
-        if (showSizeDock) {
-            closeSizeDock()
-            return
-        }
-        ensureAppearanceDraftInitialized()
-        comparingOriginalAppearance = false
-        showSizeDock = true
     }
 
     fun ensureAppearanceDraftInitialized() {
@@ -1066,21 +994,17 @@ internal class ToastAppState(
         updateAppearanceLive(nextBackdrop, nextTone)
     }
 
-    fun resetToneStudioDraft() {
-        val cur = effectiveGlobalTone()
+    fun resetAppearanceStudioDraft() {
         lastAppliedPresetBackdrop = null
         lastAppliedPresetTone = null
-        updateAppearanceLive(IconBackdrop.NONE, IconTone.DEFAULT.copy(scale = cur.scale))
-    }
-
-    fun resetBackdropStudioDraft() {
-        val curTone = effectiveGlobalTone()
-        lastAppliedPresetBackdrop = null
-        lastAppliedPresetTone = null
-        updateAppearanceLive(
-            defaultBackdropForProduct().copy(official = false, local = false),
-            defaultToneForBackdropProduct(curTone.scale),
-        )
+        if (Product.BACKDROP) {
+            updateAppearanceLive(
+                defaultBackdropForProduct().copy(official = false, local = false),
+                defaultToneForBackdropProduct(IconTone.DEFAULT_SCALE),
+            )
+        } else {
+            updateAppearanceLive(IconBackdrop.NONE, IconTone.DEFAULT)
+        }
     }
 
     fun markPresetBaseline(bd: IconBackdrop, tn: IconTone) {
@@ -1144,19 +1068,17 @@ internal class ToastAppState(
         updateAppearanceLive(toneProfile.backdrop, next)
     }
 
-    private fun sanitizeBackdropForPack(raw: IconBackdrop): IconBackdrop =
-        if (Product.BACKDROP) raw
-        else IconBackdrop.NONE.withOverlay(raw.plateOverlay, raw.plateOverlayStrength)
+    private fun sanitizeBackdropForPack(raw: IconBackdrop): IconBackdrop {
+        if (Product.BACKDROP) return raw
+        if (!raw.hasPlate() && raw.plateImageKey.isEmpty() && raw.style == IconBackdrop.STYLE_NONE) return raw
+        if (raw === cachedRawSanitizeInput) {
+            cachedRawSanitizeOutput?.let { return it }
+        }
+        val clean = IconBackdrop.NONE.withOverlay(raw.plateOverlay, raw.plateOverlayStrength)
             .copy(official = raw.official, local = raw.local)
-
-    fun closeSizeDock() {
-        showSizeDock = false
-        appearanceSessionBackdrop = null
-        appearanceSessionTone = null
-        lastAppliedPresetBackdrop = null
-        lastAppliedPresetTone = null
-        comparingOriginalAppearance = false
-        clearAppearanceUndoHistory()
+        cachedRawSanitizeInput = raw
+        cachedRawSanitizeOutput = clean
+        return clean
     }
 
     fun effectiveBackdrop(): IconBackdrop {
@@ -1268,7 +1190,7 @@ internal class ToastAppState(
         return computed
     }
 
-    fun librarySeriesEntry(icon: ToastIconEntry): SeriesIcons.Entry? {
+    private fun librarySeriesEntry(icon: ToastIconEntry): SeriesIcons.Entry? {
         if (isOriginal(icon) || libraryMode == LibraryMode.GENERIC || enabledSeries.isEmpty()) return null
         val entry = seriesIcons.entryFor(icon.id) ?: return null
         return entry.takeIf { it.seriesId in enabledSeries }
@@ -1401,313 +1323,23 @@ internal class ToastAppState(
         }
     }
 
-    fun saveBackdrop(next: IconBackdrop, message: String = "图标底板已保存") {
-        val sanitized = sanitizeBackdropForPack(next)
-        sanitized.save(appearancePrefs)
-        toneProfile = IconTone.Profile(
-            toneProfile.global,
-            sanitized,
-            toneProfile.overrides,
-            toneProfile.styleOverrides,
-            glassIconTuning,
-            brandColors,
-        )
-        markPendingChanges()
-        toast(message)
-    }
-
-    fun applyUniversalWallpaperHarmony() {
-        val primary = wallpaperPaletteColors.firstOrNull()
-        if (primary == null) {
-            toast("暂时无法获取壁纸主色")
-            return
-        }
-        ensureAppearanceDraftInitialized()
-        val curTone = effectiveGlobalTone()
-        val brightColor = run {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(primary, hsv)
-            if (hsv[2] < 0.72f) hsv[2] = 0.84f
-            android.graphics.Color.HSVToColor(hsv)
-        }
-        val secondary = wallpaperPaletteColors.getOrNull(1) ?: brightColor
-        val nextTone = when (curTone.fgStyle) {
-            IconTone.FG_MONO_CUSTOM, IconTone.FG_OUTLINE_CUSTOM ->
-                curTone.copy(fgCustomColor = brightColor)
-            IconTone.FG_DUOTONE, IconTone.FG_METAL_RELIEF ->
-                curTone.copy(fgCustomColor = primary, fgSecondaryColor = secondary)
-            IconTone.FG_DUOTONE_REMAP -> {
-                val darkBg = IconBackdrop.relativeLuminance(primary) < 0.35
-                curTone.copy(
-                    fgCustomColor = if (darkBg) 0xFFF4EFE6.toInt() else 0xFF1A1A1A.toInt(),
-                    fgSecondaryColor = primary,
-                )
-            }
-            IconTone.FG_METAL_REMAP -> {
-                val lightBase = IconBackdrop.relativeLuminance(primary) >= 0.42
-                curTone.copy(
-                    fgCustomColor = if (lightBase) 0xFF1E3A5F.toInt() else brightColor,
-                    fgSecondaryColor = primary,
-                )
-            }
-            IconTone.FG_ACCENT_REMAP ->
-                curTone.copy(fgCustomColor = brightColor)
-            IconTone.FG_STICKER_BORDER ->
-                curTone.copy(
-                    fgCustomColor = primary,
-                    fgSecondaryColor = secondary,
-                    colorHarmony = IconTone.HARMONY_NONE,
-                    colorHarmonyStrength = 0,
-                )
-            IconTone.FG_DOT_MATRIX ->
-                curTone.copy(
-                    fgCustomColor = brightColor,
-                    colorHarmony = IconTone.HARMONY_WALLPAPER,
-                    colorHarmonyStrength = 100,
-                )
-            IconTone.FG_MINIMAL_IOS18 ->
-                curTone.copy(
-                    fgCustomColor = brightColor,
-                    fgSecondaryColor = secondary,
-                    colorHarmony = IconTone.HARMONY_WALLPAPER,
-                    colorHarmonyStrength = 100,
-                )
-            IconTone.FG_VOXEL_Y2K ->
-                curTone.copy(
-                    fgCustomColor = primary,
-                    fgSecondaryColor = secondary,
-                    colorHarmony = IconTone.HARMONY_WALLPAPER,
-                    colorHarmonyStrength = 100,
-                )
-            else -> if (curTone.colorHarmony == IconTone.HARMONY_SPLIT_TONE) {
-                val hsv = FloatArray(3)
-                android.graphics.Color.colorToHSV(primary, hsv)
-                hsv[2] = (hsv[2] * 0.56f).coerceIn(0.14f, 0.45f)
-                val darkShadow = android.graphics.Color.HSVToColor(hsv)
-                curTone.copy(
-                    fgCustomColor = darkShadow,
-                    fgSecondaryColor = brightColor,
-                    colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 76 else curTone.colorHarmonyStrength,
-                )
-            } else {
-                curTone.copy(
-                    colorHarmony = IconTone.HARMONY_WALLPAPER,
-                    fgCustomColor = primary,
-                    colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 68 else curTone.colorHarmonyStrength,
-                )
-            }
-        }
-        updateToneDraft(nextTone)
-        toast("已按当前壁纸协同配色")
-    }
-
-    fun applyGlassWallpaperHarmony() {
-        val primary = wallpaperPaletteColors.firstOrNull()
-        if (primary == null) {
-            toast("暂时无法获取壁纸主色")
-            return
-        }
-        ensureAppearanceDraftInitialized()
-        val curBackdrop = effectiveBackdrop()
-        val curTone = effectiveGlobalTone()
-        val brightBg = IconBackdrop.relativeLuminance(primary) > 0.48
-        val brightColor = if (brightBg) {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(primary, hsv)
-            hsv[2] = hsv[2].coerceAtLeast(0.78f)
-            android.graphics.Color.HSVToColor(hsv)
-        } else {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(primary, hsv)
-            if (hsv[2] < 0.72f) hsv[2] = 0.84f
-            android.graphics.Color.HSVToColor(hsv)
-        }
-        val secondary = wallpaperPaletteColors.getOrNull(1) ?: brightColor
-        when {
-            "line" == Product.STYLE && curTone.fgStyle == IconTone.FG_LINE_NEON -> {
-                updateToneDraft(
-                    curTone.copy(
-                        colorHarmony = IconTone.HARMONY_WALLPAPER,
-                        colorHarmonyStrength = 100,
-                        fgCustomColor = brightColor,
-                    ),
-                )
-            }
-            curTone.fgStyle == IconTone.FG_VOXEL_Y2K -> {
-                updateToneDraft(
-                    curTone.copy(
-                        fgCustomColor = primary,
-                        fgSecondaryColor = secondary,
-                        colorHarmony = IconTone.HARMONY_WALLPAPER,
-                        colorHarmonyStrength = 100,
-                    ),
-                )
-            }
-            curTone.fgStyle == IconTone.FG_DOT_MATRIX -> {
-                updateToneDraft(
-                    curTone.copy(
-                        fgCustomColor = brightColor,
-                        colorHarmony = IconTone.HARMONY_WALLPAPER,
-                        colorHarmonyStrength = 100,
-                    ),
-                )
-            }
-            curTone.fgStyle == IconTone.FG_MINIMAL_IOS18 -> {
-                updateToneDraft(
-                    curTone.copy(
-                        fgCustomColor = brightColor,
-                        fgSecondaryColor = secondary,
-                        colorHarmony = IconTone.HARMONY_WALLPAPER,
-                        colorHarmonyStrength = 100,
-                    ),
-                )
-            }
-            curTone.colorHarmony == IconTone.HARMONY_SPLIT_TONE -> {
-                val hsv = FloatArray(3)
-                android.graphics.Color.colorToHSV(primary, hsv)
-                hsv[2] = (hsv[2] * 0.56f).coerceIn(0.14f, 0.45f)
-                updateToneDraft(
-                    curTone.copy(
-                        fgCustomColor = android.graphics.Color.HSVToColor(hsv),
-                        fgSecondaryColor = brightColor,
-                        colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 76 else curTone.colorHarmonyStrength,
-                    ),
-                )
-            }
-            curTone.colorHarmony == IconTone.HARMONY_WALLPAPER -> {
-                updateToneDraft(
-                    curTone.copy(
-                        fgCustomColor = primary,
-                        colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 65 else curTone.colorHarmonyStrength,
-                    ),
-                )
-            }
-            curBackdrop.isImagePlate() -> {
-                updateBackdropDraft(
-                    curBackdrop.copy(
-                        glassTint = IconBackdrop.GLASS_TINT_CUSTOM,
-                        customColor = primary,
-                        fillOpacity = curBackdrop.fillOpacity.coerceIn(58, 82),
-                    ),
-                )
-            }
-            !curBackdrop.hasPlate() -> {
-                updateToneDraft(
-                    curTone.copy(
-                        fgStyle = IconTone.FG_MONO_CUSTOM,
-                        fgCustomColor = brightColor,
-                        fgTint = 68,
-                        fgEmboss = 48,
-                        fgGlow = if (brightBg) 0 else 28,
-                        fgShadow = if (brightBg) 28 else 36,
-                    ),
-                )
-            }
-            curBackdrop.style == IconBackdrop.STYLE_ACRYLIC ||
-                curBackdrop.style == IconBackdrop.STYLE_POP ||
-                curBackdrop.style == IconBackdrop.STYLE_SCULPT -> {
-                updateBackdropDraft(
-                    curBackdrop.copy(
-                        plateVariant = 2,
-                        customColor = primary,
-                        secondaryColor = secondary,
-                    ),
-                )
-                if (curBackdrop.style == IconBackdrop.STYLE_POP) {
-                    updateToneDraft(curTone.copy(fgStyle = IconTone.FG_INK_OUTLINE, fgTint = 56))
-                }
-            }
-            curBackdrop.isStylized() -> {
-                updateToneDraft(
-                    curTone.copy(
-                        colorHarmony = IconTone.HARMONY_WALLPAPER,
-                        fgCustomColor = primary,
-                        colorHarmonyStrength = if (curTone.colorHarmonyStrength < 20) 65 else curTone.colorHarmonyStrength,
-                    ),
-                )
-            }
-            curBackdrop.isGlass() -> {
-                updateBackdropDraft(
-                    curBackdrop.copy(
-                        glassTint = IconBackdrop.GLASS_TINT_CUSTOM,
-                        customColor = primary,
-                        secondaryColor = if (curBackdrop.dualColorPlate) secondary else curBackdrop.secondaryColor,
-                        fillOpacity = if (curBackdrop.fillOpacity < 26) 36 else curBackdrop.fillOpacity,
-                    ),
-                )
-                updateToneDraft(
-                    curTone.copy(
-                        fgStyle = if (brightBg) IconTone.FG_MONO_CHARCOAL else IconTone.FG_FROSTED_WHITE,
-                        fgOpacity = 100,
-                    ),
-                )
-            }
-            curBackdrop.isOutline() -> {
-                updateBackdropDraft(
-                    curBackdrop.copy(
-                        glassTint = IconBackdrop.GLASS_TINT_CUSTOM,
-                        customColor = brightColor,
-                        secondaryColor = if (curBackdrop.dualColorPlate) secondary else curBackdrop.secondaryColor,
-                        ambientGlow = curBackdrop.ambientGlow.coerceAtLeast(68),
-                        fillOpacity = curBackdrop.fillOpacity.coerceAtLeast(24),
-                    ),
-                )
-                updateToneDraft(
-                    curTone.copy(
-                        fgStyle = IconTone.FG_MONO_CUSTOM,
-                        fgCustomColor = brightColor,
-                        fgTint = 72,
-                        fgGlow = 42,
-                    ),
-                )
-            }
-            curBackdrop.style == IconBackdrop.STYLE_DARK -> {
-                updateBackdropDraft(curBackdrop.copy(ambientGlow = curBackdrop.ambientGlow.coerceAtLeast(64)))
-                updateToneDraft(
-                    curTone.copy(
-                        fgStyle = IconTone.FG_MONO_CUSTOM,
-                        fgCustomColor = brightColor,
-                        fgTint = 64,
-                        fgGlow = 48,
-                        fgEmboss = 36,
-                    ),
-                )
-            }
-            else -> {
-                updateBackdropDraft(
-                    curBackdrop.copy(
-                        brandMode = IconBackdrop.BRAND_MODE_CUSTOM,
-                        customColor = primary,
-                    ),
-                )
-                updateToneDraft(
-                    curTone.copy(
-                        fgStyle = if (brightBg) IconTone.FG_MONO_CHARCOAL else IconTone.FG_MONO_WHITE,
-                        fgOpacity = 100,
-                    ),
-                )
-            }
-        }
-        toast("已按当前壁纸协同配色")
-    }
-
     fun saveCurrentAppearancePreset(name: String): Boolean {
         val bd = sanitizeBackdropForPack(toneProfile.backdrop)
         val tn = toneProfile.global
         val created = AppearanceRecipe.savePreset(appearancePrefs, name, bd, tn)
         if (created == null) {
-            toast("最多保存 ${AppearanceRecipe.MAX_SAVED} 组预设，请先删除旧预设")
+            toast("最多保存 ${AppearanceRecipe.MAX_SAVED} 组配方，请先删除旧配方")
             return false
         }
         savedAppearancePresets = AppearanceRecipe.loadSaved(appearancePrefs)
-        toast("已保存预设「${created.name}」")
+        toast("已保存配方「${created.name}」")
         return true
     }
 
     fun deleteSavedAppearancePreset(id: String) {
         if (AppearanceRecipe.deletePreset(appearancePrefs, id)) {
             savedAppearancePresets = AppearanceRecipe.loadSaved(appearancePrefs)
-            toast("已删除预设")
+            toast("已删除配方")
         }
     }
 
@@ -1722,14 +1354,6 @@ internal class ToastAppState(
         updateAppearanceLive(sanitizeBackdropForPack(decoded.backdrop), decoded.tone)
         toast("已导入并生效")
         return true
-    }
-
-    fun saveAppearance(nextBackdrop: IconBackdrop, nextTone: IconTone) {
-        sanitizeBackdropForPack(nextBackdrop).save(appearancePrefs)
-        nextTone.save(appearancePrefs)
-        toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
-        markPendingChanges()
-        toast("外观微调已保存")
     }
 
     fun saveSingleToneLive(key: String, next: IconTone) {
@@ -1791,42 +1415,11 @@ internal class ToastAppState(
         if (showToast) toast("已恢复跟随全局")
     }
 
-    fun saveSingleTone(key: String, next: IconTone) {
-        IconTone.Profile.saveOverride(appearancePrefs, key, next)
-        toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
-        markPendingChanges()
-        toast("已保存此图标的单独微调")
-    }
-
-    fun saveSingleStyle(key: String, nextBackdrop: IconBackdrop, nextTone: IconTone) {
-        IconTone.Profile.saveStyleOverride(appearancePrefs, key, nextBackdrop, nextTone)
-        toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
-        markPendingChanges()
-        toast("已保存此图标的单独外观")
-    }
-
-    fun clearSingleTone(key: String) {
-        IconTone.Profile.clearOverride(appearancePrefs, key)
-        toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
-        markPendingChanges()
-        toast("已恢复跟随全局")
-    }
-
     fun clearAllSingleTones() {
         IconTone.Profile.clearAllOverrides(appearancePrefs)
         toneProfile = IconTone.Profile.load(appearancePrefs, glassIconTuning, brandColors)
         markPendingChanges()
         toast("已全部恢复跟随全局")
-    }
-
-    fun exportSummary(): String = buildString {
-        append(if (Product.SMARTISAN && preferOriginals) "${Product.ORIGINALS_LABEL}优先" else "吐司原创")
-        if (enabledSeries.isNotEmpty()) append(" · 系列 ${enabledSeries.size} 类")
-        if (choices.isNotEmpty()) append(" · 自选 ${choices.size}")
-        if (toneProfile.backdrop.isEnabled && (Product.BACKDROP || toneProfile.backdrop.hasOverlay())) append(" · ${toneProfile.backdrop.shortTag()}")
-        if (toneProfile.global.scale != IconTone.DEFAULT_SCALE) append(" · 大小 ${toneProfile.global.scale}%")
-        if (toneProfile.global.hasColorOrFx()) append(" · ${shortToneLabel(toneProfile.global)}")
-        if (toneProfile.overrideCount() > 0) append(" · 单调 ${toneProfile.overrideCount()}")
     }
 
     fun hasRedraw(iconId: String): Boolean = iconId in redrawIconIds
@@ -1955,16 +1548,22 @@ internal class ToastAppState(
         }
     }
 
-    fun loadInstalledPacks(entry: CustomUiApps.Entry) {
+    fun cancelOpenPackIcons() {
         openPackIconsJob?.cancel()
         openPackIconsJob = null
         openingPackTitle = null
-        activeSubPage = AppSubPage.InstalledPackPicker(entry)
         browsingPackIcons = null
-        appScope.launch {
+    }
+
+    fun loadInstalledPacks(entry: CustomUiApps.Entry) {
+        loadInstalledPacksJob?.cancel()
+        cancelOpenPackIcons()
+        dismissActiveModalSheets()
+        pushSubPage(AppSubPage.InstalledPackPicker(entry))
+        loadInstalledPacksJob = appScope.launch {
             val packs = withContext(Dispatchers.IO) { IconSources.installedPacks(appContext) }
             if (packs.isEmpty()) {
-                if (activeSubPage is AppSubPage.InstalledPackPicker) activeSubPage = null
+                if (activeSubPage is AppSubPage.InstalledPackPicker) popSubPage()
                 toast("没有找到可读取的已安装图标包")
             } else {
                 installedPacksMap = packs
@@ -1991,17 +1590,117 @@ internal class ToastAppState(
     }
 
     fun pickPackIcon(pack: IconSources.PackIcons, name: String, targetApp: CustomUiApps.Entry) {
-        openPackIconsJob?.cancel()
-        openPackIconsJob = null
-        openingPackTitle = null
-        browsingPackIcons = null
-        activeSubPage = null
+        if (activeSubPage is AppSubPage.InstalledPackPicker) popSubPage()
+        else {
+            openPackIconsJob?.cancel()
+            openPackIconsJob = null
+            openingPackTitle = null
+            browsingPackIcons = null
+        }
         iconLoader.execute {
             val bmp = try { pack.bitmap(name, 384) } catch (_: Exception) { null }
             runOnMain {
                 if (bmp == null) toast("无法读取这枚图标")
                 else localConfirm = LocalConfirmState(bmp, targetApp.id, targetApp.label)
             }
+        }
+    }
+
+    fun openQuickPicker(entry: CustomUiApps.Entry, initialMode: LibraryMode = LibraryMode.ORIGINAL) {
+        val modes = availableLibraryModes
+        quickPickerInitialMode = if (initialMode in modes) initialMode else LibraryMode.ORIGINAL
+        quickPickerTarget = entry
+    }
+
+    fun applyMaskChoice(entry: CustomUiApps.Entry) {
+        if (exportBusy) return
+        appScope.launch {
+            val bg = if (hasBackdropStudio) effectiveBackdrop() else null
+            val key = withContext(Dispatchers.IO) {
+                val cn = android.content.ComponentName.unflattenFromString(entry.id) ?: return@withContext null
+                val raw = UnadaptedIconMask.loadAppIconBitmap(appContext.packageManager, cn, 288) ?: return@withContext null
+                var styled: Bitmap? = null
+                try {
+                    styled = UnadaptedIconMask.stylizeAppIcon(appContext, raw, 288, 0, Product.STYLE, bg, null, 0)
+                    val outBmp = styled ?: return@withContext null
+                    try {
+                        LocalIcons.store(appContext, outBmp)
+                    } catch (_: Exception) {
+                        null
+                    }
+                } finally {
+                    if (styled != null && styled !== raw && !styled.isRecycled) styled.recycle()
+                    if (!raw.isRecycled) raw.recycle()
+                }
+            }
+            if (key == null) {
+                toast("无法生成遮罩图标，请重试")
+                return@launch
+            }
+            saveChoice(key, targetOverride = entry.id, successMessage = "已为「${entry.label}」应用遮罩")
+        }
+    }
+
+    fun applyMaskChoicesBatch(entries: List<CustomUiApps.Entry>) {
+        if (exportBusy || entries.isEmpty()) return
+        toast("正在为 ${entries.size} 款应用生成遮罩…")
+        appScope.launch {
+            val bg = if (hasBackdropStudio) effectiveBackdrop() else null
+            val generated = withContext(Dispatchers.IO) {
+                val out = LinkedHashMap<String, String>()
+                val pm = appContext.packageManager
+                for (entry in entries) {
+                    val cn = android.content.ComponentName.unflattenFromString(entry.id) ?: continue
+                    val raw = UnadaptedIconMask.loadAppIconBitmap(pm, cn, 288) ?: continue
+                    var styled: Bitmap? = null
+                    try {
+                        styled = UnadaptedIconMask.stylizeAppIcon(appContext, raw, 288, 0, Product.STYLE, bg, null, 0)
+                        val outBmp = styled ?: continue
+                        val key = try {
+                            LocalIcons.store(appContext, outBmp)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (key != null) out[entry.id] = key
+                    } finally {
+                        if (styled != null && styled !== raw && !styled.isRecycled) styled.recycle()
+                        if (!raw.isRecycled) raw.recycle()
+                    }
+                }
+                out
+            }
+            if (generated.isEmpty()) {
+                toast("未能生成遮罩图标，请重试")
+                return@launch
+            }
+            val committed = prefsMutex.withLock {
+                val oldKeys = ArrayList<String>()
+                val ok = withContext(Dispatchers.IO) {
+                    val ed = packPrefs.edit()
+                    for ((id, newKey) in generated) {
+                        val prev = choices[id]
+                        if (prev != null && prev != newKey) oldKeys.add(prev)
+                        ed.putString(id, newKey)
+                    }
+                    val saved = ed.commit()
+                    if (saved) {
+                        for (old in oldKeys) LocalIcons.remove(appContext, old)
+                    } else {
+                        for (newKey in generated.values) LocalIcons.remove(appContext, newKey)
+                    }
+                    saved
+                }
+                if (ok) {
+                    choices = TreeMap(choices).apply { putAll(generated) }
+                }
+                ok
+            }
+            if (!committed) {
+                toast("无法保存批量遮罩，请检查存储空间")
+                return@launch
+            }
+            markPendingChanges()
+            toast("已为 ${generated.size} 款应用应用遮罩")
         }
     }
 
@@ -2045,118 +1744,6 @@ internal class ToastAppState(
         }
     }
 
-    fun startCustomApkInstall(deviceOnly: Boolean, onReadyToInstall: (File, Int) -> Unit) {
-        if (exportBusy) return
-        exportBusy = true
-        val token = AtomicBoolean(false)
-        exportCancelToken = token
-        exportStatus = if (deviceOnly) "正在准备本机应用图标…" else "正在准备完整图库…"
-        val choiceSnap = TreeMap(choices)
-        val smartisanSnap = Product.SMARTISAN && preferOriginals
-        val seriesSnap = effectiveSeriesOverrides()
-        val toneSnap = toneProfile
-        appScope.launch {
-            try {
-                val onProgress = java.util.function.Consumer<String> { msg ->
-                    runOnMain { if (exportBusy) exportStatus = msg }
-                }
-                val target = UpdateProvider.customApkFile(appContext)
-                val iconCount = withContext(Dispatchers.IO) {
-                    CustomPack.exportToFile(
-                        appContext, target, deviceOnly, smartisanSnap, seriesSnap, choiceSnap,
-                        toneSnap, onProgress, token,
-                    )
-                }
-                exportBusy = false
-                clearPendingChanges()
-                onReadyToInstall(target, iconCount)
-            } catch (e: Exception) {
-                val detail = e.message
-                val msg = when {
-                    token.get() -> "已取消导出，未完成的临时文件已清理。"
-                    detail != null && detail.any { it in '\u4e00'..'\u9fff' } -> detail
-                    else -> "导出失败，请确认本机存储空间充足后重试。"
-                }
-                exportBusy = false
-                exportResult = ExportResultState(true, msg)
-            }
-        }
-    }
-
-    fun startExport(uri: Uri, format: ExportDialog, deviceOnly: Boolean) {
-        if (exportBusy) return
-        exportBusy = true
-        val token = AtomicBoolean(false)
-        exportCancelToken = token
-        exportStatus = "正在准备图标…"
-        val choiceSnap = TreeMap(choices)
-        val smartisanSnap = Product.SMARTISAN && preferOriginals
-        val seriesSnap = effectiveSeriesOverrides()
-        val toneSnap = toneProfile
-        val dynamicSnap = exportDynamicIcons
-        val fullThemeSnap = exportFullTheme && fullThemeSupport.available
-        appScope.launch {
-            try {
-                val onProgress = java.util.function.Consumer<String> { msg ->
-                    runOnMain { if (exportBusy) exportStatus = msg }
-                }
-                if (format != ExportDialog.APK) {
-                    val msg = withContext(Dispatchers.IO) {
-                        ThemeExport.save(
-                            appContext, uri, format.format, deviceOnly,
-                            smartisanSnap, seriesSnap, choiceSnap, toneSnap, dynamicSnap, fullThemeSnap, onProgress, token,
-                        )
-                    }
-                    exportBusy = false
-                    clearPendingChanges()
-                    exportResult = ExportResultState(
-                        false,
-                        msg,
-                        savedUri = uri,
-                        savedMime = format.mimeType(),
-                        isVivoItz = format.format?.vivo() == true,
-                    )
-                } else {
-                    val iconCount = withContext(Dispatchers.IO) {
-                        CustomPack.export(
-                            appContext, uri, deviceOnly, smartisanSnap, seriesSnap, choiceSnap,
-                            toneSnap, onProgress, token,
-                        )
-                    }
-                    exportBusy = false
-                    clearPendingChanges()
-                    val scopeText = if (deviceOnly) "仅本机应用" else "完整图库"
-                    val conflict = CustomPack.inspectInstalled(appContext)
-                    val conflictHint = if (conflict != null && conflict.conflict != CustomPack.Conflict.NONE) {
-                        "\n\n提示：检测到本机旧自选包签名或版本冲突，安装前请先在导出页卸载旧自选包。"
-                    } else {
-                        ""
-                    }
-                    exportResult = ExportResultState(
-                        failed = false,
-                        message = "已按「$scopeText」打包 $iconCount 枚图标并保存。可直接点「立即安装」，或在文件管理中打开覆盖安装，桌面图标包设置中选择「${Product.CUSTOM}」。$conflictHint",
-                        savedUri = uri,
-                        savedMime = format.mimeType(),
-                    )
-                }
-            } catch (e: Exception) {
-                val detail = e.message
-                val msg = when {
-                    token.get() -> "已取消导出，未完成的临时文件已清理。"
-                    detail != null && detail.any { it in '\u4e00'..'\u9fff' } -> detail
-                    else -> "导出失败，请确认本机存储空间充足，重新选择可写入的文件夹。"
-                }
-                exportBusy = false
-                exportResult = ExportResultState(true, msg)
-            }
-        }
-    }
-
-    fun cancelExport() {
-        exportCancelToken.set(true)
-        exportStatus = "正在取消…"
-    }
-
     fun setAutoUpdateEnabled(on: Boolean) {
         autoUpdate = on
         Updates.setAutomatic(appContext, on)
@@ -2167,219 +1754,11 @@ internal class ToastAppState(
         Updates.setPending(appContext, on)
     }
 
-    fun checkUpdates(manual: Boolean) {
-        if (checkingUpdate) return
-        if (manual) toast("正在检查更新…")
-        checkingUpdate = true
-        Updates.checkAsync(appContext, Product.UPDATES, manual) { res ->
-            if (isShutdown.get()) return@checkAsync
-            checkingUpdate = false
-            hasPendingUpdateReminder = Updates.hasPending(appContext)
-            if (res.updateData != null) updateDialogData = res.updateData
-            else if (res.message != null) toast(res.message)
-        }
-    }
-
-    fun openFeedbackZipToUri(uri: Uri) {
-        val file = pendingFeedbackFile ?: return
-        val sentKeys = pendingFeedbackRedrawKeys
-        pendingFeedbackFile = null
-        pendingFeedbackRedrawKeys = emptyList()
-        appScope.launch {
-            try {
-                withContext(Dispatchers.IO) { Feedback.copyZipToUri(appContext, file, uri) }
-                hasPendingUpdateReminder = Updates.hasPending(appContext)
-                exportResult = ExportResultState(
-                    failed = false,
-                    message = "反馈 ZIP 已保存。\n\n请用任意邮箱（QQ 邮箱、网易邮箱或网页邮箱）将此文件作为附件发送到：\n${Feedback.EMAIL}\n\n可点击下方「复制邮箱」，或直接「分享附件」发送。",
-                    isFeedbackZip = true,
-                    savedUri = uri,
-                    savedMime = "application/zip",
-                    sentRedrawKeys = sentKeys,
-                )
-            } catch (_: IOException) {
-                toast("反馈保存失败，请检查空间或改存到本机")
-            }
-        }
-    }
-
-    fun ensureCommunityLoaded() {
-        if (communityLoadedLocal || communityLoading) return
-        communityLoading = true
-        appScope.launch {
-            val local = withContext(Dispatchers.IO) { CommunityStore.loadLocal(appContext) }
-            communityCatalog = local
-            communityLoadedLocal = true
-            communityLoading = false
-        }
-    }
-
-    fun refreshCommunityRemote() {
-        if (communityRefreshing) return
-        communityRefreshing = true
-        appScope.launch {
-            val result = withContext(Dispatchers.IO) { CommunityStore.refreshFromRemote(appContext) }
-            communityCatalog = result.catalog
-            communityLoadedLocal = true
-            communityRefreshing = false
-            toast(result.message)
-        }
-    }
-
-    fun openCommunitySubmit(initialApp: CustomUiApps.Entry? = null, initialLocalKey: String? = null) {
-        showAppDetailSheet = false
-        showIconDetailSheet = false
-        showCommunityDetailSheet = false
-        showCommunityLeaderboardSheet = false
-        activeSubPage = AppSubPage.CommunitySubmit(initialApp, initialLocalKey)
-    }
-
-    fun matchedAppForCommunityIcon(icon: CommunityStore.IconEntry): CustomUiApps.Entry? {
-        val entries = apps?.entries ?: return null
-        val stale = apps?.stale.orEmpty()
-        if (icon.component.isNotEmpty()) {
-            entries.firstOrNull { it.id !in stale && it.id == icon.component }?.let { return it }
-        }
-        if (icon.packageName.isNotEmpty()) {
-            val prefix = icon.packageName + "/"
-            entries.firstOrNull { it.id !in stale && it.id.startsWith(prefix) }?.let { return it }
-        }
-        return null
-    }
-
-    fun applyCommunityIconToApp(icon: CommunityStore.IconEntry, targetApp: CustomUiApps.Entry) {
-        if (exportBusy) return
-        val localCount = choices.values.count { it.startsWith("u/") }
-        val cur = choices[targetApp.id]
-        if (localCount >= PackWriter.LOCAL_ICON_LIMIT && (cur == null || !cur.startsWith("u/"))) {
-            toast("个性版最多使用 ${PackWriter.LOCAL_ICON_LIMIT} 枚自选导入图，请先移除一枚")
-            return
-        }
-        appScope.launch {
-            val storedKey = withContext(Dispatchers.IO) {
-                val bmp = CommunityStore.loadFullBitmap(appContext, icon.iconPath) ?: return@withContext null
-                try {
-                    LocalIcons.store(appContext, bmp)
-                } catch (_: IOException) {
-                    null
-                } finally {
-                    bmp.recycle()
-                }
-            }
-            if (storedKey == null) {
-                toast("社区图标读取失败，请检查网络或重试")
-                return@launch
-            }
-            saveChoice(
-                key = storedKey,
-                targetOverride = targetApp.id,
-                successMessage = "已将「${icon.appName}」应用到「${targetApp.label}」",
-            )
-        }
-    }
-
-    fun applyAuthorIconsToInstalled(authorId: String) {
-        if (exportBusy) return
-        ensureAppsLoaded()
-        val styleFilter = communityStyleFilter
-        val candidates = communityCatalog.icons.filter {
-            it.authorId == authorId && (styleFilter == null || it.style == styleFilter)
-        }
-        if (candidates.isEmpty()) {
-            toast("当前范围没有可套用的图标")
-            return
-        }
-        val matchedPairs = candidates.mapNotNull { icon ->
-            val app = matchedAppForCommunityIcon(icon) ?: return@mapNotNull null
-            app to icon
-        }
-        if (matchedPairs.isEmpty()) {
-            toast("本机未安装该作者作品对应的应用")
-            return
-        }
-        appScope.launch {
-            var applied = 0
-            val updates = LinkedHashMap<String, String>()
-            val existingLocalCount = choices.values.count { it.startsWith("u/") }
-            var addedNewLocal = 0
-            withContext(Dispatchers.IO) {
-                for ((app, icon) in matchedPairs) {
-                    if (updates.containsKey(app.id)) continue
-                    val cur = choices[app.id]
-                    val alreadyLocal = cur != null && cur.startsWith("u/")
-                    if (!alreadyLocal && existingLocalCount + addedNewLocal >= PackWriter.LOCAL_ICON_LIMIT) {
-                        break
-                    }
-                    val bmp = CommunityStore.loadFullBitmap(appContext, icon.iconPath) ?: continue
-                    try {
-                        val uKey = LocalIcons.store(appContext, bmp)
-                        updates[app.id] = uKey
-                        if (!alreadyLocal) addedNewLocal++
-                        applied++
-                    } catch (_: IOException) {
-                    } finally {
-                        bmp.recycle()
-                    }
-                }
-            }
-            if (updates.isEmpty()) {
-                toast("未能套用任何图标，请检查网络或存储空间")
-                return@launch
-            }
-            val ok = prefsMutex.withLock {
-                val previous = updates.keys.mapNotNull { choices[it] }
-                val saved = withContext(Dispatchers.IO) {
-                    val ed = packPrefs.edit()
-                    updates.forEach { (k, v) -> ed.putString(k, v) }
-                    val committed = ed.commit()
-                    if (committed) {
-                        previous.forEach { LocalIcons.remove(appContext, it) }
-                    } else {
-                        updates.values.forEach { LocalIcons.remove(appContext, it) }
-                    }
-                    committed
-                }
-                if (saved) {
-                    choices = TreeMap(choices).apply { putAll(updates) }
-                }
-                saved
-            }
-            if (ok) {
-                markPendingChanges()
-                toast("已套用 $applied 枚图标，点底部导出即可生效")
-            } else {
-                toast("保存失败，请检查存储空间")
-            }
-        }
-    }
-
-    fun saveCommunityZipToUri(uri: Uri) {
-        val file = pendingCommunityZipFile ?: return
-        pendingCommunityZipFile = null
-        appScope.launch {
-            try {
-                withContext(Dispatchers.IO) { CommunitySubmission.copyZipToUri(appContext, file, uri) }
-                exportResult = ExportResultState(
-                    failed = false,
-                    message = "投稿压缩包已保存。\n\n请用任意邮箱将此文件作为附件发送至：\n${Feedback.EMAIL}\n\n审核通过后将展示在「用户上传」与榜单中。",
-                    isFeedbackZip = true,
-                    savedUri = uri,
-                    savedMime = "application/zip",
-                )
-            } catch (_: IOException) {
-                toast("压缩包保存失败，请检查空间或改存到本机")
-            }
-        }
-    }
-
-    fun launchUpdateDownload(data: JSONObject, ctx: Context) {
-        val activity = ctx as? android.app.Activity ?: return
-        UpdateActivity.start(activity, data)
-    }
-
     fun shutdown() {
         isShutdown.set(true)
         exportCancelToken.set(true)
+        loadInstalledPacksJob?.cancel()
+        loadInstalledPacksJob = null
         openPackIconsJob?.cancel()
         openPackIconsJob = null
         appScope.cancel()
@@ -2391,7 +1770,7 @@ internal class ToastAppState(
         iconLoader.shutdown()
     }
 
-    private fun runOnMain(block: () -> Unit) {
+    internal fun runOnMain(block: () -> Unit) {
         if (isShutdown.get()) return
         mainHandler.post {
             if (!isShutdown.get()) block()

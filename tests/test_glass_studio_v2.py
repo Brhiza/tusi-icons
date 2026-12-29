@@ -964,6 +964,31 @@ class GlassStudioV2Tests(unittest.TestCase):
             dups = sorted({i for i in ids if ids.count(i) > 1})
             self.assertEqual(dups, [], f'Duplicate preset IDs in {name}: {dups}')
 
+    def test_unified_appearance_studio_layout(self):
+        ui = ROOT / 'src/com/alice/toast/ui'
+        for required in (
+            'UiTokens.kt',
+            'AppearanceStudioPage.kt',
+            'SingleIconStudioPage.kt',
+            'ExportCenterPage.kt',
+            'SeriesPage.kt',
+            'ToastUiModels.kt',
+            'WallpaperHarmony.kt',
+            'ToastCommunityState.kt',
+            'ToastExportState.kt',
+            'ToastVectorIcons.kt',
+            'StudioPreviewComponents.kt',
+        ):
+            self.assertTrue((ui / required).is_file(), f'{required} missing')
+        for legacy in (
+            'GlassStylesPage.kt',
+            'ToneStudioPage.kt',
+            'AppearancePanel.kt',
+            'SingleToneSheet.kt',
+            'SeriesSheet.kt',
+        ):
+            self.assertFalse((ui / legacy).exists(), f'Legacy split UI file still exists: {legacy}')
+
 
 if __name__ == '__main__':
     unittest.main()
