@@ -179,11 +179,29 @@ for path in cli.apks:
         assert z.read('assets/no-launcher.tsv') == _tsv_bytes(mat.no_launcher_rows)
         assert z.read('assets/drawable.xml') == mat.drawable_xml_bytes
         assert {'assets/custom_base.dat', 'assets/custom_webp.dat'} <= names
+        import struct, zlib
         for tpl in ('assets/custom_base.dat', 'assets/custom_webp.dat'):
             raw = z.read(tpl)
             assert raw.startswith(b'TPL1'), tpl
             assert b'PK\x03\x04' not in raw and b'dex\n' not in raw, tpl
+            payload = zlib.decompress(raw[4:], -15)
+            offset = 0
+            (entry_count,) = struct.unpack_from('>I', payload, offset)
+            offset += 4
+            tpl_names = []
+            for _ in range(entry_count):
+                (nlen,) = struct.unpack_from('>H', payload, offset)
+                offset += 2
+                tpl_names.append(payload[offset:offset + nlen].decode('utf-8'))
+                offset += nlen
+                (dlen,) = struct.unpack_from('>I', payload, offset)
+                offset += 4 + dlen
+            assert tpl_names == ['resources.arsc', 'AndroidManifest.xml'], (tpl, tpl_names)
         assert 'classes.dex' in names
+        apk_manifest_tree = subprocess.check_output(
+            [aapt, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', path], text=True
+        )
+        assert 'com.alice.toast.UpdateActivity' not in apk_manifest_tree, 'APK 不应包含已废弃的 UpdateActivity'
         assert not any(n.endswith(('.apk', '.pk8', '.jks', '.keystore')) for n in names)
         has_dynamic_cal = (assets / 'dynamic/calendar_bg.png').is_file() and (assets / 'dynamic/digits.ttf').is_file()
         if not product.grade:
@@ -271,8 +289,7 @@ actions = {i.get(ns + 'name') for i in manifest.iter('action')}
 assert {'org.adw.ActivityStarter.THEMES', 'com.novalauncher.THEME', 'android.intent.action.GET_CONTENT'} <= actions
 assert [n.get(ns + 'name') for n in manifest.iter('uses-permission')] == [
     'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES']
-assert any(n.get(ns + 'name') == 'com.alice.toast.UpdateActivity' and n.get(ns + 'exported') == 'false'
-           for n in manifest.iter('activity'))
+assert not any(n.get(ns + 'name') == 'com.alice.toast.UpdateActivity' for n in manifest.iter('activity'))
 assert any(n.get(ns + 'name') == 'com.alice.toast.UpdateProvider' and n.get(ns + 'exported') == 'false'
            and n.get(ns + 'grantUriPermissions') == 'true'
            and n.get(ns + 'authorities') == manifest.getroot().get('package') + '.updates'
@@ -281,7 +298,7 @@ assert any(n.get(ns + 'name') == 'com.alice.toast.Updates' and n.get(ns + 'expor
            for n in manifest.iter('receiver'))
 with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(['javac', '--release', '11', '-d', tmp, root / 'src/com/alice/toast/UpdatePolicy.java',
-                    root / 'src/com/alice/toast/UpdateFile.java', root / 'tests/CheckUpdates.java'], check=True)
+                    root / 'tests/CheckUpdates.java'], check=True)
     subprocess.run(['java', '-ea', '-cp', tmp, 'com.alice.toast.CheckUpdates'], check=True)
 
 # Validate master adaptation tables and historical component evidence regardless of sparse artwork.

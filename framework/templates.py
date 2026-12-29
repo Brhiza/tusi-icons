@@ -1,7 +1,6 @@
-"""Build both custom-pack resource tables with one offline activity and one dex."""
+"""Build both custom-pack resource tables as code-free resource-only APKs."""
 import base64
 from concurrent.futures import ThreadPoolExecutor
-import json
 import re
 import shutil
 import struct
@@ -46,13 +45,14 @@ def build_templates(product, work, assets, packed, tools, jar, res_dir=None):
     app = ET.SubElement(manifest, 'application', {
         NS + 'label': product.custom,
         NS + 'allowBackup': 'false',
+        NS + 'hasCode': 'false',
         NS + 'usesCleartextTraffic': 'false',
         NS + 'resizeableActivity': 'true',
         NS + 'icon': '@mipmap/ic_launcher',
         NS + 'theme': '@android:style/Theme.Material.Light.Dialog.Alert',
     })
     activity = ET.SubElement(app, 'activity', {
-        NS + 'name': 'com.alice.toast.custom.PackInfo',
+        NS + 'name': 'android.app.Activity',
         NS + 'exported': 'true',
     })
     for intent in base.findall('application/activity/intent-filter'):
@@ -62,21 +62,6 @@ def build_templates(product, work, assets, packed, tools, jar, res_dir=None):
         raise ValueError('缺少桌面主题入口')
     ET.register_namespace('android', NS[1:-1])
     ET.ElementTree(manifest).write(work / 'AndroidManifest.xml', encoding='utf-8')
-
-    source = product.root / 'tools/PackInfo.java'
-    config = work / 'PackInfoConfig.java'
-    copyright_text = product.originals_copyright if product.smartisan else ''
-    config.write_text(
-        'package com.alice.toast.custom;\n'
-        'final class PackInfoConfig {\n'
-        f'    static final boolean SMARTISAN = {str(product.smartisan).lower()};\n'
-        f'    static final String ORIGINALS_COPYRIGHT = {json.dumps(copyright_text, ensure_ascii=False)};\n'
-        '}\n',
-        encoding='utf-8',
-    )
-    subprocess.run(['javac', '--release', '11', '-encoding', 'UTF-8', '-classpath', jar, '-d', work, source, config], check=True)
-    classes = sorted((work / 'com/alice/toast/custom').glob('*.class'))
-    subprocess.run([tools / 'd8', '--release', '--min-api', '26', '--lib', jar, '--output', work, *classes], check=True)
 
     tiny = work / 'tiny.png'
     tiny.write_bytes(TINY)
@@ -148,7 +133,6 @@ def build_templates(product, work, assets, packed, tools, jar, res_dir=None):
 
     common_zip = work / 'common.zip'
     subprocess.run([tools / 'aapt2', 'compile', '--dir', res_common, '--no-crunch', '-o', common_zip], check=True)
-    dex_bytes = (work / 'classes.dex').read_bytes()
 
     def _build_variant(spec):
         kind, diff_dir, expected = spec
@@ -168,7 +152,6 @@ def build_templates(product, work, assets, packed, tools, jar, res_dir=None):
             entries = [
                 ('resources.arsc', src.read('resources.arsc')),
                 ('AndroidManifest.xml', src.read('AndroidManifest.xml')),
-                ('classes.dex', dex_bytes),
             ]
             placeholder = src.read(PREFIX + 'toast_local_0.png')
             for i in range(1, limit):

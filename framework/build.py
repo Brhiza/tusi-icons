@@ -47,7 +47,7 @@ def checks(work):
         run('java', '-ea', '-cp', out, name)
     run(sys.executable, '-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py')
     run('javac', '--release', '11', '-encoding', 'UTF-8', '-d', out,
-        'src/com/alice/toast/UpdatePolicy.java', 'src/com/alice/toast/UpdateFile.java', 'tests/CheckUpdates.java')
+        'src/com/alice/toast/UpdatePolicy.java', 'tests/CheckUpdates.java')
     run('java', '-ea', '-cp', out, 'com.alice.toast.CheckUpdates')
     run('javac', '--release', '11', '-encoding', 'UTF-8', '-d', out,
         'src/com/alice/toast/UpdatePolicy.java', 'src/com/alice/toast/CommunityPolicy.java', 'tests/CheckCommunity.java')
@@ -365,16 +365,16 @@ def stage_manifest(work):
         app.set(nsc_attr, '@xml/network_security_config')
     # Ensure foldables, theme switches, DPI, and font-scale changes do not tear down active exports.
     cfg_attr = f'{{{ns_uri}}}configChanges'
-    theme_attr = f'{{{ns_uri}}}theme'
     required_cfg = ('orientation', 'screenSize', 'screenLayout', 'smallestScreenSize',
                     'keyboardHidden', 'uiMode', 'density', 'fontScale', 'layoutDirection')
     if app is not None:
-        for act in app.findall('activity'):
+        for act in list(app.findall('activity')):
+            if act.get(name_attr) == 'com.alice.toast.UpdateActivity':
+                app.remove(act)
+                continue
             existing_cfg = [s for s in act.get(cfg_attr, '').split('|') if s]
             merged = list(dict.fromkeys([*existing_cfg, *required_cfg]))
             act.set(cfg_attr, '|'.join(merged))
-            if act.get(name_attr) == 'com.alice.toast.UpdateActivity':
-                act.set(theme_attr, '@style/UpdateTheme')
     queries = root.find('queries')
     if queries is None:
         queries = ET.SubElement(root, 'queries')
@@ -528,10 +528,12 @@ def sign(product, work, release):
         if not secret_bytes.strip():
             raise ValueError('未能获取正式签名密码（请检查钥匙串或 TOAST_SIGN_PASS_FILE / TOAST_SIGN_PASSWORD）')
         run(BT / 'apksigner', 'sign', '--ks', store, '--ks-key-alias', alias, '--ks-pass', 'stdin',
-            '--v4-signing-enabled', 'false', '--out', output, work / 'aligned.apk', input=secret_bytes)
+            '--v1-signing-enabled', 'false', '--v4-signing-enabled', 'false',
+            '--out', output, work / 'aligned.apk', input=secret_bytes)
     else:
         run(BT / 'apksigner', 'sign', '--ks', Path.home() / '.android/debug.keystore', '--ks-pass', 'pass:android',
-            '--v4-signing-enabled', 'false', '--out', output, work / 'aligned.apk')
+            '--v1-signing-enabled', 'false', '--v4-signing-enabled', 'false',
+            '--out', output, work / 'aligned.apk')
     run(BT / 'apksigner', 'verify', output)
     run(BT / 'zipalign', '-c', '4', output)
     return output
