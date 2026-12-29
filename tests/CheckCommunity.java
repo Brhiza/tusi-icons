@@ -1,13 +1,14 @@
 package com.alice.toast;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 class CheckCommunity {
     public static void main(String[] args) {
         // Safe relative asset paths
-        assert CommunityPolicy.isSafeRelativeAssetPath("icons/toast/abc123.webp");
-        assert CommunityPolicy.isSafeRelativeAssetPath("avatars/a1b2c3.png");
+        assert CommunityPolicy.isSafeRelativeAssetPath("icons/toast/abc123_deadbeef.webp");
+        assert CommunityPolicy.isSafeRelativeAssetPath("avatars/a1b2c3_12345678.png");
         assert !CommunityPolicy.isSafeRelativeAssetPath("../secret.webp");
         assert !CommunityPolicy.isSafeRelativeAssetPath("icons/toast/../x.webp");
         assert !CommunityPolicy.isSafeRelativeAssetPath("/abs/path.png");
@@ -41,6 +42,47 @@ class CheckCommunity {
         assert "creator".equals(CommunityPolicy.safeFileSlug("!!!"));
         assert "alice-123".equals(CommunityPolicy.safeFileSlug("Alice 123"));
 
+        // SHA-256 and base URL validation
+        assert CommunityPolicy.isValidSha256("a".repeat(64));
+        assert !CommunityPolicy.isValidSha256("A".repeat(64));
+        assert !CommunityPolicy.isValidSha256("a".repeat(63));
+        assert !CommunityPolicy.isValidSha256("z".repeat(64));
+        assert CommunityPolicy.isValidRawBaseUrl("https://raw.githubusercontent.com/Brhiza/tusi-community/main/");
+        assert !CommunityPolicy.isValidRawBaseUrl("https://raw.githubusercontent.com/evil/repo/main/");
+        assert !CommunityPolicy.isValidRawBaseUrl("https://raw.githubusercontent.com/Brhiza/tusi-community/main/../x/");
+        assert !CommunityPolicy.isValidRawBaseUrl("http://raw.githubusercontent.com/Brhiza/tusi-community/main/");
+        assert CommunityPolicy.isValidAssetBaseUrl("https://tusi.cc/community/");
+        assert CommunityPolicy.isValidAssetBaseUrl("https://download.tusi.cc/community/");
+        assert !CommunityPolicy.isValidAssetBaseUrl("https://evil.example/community/");
+
+        // Unified mirror candidate expansion, filtering, deduplication, and fallback ordering
+        List<UpdatePolicy.Source> mirrors = Arrays.asList(
+                new UpdatePolicy.Source("GH-Proxy", "https://gh-proxy.com/", true),
+                new UpdatePolicy.Source("GH-Proxy Dup", "https://gh-proxy.com/", true),
+                new UpdatePolicy.Source("Local", "https://127.0.0.1/", true),
+                new UpdatePolicy.Source("HttpBad", "http://gh-proxy.org/", true),
+                new UpdatePolicy.Source("FastGit", "https://fastgit.cc/", true)
+        );
+        String rel = "icons/toast/abc123_deadbeef.webp";
+        List<UpdatePolicy.Source> sources = CommunityPolicy.candidateAssetSources(
+                rel,
+                "https://evil.example/repo/main/",
+                "https://evil.example/community/",
+                mirrors);
+        assert sources.size() == 4;
+        assert "https://gh-proxy.com/https://raw.githubusercontent.com/Brhiza/tusi-community/main/icons/toast/abc123_deadbeef.webp"
+                .equals(sources.get(0).url);
+        assert "https://fastgit.cc/https://raw.githubusercontent.com/Brhiza/tusi-community/main/icons/toast/abc123_deadbeef.webp"
+                .equals(sources.get(1).url);
+        assert "https://tusi.cc/community/icons/toast/abc123_deadbeef.webp".equals(sources.get(2).url);
+        assert !sources.get(2).allowRedirect;
+        assert "https://raw.githubusercontent.com/Brhiza/tusi-community/main/icons/toast/abc123_deadbeef.webp"
+                .equals(sources.get(3).url);
+        assert CommunityPolicy.candidateAssetSources("../bad.webp", null, null, Collections.emptyList()).isEmpty();
+        assert "https://gh-proxy.com/".equals(CommunityPolicy.mirrorKey(sources.get(0)));
+        assert "https://tusi.cc/".equals(CommunityPolicy.mirrorKey(sources.get(2)));
+        assert "https://raw.githubusercontent.com/".equals(CommunityPolicy.mirrorKey(sources.get(3)));
+
         // Dual leaderboard ranking determinism
         List<CommunityPolicy.AuthorRank> authors = Arrays.asList(
                 new CommunityPolicy.AuthorRank("a2", "Beta", "", "", 5, 2, 10, 0, "2026-12-20T00:00:00Z"),
@@ -65,6 +107,7 @@ class CheckCommunity {
 
         // Open-source attribution constants
         assert CommunityPolicy.REPO_URL.startsWith("https://github.com/");
+        assert CommunityPolicy.COMMUNITY_REPO_URL.equals("https://github.com/Brhiza/tusi-community");
         assert !CommunityPolicy.COMMUNITY_LICENSE_ID.isEmpty();
         assert !CommunityPolicy.COMMUNITY_LICENSE_SUMMARY.isEmpty();
 
