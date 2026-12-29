@@ -43,18 +43,40 @@ class OneClickAdaptEngineTest {
                 packages = listOf("com.example.onlytoast"),
                 tier = "t2",
                 aliases = emptyList(),
-                mainMask = 1 shl 0, // only toast
+                mainMask = 1 shl 0,
                 series = null,
                 updatedAtSec = 0L,
             ),
             CatalogItem(
-                id = "generic_music_blue",
-                name = "通用音乐",
-                category = "generic",
-                packages = emptyList(),
+                id = "app_demo",
+                name = "星辰笔记",
+                category = "app",
+                packages = listOf("com.example.star"),
                 tier = "t1",
-                aliases = listOf("music"),
-                mainMask = (1 shl 0) or (1 shl 1), // both toast & glass
+                aliases = emptyList(),
+                mainMask = (1 shl 0) or (1 shl 1),
+                series = null,
+                updatedAtSec = 0L,
+            ),
+            CatalogItem(
+                id = "generic_toolbag",
+                name = "工具包",
+                category = "工具",
+                packages = emptyList(),
+                tier = "",
+                aliases = listOf("工具箱 工具包 通用工具 实用工具 维修"),
+                mainMask = (1 shl 0) or (1 shl 1),
+                series = null,
+                updatedAtSec = 0L,
+            ),
+            CatalogItem(
+                id = "generic_app_gamebox",
+                name = "通用游戏盒",
+                category = "游戏",
+                packages = emptyList(),
+                tier = "",
+                aliases = emptyList(),
+                mainMask = (1 shl 0) or (1 shl 1),
                 series = null,
                 updatedAtSec = 0L,
             ),
@@ -79,46 +101,59 @@ class OneClickAdaptEngineTest {
     )
 
     @Test
-    fun fillsCrossStyleAndGenericAndEnablesMaskForRemainder() {
+    fun matchesAllFourTiersWithoutAutoMask() {
         val apps = listOf(
             InstalledAppEntry("com.example.onlytoast", ".Main", "仅拟物应用"),
-            InstalledAppEntry("com.example.indieplayer", ".Main", "小众音乐盒"),
-            InstalledAppEntry("com.example.mystery", ".Main", "完全未知工具XYZ"),
-            InstalledAppEntry("com.example.manual", ".Main", "手动保留音乐"),
+            InstalledAppEntry("com.example.starlite", ".Main", "星辰笔记 极速版"),
+            InstalledAppEntry("com.example.fix", ".Main", "极简维修助手"),
+            InstalledAppEntry("com.example.indie", ".Main", "神秘方块", appCategory = 0), // CATEGORY_GAME
+            InstalledAppEntry("com.example.manual", ".Main", "手动保留", appCategory = 0),
         )
         val recipe = MixRecipe(
             id = "r1",
             name = "默认",
             primaryStyleId = "glass",
-            overrides = mapOf("com.example.manual/.Main" to IconOverride.KeepOriginal),
+            overridesByStyle = mapOf(
+                "glass" to mapOf("com.example.manual/.Main" to IconOverride.KeepOriginal),
+            ),
         )
 
         val plan = OneClickAdaptEngine.planAutoAdapt(apps, recipe, sampleCatalog(), sampleMapping())
 
         assertEquals(1, plan.crossStyleCount)
+        assertEquals(1, plan.nameMatchCount)
         assertEquals(1, plan.genericMatchCount)
-        assertEquals(1, plan.remainingUnadaptedCount)
+        assertEquals(1, plan.categoryMatchCount)
+        assertEquals(0, plan.remainingUnadaptedCount)
         assertFalse(plan.shouldEnableMask)
         assertEquals(
             IconOverride.StyleIcon("toast", "app_only_toast", useSeries = false),
             plan.newOverrides["com.example.onlytoast/.Main"],
         )
         assertEquals(
-            IconOverride.GenericIcon("glass", "generic_music_blue"),
-            plan.newOverrides["com.example.indieplayer/.Main"],
+            IconOverride.StyleIcon("glass", "app_demo", useSeries = false),
+            plan.newOverrides["com.example.starlite/.Main"],
+        )
+        assertEquals(
+            IconOverride.GenericIcon("glass", "generic_toolbag"),
+            plan.newOverrides["com.example.fix/.Main"],
+        )
+        assertEquals(
+            IconOverride.GenericIcon("glass", "generic_app_gamebox"),
+            plan.newOverrides["com.example.indie/.Main"],
         )
         assertFalse(plan.newOverrides.containsKey("com.example.manual/.Main"))
     }
 
     @Test
-    fun doesNotMatchShortAiInsideMailOrMain() {
+    fun doesNotMatchShortAiInsideDaily() {
         val aiGeneric = CatalogItem(
-            id = "generic_ai_spark",
+            id = "generic_app_ai",
             name = "通用AI助手",
-            category = "generic",
+            category = "AI助手",
             packages = emptyList(),
-            tier = "t1",
-            aliases = listOf("ai"),
+            tier = "",
+            aliases = listOf("ai 助手"),
             mainMask = 1 shl 0,
             series = null,
             updatedAtSec = 0L,
@@ -130,12 +165,10 @@ class OneClickAdaptEngineTest {
             categories = emptyList(),
             items = listOf(aiGeneric),
         )
-        val apps = listOf(
-            InstalledAppEntry("com.example.daily", ".Main", "DailyTracker"),
-        )
+        val apps = listOf(InstalledAppEntry("com.example.daily", ".Main", "DailyTracker"))
         val recipe = MixRecipe(id = "r2", name = "默认", primaryStyleId = "toast")
         val plan = OneClickAdaptEngine.planAutoAdapt(apps, recipe, cat, sampleMapping())
-        assertEquals(0, plan.genericMatchCount)
+        assertEquals(0, plan.totalMatched)
         assertEquals(1, plan.remainingUnadaptedCount)
     }
 }

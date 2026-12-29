@@ -420,10 +420,16 @@ class RemoteCatalogRepository(
                         if (pkg == selfPkg || pkg == customPkg) continue
                         val key = "$pkg/$cls"
                         if (!map.containsKey(key)) {
+                            val cat = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                info.applicationInfo?.category ?: -1
+                            } else {
+                                -1
+                            }
                             map[key] = InstalledAppEntry(
                                 packageName = pkg,
                                 activityName = cls,
                                 label = info.label?.toString()?.trim().orEmpty().ifEmpty { pkg },
+                                appCategory = cat,
                             )
                         }
                     }
@@ -444,7 +450,12 @@ class RemoteCatalogRepository(
                 val key = "$pkg/$cls"
                 if (!map.containsKey(key)) {
                     val label = runCatching { ri.loadLabel(pm).toString().trim() }.getOrDefault(pkg)
-                    map[key] = InstalledAppEntry(pkg, cls, label.ifEmpty { pkg })
+                    val cat = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        ai.applicationInfo?.category ?: -1
+                    } else {
+                        -1
+                    }
+                    map[key] = InstalledAppEntry(pkg, cls, label.ifEmpty { pkg }, appCategory = cat)
                 }
             }
         }

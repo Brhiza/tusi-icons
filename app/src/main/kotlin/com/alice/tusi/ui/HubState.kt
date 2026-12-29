@@ -382,6 +382,18 @@ class HubState(
         toast("已为「${app.label}」应用遮罩")
     }
 
+    fun applyMaskChoicesBatch(apps: List<InstalledAppEntry>) {
+        if (apps.isEmpty()) return
+        lastAutoAdaptBackup = activeRecipe
+        updateActiveRecipe { r ->
+            val sid = r.primaryStyleId
+            val next = LinkedHashMap(r.overridesFor(sid))
+            apps.forEach { next[it.flatComponent] = IconOverride.MaskedOriginal }
+            r.withOverridesFor(sid, next)
+        }
+        toast("已为 ${apps.size} 款应用套用遮罩")
+    }
+
     fun importCustomBackdropFromUri(uri: Uri) {
         scope.launch {
             val bytesRes = withContext(Dispatchers.IO) {
@@ -476,7 +488,9 @@ class HubState(
         }
         val parts = buildList {
             if (plan.crossStyleCount > 0) add("跨风格 ${plan.crossStyleCount}")
+            if (plan.nameMatchCount > 0) add("同名变体 ${plan.nameMatchCount}")
             if (plan.genericMatchCount > 0) add("通用 ${plan.genericMatchCount}")
+            if (plan.categoryMatchCount > 0) add("分类 ${plan.categoryMatchCount}")
         }
         val tail = if (plan.remainingUnadaptedCount > 0) "，剩余 ${plan.remainingUnadaptedCount} 款可申请适配" else ""
         toast("已智能匹配：${parts.joinToString(" · ")}$tail")

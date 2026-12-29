@@ -135,6 +135,7 @@ data class InstalledAppEntry(
     val packageName: String,
     val activityName: String,
     val label: String,
+    val appCategory: Int = -1,
 ) {
     val flatComponent: String get() = "$packageName/$activityName"
 }

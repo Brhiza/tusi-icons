@@ -55,6 +55,7 @@ import com.alice.tusi.catalog.styleOrderIndex
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.ResolvedIconSource
 import com.alice.tusi.studio.IconOverride
+import com.alice.tusi.studio.OneClickAdaptEngine
 import com.alice.tusi.studio.StudioBackdropConfig
 import com.alice.tusi.studio.StudioToneConfig
 import com.orange.core.motion.orangeOverScroll
@@ -352,12 +353,13 @@ private fun AppsReplaceTab(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 OrangeButton(
                                     text = "申请适配",
                                     minHeight = 32.dp,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier.weight(1f),
                                     onClick = { hub.showFeedbackSheet = true },
                                 )
@@ -365,9 +367,16 @@ private fun AppsReplaceTab(
                                     text = "智能匹配",
                                     style = OrangeButtonStyle.Secondary,
                                     minHeight = 32.dp,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier.weight(1f),
                                     onClick = { hub.oneClickAdaptUnadapted() },
+                                )
+                                OrangeButton(
+                                    text = "套遮罩",
+                                    style = OrangeButtonStyle.Ghost,
+                                    minHeight = 32.dp,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    onClick = { hub.applyMaskChoicesBatch(displayedApps) },
                                 )
                             }
                         }
@@ -389,6 +398,7 @@ private fun AppsReplaceTab(
                             hub.pendingLocalIconTarget = app
                             onPickLocalIcon()
                         },
+                        onApplyMask = { hub.applyMaskChoice(app) },
                         onRowClick = {
                             hub.pendingReplaceInitialTab = -1
                             hub.pendingCompareApp = app
@@ -486,6 +496,7 @@ private fun PendingAppRow(
     onOpenGeneric: () -> Unit,
     onOpenLibrary: () -> Unit,
     onPickAlbum: () -> Unit,
+    onApplyMask: () -> Unit,
     onRowClick: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -494,52 +505,64 @@ private fun PendingAppRow(
             .fillMaxWidth()
             .clickable(onClick = onRowClick),
         containerColor = colors.cardSurface,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SystemAppIconImage(app.packageName, 42.dp)
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                OrangeText(
-                    text = app.label,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                OrangeText(
-                    text = app.packageName,
-                    fontSize = 10.5.sp,
-                    color = colors.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                SystemAppIconImage(app.packageName, 42.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    OrangeText(
+                        text = app.label,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    OrangeText(
+                        text = app.packageName,
+                        fontSize = 10.5.sp,
+                        color = colors.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
             ) {
+                OrangeButton(
+                    text = "遮罩",
+                    style = OrangeButtonStyle.Ghost,
+                    minHeight = 28.dp,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    onClick = onApplyMask,
+                )
                 OrangeChip(
                     label = "通用",
-                    selected = true,
-                    minHeight = 30.dp,
+                    selected = false,
+                    minHeight = 29.dp,
                     onClick = onOpenGeneric,
                 )
                 OrangeChip(
                     label = "图库",
-                    minHeight = 30.dp,
+                    selected = false,
+                    minHeight = 29.dp,
                     onClick = onOpenLibrary,
                 )
                 OrangeChip(
                     label = "相册",
-                    minHeight = 30.dp,
+                    selected = false,
+                    minHeight = 29.dp,
                     onClick = onPickAlbum,
                 )
             }
@@ -1435,13 +1458,20 @@ private fun AppIconReplaceSheet(
                         val targetStyle = if (hasPrimaryGeneric) recipe.primaryStyleId else "toast"
                         val targetBit = catalog.packBitIndex(targetStyle)
                         val targetMeta = catalog.packById[targetStyle]
-                        val matches = remember(catalog, targetBit, genericQuery) {
+                        val matches = remember(catalog, targetBit, genericQuery, app, targetStyle) {
                             val q = genericQuery.trim()
-                            catalog.genericItems.filter { cand ->
+                            val base = catalog.genericItems.filter { cand ->
                                 (targetBit < 0 || cand.hasMainIn(targetBit)) &&
                                     (q.isEmpty() || cand.name.contains(q, ignoreCase = true) ||
                                         cand.id.contains(q, ignoreCase = true) ||
                                         cand.aliases.any { it.contains(q, ignoreCase = true) })
+                            }
+                            if (q.isEmpty()) {
+                                val suggested = OneClickAdaptEngine.suggestGenericForApp(app, targetStyle, catalog)
+                                if (suggested != null) listOf(suggested) + base.filter { it.id != suggested.id }
+                                else base
+                            } else {
+                                base
                             }
                         }
                         LazyVerticalGrid(
