@@ -158,6 +158,44 @@ final class CommunitySubmission {
         return new CreatorProfile(id, name, bio, hasAvatar);
     }
 
+    static boolean hasConsentedCurrentLicense(Context ctx) {
+        String saved = prefs(ctx).getString("consent_license", "");
+        return CommunityPolicy.COMMUNITY_LICENSE_ID.equals(saved);
+    }
+
+    static void saveConsent(Context ctx, boolean agreed) {
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (agreed) {
+            ed.putString("consent_license", CommunityPolicy.COMMUNITY_LICENSE_ID);
+        } else {
+            ed.remove("consent_license");
+        }
+        ed.apply();
+    }
+
+    static boolean isReadyForOneTapUpload(Context ctx) {
+        return !loadProfile(ctx).name.isEmpty() && hasConsentedCurrentLicense(ctx);
+    }
+
+    static File packLocalChoicesZip(Context ctx, CreatorProfile profile,
+                                    List<CustomUiApps.Entry> apps, List<String> uKeys) throws Exception {
+        List<DraftItem> drafts = new ArrayList<>();
+        try {
+            int n = Math.min(apps.size(), uKeys.size());
+            for (int i = 0; i < n; i++) {
+                String uKey = uKeys.get(i);
+                if (uKey == null || !uKey.startsWith("u/")) continue;
+                drafts.add(createDraftFromLocalKey(ctx, apps.get(i), uKey));
+            }
+            if (drafts.isEmpty()) throw new IOException("没有可上传的本机自选图标");
+            return packSubmissionZip(ctx, profile, drafts);
+        } finally {
+            for (DraftItem d : drafts) {
+                d.iconFile.delete();
+            }
+        }
+    }
+
     static Bitmap loadAvatar(Context ctx) {
         File f = avatarFile(ctx);
         if (!f.isFile()) return null;
