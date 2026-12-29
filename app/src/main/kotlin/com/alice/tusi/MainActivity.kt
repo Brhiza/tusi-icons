@@ -115,12 +115,6 @@ class MainActivity : ComponentActivity() {
                     if (uri != null) hubState.exportSingleIconToUri(uri)
                 }
 
-                val exportCustomApkLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive"),
-                ) { uri ->
-                    if (uri != null) hubState.buildAndInstallCustomApk(saveCopyUri = uri)
-                }
-
                 val exportThemeLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
                 ) { uri ->
@@ -252,7 +246,6 @@ class MainActivity : ComponentActivity() {
                                                 exportThemeLauncher.launch(suggested)
                                             }
                                         },
-                                        onSaveCustomApk = { suggested -> exportCustomApkLauncher.launch(suggested) },
                                         onExportPngZip = { suggested ->
                                             pendingThemeTarget = ThemeExportTarget.PNG_ZIP
                                             exportMagiskOrPngLauncher.launch(suggested)

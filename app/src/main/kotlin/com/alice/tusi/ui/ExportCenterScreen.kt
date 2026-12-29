@@ -56,7 +56,6 @@ internal fun ExportCenterScreen(
     contentPadding: PaddingValues,
     onPrev: () -> Unit,
     onExportThemeFile: (ThemeExportTarget, String) -> Unit,
-    onSaveCustomApk: (String) -> Unit,
     onExportPngZip: (String) -> Unit,
 ) {
     val colors = OrangeTheme.colors
@@ -230,22 +229,16 @@ internal fun ExportCenterScreen(
                     }
 
                     AnimatedVisibility(
-                        visible = isApkSelected,
+                        visible = isApkSelected && hub.customPackSnapshot != null,
                         enter = expandVertically(),
                         exit = shrinkVertically(),
                     ) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(start = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            OrangeChip(
-                                label = "仅另存 APK",
-                                minHeight = 32.dp,
-                                enabled = !hub.packingBusy,
-                                onClick = { onSaveCustomApk(ThemeExportTarget.CUSTOM_APK.suggestedFileName(recipe.primaryStyleId)) },
-                            )
-                            hub.customPackSnapshot?.let { snap ->
+                        hub.customPackSnapshot?.let { snap ->
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth().padding(start = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 OrangeChip(
                                     label = "应用详情 / 卸载",
                                     minHeight = 32.dp,

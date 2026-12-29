@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.alice.tusi.BuildConfig
 import com.alice.tusi.catalog.CatalogData
+import com.alice.tusi.catalog.CommunityCatalog
+import com.alice.tusi.catalog.CommunityCatalogRepository
+import com.alice.tusi.catalog.CommunityIconEntry
 import com.alice.tusi.catalog.HybridIconAssetStore
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.InstalledAppEntry
@@ -62,6 +65,7 @@ class HubState(
     private val appContext = context.applicationContext
 
     val catalogRepo = RemoteCatalogRepository(appContext)
+    val communityRepo = CommunityCatalogRepository(appContext)
     val studioRepo = StudioRepository(appContext)
     val installManager = PackInstallManager(appContext)
     val feedbackManager = UnifiedFeedbackManager(appContext)
@@ -75,6 +79,10 @@ class HubState(
     var catalogData by mutableStateOf<CatalogData?>(catalogRepo.loadCachedCatalog())
         private set
     var mappingBundle by mutableStateOf<MappingBundle?>(catalogRepo.loadCachedMapping())
+        private set
+    var communityCatalog by mutableStateOf<CommunityCatalog>(communityRepo.loadCachedCatalog())
+        private set
+    var communityLoading by mutableStateOf(false)
         private set
     var installedApps by mutableStateOf<List<InstalledAppEntry>>(emptyList())
         private set
@@ -132,6 +140,7 @@ class HubState(
     var pendingCompareApp by mutableStateOf<InstalledAppEntry?>(null)
     var pendingLocalIconTarget by mutableStateOf<InstalledAppEntry?>(null)
     var pendingSingleExportIcon by mutableStateOf<Triple<String, String, IconAssetKind>?>(null)
+    var pendingCommunityApply by mutableStateOf<CommunityIconEntry?>(null)
     var lastAutoAdaptBackup by mutableStateOf<MixRecipe?>(null)
         private set
     var showAboutSheet by mutableStateOf(false)
@@ -227,6 +236,8 @@ class HubState(
             val mappingUrl = idx?.mappingUrl ?: RemoteCatalogRepository.DEFAULT_MAPPING_URL
             val catRes = catalogRepo.fetchCatalog(catalogUrl, forceRefresh = forceRemote)
             val mapRes = catalogRepo.fetchMapping(mappingUrl, forceRefresh = forceRemote)
+            val commRes = communityRepo.fetchCatalog(forceRefresh = forceRemote)
+            commRes.getOrNull()?.let { communityCatalog = it }
 
             val cat = catRes.getOrNull() ?: catalogData
             val map = mapRes.getOrNull() ?: mappingBundle
@@ -346,6 +357,66 @@ class HubState(
             val next = LinkedHashSet(r.enabledSeries)
             if (!next.add(groupId)) next.remove(groupId)
             r.copy(enabledSeries = next)
+        }
+    }
+
+    fun toggleAllSeries(enableAll: Boolean) {
+        val allIds = catalogData?.seriesGroups?.map { it.id }.orEmpty().toSet()
+        updateActiveRecipe { r ->
+            r.copy(
+                enabledSeries = if (enableAll) allIds else emptySet(),
+                enableRegionBadge = enableAll && (mappingBundle?.regionByPackage?.isNotEmpty() == true),
+            )
+        }
+    }
+
+    fun applyMaskChoice(app: InstalledAppEntry) {
+        setAppOverride(app.flatComponent, IconOverride.MaskedOriginal)
+        toast("已为「${app.label}」应用遮罩")
+    }
+
+    fun applyMaskChoicesBatch(apps: List<InstalledAppEntry>) {
+        if (apps.isEmpty()) return
+        lastAutoAdaptBackup = activeRecipe
+        updateActiveRecipe { r ->
+            val next = LinkedHashMap(r.overrides)
+            apps.forEach { next[it.flatComponent] = IconOverride.MaskedOriginal }
+            r.copy(overrides = next)
+        }
+        toast("已为 ${apps.size} 款应用套用遮罩")
+    }
+
+    fun refreshCommunity(force: Boolean = true) {
+        if (communityLoading) return
+        communityLoading = true
+        scope.launch {
+            val res = communityRepo.fetchCatalog(forceRefresh = force)
+            communityLoading = false
+            res.onSuccess {
+                communityCatalog = it
+                toast("已同步 ${it.icons.size} 枚社区图标")
+            }.onFailure { e ->
+                toast("社区同步失败：${e.message ?: "请检查网络"}")
+            }
+        }
+    }
+
+    fun applyCommunityIconToApp(entry: CommunityIconEntry, app: InstalledAppEntry) {
+        scope.launch {
+            val bytes = communityRepo.loadIconBytes(entry)
+            if (bytes == null) {
+                toast("社区图标下载失败，请检查网络")
+                return@launch
+            }
+            studioRepo.importLocalIconBytes(bytes, prefix = "comm")
+                .onSuccess { fileName ->
+                    setAppOverride(app.flatComponent, IconOverride.LocalImage(fileName))
+                    pendingCommunityApply = null
+                    toast("已将「${entry.appName}」应用到「${app.label}」")
+                }
+                .onFailure { e ->
+                    toast("应用失败：${e.message ?: "图片无效"}")
+                }
         }
     }
 

@@ -83,8 +83,30 @@ object PngBundleExporter {
                                     b
                                 }
                             }
-                            is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)
-                            else -> null
+                            is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { b ->
+                                if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
+                                    IconTransformEngine.transformPngBytes(b, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge)
+                                } else {
+                                    b
+                                }
+                            }
+                            is ResolvedIconSource.MaskedOriginal -> OnlineThemeExporter.renderMaskedPackageBytes(
+                                context,
+                                app.packageName,
+                                recipe,
+                                IconTransformEngine.DEFAULT_OUTPUT_SIZE,
+                            )
+                            ResolvedIconSource.Unadapted -> if (recipe.unadaptedMask) {
+                                OnlineThemeExporter.renderMaskedPackageBytes(
+                                    context,
+                                    app.packageName,
+                                    recipe,
+                                    IconTransformEngine.DEFAULT_OUTPUT_SIZE,
+                                )
+                            } else {
+                                null
+                            }
+                            ResolvedIconSource.KeepOriginal -> null
                         } ?: return@forEachIndexed
                         val entryName = "${app.packageName}.png"
                         if (!seenNames.add(entryName)) return@forEachIndexed

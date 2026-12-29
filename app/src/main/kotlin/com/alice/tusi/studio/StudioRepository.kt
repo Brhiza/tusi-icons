@@ -115,6 +115,10 @@ class StudioRepository(
     fun localIconBytes(fileName: String): ByteArray? =
         localIconFile(fileName)?.let { runCatching { it.readBytes() }.getOrNull() }
 
+    suspend fun importLocalIconBytes(bytes: ByteArray, prefix: String = "comm"): Result<String> = withContext(Dispatchers.IO) {
+        runCatching { normalizeAndSavePng(bytes, prefix) }
+    }
+
     suspend fun importLocalIconFromUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         val ctx = appContext ?: return@withContext Result.failure(IllegalStateException("Context unavailable"))
         runCatching {
@@ -131,31 +135,35 @@ class StudioRepository(
                 }
                 out.toByteArray()
             } ?: throw IllegalArgumentException("无法读取所选图片")
+            normalizeAndSavePng(bytes, "local")
+        }
+    }
 
-            val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: throw IllegalArgumentException("图片格式不支持或已损坏")
-            val canvasBmp = Bitmap.createBitmap(LOCAL_ICON_EDGE, LOCAL_ICON_EDGE, Bitmap.Config.ARGB_8888)
-            try {
-                val canvas = Canvas(canvasBmp)
-                val ratio = minOf(LOCAL_ICON_EDGE.toFloat() / src.width, LOCAL_ICON_EDGE.toFloat() / src.height)
-                val w = src.width * ratio
-                val h = src.height * ratio
-                val left = (LOCAL_ICON_EDGE - w) / 2f
-                val top = (LOCAL_ICON_EDGE - h) / 2f
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                canvas.drawBitmap(src, null, RectF(left, top, left + w, top + h), paint)
-                val fileName = "local_${UUID.randomUUID().toString().replace("-", "").take(10)}.png"
-                val dest = File(localIconsDir, fileName)
-                FileOutputStream(dest).use { fos ->
-                    if (!canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, fos)) {
-                        throw IllegalStateException("PNG 编码失败")
-                    }
+    private fun normalizeAndSavePng(bytes: ByteArray, prefix: String): String {
+        val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IllegalArgumentException("图片格式不支持或已损坏")
+        val canvasBmp = Bitmap.createBitmap(LOCAL_ICON_EDGE, LOCAL_ICON_EDGE, Bitmap.Config.ARGB_8888)
+        return try {
+            val canvas = Canvas(canvasBmp)
+            val ratio = minOf(LOCAL_ICON_EDGE.toFloat() / src.width, LOCAL_ICON_EDGE.toFloat() / src.height)
+            val w = src.width * ratio
+            val h = src.height * ratio
+            val left = (LOCAL_ICON_EDGE - w) / 2f
+            val top = (LOCAL_ICON_EDGE - h) / 2f
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(src, null, RectF(left, top, left + w, top + h), paint)
+            val safePrefix = prefix.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifEmpty { "local" }
+            val fileName = "${safePrefix}_${UUID.randomUUID().toString().replace("-", "").take(10)}.png"
+            val dest = File(localIconsDir, fileName)
+            FileOutputStream(dest).use { fos ->
+                if (!canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, fos)) {
+                    throw IllegalStateException("PNG 编码失败")
                 }
-                fileName
-            } finally {
-                canvasBmp.recycle()
-                src.recycle()
             }
+            fileName
+        } finally {
+            canvasBmp.recycle()
+            src.recycle()
         }
     }
 

@@ -75,6 +75,7 @@ data class CustomPackSnapshot(
 sealed class ResolvedIconSource {
     data class RemoteAsset(val key: IconAssetKey, val brandHex: String?, val regionBadge: String?) : ResolvedIconSource()
     data class LocalFile(val fileName: String, val brandHex: String?, val regionBadge: String?) : ResolvedIconSource()
+    data class MaskedOriginal(val brandHex: String?, val regionBadge: String?) : ResolvedIconSource()
     data object KeepOriginal : ResolvedIconSource()
     data object Unadapted : ResolvedIconSource()
 }
@@ -109,6 +110,7 @@ class CustomApkPacker(
 
             when (val override = recipe.overrides[app.flatComponent]) {
                 IconOverride.KeepOriginal -> return ResolvedIconSource.KeepOriginal
+                IconOverride.MaskedOriginal -> return ResolvedIconSource.MaskedOriginal(brandHex, badge)
                 is IconOverride.LocalImage -> return ResolvedIconSource.LocalFile(override.fileName, brandHex, badge)
                 is IconOverride.GenericIcon -> return ResolvedIconSource.RemoteAsset(
                     IconAssetKey(override.styleId, IconAssetKind.MAIN, override.genericId),
@@ -415,7 +417,10 @@ class CustomApkPacker(
         for (app in installedApps) {
             if (app.flatComponent in snap.packedComponents) continue
             val src = resolveSourceForApp(app, recipe, catalog, mapping)
-            if (src is ResolvedIconSource.RemoteAsset || src is ResolvedIconSource.LocalFile) {
+            if (src is ResolvedIconSource.RemoteAsset ||
+                src is ResolvedIconSource.LocalFile ||
+                src is ResolvedIconSource.MaskedOriginal
+            ) {
                 delta++
             }
         }
@@ -494,6 +499,14 @@ class CustomApkPacker(
                             skipped++
                         }
                     }
+                    is ResolvedIconSource.MaskedOriginal -> {
+                        val masked = renderUnadaptedAppIcon(ctx.packageManager, app, recipe)
+                        if (masked != null) {
+                            componentToPng[app.flatComponent] = masked
+                        } else {
+                            skipped++
+                        }
+                    }
                     ResolvedIconSource.Unadapted -> {
                         if (recipe.unadaptedMask) {
                             val masked = renderUnadaptedAppIcon(ctx.packageManager, app, recipe)
@@ -567,13 +580,11 @@ class CustomApkPacker(
         val canvas = Canvas(raw)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(canvas)
-        val styled = IconTransformEngine.renderBitmap(
+        val styled = IconTransformEngine.renderMaskedAppBitmap(
             src = raw,
+            primaryStyleId = recipe.primaryStyleId,
             tone = recipe.tone,
             backdrop = recipe.backdrop,
-            brandHex = null,
-            regionBadge = null,
-            forcePlate = true,
             outputSize = size,
         )
         try {

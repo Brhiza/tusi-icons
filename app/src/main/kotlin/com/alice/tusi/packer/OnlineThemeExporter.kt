@@ -80,6 +80,34 @@ object OnlineThemeExporter {
 
     fun isVivoDevice(): Boolean = detectDeviceTarget() == ThemeExportTarget.VIVO_ITZ
 
+    internal fun renderMaskedPackageBytes(
+        context: Context,
+        packageName: String,
+        recipe: MixRecipe,
+        outputSize: Int,
+    ): ByteArray? = runCatching {
+        val d = context.packageManager.getApplicationIcon(packageName)
+        val raw = Bitmap.createBitmap(outputSize, outputSize, Bitmap.Config.ARGB_8888)
+        val c = Canvas(raw)
+        d.setBounds(0, 0, outputSize, outputSize)
+        d.draw(c)
+        val styled = IconTransformEngine.renderMaskedAppBitmap(
+            src = raw,
+            primaryStyleId = recipe.primaryStyleId,
+            tone = recipe.tone,
+            backdrop = recipe.backdrop,
+            outputSize = outputSize,
+        )
+        try {
+            val out = java.io.ByteArrayOutputStream(24 * 1024)
+            styled.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        } finally {
+            if (styled !== raw && !styled.isRecycled) styled.recycle()
+            if (!raw.isRecycled) raw.recycle()
+        }
+    }.getOrNull()
+
     fun defaultMiuiUiVersion(): Int = if (Build.VERSION.SDK_INT >= 35) 17 else 15
 
     fun defaultColorEditorVersion(): String = when {
@@ -126,11 +154,18 @@ object OnlineThemeExporter {
             for (app in installedApps) {
                 if (cancelled.get()) error("已取消导出")
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
-                if (src is ResolvedIconSource.RemoteAsset) {
-                    remoteNeeded.add(src.key)
-                    resolvedMap[app.packageName] = src
-                } else if (src is ResolvedIconSource.LocalFile) {
-                    resolvedMap[app.packageName] = src
+                when (src) {
+                    is ResolvedIconSource.RemoteAsset -> {
+                        remoteNeeded.add(src.key)
+                        resolvedMap[app.packageName] = src
+                    }
+                    is ResolvedIconSource.LocalFile,
+                    is ResolvedIconSource.MaskedOriginal,
+                    -> resolvedMap[app.packageName] = src
+                    ResolvedIconSource.Unadapted -> if (recipe.unadaptedMask) {
+                        resolvedMap[app.packageName] = src
+                    }
+                    ResolvedIconSource.KeepOriginal -> Unit
                 }
             }
             if (resolvedMap.isEmpty()) {
@@ -147,26 +182,26 @@ object OnlineThemeExporter {
             val iconBytesByPkg = LinkedHashMap<String, ByteArray>()
             val iconKeys = LinkedHashMap<String, String>()
             for ((pkg, src) in resolvedMap) {
-                val raw = when (src) {
-                    is ResolvedIconSource.RemoteAsset -> fetched[src.key]
-                    is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)
-                    else -> null
+                val finalBytes = when (src) {
+                    is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { raw ->
+                        if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
+                            IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge, canvasSize)
+                        } else {
+                            raw
+                        }
+                    }
+                    is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { raw ->
+                        if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, src.regionBadge)) {
+                            IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, src.brandHex, src.regionBadge, canvasSize)
+                        } else {
+                            raw
+                        }
+                    }
+                    is ResolvedIconSource.MaskedOriginal,
+                    ResolvedIconSource.Unadapted,
+                    -> renderMaskedPackageBytes(context, pkg, recipe, canvasSize)
+                    ResolvedIconSource.KeepOriginal -> null
                 } ?: continue
-                val brandHex = when (src) {
-                    is ResolvedIconSource.RemoteAsset -> src.brandHex
-                    is ResolvedIconSource.LocalFile -> src.brandHex
-                    else -> null
-                }
-                val badge = when (src) {
-                    is ResolvedIconSource.RemoteAsset -> src.regionBadge
-                    is ResolvedIconSource.LocalFile -> src.regionBadge
-                    else -> null
-                }
-                val finalBytes = if (IconTransformEngine.needsTransform(recipe.tone, recipe.backdrop, badge)) {
-                    IconTransformEngine.transformPngBytes(raw, recipe.tone, recipe.backdrop, brandHex, badge, canvasSize)
-                } else {
-                    raw
-                }
                 iconBytesByPkg[pkg] = finalBytes
                 iconKeys[pkg] = pkg
             }

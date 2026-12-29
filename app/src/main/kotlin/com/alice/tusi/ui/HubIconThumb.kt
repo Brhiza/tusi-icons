@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alice.tusi.catalog.CommunityCatalogRepository
+import com.alice.tusi.catalog.CommunityIconEntry
 import com.alice.tusi.catalog.HybridIconAssetStore
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
@@ -113,6 +115,7 @@ internal fun TransformedPreviewIcon(
     regionBadge: String? = null,
     modifier: Modifier = Modifier,
     size: Dp = 52.dp,
+    outputSize: Int = 144,
     fallbackText: String = "",
     darkPlate: Boolean = false,
 ) {
@@ -152,7 +155,7 @@ internal fun TransformedPreviewIcon(
                     backdrop = backdrop,
                     brandHex = brandHex,
                     regionBadge = regionBadge,
-                    outputSize = 144,
+                    outputSize = outputSize,
                 )
             }.getOrDefault(src)
         }
@@ -328,6 +331,104 @@ internal fun SystemAppIconImage(
                 contentDescription = packageName,
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
+
+/**
+ * Renders a real stylized masked preview of an installed unadapted app icon (for PendingAppMaskRow).
+ */
+@Composable
+internal fun MaskedAppPreviewImage(
+    packageName: String,
+    primaryStyleId: String,
+    tone: StudioToneConfig,
+    backdrop: StudioBackdropConfig,
+    size: Dp = 24.dp,
+) {
+    val ctx = LocalContext.current
+    var bitmap by remember(packageName, primaryStyleId, tone, backdrop) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(packageName, primaryStyleId, tone, backdrop) {
+        bitmap = withContext(Dispatchers.Default) {
+            runCatching {
+                val d: Drawable = ctx.packageManager.getApplicationIcon(packageName)
+                val px = 96
+                val raw = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+                val c = android.graphics.Canvas(raw)
+                d.setBounds(0, 0, px, px)
+                d.draw(c)
+                val styled = IconTransformEngine.renderMaskedAppBitmap(
+                    src = raw,
+                    primaryStyleId = primaryStyleId,
+                    tone = tone,
+                    backdrop = backdrop,
+                    outputSize = px,
+                )
+                if (styled !== raw && !raw.isRecycled) raw.recycle()
+                styled
+            }.getOrNull()
+        }
+    }
+    val bmp = bitmap
+    val loaded = bmp != null && !bmp.isRecycled
+    Box(
+        modifier = Modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loaded) {
+            Image(
+                bitmap = bmp!!.asImageBitmap(),
+                contentDescription = packageName,
+                modifier = Modifier.size(size),
+                contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
+
+/**
+ * Loads a community icon bitmap via CommunityCatalogRepository with zero grey box once loaded.
+ */
+@Composable
+internal fun CommunityIconImage(
+    repo: CommunityCatalogRepository,
+    entry: CommunityIconEntry,
+    modifier: Modifier = Modifier,
+    size: Dp = 54.dp,
+    darkPlate: Boolean = false,
+) {
+    val colors = OrangeTheme.colors
+    var bitmap by remember(entry.iconPath, repo) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(entry.iconPath, repo) {
+        bitmap = repo.loadIconBitmap(entry, maxPx = 160)
+    }
+    val bmp = bitmap
+    val loaded = bmp != null && !bmp.isRecycled
+    val shape = RoundedCornerShape(size * 0.24f)
+    val bgColor = when {
+        darkPlate -> Color(0xFF1E2228)
+        !loaded -> colors.buttonGrayFill.copy(alpha = 0.18f)
+        else -> Color.Transparent
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .then(if (darkPlate || !loaded) Modifier.clip(shape).background(bgColor) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loaded) {
+            Image(
+                bitmap = bmp!!.asImageBitmap(),
+                contentDescription = entry.appName,
+                modifier = Modifier.size(size),
+                contentScale = ContentScale.Fit,
+            )
+        } else if (entry.appName.isNotEmpty()) {
+            OrangeText(
+                text = entry.appName.take(1),
+                fontSize = (size.value * 0.34f).sp,
+                color = colors.textTertiary,
             )
         }
     }

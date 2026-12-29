@@ -1,6 +1,8 @@
 package com.alice.tusi.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +17,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -32,11 +40,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alice.tusi.catalog.IconAssetKind
+import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.ResolvedIconSource
+import com.alice.tusi.studio.DIY_LOOK_PRESETS
+import com.alice.tusi.studio.DIY_SWATCH_COLORS
+import com.alice.tusi.studio.DiyPresetCategory
 import com.alice.tusi.studio.StudioBackdropConfig
 import com.alice.tusi.studio.StudioBackdropPreset
+import com.alice.tusi.studio.StudioColorHarmony
+import com.alice.tusi.studio.StudioFgEffect
+import com.alice.tusi.studio.StudioPlateOverlay
+import com.alice.tusi.studio.StudioPlateShape
 import com.alice.tusi.studio.StudioToneConfig
+import com.alice.tusi.studio.generateRandomLook
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeSpacing
@@ -50,12 +68,46 @@ import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeSlider
 import com.orange.ui.OrangeText
 import kotlin.math.roundToInt
 
+private val DIY_TABS = listOf("预设", "底板", "调色", "光效")
+
+private enum class DiyStageMode(val label: String) {
+    LIGHT("浅底"),
+    DARK("深底"),
+    WALLPAPER("壁纸"),
+    SPLIT("分屏"),
+}
+
+private val WALLPAPER_STAGE_BRUSH = Brush.linearGradient(
+    colors = listOf(Color(0xFF1F3B5C), Color(0xFF4B3869), Color(0xFF9E5A5E)),
+)
+
+private val LIGHT_STAGE_BRUSH = Brush.linearGradient(
+    colors = listOf(Color(0xFFF6F7FA), Color(0xFFECEFF4)),
+)
+
+private val DARK_STAGE_BRUSH = Brush.linearGradient(
+    colors = listOf(Color(0xFF13161C), Color(0xFF1E222B)),
+)
+
+private data class DiyPreviewEntry(
+    val label: String,
+    val styleId: String?,
+    val iconId: String?,
+    val kind: IconAssetKind,
+    val localFile: String?,
+    val brandHex: String?,
+    val regionBadge: String?,
+)
+
 /**
- * Step 3: Live DIY studio for backdrop plate, scaling/color tuning, series toggles, and switches.
+ * Step 3: Playable DIY studio with 10–12 live preview icons, light/dark/wallpaper/split stage,
+ * compare original toggle, visual preset wall + randomizer, plate shapes & overlays,
+ * color harmony & hue shift, and foreground craft effects.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,151 +123,198 @@ internal fun DiyStudioStep(
     val catalog = hub.catalogData
     val mapping = hub.mappingBundle
     val recipe = hub.activeRecipe
-    var darkPreview by remember { mutableStateOf(false) }
+
+    var stageMode by remember { mutableStateOf(DiyStageMode.LIGHT) }
+    var compareOriginal by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableIntStateOf(0) }
+    var presetCat by remember { mutableStateOf(DiyPresetCategory.ALL) }
 
     val startPad = contentPadding.calculateStartPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
     val endPad = contentPadding.calculateEndPadding(layoutDir) + OrangeSpacing.CardHorizontalMargin
+    val targetPreviewCount = if (useTwoPane) 12 else 10
+    val previewCols = if (useTwoPane) 4 else 5
 
-    val previewEntries = remember(hub.installedApps, recipe, catalog, mapping) {
+    val previewEntries = remember(hub.installedApps, recipe, catalog, mapping, targetPreviewCount) {
         if (catalog == null || mapping == null) {
             emptyList()
         } else {
             val fromApps = hub.installedApps.mapNotNull { app ->
                 when (val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)) {
-                    is ResolvedIconSource.RemoteAsset -> Triple(app.label, src, null as String?)
-                    is ResolvedIconSource.LocalFile -> Triple(app.label, src, src.fileName)
+                    is ResolvedIconSource.RemoteAsset -> DiyPreviewEntry(
+                        label = app.label,
+                        styleId = src.key.styleId,
+                        iconId = src.key.iconId,
+                        kind = src.key.kind,
+                        localFile = null,
+                        brandHex = src.brandHex,
+                        regionBadge = src.regionBadge,
+                    )
+                    is ResolvedIconSource.LocalFile -> DiyPreviewEntry(
+                        label = app.label,
+                        styleId = null,
+                        iconId = null,
+                        kind = IconAssetKind.MAIN,
+                        localFile = src.fileName,
+                        brandHex = src.brandHex,
+                        regionBadge = src.regionBadge,
+                    )
                     else -> null
                 }
-            }.take(6)
-            if (fromApps.isNotEmpty()) fromApps
-            else {
+            }.distinctBy { "${it.styleId}:${it.iconId}:${it.localFile}" }.take(targetPreviewCount)
+
+            if (fromApps.size >= targetPreviewCount) {
+                fromApps
+            } else {
+                val used = fromApps.mapNotNull { it.iconId }.toSet()
                 val primaryBit = catalog.packBitIndex(recipe.primaryStyleId)
-                catalog.items.filter { it.hasMainIn(primaryBit) }.take(6).map { item ->
-                    Triple(
-                        item.name,
-                        ResolvedIconSource.RemoteAsset(
-                            com.alice.tusi.catalog.IconAssetKey(
-                                recipe.primaryStyleId,
-                                com.alice.tusi.catalog.IconAssetKind.MAIN,
-                                item.id,
-                            ),
-                            mapping.brandColors[item.id],
-                            null,
-                        ),
-                        null,
-                    )
-                }
+                val extras = catalog.items.asSequence()
+                    .filter { !it.isGeneric && it.hasMainIn(primaryBit) && it.id !in used }
+                    .take(targetPreviewCount - fromApps.size)
+                    .map { item ->
+                        DiyPreviewEntry(
+                            label = item.name,
+                            styleId = recipe.primaryStyleId,
+                            iconId = item.id,
+                            kind = IconAssetKind.MAIN,
+                            localFile = null,
+                            brandHex = mapping.brandColors[item.id],
+                            regionBadge = null,
+                        )
+                    }.toList()
+                fromApps + extras
             }
         }
     }
 
-    val previewPane: @Composable () -> Unit = {
+    val effectiveTone = if (compareOriginal) StudioToneConfig() else recipe.tone
+    val effectiveBackdrop = if (compareOriginal) StudioBackdropConfig() else recipe.backdrop
+    val sampleEntry = previewEntries.firstOrNull()
+
+    val previewStageCard: @Composable () -> Unit = {
         OrangeCard(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(14.dp),
+            contentPadding = PaddingValues(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    OrangeText(
-                        text = "实时预览",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.textPrimary,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OrangeChip(
-                            label = if (darkPreview) "深底" else "浅底",
-                            selected = darkPreview,
-                            minHeight = 28.dp,
-                            onClick = { darkPreview = !darkPreview },
-                        )
-                        if (!recipe.tone.isIdentity || recipe.backdrop.isEnabled) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        items(DiyStageMode.entries) { m ->
                             OrangeChip(
-                                label = "重置外观",
+                                label = m.label,
+                                selected = stageMode == m,
                                 minHeight = 28.dp,
-                                onClick = {
-                                    hub.updateActiveRecipe {
-                                        it.copy(
-                                            tone = StudioToneConfig(),
-                                            backdrop = StudioBackdropConfig(),
-                                        )
-                                    }
-                                },
+                                onClick = { stageMode = m },
                             )
                         }
                     }
+                    OrangeChip(
+                        label = if (compareOriginal) "看效果" else "对比原图",
+                        selected = compareOriginal,
+                        minHeight = 28.dp,
+                        onClick = { compareOriginal = !compareOriginal },
+                    )
+                    if (!recipe.tone.isIdentity || recipe.backdrop.hasVisualEffect) {
+                        OrangeChip(
+                            label = "重置",
+                            minHeight = 28.dp,
+                            onClick = {
+                                compareOriginal = false
+                                hub.updateActiveRecipe {
+                                    it.copy(
+                                        tone = StudioToneConfig(),
+                                        backdrop = StudioBackdropConfig(),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
 
-                val plateBg = if (darkPreview) Color(0xFF14171C) else colors.pageBackground
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(G2RoundedCornerShape(14.dp))
-                        .background(plateBg)
-                        .padding(horizontal = 10.dp, vertical = 14.dp),
-                ) {
-                    if (previewEntries.isEmpty()) {
-                        OrangeText(
-                            text = "暂无预览图标",
-                            fontSize = 12.sp,
-                            color = if (darkPreview) Color(0xFF9AA3B2) else colors.textTertiary,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
+                val shape = G2RoundedCornerShape(14.dp)
+                if (stageMode == DiyStageMode.SPLIT) {
+                    val splitCols = if (useTwoPane) 2 else 2
+                    val leftList = previewEntries.take(if (useTwoPane) 6 else 4)
+                    val rightList = previewEntries.drop(leftList.size).take(leftList.size).ifEmpty { leftList }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .border(0.5.dp, colors.divider, shape),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(LIGHT_STAGE_BRUSH)
+                                .padding(horizontal = 6.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            previewEntries.take(5).forEach { (label, src, localFile) ->
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    when (src) {
-                                        is ResolvedIconSource.RemoteAsset -> TransformedPreviewIcon(
-                                            assetStore = hub.assetStore,
-                                            studioRepo = hub.studioRepo,
-                                            styleId = src.key.styleId,
-                                            iconId = src.key.iconId,
-                                            kind = src.key.kind,
-                                            tone = recipe.tone,
-                                            backdrop = recipe.backdrop,
-                                            brandHex = src.brandHex,
-                                            regionBadge = src.regionBadge,
-                                            size = 48.dp,
-                                            fallbackText = label,
-                                            darkPlate = darkPreview,
-                                        )
-                                        is ResolvedIconSource.LocalFile -> TransformedPreviewIcon(
-                                            assetStore = hub.assetStore,
-                                            studioRepo = hub.studioRepo,
-                                            styleId = null,
-                                            iconId = null,
-                                            localFileName = localFile,
-                                            tone = recipe.tone,
-                                            backdrop = recipe.backdrop,
-                                            brandHex = src.brandHex,
-                                            regionBadge = src.regionBadge,
-                                            size = 48.dp,
-                                            fallbackText = label,
-                                            darkPlate = darkPreview,
-                                        )
-                                        else -> Unit
+                            leftList.chunked(splitCols).forEach { row ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    row.forEach { entry ->
+                                        DiyPreviewCell(hub, entry, effectiveTone, effectiveBackdrop, darkText = true, modifier = Modifier.weight(1f))
                                     }
-                                    OrangeText(
-                                        text = label,
-                                        fontSize = 10.sp,
-                                        color = if (darkPreview) Color(0xFFDDE2EB) else colors.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
+                                    repeat((splitCols - row.size).coerceAtLeast(0)) { Box(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                        Box(Modifier.background(colors.divider).padding(horizontal = 0.5.dp))
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(DARK_STAGE_BRUSH)
+                                .padding(horizontal = 6.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            rightList.chunked(splitCols).forEach { row ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    row.forEach { entry ->
+                                        DiyPreviewCell(hub, entry, effectiveTone, effectiveBackdrop, darkText = false, modifier = Modifier.weight(1f))
+                                    }
+                                    repeat((splitCols - row.size).coerceAtLeast(0)) { Box(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    val brush = when (stageMode) {
+                        DiyStageMode.LIGHT -> LIGHT_STAGE_BRUSH
+                        DiyStageMode.DARK -> DARK_STAGE_BRUSH
+                        DiyStageMode.WALLPAPER -> WALLPAPER_STAGE_BRUSH
+                        DiyStageMode.SPLIT -> LIGHT_STAGE_BRUSH
+                    }
+                    val darkText = stageMode == DiyStageMode.LIGHT
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(brush)
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        previewEntries.chunked(previewCols).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                            ) {
+                                row.forEach { entry ->
+                                    DiyPreviewCell(
+                                        hub = hub,
+                                        entry = entry,
+                                        tone = effectiveTone,
+                                        backdrop = effectiveBackdrop,
+                                        darkText = darkText,
+                                        modifier = Modifier.weight(1f),
                                     )
+                                }
+                                repeat((previewCols - row.size).coerceAtLeast(0)) {
+                                    Box(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -226,127 +325,389 @@ internal fun DiyStudioStep(
     }
 
     val controlsPane: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OrangePreferenceCategory(title = "底板") {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StudioBackdropPreset.entries.forEach { preset ->
-                        OrangeChip(
-                            label = preset.label,
-                            selected = recipe.backdrop.preset == preset,
-                            minHeight = 32.dp,
-                            onClick = { hub.updateBackdrop(recipe.backdrop.copy(preset = preset)) },
-                        )
-                    }
-                }
-                if (recipe.backdrop.isEnabled) {
-                    OrangePreferenceDivider()
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        OrangeText(
-                            text = "前景比例 ${recipe.backdrop.foregroundScalePercent}%",
-                            fontSize = 12.sp,
-                            color = colors.textSecondary,
-                        )
-                        OrangeSlider(
-                            value = recipe.backdrop.foregroundScalePercent.toFloat(),
-                            valueRange = 55f..100f,
-                            onValueChange = {
-                                hub.updateBackdrop(recipe.backdrop.copy(foregroundScalePercent = it.roundToInt()))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OrangeSegmentedTabRow(
+                tabs = DIY_TABS,
+                selectedIndex = activeTab,
+                onTabSelected = { activeTab = it },
+                accentSelected = true,
+                height = 36.dp,
+                cornerRadius = 11.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            when (activeTab) {
+                0 -> {
+                    // Presets tab with category filter, randomizer, and live thumbnail cards
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        LazyRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(DiyPresetCategory.entries) { cat ->
+                                OrangeChip(
+                                    label = cat.label,
+                                    selected = presetCat == cat,
+                                    minHeight = 28.dp,
+                                    onClick = { presetCat = cat },
+                                )
+                            }
+                        }
+                        OrangeButton(
+                            text = "随机灵感",
+                            style = OrangeButtonStyle.Secondary,
+                            minHeight = 28.dp,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            onClick = {
+                                compareOriginal = false
+                                val look = generateRandomLook()
+                                if (look.preferDarkStage && stageMode == DiyStageMode.LIGHT) stageMode = DiyStageMode.DARK
+                                hub.updateActiveRecipe { it.copy(tone = look.tone, backdrop = look.backdrop) }
+                                hub.toast("已切换「${look.name}」灵感变体")
                             },
                         )
                     }
-                }
-            }
 
-            OrangePreferenceCategory(title = "调色与尺寸") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OrangeText("缩放 ${recipe.tone.scalePercent}%", fontSize = 12.sp, color = colors.textSecondary)
-                        OrangeButton(
-                            text = "重置",
-                            style = OrangeButtonStyle.Ghost,
-                            minHeight = 26.dp,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            onClick = { hub.updateTone(StudioToneConfig()) },
-                        )
+                    val shownPresets = remember(presetCat) {
+                        if (presetCat == DiyPresetCategory.ALL) DIY_LOOK_PRESETS
+                        else DIY_LOOK_PRESETS.filter { it.category == presetCat }
                     }
-                    OrangeSlider(
-                        value = recipe.tone.scalePercent.toFloat(),
-                        valueRange = 70f..120f,
-                        onValueChange = { hub.updateTone(recipe.tone.copy(scalePercent = it.roundToInt())) },
-                    )
-                    OrangeText("亮度 ${recipe.tone.brightness}", fontSize = 12.sp, color = colors.textSecondary)
-                    OrangeSlider(
-                        value = recipe.tone.brightness.toFloat(),
-                        valueRange = -40f..40f,
-                        bipolarCenter = 0f,
-                        onValueChange = { hub.updateTone(recipe.tone.copy(brightness = it.roundToInt())) },
-                    )
-                    OrangeText("饱和度 ${recipe.tone.saturation}%", fontSize = 12.sp, color = colors.textSecondary)
-                    OrangeSlider(
-                        value = recipe.tone.saturation.toFloat(),
-                        valueRange = 0f..160f,
-                        onValueChange = { hub.updateTone(recipe.tone.copy(saturation = it.roundToInt())) },
-                    )
-                    OrangeText("冷暖 ${recipe.tone.warmth}", fontSize = 12.sp, color = colors.textSecondary)
-                    OrangeSlider(
-                        value = recipe.tone.warmth.toFloat(),
-                        valueRange = -30f..30f,
-                        bipolarCenter = 0f,
-                        onValueChange = { hub.updateTone(recipe.tone.copy(warmth = it.roundToInt())) },
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        shownPresets.chunked(3).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                row.forEach { preset ->
+                                    val isCurrent = recipe.tone == preset.tone && recipe.backdrop == preset.backdrop
+                                    val cardShape = G2RoundedCornerShape(14.dp)
+                                    val thumbBg = if (preset.preferDarkStage) Color(0xFF1A1E26) else colors.pageBackground
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(cardShape)
+                                            .background(if (isCurrent) colors.primary.copy(alpha = 0.10f) else colors.cardSurface)
+                                            .border(
+                                                width = if (isCurrent) 1.5.dp else 0.5.dp,
+                                                color = if (isCurrent) colors.primary else colors.divider,
+                                                shape = cardShape,
+                                            )
+                                            .clickable {
+                                                compareOriginal = false
+                                                if (preset.preferDarkStage && stageMode == DiyStageMode.LIGHT) stageMode = DiyStageMode.DARK
+                                                else if (!preset.preferDarkStage && stageMode == DiyStageMode.DARK && preset.id == "default") stageMode = DiyStageMode.LIGHT
+                                                hub.updateActiveRecipe { it.copy(tone = preset.tone, backdrop = preset.backdrop) }
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .clip(G2RoundedCornerShape(12.dp))
+                                                .background(thumbBg),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (sampleEntry != null) {
+                                                TransformedPreviewIcon(
+                                                    assetStore = hub.assetStore,
+                                                    studioRepo = hub.studioRepo,
+                                                    styleId = sampleEntry.styleId,
+                                                    iconId = sampleEntry.iconId,
+                                                    kind = sampleEntry.kind,
+                                                    localFileName = sampleEntry.localFile,
+                                                    tone = preset.tone,
+                                                    backdrop = preset.backdrop,
+                                                    brandHex = sampleEntry.brandHex,
+                                                    regionBadge = null,
+                                                    size = 44.dp,
+                                                    outputSize = 96,
+                                                    fallbackText = preset.name,
+                                                )
+                                            }
+                                        }
+                                        OrangeText(
+                                            text = preset.name,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isCurrent) colors.primary else colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                                repeat((3 - row.size).coerceAtLeast(0)) {
+                                    Box(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
                 }
-            }
+                1 -> {
+                    // Plate & Optical Overlay tab
+                    OrangePreferenceCategory(title = "底板材质") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            StudioBackdropPreset.entries.forEach { preset ->
+                                OrangeChip(
+                                    label = preset.label,
+                                    selected = recipe.backdrop.preset == preset,
+                                    minHeight = 30.dp,
+                                    onClick = {
+                                        compareOriginal = false
+                                        hub.updateBackdrop(recipe.backdrop.copy(preset = preset))
+                                    },
+                                )
+                            }
+                        }
+                        if (recipe.backdrop.preset == StudioBackdropPreset.CUSTOM_COLOR) {
+                            OrangePreferenceDivider()
+                            ColorSwatchRow(
+                                selected = recipe.backdrop.customColorArgb,
+                                onSelect = { c -> hub.updateBackdrop(recipe.backdrop.copy(customColorArgb = c)) },
+                            )
+                        }
+                    }
 
-            if (catalog != null && catalog.seriesGroups.isNotEmpty()) {
-                OrangePreferenceCategory(title = "系列图标") {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        catalog.seriesGroups.forEach { group ->
-                            OrangeChip(
-                                label = group.name,
-                                selected = group.id in recipe.enabledSeries,
-                                minHeight = 32.dp,
-                                onClick = { hub.toggleSeriesGroup(group.id) },
+                    OrangePreferenceCategory(title = "形状与比例") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            StudioPlateShape.entries.forEach { shape ->
+                                OrangeChip(
+                                    label = shape.label,
+                                    selected = recipe.backdrop.shape == shape,
+                                    minHeight = 30.dp,
+                                    onClick = { hub.updateBackdrop(recipe.backdrop.copy(shape = shape)) },
+                                )
+                            }
+                        }
+                        OrangePreferenceDivider()
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            OrangeText("圆角 ${recipe.backdrop.cornerPercent}%", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.backdrop.cornerPercent.toFloat(),
+                                valueRange = 8f..50f,
+                                onValueChange = { hub.updateBackdrop(recipe.backdrop.copy(cornerPercent = it.roundToInt())) },
+                            )
+                            OrangeText("前景比例 ${recipe.backdrop.foregroundScalePercent}%", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.backdrop.foregroundScalePercent.toFloat(),
+                                valueRange = 55f..100f,
+                                onValueChange = { hub.updateBackdrop(recipe.backdrop.copy(foregroundScalePercent = it.roundToInt())) },
+                            )
+                        }
+                    }
+
+                    OrangePreferenceCategory(title = "光学叠加") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            StudioPlateOverlay.entries.forEach { ov ->
+                                OrangeChip(
+                                    label = ov.label,
+                                    selected = recipe.backdrop.overlay == ov,
+                                    minHeight = 30.dp,
+                                    onClick = { hub.updateBackdrop(recipe.backdrop.copy(overlay = ov)) },
+                                )
+                            }
+                        }
+                        if (recipe.backdrop.overlay != StudioPlateOverlay.NONE) {
+                            OrangePreferenceDivider()
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                OrangeText("叠加强度 ${recipe.backdrop.overlayStrength}%", fontSize = 12.sp, color = colors.textSecondary)
+                                OrangeSlider(
+                                    value = recipe.backdrop.overlayStrength.toFloat(),
+                                    valueRange = 0f..100f,
+                                    onValueChange = { hub.updateBackdrop(recipe.backdrop.copy(overlayStrength = it.roundToInt())) },
+                                )
+                            }
+                        }
+                    }
+                }
+                2 -> {
+                    // Color harmony & tone sliders
+                    OrangePreferenceCategory(title = "色系滤镜") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            StudioColorHarmony.entries.forEach { h ->
+                                OrangeChip(
+                                    label = h.label,
+                                    selected = recipe.tone.harmony == h,
+                                    minHeight = 30.dp,
+                                    onClick = { hub.updateTone(recipe.tone.copy(harmony = h)) },
+                                )
+                            }
+                        }
+                        if (recipe.tone.harmony != StudioColorHarmony.NONE) {
+                            OrangePreferenceDivider()
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                OrangeText("滤镜强度 ${recipe.tone.harmonyStrength}%", fontSize = 12.sp, color = colors.textSecondary)
+                                OrangeSlider(
+                                    value = recipe.tone.harmonyStrength.toFloat(),
+                                    valueRange = 0f..100f,
+                                    onValueChange = { hub.updateTone(recipe.tone.copy(harmonyStrength = it.roundToInt())) },
+                                )
+                            }
+                        }
+                    }
+
+                    OrangePreferenceCategory(title = "基础调色与尺寸") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                OrangeText("缩放 ${recipe.tone.scalePercent}%", fontSize = 12.sp, color = colors.textSecondary)
+                                OrangeButton(
+                                    text = "重置调色",
+                                    style = OrangeButtonStyle.Ghost,
+                                    minHeight = 26.dp,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    onClick = {
+                                        hub.updateTone(
+                                            recipe.tone.copy(
+                                                scalePercent = 100,
+                                                brightness = 0,
+                                                contrast = 0,
+                                                saturation = 100,
+                                                warmth = 0,
+                                                hueShift = 0,
+                                                harmony = StudioColorHarmony.NONE,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                            OrangeSlider(
+                                value = recipe.tone.scalePercent.toFloat(),
+                                valueRange = 70f..120f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(scalePercent = it.roundToInt())) },
+                            )
+                            OrangeText("亮度 ${recipe.tone.brightness}", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.brightness.toFloat(),
+                                valueRange = -40f..40f,
+                                bipolarCenter = 0f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(brightness = it.roundToInt())) },
+                            )
+                            OrangeText("对比度 ${recipe.tone.contrast}", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.contrast.toFloat(),
+                                valueRange = -30f..30f,
+                                bipolarCenter = 0f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(contrast = it.roundToInt())) },
+                            )
+                            OrangeText("饱和度 ${recipe.tone.saturation}%", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.saturation.toFloat(),
+                                valueRange = 0f..160f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(saturation = it.roundToInt())) },
+                            )
+                            OrangeText("冷暖 ${recipe.tone.warmth}", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.warmth.toFloat(),
+                                valueRange = -30f..30f,
+                                bipolarCenter = 0f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(warmth = it.roundToInt())) },
+                            )
+                            OrangeText("色相偏移 ${recipe.tone.hueShift}°", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.hueShift.toFloat(),
+                                valueRange = -180f..180f,
+                                bipolarCenter = 0f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(hueShift = it.roundToInt())) },
                             )
                         }
                     }
                 }
-            }
+                else -> {
+                    // Foreground craft & lighting effects
+                    OrangePreferenceCategory(title = "前景质感") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            StudioFgEffect.entries.forEach { fx ->
+                                OrangeChip(
+                                    label = fx.label,
+                                    selected = recipe.tone.fgEffect == fx,
+                                    minHeight = 30.dp,
+                                    onClick = { hub.updateTone(recipe.tone.copy(fgEffect = fx)) },
+                                )
+                            }
+                        }
+                        if (recipe.tone.fgEffect == StudioFgEffect.MONO_CUSTOM) {
+                            OrangePreferenceDivider()
+                            ColorSwatchRow(
+                                selected = recipe.tone.fgAccentArgb,
+                                onSelect = { c -> hub.updateTone(recipe.tone.copy(fgAccentArgb = c)) },
+                            )
+                        }
+                    }
 
-            OrangePreferenceCategory(title = "其他") {
-                OrangeSwitchPreference(
-                    title = "地区字铭牌",
-                    summary = "省移动 / 农信等叠加右下角短字",
-                    checked = recipe.enableRegionBadge,
-                    onCheckedChange = { on -> hub.updateActiveRecipe { it.copy(enableRegionBadge = on) } },
-                )
-                OrangePreferenceDivider()
-                OrangeSwitchPreference(
-                    title = "未适配自动遮罩",
-                    summary = "未收录应用套用统一底板",
-                    checked = recipe.unadaptedMask,
-                    onCheckedChange = { on -> hub.updateActiveRecipe { it.copy(unadaptedMask = on) } },
-                )
+                    OrangePreferenceCategory(title = "光影与透明") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            OrangeText("立体浮雕 ${recipe.tone.emboss}", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.emboss.toFloat(),
+                                valueRange = 0f..100f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(emboss = it.roundToInt())) },
+                            )
+                            OrangeText("霓虹辉光 ${recipe.tone.glow}", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.glow.toFloat(),
+                                valueRange = 0f..100f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(glow = it.roundToInt())) },
+                            )
+                            OrangeText("前景阴影 ${recipe.tone.shadow}", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.shadow.toFloat(),
+                                valueRange = 0f..100f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(shadow = it.roundToInt())) },
+                            )
+                            OrangeText("不透明度 ${recipe.tone.opacityPercent}%", fontSize = 12.sp, color = colors.textSecondary)
+                            OrangeSlider(
+                                value = recipe.tone.opacityPercent.toFloat(),
+                                valueRange = 40f..100f,
+                                onValueChange = { hub.updateTone(recipe.tone.copy(opacityPercent = it.roundToInt())) },
+                            )
+                        }
+                    }
+
+                    OrangePreferenceCategory(title = "兜底策略") {
+                        OrangeSwitchPreference(
+                            title = "未适配自动遮罩",
+                            summary = "导出时给未收录应用套用统一底板",
+                            checked = recipe.unadaptedMask,
+                            onCheckedChange = { on -> hub.updateActiveRecipe { it.copy(unadaptedMask = on) } },
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -356,7 +717,7 @@ internal fun DiyStudioStep(
         if (useTwoPane) {
             OrangeTwoPaneLayout(
                 showDetailOnCompact = false,
-                maxMasterWidth = 360.dp,
+                maxMasterWidth = 370.dp,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 masterPane = {
                     Column(
@@ -366,7 +727,7 @@ internal fun DiyStudioStep(
                             .orangeOverScroll()
                             .padding(start = startPad, end = 10.dp, top = 12.dp, bottom = 12.dp),
                     ) {
-                        previewPane()
+                        previewStageCard()
                     }
                 },
                 detailPane = {
@@ -391,7 +752,7 @@ internal fun DiyStudioStep(
                     .padding(start = startPad, end = endPad, top = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                previewPane()
+                previewStageCard()
                 controlsPane()
             }
         }
@@ -418,6 +779,79 @@ internal fun DiyStudioStep(
                 text = "下一步：导出",
                 modifier = Modifier.weight(1f),
                 onClick = onNext,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiyPreviewCell(
+    hub: HubState,
+    entry: DiyPreviewEntry,
+    tone: StudioToneConfig,
+    backdrop: StudioBackdropConfig,
+    darkText: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val labelColor = if (darkText) Color(0xFF1F2937) else Color(0xFFF3F4F6)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        TransformedPreviewIcon(
+            assetStore = hub.assetStore,
+            studioRepo = hub.studioRepo,
+            styleId = entry.styleId,
+            iconId = entry.iconId,
+            kind = entry.kind,
+            localFileName = entry.localFile,
+            tone = tone,
+            backdrop = backdrop,
+            brandHex = entry.brandHex,
+            regionBadge = entry.regionBadge,
+            size = 46.dp,
+            outputSize = 128,
+            fallbackText = entry.label,
+            darkPlate = false,
+        )
+        OrangeText(
+            text = entry.label,
+            fontSize = 10.sp,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorSwatchRow(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        DIY_SWATCH_COLORS.forEach { argb ->
+            val isSel = (argb and 0x00FFFFFF) == (selected and 0x00FFFFFF)
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Color(argb))
+                    .border(
+                        width = if (isSel) 2.5.dp else 1.dp,
+                        color = if (isSel) colors.primary else colors.divider,
+                        shape = CircleShape,
+                    )
+                    .clickable { onSelect(argb) },
             )
         }
     }
