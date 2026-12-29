@@ -15,8 +15,21 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 
 /**
+ * Result of a conditional HTTP fetch supporting ETag / 304 Not Modified.
+ */
+data class ConditionalFetch<T>(
+    val value: T,
+    val notModified: Boolean,
+)
+
+internal sealed interface HttpConditionalResponse {
+    data object NotModified : HttpConditionalResponse
+    data class Modified(val body: String, val etag: String?) : HttpConditionalResponse
+}
+
+/**
  * Fetches, caches, and parses tusi.cc static hub index, catalog, and exact appfilter mapping bundle.
- * All parsing functions are pure and directly unit-testable on JVM.
+ * All parsing and conditional-cache functions are pure and directly unit-testable on JVM.
  */
 class RemoteCatalogRepository(
     context: Context? = null,
@@ -349,54 +362,109 @@ class RemoteCatalogRepository(
         runCatching { parseMappingBundle(it) }.getOrNull()
     }
 
-    suspend fun fetchIndex(forceRefresh: Boolean = true): Result<RemoteIndex> = withContext(Dispatchers.IO) {
-        if (!forceRefresh) {
-            loadCachedIndex()?.let { return@withContext Result.success(it) }
-        }
+    suspend fun fetchIndex(forceRefresh: Boolean = true): Result<RemoteIndex> =
+        fetchIndexConditional(forceRefresh = forceRefresh).map { it.value }
+
+    suspend fun fetchIndexConditional(
+        cachedInMemory: RemoteIndex? = null,
+        forceRefresh: Boolean = true,
+    ): Result<ConditionalFetch<RemoteIndex>> = withContext(Dispatchers.IO) {
         runCatching {
-            val text = httpGetText(INDEX_URL)
-            val parsed = parseRemoteIndex(text)
-            if (parsed.packs.isEmpty()) {
-                throw IOException("云端索引为空，请稍后重试")
-            }
-            writeAtomic(indexCacheFile, text)
-            parsed
+            fetchCachedWithEtag(
+                cacheFile = indexCacheFile,
+                cachedInMemory = cachedInMemory,
+                forceRefresh = forceRefresh,
+                loadCached = ::loadCachedIndex,
+                parse = ::parseRemoteIndex,
+                validate = { parsed ->
+                    if (parsed.packs.isEmpty()) throw IOException("云端索引为空，请稍后重试")
+                },
+                fetchRemote = { etag -> httpGetConditional(INDEX_URL, etag) },
+            )
         }
     }
 
     suspend fun fetchCatalog(
         catalogUrl: String = DEFAULT_CATALOG_URL,
         forceRefresh: Boolean = false,
-    ): Result<CatalogData> = withContext(Dispatchers.IO) {
-        if (!forceRefresh) {
-            loadCachedCatalog()?.let { return@withContext Result.success(it) }
-        }
+    ): Result<CatalogData> =
+        fetchCatalogConditional(catalogUrl = catalogUrl, forceRefresh = forceRefresh).map { it.value }
+
+    suspend fun fetchCatalogConditional(
+        catalogUrl: String = DEFAULT_CATALOG_URL,
+        cachedInMemory: CatalogData? = null,
+        forceRefresh: Boolean = false,
+    ): Result<ConditionalFetch<CatalogData>> = withContext(Dispatchers.IO) {
         runCatching {
-            val text = httpGetText(catalogUrl)
-            val parsed = parseCatalog(text)
-            if (parsed.items.isEmpty()) {
-                throw IOException("云端图库索引为空，请稍后重试")
-            }
-            writeAtomic(catalogCacheFile, text)
-            parsed
+            fetchCachedWithEtag(
+                cacheFile = catalogCacheFile,
+                cachedInMemory = cachedInMemory,
+                forceRefresh = forceRefresh,
+                loadCached = ::loadCachedCatalog,
+                parse = ::parseCatalog,
+                validate = { parsed ->
+                    if (parsed.items.isEmpty()) throw IOException("云端图库索引为空，请稍后重试")
+                },
+                fetchRemote = { etag -> httpGetConditional(catalogUrl, etag) },
+            )
         }
     }
 
     suspend fun fetchMapping(
         mappingUrl: String = DEFAULT_MAPPING_URL,
         forceRefresh: Boolean = false,
-    ): Result<MappingBundle> = withContext(Dispatchers.IO) {
-        if (!forceRefresh) {
-            loadCachedMapping()?.let { return@withContext Result.success(it) }
-        }
+    ): Result<MappingBundle> =
+        fetchMappingConditional(mappingUrl = mappingUrl, forceRefresh = forceRefresh).map { it.value }
+
+    suspend fun fetchMappingConditional(
+        mappingUrl: String = DEFAULT_MAPPING_URL,
+        cachedInMemory: MappingBundle? = null,
+        forceRefresh: Boolean = false,
+    ): Result<ConditionalFetch<MappingBundle>> = withContext(Dispatchers.IO) {
         runCatching {
-            val text = httpGetText(mappingUrl)
-            val parsed = parseMappingBundle(text)
-            if (parsed.componentToDrawable.isEmpty()) {
-                throw IOException("云端入口映射表为空，请稍后重试")
+            fetchCachedWithEtag(
+                cacheFile = mappingCacheFile,
+                cachedInMemory = cachedInMemory,
+                forceRefresh = forceRefresh,
+                loadCached = ::loadCachedMapping,
+                parse = ::parseMappingBundle,
+                validate = { parsed ->
+                    if (parsed.componentToDrawable.isEmpty()) throw IOException("云端入口映射表为空，请稍后重试")
+                },
+                fetchRemote = { etag -> httpGetConditional(mappingUrl, etag) },
+            )
+        }
+    }
+
+    internal fun <T : Any> fetchCachedWithEtag(
+        cacheFile: File,
+        cachedInMemory: T?,
+        forceRefresh: Boolean,
+        loadCached: () -> T?,
+        parse: (String) -> T,
+        validate: (T) -> Unit,
+        fetchRemote: (etag: String?) -> HttpConditionalResponse,
+    ): ConditionalFetch<T> {
+        val fallback = cachedInMemory ?: loadCached()
+        if (!forceRefresh && fallback != null) {
+            return ConditionalFetch(fallback, notModified = true)
+        }
+        val savedEtag = if (fallback != null) readEtag(cacheFile) else null
+        return when (val resp = fetchRemote(savedEtag)) {
+            HttpConditionalResponse.NotModified -> {
+                if (fallback != null) {
+                    ConditionalFetch(fallback, notModified = true)
+                } else {
+                    throw IOException("缓存已失效，请重新同步")
+                }
             }
-            writeAtomic(mappingCacheFile, text)
-            parsed
+            is HttpConditionalResponse.Modified -> {
+                val parsed = parse(resp.body)
+                validate(parsed)
+                writeAtomic(cacheFile, resp.body)
+                writeEtag(cacheFile, resp.etag)
+                ConditionalFetch(parsed, notModified = false)
+            }
         }
     }
 
@@ -468,6 +536,21 @@ class RemoteCatalogRepository(
         return runCatching { file.readText(StandardCharsets.UTF_8) }.getOrNull()
     }
 
+    private fun etagFileFor(cacheFile: File): File = File(cacheFile.parentFile, "${cacheFile.name}.etag")
+
+    private fun readEtag(cacheFile: File): String? =
+        readCached(etagFileFor(cacheFile))?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun writeEtag(cacheFile: File, etag: String?) {
+        val file = etagFileFor(cacheFile)
+        val clean = etag?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            file.delete()
+        } else {
+            writeAtomic(file, clean)
+        }
+    }
+
     private fun writeAtomic(dest: File, content: String) {
         val tmp = File(dest.parentFile, "${dest.name}.tmp")
         tmp.writeText(content, StandardCharsets.UTF_8)
@@ -477,7 +560,7 @@ class RemoteCatalogRepository(
         }
     }
 
-    private fun httpGetText(urlStr: String): String {
+    private fun httpGetConditional(urlStr: String, cachedEtag: String?): HttpConditionalResponse {
         val url = URL(urlStr)
         if (url.protocol != "https") {
             throw IOException("仅允许 HTTPS 地址：$urlStr")
@@ -488,13 +571,21 @@ class RemoteCatalogRepository(
             readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "ToastIconAssistant/1.0")
+            if (!cachedEtag.isNullOrBlank()) {
+                setRequestProperty("If-None-Match", cachedEtag)
+            }
         }
         try {
             val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                return HttpConditionalResponse.NotModified
+            }
             if (code !in 200..299) {
                 throw IOException("请求失败（HTTP $code），请检查网络后重试")
             }
-            return conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            val body = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            val etag = conn.getHeaderField("ETag")?.trim()?.takeIf { it.isNotEmpty() }
+            return HttpConditionalResponse.Modified(body, etag)
         } finally {
             conn.disconnect()
         }

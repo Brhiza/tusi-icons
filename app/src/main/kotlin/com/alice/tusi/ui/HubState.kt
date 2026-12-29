@@ -49,6 +49,8 @@ import com.alice.tusi.updater.PackInstallStatus
 import com.orange.ui.OrangeSnackbarHostState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -76,12 +78,18 @@ class HubState(
     val installManager = PackInstallManager(appContext)
     val feedbackManager = UnifiedFeedbackManager(appContext)
     val customPacker = CustomApkPacker(appContext)
-    var assetStore by mutableStateOf(HybridIconAssetStore(appContext))
-        private set
-
-    // Remote data
+    // Remote data (load index first so assetStore preserves cached mirrors & memory cache across refreshes)
     var remoteIndex by mutableStateOf<RemoteIndex?>(catalogRepo.loadCachedIndex())
         private set
+    private var activeImageBaseUrl: String =
+        remoteIndex?.imageBaseUrl ?: RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL
+    private var activeMirrorPrefixes: List<String> =
+        remoteIndex?.mirrors?.map { it.prefix }?.ifEmpty { HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES }
+            ?: HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES
+    var assetStore by mutableStateOf(HybridIconAssetStore(appContext, activeImageBaseUrl, activeMirrorPrefixes))
+        private set
+    private var lastLocalRefreshAtMs: Long = 0L
+
     var catalogData by mutableStateOf<CatalogData?>(catalogRepo.loadCachedCatalog())
         private set
     var mappingBundle by mutableStateOf<MappingBundle?>(catalogRepo.loadCachedMapping())
@@ -191,8 +199,28 @@ class HubState(
         ToastAppearanceBridge.init(appContext)
         OriginalsCatalogStore.init(appContext)
         StudioAssetsStore.init(appContext, studioRepo)
-        refreshLocalState()
         refreshAll(forceRemote = true, quiet = true)
+    }
+
+    private fun syncAssetStore(idx: RemoteIndex) {
+        val nextBase = idx.imageBaseUrl.ifBlank { RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL }
+        val nextMirrors = idx.mirrors.map { it.prefix }.ifEmpty { HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES }
+        if (nextBase != activeImageBaseUrl || nextMirrors != activeMirrorPrefixes) {
+            activeImageBaseUrl = nextBase
+            activeMirrorPrefixes = nextMirrors
+            assetStore = HybridIconAssetStore(appContext, nextBase, nextMirrors)
+        } else {
+            assetStore.invalidateInstalledApkCache()
+        }
+    }
+
+    fun refreshCacheSize() {
+        scope.launch(Dispatchers.IO) {
+            val bytes = assetStore.diskCacheSizeBytes()
+            withContext(Dispatchers.Main) {
+                iconCacheBytes = bytes
+            }
+        }
     }
 
     fun toast(msg: String) {
@@ -204,7 +232,11 @@ class HubState(
         true
     }.getOrDefault(false)
 
-    fun refreshLocalState() {
+    fun refreshLocalState(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && installedApps.isNotEmpty() && (refreshing || now - lastLocalRefreshAtMs < 2_000L)) {
+            return
+        }
         scope.launch(Dispatchers.IO) {
             assetStore.invalidateInstalledApkCache()
             val apps = catalogRepo.scanInstalledLauncherApps()
@@ -230,7 +262,7 @@ class HubState(
             } else {
                 0
             }
-            val iconBytes = assetStore.diskCacheSizeBytes()
+            lastLocalRefreshAtMs = System.currentTimeMillis()
             withContext(Dispatchers.Main) {
                 installedApps = apps
                 installStatusById = statuses
@@ -239,7 +271,6 @@ class HubState(
                 isThemeAssistantInstalled = assistantInstalled
                 coverageByStyle = cov
                 pendingRefreshAppsCount = pendingRefresh
-                iconCacheBytes = iconBytes
             }
         }
     }
@@ -248,53 +279,117 @@ class HubState(
         if (refreshing) return
         refreshing = true
         lastError = null
+        // Community catalog is detached so 404/fallback never blocks core sync.
+        refreshCommunity(force = forceRemote, silent = true)
         scope.launch {
-            val apps = catalogRepo.scanInstalledLauncherApps()
-            val indexRes = catalogRepo.fetchIndex(forceRefresh = forceRemote)
-            val idx = indexRes.getOrNull() ?: remoteIndex
-            if (idx != null) {
-                remoteIndex = idx
-                val mirrorPrefixes = idx.mirrors.map { it.prefix }.ifEmpty { HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES }
-                assetStore = HybridIconAssetStore(appContext, idx.imageBaseUrl, mirrorPrefixes)
-            }
-            val catalogUrl = idx?.catalogUrl ?: RemoteCatalogRepository.DEFAULT_CATALOG_URL
-            val mappingUrl = idx?.mappingUrl ?: RemoteCatalogRepository.DEFAULT_MAPPING_URL
-            val catRes = catalogRepo.fetchCatalog(catalogUrl, forceRefresh = forceRemote)
-            val mapRes = catalogRepo.fetchMapping(mappingUrl, forceRefresh = forceRemote)
-            val commRes = communityRepo.fetchCatalog(forceRefresh = forceRemote)
-            commRes.getOrNull()?.let { communityCatalog = it }
+            val prevIndex = remoteIndex
+            val prevCatalog = catalogData
+            val prevMapping = mappingBundle
+            val hadApps = installedApps.isNotEmpty()
 
-            val cat = catRes.getOrNull() ?: catalogData
-            val map = mapRes.getOrNull() ?: mappingBundle
+            val apps: List<InstalledAppEntry>
+            val indexRes: Result<com.alice.tusi.catalog.ConditionalFetch<RemoteIndex>>
+            val idx: RemoteIndex?
+            val catRes: Result<com.alice.tusi.catalog.ConditionalFetch<CatalogData>>
+            val mapRes: Result<com.alice.tusi.catalog.ConditionalFetch<MappingBundle>>
+
+            coroutineScope {
+                val appsDeferred = async { catalogRepo.scanInstalledLauncherApps() }
+                val indexDeferred = async {
+                    catalogRepo.fetchIndexConditional(
+                        cachedInMemory = prevIndex,
+                        forceRefresh = forceRemote,
+                    )
+                }
+                if (!hadApps) {
+                    launch {
+                        val quickApps = appsDeferred.await()
+                        val quickCov = if (prevCatalog != null && prevMapping != null) {
+                            withContext(Dispatchers.Default) {
+                                RemoteCatalogRepository.computeCoverage(quickApps, prevCatalog, prevMapping)
+                            }
+                        } else {
+                            emptyMap()
+                        }
+                        if (installedApps.isEmpty()) {
+                            installedApps = quickApps
+                            if (quickCov.isNotEmpty()) coverageByStyle = quickCov
+                        }
+                    }
+                }
+
+                indexRes = indexDeferred.await()
+                idx = indexRes.getOrNull()?.value ?: prevIndex
+                if (idx != null) {
+                    remoteIndex = idx
+                    syncAssetStore(idx)
+                } else {
+                    assetStore.invalidateInstalledApkCache()
+                }
+                val catalogUrl = idx?.catalogUrl ?: RemoteCatalogRepository.DEFAULT_CATALOG_URL
+                val mappingUrl = idx?.mappingUrl ?: RemoteCatalogRepository.DEFAULT_MAPPING_URL
+                val catDeferred = async {
+                    catalogRepo.fetchCatalogConditional(
+                        catalogUrl = catalogUrl,
+                        cachedInMemory = prevCatalog,
+                        forceRefresh = forceRemote,
+                    )
+                }
+                val mapDeferred = async {
+                    catalogRepo.fetchMappingConditional(
+                        mappingUrl = mappingUrl,
+                        cachedInMemory = prevMapping,
+                        forceRefresh = forceRemote,
+                    )
+                }
+                apps = appsDeferred.await()
+                catRes = catDeferred.await()
+                mapRes = mapDeferred.await()
+            }
+
+            val cat = catRes.getOrNull()?.value ?: prevCatalog
+            val map = mapRes.getOrNull()?.value ?: prevMapping
             if (cat != null) catalogData = cat
             if (map != null) mappingBundle = map
 
-            val cov = if (cat != null && map != null) {
-                RemoteCatalogRepository.computeCoverage(apps, cat, map)
-            } else {
-                emptyMap()
+            val computed = withContext(Dispatchers.Default) {
+                val cov = if (cat != null && map != null) {
+                    RemoteCatalogRepository.computeCoverage(apps, cat, map)
+                } else {
+                    emptyMap()
+                }
+                val statuses = LinkedHashMap<String, InstalledArtifactSnapshot>()
+                idx?.packs?.forEach { p ->
+                    statuses[p.id] = installManager.inspectArtifact(p)
+                }
+                val foundSelfUpdate = idx?.assistant?.takeIf {
+                    it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
+                }
+                val customInfo = installManager.inspectCustomPack()
+                val assistantInstalled = checkThemeAssistantInstalled()
+                val reconciled = if (cat != null && map != null && waitlist.isNotEmpty()) {
+                    val updated = UnifiedFeedbackManager.reconcileWaitlist(waitlist, cat, map)
+                    feedbackManager.saveWaitlist(updated)
+                    updated
+                } else {
+                    waitlist
+                }
+                val pendingRefresh = if (cat != null && map != null) {
+                    customPacker.countPendingRefreshApps(apps, activeRecipe, cat, map)
+                } else {
+                    0
+                }
+                val iconBytes = assetStore.diskCacheSizeBytes()
+                Triple(
+                    Triple(cov, statuses, foundSelfUpdate),
+                    Triple(customInfo, assistantInstalled, reconciled),
+                    pendingRefresh to iconBytes,
+                )
             }
-            val statuses = LinkedHashMap<String, InstalledArtifactSnapshot>()
-            idx?.packs?.forEach { p ->
-                statuses[p.id] = installManager.inspectArtifact(p)
-            }
-            val foundSelfUpdate = idx?.assistant?.takeIf {
-                it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
-            }
-            val customInfo = installManager.inspectCustomPack()
-            val assistantInstalled = withContext(Dispatchers.IO) { checkThemeAssistantInstalled() }
-            val reconciled = if (cat != null && map != null && waitlist.isNotEmpty()) {
-                val updated = UnifiedFeedbackManager.reconcileWaitlist(waitlist, cat, map)
-                feedbackManager.saveWaitlist(updated)
-                updated
-            } else {
-                waitlist
-            }
-            val pendingRefresh = if (cat != null && map != null) {
-                customPacker.countPendingRefreshApps(apps, activeRecipe, cat, map)
-            } else {
-                0
-            }
+
+            val (cov, statuses, foundSelfUpdate) = computed.first
+            val (customInfo, assistantInstalled, reconciled) = computed.second
+            val (pendingRefresh, iconBytes) = computed.third
 
             installedApps = apps
             coverageByStyle = cov
@@ -304,7 +399,8 @@ class HubState(
             isThemeAssistantInstalled = assistantInstalled
             waitlist = reconciled
             pendingRefreshAppsCount = pendingRefresh
-            iconCacheBytes = withContext(Dispatchers.IO) { assetStore.diskCacheSizeBytes() }
+            iconCacheBytes = iconBytes
+            lastLocalRefreshAtMs = System.currentTimeMillis()
 
             val err = listOfNotNull(
                 indexRes.exceptionOrNull()?.message,
@@ -313,8 +409,17 @@ class HubState(
             ).firstOrNull()
             lastError = err
             refreshing = false
-            if (!quiet && err != null) {
-                toast("同步失败：$err")
+            if (!quiet) {
+                val anyUpdated = listOfNotNull(
+                    indexRes.getOrNull(),
+                    catRes.getOrNull(),
+                    mapRes.getOrNull(),
+                ).any { !it.notModified }
+                when {
+                    err != null -> toast("同步失败：$err")
+                    anyUpdated -> toast("已同步最新图库")
+                    else -> toast("已是最新")
+                }
             }
         }
     }
@@ -538,7 +643,7 @@ class HubState(
         }
     }
 
-    fun refreshCommunity(force: Boolean = true) {
+    fun refreshCommunity(force: Boolean = true, silent: Boolean = false) {
         if (communityLoading) return
         communityLoading = true
         scope.launch {
@@ -547,7 +652,9 @@ class HubState(
             res.onSuccess {
                 communityCatalog = it
             }.onFailure { e ->
-                toast("社区同步失败：${e.message ?: "请检查网络"}")
+                if (!silent) {
+                    toast("社区同步失败：${e.message ?: "请检查网络"}")
+                }
             }
         }
     }

@@ -78,6 +78,7 @@ private data class DiyPreviewEntry(
     val localFile: String?,
     val brandHex: String?,
     val regionBadge: String?,
+    val maskedPackageName: String? = null,
 )
 
 /**
@@ -104,9 +105,9 @@ internal fun DiyStudioStep(
 
     val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
     val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
-    val targetPreviewCount = if (useTwoPane) 28 else 10
-    val previewCols = if (useTwoPane) 4 else 5
-    val stageIconSize = if (useTwoPane) 44.dp else 36.dp
+    val targetPreviewCount = if (useTwoPane) 40 else 12
+    val previewCols = if (useTwoPane) 4 else 6
+    val stageIconSize = if (useTwoPane) 44.dp else 34.dp
 
     val previewEntries = remember(hub.installedApps, recipe, catalog, mapping, targetPreviewCount) {
         if (catalog == null || mapping == null) {
@@ -132,9 +133,21 @@ internal fun DiyStudioStep(
                         brandHex = src.brandHex,
                         regionBadge = src.regionBadge,
                     )
+                    is ResolvedIconSource.MaskedOriginal -> DiyPreviewEntry(
+                        label = app.label,
+                        styleId = null,
+                        iconId = null,
+                        kind = IconAssetKind.MAIN,
+                        localFile = null,
+                        brandHex = null,
+                        regionBadge = null,
+                        maskedPackageName = app.packageName,
+                    )
                     else -> null
                 }
-            }.distinctBy { it.localFile ?: "${it.styleId}/${it.iconId}" }.take(targetPreviewCount)
+            }.distinctBy {
+                it.maskedPackageName?.let { pkg -> "mask/$pkg" } ?: it.localFile ?: "${it.styleId}/${it.iconId}"
+            }.take(targetPreviewCount)
             if (fromApps.size >= targetPreviewCount) {
                 fromApps
             } else {
@@ -160,7 +173,7 @@ internal fun DiyStudioStep(
         }
     }
 
-    val sampleEntry = previewEntries.firstOrNull()
+    val sampleEntry = previewEntries.firstOrNull { it.styleId != null && it.iconId != null }
     var sampleBitmap by remember(sampleEntry?.styleId, sampleEntry?.iconId, sampleEntry?.kind) {
         mutableStateOf<Bitmap?>(null)
     }
@@ -260,28 +273,37 @@ internal fun DiyStudioStep(
                     ) {
                         itemsIndexed(
                             previewEntries,
-                            key = { idx, e -> "${idx}_${e.localFile ?: "${e.styleId}_${e.iconId}"}" },
+                            key = { idx, e -> "${idx}_${e.maskedPackageName ?: e.localFile ?: "${e.styleId}_${e.iconId}"}" },
                         ) { _, entry ->
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                TransformedPreviewIcon(
-                                    assetStore = hub.assetStore,
-                                    studioRepo = hub.studioRepo,
-                                    styleId = entry.styleId,
-                                    iconId = entry.iconId,
-                                    kind = entry.kind,
-                                    localFileName = entry.localFile,
-                                    appearanceCode = activeCode,
-                                    brandHex = entry.brandHex,
-                                    regionBadge = if (compareOriginal) null else entry.regionBadge,
-                                    size = stageIconSize,
-                                    outputSize = 128,
-                                    fallbackText = entry.label,
-                                    darkPlate = false,
-                                )
+                                if (entry.maskedPackageName != null) {
+                                    MaskedAppPreviewImage(
+                                        packageName = entry.maskedPackageName,
+                                        primaryStyleId = recipe.primaryStyleId,
+                                        appearanceCode = activeCode,
+                                        size = stageIconSize,
+                                    )
+                                } else {
+                                    TransformedPreviewIcon(
+                                        assetStore = hub.assetStore,
+                                        studioRepo = hub.studioRepo,
+                                        styleId = entry.styleId,
+                                        iconId = entry.iconId,
+                                        kind = entry.kind,
+                                        localFileName = entry.localFile,
+                                        appearanceCode = activeCode,
+                                        brandHex = entry.brandHex,
+                                        regionBadge = if (compareOriginal) null else entry.regionBadge,
+                                        size = stageIconSize,
+                                        outputSize = 128,
+                                        fallbackText = entry.label,
+                                        darkPlate = false,
+                                    )
+                                }
                                 OrangeText(
                                     text = entry.label,
                                     fontSize = 9.5.sp,
@@ -314,21 +336,30 @@ internal fun DiyStudioStep(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
-                                            TransformedPreviewIcon(
-                                                assetStore = hub.assetStore,
-                                                studioRepo = hub.studioRepo,
-                                                styleId = entry.styleId,
-                                                iconId = entry.iconId,
-                                                kind = entry.kind,
-                                                localFileName = entry.localFile,
-                                                appearanceCode = activeCode,
-                                                brandHex = entry.brandHex,
-                                                regionBadge = if (compareOriginal) null else entry.regionBadge,
-                                                size = stageIconSize,
-                                                outputSize = 128,
-                                                fallbackText = entry.label,
-                                                darkPlate = false,
-                                            )
+                                            if (entry.maskedPackageName != null) {
+                                                MaskedAppPreviewImage(
+                                                    packageName = entry.maskedPackageName,
+                                                    primaryStyleId = recipe.primaryStyleId,
+                                                    appearanceCode = activeCode,
+                                                    size = stageIconSize,
+                                                )
+                                            } else {
+                                                TransformedPreviewIcon(
+                                                    assetStore = hub.assetStore,
+                                                    studioRepo = hub.studioRepo,
+                                                    styleId = entry.styleId,
+                                                    iconId = entry.iconId,
+                                                    kind = entry.kind,
+                                                    localFileName = entry.localFile,
+                                                    appearanceCode = activeCode,
+                                                    brandHex = entry.brandHex,
+                                                    regionBadge = if (compareOriginal) null else entry.regionBadge,
+                                                    size = stageIconSize,
+                                                    outputSize = 128,
+                                                    fallbackText = entry.label,
+                                                    darkPlate = false,
+                                                )
+                                            }
                                             OrangeText(
                                                 text = entry.label,
                                                 fontSize = 9.sp,

@@ -1,9 +1,13 @@
 package com.alice.tusi.catalog
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class RemoteCatalogRepositoryTest {
     @Test
@@ -118,5 +122,81 @@ class RemoteCatalogRepositoryTest {
         assertEquals(66, coverage["toast"]?.percent)
         assertEquals(1, coverage["crystal"]?.adaptedCount)
         assertEquals(33, coverage["crystal"]?.percent)
+    }
+
+    @Test
+    fun conditionalFetchPersistsEtagReusesMemoryOn304AndUpdatesOn200() {
+        val tempDir = Files.createTempDirectory("tusi-etag-test").toFile()
+        try {
+            val repo = RemoteCatalogRepository(baseDirOverride = tempDir)
+            val cacheFile = File(tempDir, "sample.json")
+            val sentEtags = mutableListOf<String?>()
+            var parseCount = 0
+
+            val first = repo.fetchCachedWithEtag(
+                cacheFile = cacheFile,
+                cachedInMemory = null,
+                forceRefresh = true,
+                loadCached = { cacheFile.takeIf { it.isFile }?.readText() },
+                parse = { body ->
+                    parseCount++
+                    body
+                },
+                validate = { check(it.isNotEmpty()) },
+                fetchRemote = { etag ->
+                    sentEtags.add(etag)
+                    HttpConditionalResponse.Modified("{\"v\":1}", "\"etag-v1\"")
+                },
+            )
+            assertFalse(first.notModified)
+            assertEquals("{\"v\":1}", first.value)
+            assertNull(sentEtags[0])
+            assertEquals(1, parseCount)
+            assertEquals("\"etag-v1\"", File(tempDir, "sample.json.etag").readText())
+
+            val second = repo.fetchCachedWithEtag(
+                cacheFile = cacheFile,
+                cachedInMemory = first.value,
+                forceRefresh = true,
+                loadCached = { cacheFile.takeIf { it.isFile }?.readText() },
+                parse = { body ->
+                    parseCount++
+                    body
+                },
+                validate = { check(it.isNotEmpty()) },
+                fetchRemote = { etag ->
+                    sentEtags.add(etag)
+                    HttpConditionalResponse.NotModified
+                },
+            )
+            assertTrue(second.notModified)
+            assertEquals("{\"v\":1}", second.value)
+            assertEquals("\"etag-v1\"", sentEtags[1])
+            assertEquals(1, parseCount)
+
+            val third = repo.fetchCachedWithEtag(
+                cacheFile = cacheFile,
+                cachedInMemory = second.value,
+                forceRefresh = true,
+                loadCached = { cacheFile.takeIf { it.isFile }?.readText() },
+                parse = { body ->
+                    parseCount++
+                    body
+                },
+                validate = { check(it.isNotEmpty()) },
+                fetchRemote = { etag ->
+                    sentEtags.add(etag)
+                    HttpConditionalResponse.Modified("{\"v\":2}", "\"etag-v2\"")
+                },
+            )
+            assertFalse(third.notModified)
+            assertEquals("{\"v\":2}", third.value)
+            assertEquals("\"etag-v1\"", sentEtags[2])
+            assertEquals(2, parseCount)
+            assertEquals("{\"v\":2}", cacheFile.readText())
+            assertEquals("\"etag-v2\"", File(tempDir, "sample.json.etag").readText())
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

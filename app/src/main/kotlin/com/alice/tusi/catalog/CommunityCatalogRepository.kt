@@ -184,8 +184,8 @@ class CommunityCatalogRepository(
         val url = URL(urlStr)
         require(url.protocol == "https") { "仅支持 HTTPS" }
         val conn = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 6_000
-            readTimeout = 10_000
+            connectTimeout = 4_000
+            readTimeout = 6_000
             setRequestProperty("User-Agent", "TusiApp/1.0")
         }
         return try {

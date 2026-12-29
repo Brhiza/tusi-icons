@@ -216,7 +216,10 @@ class MainActivity : ComponentActivity() {
                                         Box(
                                             modifier = Modifier
                                                 .clip(G2RoundedCornerShape(8.dp))
-                                                .clickable { hubState.showAboutSheet = true }
+                                                .clickable {
+                                                    hubState.refreshCacheSize()
+                                                    hubState.showAboutSheet = true
+                                                }
                                                 .padding(horizontal = 7.dp, vertical = 5.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
