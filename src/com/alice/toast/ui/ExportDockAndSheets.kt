@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,9 +21,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,50 +46,17 @@ import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.glass.OrangeGlassLevel
 import com.orange.glass.orangeGlass
-import com.orange.preference.OrangeNavigationPreference
-import com.orange.preference.OrangePreferenceCategory
-import com.orange.preference.OrangePreferenceDivider
 import com.orange.ui.OrangeBottomSheet
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
-import com.orange.ui.OrangeCheckbox
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeLinearProgressIndicator
 import com.orange.ui.OrangeSearchBar
-import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeText
 import java.util.Locale
-
-@Composable
-private fun OsVersionChipRow(
-    options: List<Pair<String, String>>,
-    selected: String,
-    enabled: Boolean,
-    onSelect: (String) -> Unit,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEach { (key, label) ->
-            OrangeChip(
-                label = label,
-                selected = key == selected,
-                minHeight = 28.dp,
-                enabled = enabled,
-                onClick = { onSelect(key) },
-            )
-        }
-        trailing?.invoke()
-    }
-}
 
 /** Persistent floating glass export bar at the bottom of the single-canvas workbench. */
 @Composable
@@ -107,9 +68,11 @@ internal fun ExportActionBar(
     onOpenSheet: () -> Unit,
     onQuickExport: () -> Unit,
     modifier: Modifier = Modifier,
+    endHorizontalPadding: Dp = UiSpace.ScreenHorizontal,
 ) {
     val colors = OrangeTheme.colors
-    val shape = G2RoundedCornerShape(22.dp)
+    val cardRadius = UiRadius.Card
+    val shape = G2RoundedCornerShape(cardRadius)
     val preferred = state.preferredExportFormat
     val scopeLabel = if (state.preferredExportDeviceOnly) " · 仅本机" else " · 全量"
     val formatTitle = "${preferred.shortTitle(state.vivoCompat192)}$scopeLabel"
@@ -119,8 +82,8 @@ internal fun ExportActionBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = startSafePadding + 12.dp,
-                end = endSafePadding + 12.dp,
+                start = startSafePadding + UiSpace.ScreenHorizontal,
+                end = endSafePadding + endHorizontalPadding,
                 bottom = bottomSafePadding + 10.dp,
             ),
         contentAlignment = Alignment.Center,
@@ -132,7 +95,7 @@ internal fun ExportActionBar(
                 .orangeGlass(
                     level = OrangeGlassLevel.L2,
                     shape = shape,
-                    cornerRadius = 22.dp,
+                    cornerRadius = cardRadius,
                 )
                 .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
@@ -154,8 +117,8 @@ internal fun ExportActionBar(
                     OrangeButton(
                         onClick = { state.cancelExport() },
                         style = OrangeButtonStyle.Destructive,
-                        minHeight = 34.dp,
-                        cornerRadius = 12.dp,
+                        minHeight = UiHeight.ActionButton,
+                        cornerRadius = UiRadius.Compact,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     ) {
                         OrangeText("取消", color = colors.destructive, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -172,7 +135,7 @@ internal fun ExportActionBar(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(G2RoundedCornerShape(12.dp))
+                            .clip(G2RoundedCornerShape(UiRadius.Compact))
                             .clickable(onClick = onOpenSheet)
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                     ) {
@@ -187,7 +150,7 @@ internal fun ExportActionBar(
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(Modifier.width(4.dp))
-                            ToastChevronDownIcon(size = 14.dp, tint = colors.textSecondary)
+                            ToastChevronRightIcon(size = 14.dp, tint = colors.primary)
                         }
                         OrangeText(
                             text = if (state.hasPendingChanges) "有新改动 · $summary" else summary,
@@ -201,8 +164,8 @@ internal fun ExportActionBar(
                     OrangeButton(
                         onClick = onQuickExport,
                         style = OrangeButtonStyle.Primary,
-                        minHeight = 38.dp,
-                        cornerRadius = 14.dp,
+                        minHeight = UiHeight.ActionButton,
+                        cornerRadius = UiRadius.Compact,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     ) {
                         OrangeText(
@@ -223,424 +186,19 @@ internal fun ExportActionBar(
     }
 }
 
-/** Format picker sheet: APK builds and installs directly; other formats open system SAF save. */
-@Composable
-internal fun ExportSheet(
-    state: ToastAppState,
-    onInstallApk: (Boolean) -> Unit,
-    onExportFile: (ExportDialog, Boolean) -> Unit,
-    onUninstallCustomPack: () -> Unit,
-) {
-    LaunchedEffect(state.showExportSheet) {
-        if (state.showExportSheet) state.refreshInstalledCustomPack()
-    }
-    if (!state.showExportSheet) return
-    val colors = OrangeTheme.colors
-    val deviceOnly = state.preferredExportDeviceOnly
-    val compat192 = state.vivoCompat192
-
-    fun triggerFile(base: ExportDialog) {
-        state.showExportSheet = false
-        state.rememberExportPreference(base, deviceOnly)
-        onExportFile(state.resolvedExportFormat(base), deviceOnly)
-    }
-
-    fun triggerInstallApk() {
-        state.showExportSheet = false
-        state.rememberExportPreference(ExportDialog.APK, deviceOnly)
-        onInstallApk(deviceOnly)
-    }
-
-    OrangeBottomSheet(
-        visible = true,
-        onDismissRequest = { state.showExportSheet = false },
-        title = "导出与切换格式",
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .verticalScroll(rememberScrollState())
-                .orangeOverScroll()
-                .padding(bottom = 8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OrangeTag(text = state.exportSummary(), tone = OrangeTagTone.Primary)
-                Spacer(Modifier.weight(1f))
-                OrangeText("点选即开始", fontSize = 11.sp, color = colors.textTertiary)
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            OrangeText(
-                text = "导出范围（APK 与主题通用）",
-                fontSize = 12.sp,
-                color = colors.textSecondary,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-            OrangeSegmentedTabRow(
-                tabs = listOf("仅本机应用（推荐）", "完整图库"),
-                selectedIndex = if (deviceOnly) 0 else 1,
-                onTabSelected = { state.setPreferredExportDeviceOnlyValue(it == 0) },
-                accentSelected = true,
-                height = 38.dp,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            OrangeCard(
-                containerColor = colors.primary.copy(alpha = 0.08f),
-                contentPadding = PaddingValues(14.dp),
-                onClick = { triggerInstallApk() },
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ToastExportIcon(size = 22.dp, tint = colors.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            OrangeText(
-                                text = "个性版 APK · 导出并安装",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textPrimary,
-                            )
-                            OrangeTag("推荐", tone = OrangeTagTone.Primary)
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        OrangeText(
-                            text = if (deviceOnly) {
-                                "只打包已安装应用与自选图，自动唤起系统安装"
-                            } else {
-                                "打包全部图库，自动唤起系统安装「${Product.CUSTOM}」"
-                            },
-                            fontSize = 12.sp,
-                            color = colors.textSecondary,
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, end = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                state.installedCustomPack?.let { installed ->
-                    val hasConflict = installed.conflict != CustomPack.Conflict.NONE
-                    OrangeChip(
-                        label = if (hasConflict) "卸载冲突自选包" else "卸载已装自选包",
-                        selected = hasConflict,
-                        minHeight = 30.dp,
-                        enabled = !state.exportBusy,
-                        onClick = onUninstallCustomPack,
-                    )
-                }
-                OrangeChip(
-                    label = "仅另存为 APK 文件",
-                    minHeight = 30.dp,
-                    enabled = !state.exportBusy,
-                    onClick = { triggerFile(ExportDialog.APK) },
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            OrangePreferenceCategory(
-                title = "厂商主题",
-                footer = "第三方主题包可能触发各厂商系统校验、试用限制或拦截，并非图标包本身问题，请自行搜索对应机型的第三方主题导入教程解决。",
-            ) {
-                val isFull = state.fullThemeSupport.available && state.exportFullTheme
-                val ctx = LocalContext.current
-                var vivoOsTarget by remember { mutableStateOf(ThemeExport.getVivoOsTarget(ctx)) }
-                var miuiOsTarget by remember { mutableStateOf(ThemeExport.getMiuiOsTarget(ctx)) }
-                var colorOsTarget by remember { mutableStateOf(ThemeExport.getColorOsTarget(ctx)) }
-                var showThemeCompatOptions by remember { mutableStateOf(false) }
-                val vivoDetected = remember { ThemeExport.detectedVivoOsLabel() }
-                val miuiDetected = remember { ThemeExport.detectedMiuiOsLabel() }
-                val colorDetected = remember { ThemeExport.detectedColorOsLabel() }
-                val vivoTargetLabel = when (vivoOsTarget) {
-                    "legacy" -> "OriginOS 4–6"
-                    "os7" -> "OriginOS 7+"
-                    else -> vivoDetected
-                }
-                val miuiTargetLabel = when (miuiOsTarget) {
-                    "14" -> "MIUI 12–14"
-                    "15" -> "澎湃 1–2"
-                    "17" -> "澎湃 3"
-                    else -> miuiDetected
-                }
-                val colorTargetLabel = when (colorOsTarget) {
-                    "14000" -> "ColorOS 14"
-                    "15000" -> "ColorOS 15"
-                    "16000" -> "ColorOS 16"
-                    "17000" -> "ColorOS 17"
-                    else -> colorDetected
-                }
-                val isVivoOs7 = vivoOsTarget == "os7" || (vivoOsTarget == "auto" && vivoDetected.contains("7"))
-                if (state.fullThemeSupport.available) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                    ) {
-                        OrangeSegmentedTabRow(
-                            tabs = listOf("完整风格主题", "仅图标（混搭）"),
-                            selectedIndex = if (state.exportFullTheme) 0 else 1,
-                            onTabSelected = { state.setExportFullThemeValue(it == 0) },
-                            accentSelected = true,
-                            height = 36.dp,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp)
-                                .height(26.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            if (isFull) {
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    listOf("交互锁屏", "充电动效", "桌面组件", "深浅配色").forEach { label ->
-                                        OrangeTag(text = label, tone = OrangeTagTone.Primary)
-                                    }
-                                }
-                            } else {
-                                OrangeText(
-                                    text = "仅打包图标资源",
-                                    fontSize = 11.sp,
-                                    color = colors.textTertiary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                    OrangePreferenceDivider()
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { state.setExportDynamicIconsValue(!state.exportDynamicIcons) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OrangeCheckbox(
-                        checked = state.exportDynamicIcons,
-                        onCheckedChange = { state.setExportDynamicIconsValue(it) },
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        OrangeText(
-                            text = "包含动态图标（日历 / 时钟 / 天气）",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textPrimary,
-                        )
-                        OrangeText(
-                            text = state.dynamicSupport.summary(),
-                            fontSize = 11.sp,
-                            color = colors.textSecondary,
-                        )
-                    }
-                }
-                OrangePreferenceDivider()
-                OrangeNavigationPreference(
-                    title = ExportDialog.VIVO.label,
-                    summary = when {
-                        isFull -> "45 模块 · $vivoTargetLabel${if (compat192) " · 192 px" else ""} · 热替换"
-                        compat192 -> "$vivoTargetLabel · 192 px 兼容 · ≤2000 图"
-                        else -> "$vivoTargetLabel · 240 px${if (isVivoOs7 && state.exportDynamicIcons) " · 仅日历动态" else " · ≤2000 图"}"
-                    },
-                    value = if (state.preferredExportFormat == ExportDialog.VIVO) "当前" else null,
-                    leading = { ToastExportIcon(size = 20.dp, tint = colors.primary) },
-                    enabled = !state.exportBusy,
-                    onClick = { triggerFile(ExportDialog.VIVO) },
-                )
-                val restThemes = listOf(
-                    ExportDialog.HUAWEI to if (isFull) "9 模块 · 动态锁屏 / 电话录音 / 全局配色" else "完整主题壳，混搭只选「图标」",
-                    ExportDialog.HONOR to if (isFull) "22 模块 · 日夜双色 / 动态锁屏 / 系统应用 · ≤96 MB" else "完整主题壳，自动控容 ≤96 MB",
-                    ExportDialog.XIAOMI to if (isFull) "22 模块 · $miuiTargetLabel · 3 模锁屏 / 时钟" else "$miuiTargetLabel · 需设计师或工具导入",
-                    ExportDialog.OPPO to if (isFull) "19 模块 · $colorTargetLabel · 多比例锁屏（仍推荐 APK）" else "$colorTargetLabel · 优先建议用 APK",
-                )
-                restThemes.forEach { (fmt, sub) ->
-                    OrangePreferenceDivider()
-                    OrangeNavigationPreference(
-                        title = fmt.label,
-                        summary = sub,
-                        value = if (state.preferredExportFormat == fmt) "当前" else null,
-                        leading = { ToastExportIcon(size = 20.dp, tint = colors.primary) },
-                        enabled = !state.exportBusy,
-                        onClick = { triggerFile(fmt) },
-                    )
-                }
-                val customParts = buildList {
-                    if (vivoOsTarget != "auto") add("vivo $vivoTargetLabel")
-                    if (compat192) add("192 px 兼容")
-                    if (miuiOsTarget != "auto") add("小米 $miuiTargetLabel")
-                    if (colorOsTarget != "auto") add(colorTargetLabel)
-                }
-                val compatSummary = if (customParts.isEmpty()) {
-                    "自动识别系统版本 · vivo 240 px"
-                } else {
-                    customParts.joinToString(" · ")
-                }
-                OrangePreferenceDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showThemeCompatOptions = !showThemeCompatOptions }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        OrangeText(
-                            text = "系统版本与兼容模式",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textPrimary,
-                        )
-                        OrangeText(
-                            text = compatSummary,
-                            fontSize = 12.sp,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    OrangeText(
-                        text = if (showThemeCompatOptions) "收起" else "展开",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.primary,
-                    )
-                }
-                if (showThemeCompatOptions) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OrangeText(
-                                text = "vivo / iQOO",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textSecondary,
-                            )
-                            OsVersionChipRow(
-                                options = listOf("auto" to "自动（$vivoDetected）", "legacy" to "OriginOS 4–6", "os7" to "OriginOS 7+"),
-                                selected = vivoOsTarget,
-                                enabled = !state.exportBusy,
-                                onSelect = {
-                                    vivoOsTarget = it
-                                    ThemeExport.setVivoOsTarget(ctx, it)
-                                },
-                                trailing = {
-                                    OrangeChip(
-                                        label = "192 px 兼容",
-                                        selected = compat192,
-                                        minHeight = 28.dp,
-                                        enabled = !state.exportBusy,
-                                        onClick = { state.setVivoCompat192Value(!compat192) },
-                                    )
-                                },
-                            )
-                            if (isVivoOs7) {
-                                OrangeText(
-                                    text = "OriginOS 7 仅支持动态日历，时钟与天气保持静态主题图标（需动态请用系统原版）",
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
-                                    color = colors.textTertiary,
-                                )
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OrangeText(
-                                text = "小米 MIUI / 澎湃",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textSecondary,
-                            )
-                            OsVersionChipRow(
-                                options = listOf("auto" to "自动（$miuiDetected）", "14" to "MIUI 12–14", "15" to "澎湃 1–2", "17" to "澎湃 3"),
-                                selected = miuiOsTarget,
-                                enabled = !state.exportBusy,
-                                onSelect = {
-                                    miuiOsTarget = it
-                                    ThemeExport.setMiuiOsTarget(ctx, it)
-                                },
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OrangeText(
-                                text = "OPPO / 一加",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textSecondary,
-                            )
-                            OsVersionChipRow(
-                                options = listOf("auto" to "自动（$colorDetected）", "14000" to "ColorOS 14", "15000" to "15", "16000" to "16", "17000" to "17"),
-                                selected = colorOsTarget,
-                                enabled = !state.exportBusy,
-                                onSelect = {
-                                    colorOsTarget = it
-                                    ThemeExport.setColorOsTarget(ctx, it)
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            OrangePreferenceCategory(title = "其他导出") {
-                OrangeNavigationPreference(
-                    title = ExportDialog.MAGISK.label,
-                    summary = "KernelSU / APatch / Magisk 通用",
-                    value = if (state.preferredExportFormat == ExportDialog.MAGISK) "当前" else null,
-                    leading = { ToastExportIcon(size = 20.dp, tint = colors.primary) },
-                    enabled = !state.exportBusy,
-                    onClick = { triggerFile(ExportDialog.MAGISK) },
-                )
-                OrangePreferenceDivider()
-                OrangeNavigationPreference(
-                    title = ExportDialog.PNG.label,
-                    summary = "192 px 透明 PNG 压缩包",
-                    value = if (state.preferredExportFormat == ExportDialog.PNG) "当前" else null,
-                    leading = { ToastExportIcon(size = 20.dp, tint = colors.primary) },
-                    enabled = !state.exportBusy,
-                    onClick = { triggerFile(ExportDialog.PNG) },
-                )
-            }
-        }
-    }
-}
-
 /** Inline icon picker bottom sheet: tap any icon to apply immediately without switching tabs. */
 @Composable
 internal fun QuickIconPickerSheet(state: ToastAppState) {
     val target = state.quickPickerTarget ?: return
     val colors = OrangeTheme.colors
     var query by remember(target.id) { mutableStateOf("") }
-    var mode by remember(target.id) { mutableStateOf(LibraryMode.ORIGINAL) }
-
     val availableModes = state.availableLibraryModes
+    var mode by remember(target.id, state.quickPickerInitialMode) {
+        mutableStateOf(
+            if (state.quickPickerInitialMode in availableModes) state.quickPickerInitialMode
+            else LibraryMode.ORIGINAL,
+        )
+    }
     val debouncedQuery by produceState(initialValue = query, key1 = query) {
         if (query.isNotEmpty()) delay(150L)
         value = query
@@ -686,12 +244,16 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
             if (series != null) "r/${series.targetId}" else "t/${icon.id}"
         }
         state.quickPickerTarget = null
+        state.quickPickerInitialMode = LibraryMode.ORIGINAL
         state.saveChoice(key, targetOverride = target.id, successMessage = "已替换为「${icon.name}」")
     }
 
     OrangeBottomSheet(
         visible = true,
-        onDismissRequest = { state.quickPickerTarget = null },
+        onDismissRequest = {
+            state.quickPickerTarget = null
+            state.quickPickerInitialMode = LibraryMode.ORIGINAL
+        },
         title = "为「${target.label}」选图",
     ) {
         OrangeSearchBar(
@@ -700,7 +262,7 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
             placeholder = "搜索图标、分类或包名",
             useGlass = false,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
 
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
@@ -710,63 +272,41 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
                 OrangeChip(
                     label = m.label,
                     selected = mode == m,
-                    minHeight = 30.dp,
+                    minHeight = UiHeight.ChipCompact,
                     onClick = { mode = m },
                 )
             }
         }
 
         if (suggested.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             OrangeText("可能匹配", fontSize = 11.sp, color = colors.textSecondary, modifier = Modifier.padding(bottom = 6.dp))
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(suggested, key = { "sug_${it.id}" }) { icon ->
-                    val key = "t/${icon.id}"
-                    val backdrop = state.effectiveBackdropFor(key)
-                    val glass = state.needsDarkPreviewFor(key)
+                    val sugSeries = if (mode == LibraryMode.GENERIC || state.enabledSeries.isEmpty()) null else {
+                        state.seriesIcons.entryFor(icon.id)?.takeIf { it.seriesId in state.enabledSeries }
+                    }
+                    val sugKey = if (sugSeries != null) "r/${sugSeries.targetId}" else "t/${icon.id}"
                     Column(
                         modifier = Modifier
                             .width(66.dp)
-                            .clip(G2RoundedCornerShape(12.dp))
+                            .clip(G2RoundedCornerShape(UiRadius.Card))
                             .background(colors.primary.copy(alpha = 0.08f))
                             .clickable { pickIcon(icon) }
                             .padding(vertical = 6.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .then(if (glass) Modifier.clip(G2RoundedCornerShape(11.dp)) else Modifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (glass) {
-                                GlassShowcaseSurface(
-                                    state = state,
-                                    allowLiveWindow = false,
-                                    modifier = Modifier.matchParentSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    ToastIconImage(
-                                        loader = state.iconLoader,
-                                        key = key,
-                                        tone = state.effectiveToneFor(key),
-                                        size = 38.dp,
-                                        backdrop = backdrop,
-                                    )
-                                }
-                            } else {
-                                ToastIconImage(
-                                    loader = state.iconLoader,
-                                    key = key,
-                                    tone = state.effectiveToneFor(key),
-                                    size = 42.dp,
-                                    backdrop = backdrop,
-                                )
-                            }
-                        }
+                        ToastIconShowcaseBox(
+                            state = state,
+                            key = sugKey,
+                            size = 44.dp,
+                            iconSize = 38.dp,
+                            cornerRadius = UiRadius.Inner,
+                            plainBackground = null,
+                        )
                         Spacer(Modifier.height(3.dp))
                         OrangeText(
                             text = icon.shortLabel,
@@ -785,7 +325,8 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
 
         val useGlassWall = state.effectiveNeedsDarkPreview() &&
             !(mode == LibraryMode.SMARTISAN && !state.effectiveBackdrop().official && !state.effectiveGlobalTone().official)
-        val gridShape = G2RoundedCornerShape(16.dp)
+        val lightText = useGlassWall && state.previewBackdropMode != PreviewBackdropMode.LIGHT
+        val gridShape = G2RoundedCornerShape(UiRadius.Card)
 
         if (icons.isEmpty()) {
             Box(
@@ -801,13 +342,11 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
                 )
             }
         } else {
-            val gridContent: @Composable () -> Unit = {
+            val gridBody: @Composable (Modifier) -> Unit = { mod ->
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 72.dp),
-                    modifier = Modifier
+                    modifier = mod
                         .fillMaxWidth()
-                        .heightIn(min = 180.dp, max = 380.dp)
-                        .imePadding()
                         .orangeOverScroll(),
                     contentPadding = PaddingValues(horizontal = if (useGlassWall) 6.dp else 0.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -825,7 +364,7 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
                         }
                         Column(
                             modifier = Modifier
-                                .clip(G2RoundedCornerShape(12.dp))
+                                .clip(G2RoundedCornerShape(UiRadius.Card))
                                 .clickable { pickIcon(icon, forceOriginal = isOrig) }
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -841,8 +380,8 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
                             OrangeText(
                                 text = icon.shortLabel,
                                 fontSize = 10.sp,
-                                color = if (useGlassWall) Color.White else colors.textPrimary,
-                                style = if (useGlassWall) GlassWallpaperLabelStyle else androidx.compose.ui.text.TextStyle.Default,
+                                color = if (lightText) Color.White else colors.textPrimary,
+                                style = if (lightText) GlassWallpaperLabelStyle else androidx.compose.ui.text.TextStyle.Default,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
@@ -858,13 +397,14 @@ internal fun QuickIconPickerSheet(state: ToastAppState) {
                     allowLiveWindow = false,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .clip(gridShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), gridShape),
+                        .border(1.dp, if (lightText) Color.White.copy(alpha = 0.12f) else colors.divider, gridShape),
                 ) {
-                    gridContent()
+                    gridBody(Modifier)
                 }
             } else {
-                gridContent()
+                gridBody(Modifier.weight(1f, fill = false))
             }
         }
     }
@@ -882,26 +422,37 @@ internal fun AssignToAppSheet(state: ToastAppState) {
 
     LaunchedEffect(target.iconKey) { state.ensureAppsLoaded() }
 
-    val q = query.trim().lowercase(Locale.ROOT)
+    val debouncedQuery by produceState(initialValue = query, key1 = query) {
+        if (query.isNotEmpty()) delay(120L)
+        value = query
+    }
+    val q = debouncedQuery.trim().lowercase(Locale.ROOT)
     val loaded = state.apps
-    val apps = remember(loaded, state.choices, prefer, pendingOnly, q) {
-        if (loaded == null) emptyList()
-        else loaded.entries.asSequence()
-            .filter { !loaded.stale.contains(it.id) }
-            .filter { app ->
-                val saved = app.id in state.choices
-                (!pendingOnly || app.needsAdaptation(saved, prefer)) &&
-                    (q.isEmpty() || app.keywords.contains(q))
-            }
-            .sortedBy { app ->
-                val saved = app.id in state.choices
-                if (app.needsAdaptation(saved, prefer)) 0 else 1
-            }
-            .toList()
+    val apps by produceState<List<CustomUiApps.Entry>>(
+        initialValue = emptyList(),
+        loaded,
+        state.choices,
+        prefer,
+        pendingOnly,
+        q,
+    ) {
+        value = if (loaded == null) emptyList() else withContext(Dispatchers.Default) {
+            loaded.entries.asSequence()
+                .filter { !loaded.stale.contains(it.id) }
+                .filter { app ->
+                    val saved = app.id in state.choices
+                    (!pendingOnly || app.needsAdaptation(saved, prefer)) &&
+                        (q.isEmpty() || app.keywords.contains(q))
+                }
+                .sortedBy { app ->
+                    val saved = app.id in state.choices
+                    if (app.needsAdaptation(saved, prefer)) 0 else 1
+                }
+                .toList()
+        }
     }
     val targetBackdrop = state.effectiveBackdropFor(target.iconKey)
     val targetTone = state.effectiveToneFor(target.iconKey)
-    val targetGlass = state.needsDarkPreviewFor(target.iconKey)
 
     OrangeBottomSheet(
         visible = true,
@@ -911,65 +462,46 @@ internal fun AssignToAppSheet(state: ToastAppState) {
         },
         title = "指派给本机应用",
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(G2RoundedCornerShape(14.dp))
-                .background(colors.pageBackground)
-                .border(1.dp, colors.textPrimary.copy(alpha = 0.08f), G2RoundedCornerShape(14.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        OrangeCard(
+            containerColor = colors.buttonGrayFill,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .then(if (communityTarget == null && targetGlass) Modifier.clip(G2RoundedCornerShape(11.dp)) else Modifier),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (communityTarget != null) {
                     CommunityBitmapImage(relPath = communityTarget.iconPath, size = 42.dp)
-                } else if (targetGlass) {
-                    GlassShowcaseSurface(
-                        state = state,
-                        allowLiveWindow = false,
-                        modifier = Modifier.matchParentSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ToastIconImage(
-                            loader = state.iconLoader,
-                            key = target.iconKey,
-                            tone = targetTone,
-                            size = 38.dp,
-                            backdrop = targetBackdrop,
-                        )
-                    }
                 } else {
-                    ToastIconImage(
-                        loader = state.iconLoader,
+                    ToastIconShowcaseBox(
+                        state = state,
                         key = target.iconKey,
+                        size = 44.dp,
+                        iconSize = 38.dp,
+                        cornerRadius = UiRadius.Inner,
                         tone = targetTone,
-                        size = 42.dp,
                         backdrop = targetBackdrop,
+                        plainBackground = null,
                     )
                 }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                OrangeText(
-                    text = target.iconLabel,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                OrangeText(
-                    text = "点选下方应用即可替换图标（待适配已置顶）",
-                    fontSize = 11.sp,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    OrangeText(
+                        text = target.iconLabel,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    OrangeText(
+                        text = "点选下方应用即可替换图标（待适配已置顶）",
+                        fontSize = 11.sp,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -979,22 +511,22 @@ internal fun AssignToAppSheet(state: ToastAppState) {
             placeholder = "搜索应用名或包名",
             useGlass = false,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OrangeChip(
                 label = "全部",
                 selected = !pendingOnly,
-                minHeight = 30.dp,
+                minHeight = UiHeight.ChipCompact,
                 onClick = { pendingOnly = false },
             )
             OrangeChip(
                 label = "仅待适配",
                 selected = pendingOnly,
-                minHeight = 30.dp,
+                minHeight = UiHeight.ChipCompact,
                 onClick = { pendingOnly = true },
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
 
         when {
             state.appsLoading -> {
@@ -1021,7 +553,7 @@ internal fun AssignToAppSheet(state: ToastAppState) {
             }
             else -> {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp).imePadding().orangeOverScroll(),
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).orangeOverScroll(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(bottom = 8.dp),
                 ) {
@@ -1030,7 +562,7 @@ internal fun AssignToAppSheet(state: ToastAppState) {
                         val currentKey = if (saved) state.choices[app.id] else app.key(prefer, state.enabledSeries)
                         val needs = app.needsAdaptation(saved, prefer)
                         OrangeCard(
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            contentPadding = UiSpace.CardPadding,
                             onClick = {
                                 val community = state.assignCommunityTarget
                                 state.assignIconTarget = null
@@ -1058,26 +590,18 @@ internal fun AssignToAppSheet(state: ToastAppState) {
                                     tone = state.effectiveToneFor(currentKey),
                                     plainSize = 38.dp,
                                     showcaseSize = 42.dp,
-                                    showcaseCorner = 11.dp,
+                                    showcaseCorner = UiRadius.Inner,
                                     showcaseIconSize = 34.dp,
                                 )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    OrangeText(
-                                        text = app.label,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    OrangeText(
-                                        text = app.id,
-                                        fontSize = 11.sp,
-                                        color = colors.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                OrangeText(
+                                    text = app.label,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 when {
                                     currentKey == target.iconKey -> OrangeTag("当前", tone = OrangeTagTone.Primary)
                                     needs -> OrangeTag("待适配", tone = OrangeTagTone.Destructive)

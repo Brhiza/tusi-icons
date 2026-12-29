@@ -188,6 +188,34 @@ class Check {
         check("ico_people_custom".equals(themeRes.get("com.demo.contacts.PeopleActivity")), "手选入口未保留");
         check("ico_dial".equals(themeRes.get("com.demo.contacts.DialtactsActivity")), "多入口包手选单枚后同包兄弟入口丢失");
         check("ico_people_custom".equals(themeRes.get("com.demo.contacts")), "多入口包手选兜底未生效");
+
+        // Icon mask XML round-trip and non-overriding fallback item guard.
+        String maskedXml = "<resources>"
+                + "<iconback img1='toast_mask_back'/>"
+                + "<iconmask img1='toast_mask_cut'/>"
+                + "<iconupon img1='toast_mask_upon'/>"
+                + "<scale factor='0.88'/>"
+                + "<package name='demo.pkg' drawable='ico_pkg'/>"
+                + "<item component='ComponentInfo{demo.one/demo.one.Main}' drawable='ico_one'/>"
+                + "</resources>";
+        PackMapping masked = new PackMapping(new ByteArrayInputStream(maskedXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), Set.of("demo.one/demo.one.Main", "demo.pkg/demo.pkg.Main", "demo.new/demo.new.Main"));
+        String mText = new String(masked.textXml(), StandardCharsets.UTF_8);
+        check(mText.contains("<iconback img1=\"toast_mask_back\"")
+                && mText.contains("<iconmask img1=\"toast_mask_cut\"")
+                && mText.contains("<iconupon img1=\"toast_mask_upon\"")
+                && mText.contains("<scale factor=\"0.88\""), "appfilter mask 标签解析或输出失败");
+        check(!masked.addFallbackItem("demo.one/demo.one.Main", "toast_local_0"), "fallback 不应覆盖已适配 item");
+        check(!masked.addFallbackItem("demo.pkg/demo.pkg.Main", "toast_local_0"), "fallback 不应覆盖已适配 package");
+        check(masked.isMapped("demo.pkg/demo.pkg.Main"), "isMapped 应识别 package 映射");
+        check(masked.addFallbackItem("demo.new/demo.new.Main", "toast_local_0"), "fallback 应接受未适配应用");
+        masked.setIconMask(null, "toast_mask_cut", "toast_mask_upon", "0.96");
+        String updatedMask = new String(masked.textXml(), StandardCharsets.UTF_8);
+        check(!updatedMask.contains("<iconback ")
+                && updatedMask.contains("<iconmask img1=\"toast_mask_cut\"")
+                && updatedMask.contains("<iconupon img1=\"toast_mask_upon\"")
+                && updatedMask.contains("<scale factor=\"0.96\"")
+                && updatedMask.contains("toast_local_0"), "setIconMask 或 fallback 输出异常");
         System.out.println("PackMapping 核心与边界校验通过");
     }
 

@@ -44,6 +44,12 @@ final class Feedback {
     private static final String DOWNLOAD_BASE = "https://tusi.cc/download/";
     private static final int PREVIEW_TEXT_LIMIT = 60000;
     private static final int PREVIEW_ITEM_LIMIT = 20;
+    static final int RECOMMENDED_MAX_ENTRIES = 50;
+    static final long LARGE_ZIP_BYTES = 8L * 1024L * 1024L;
+
+    static boolean isLargeAttachment(long sizeBytes) {
+        return sizeBytes >= LARGE_ZIP_BYTES;
+    }
 
     static String downloadUrl() {
         return DOWNLOAD_BASE + Product.UPDATES;
@@ -52,9 +58,14 @@ final class Feedback {
     static final class PackResult {
         final File file;
         final int missingIcons;
+        final long sizeBytes;
         PackResult(File file, int missingIcons) {
+            this(file, missingIcons, file == null ? 0L : file.length());
+        }
+        PackResult(File file, int missingIcons, long sizeBytes) {
             this.file = file;
             this.missingIcons = missingIcons;
+            this.sizeBytes = sizeBytes;
         }
     }
 
@@ -144,11 +155,11 @@ final class Feedback {
         }
     }
 
-    private static byte[] readComponentIcon(PackageManager pm, ComponentName component, JSONObject item) {
+    private static byte[] readComponentIcon(PackageManager pm, ComponentName component, JSONObject item, int iconSize) {
         try {
             Drawable icon = launcherIcon(pm, component, item);
             if (icon == null) throw new IOException("图标为空");
-            Bitmap bitmap = LocalIcons.render(icon, 256);
+            Bitmap bitmap = LocalIcons.render(icon, iconSize);
             try {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)) throw new IOException("无法编码图标");
@@ -259,6 +270,8 @@ final class Feedback {
             JSONObject data = new JSONObject(report);
             JSONArray items = data.getJSONArray("入口");
             JSONArray redraws = data.optJSONArray("重绘建议");
+            int totalIcons = items.length() + (redraws == null ? 0 : redraws.length());
+            int iconSize = totalIcons > RECOMMENDED_MAX_ENTRIES ? 192 : 256;
             int missing = 0;
             int iconIndex = 0;
             PackageManager pm = ctx.getPackageManager();
@@ -269,7 +282,7 @@ final class Feedback {
                     }
                     JSONObject item = items.getJSONObject(i);
                     ComponentName component = new ComponentName(item.getString("包名"), item.getString("启动类"));
-                    byte[] png = readComponentIcon(pm, component, item);
+                    byte[] png = readComponentIcon(pm, component, item, iconSize);
                     if (png != null) {
                         String name = "icons/" + String.format(Locale.ROOT, "%04d", ++iconIndex) + ".png";
                         zip.putNextEntry(new ZipEntry(name));
@@ -291,7 +304,7 @@ final class Feedback {
                         String pkg = r.optString("包名", "");
                         String cls = r.optString("启动类", "");
                         if (pkg.isEmpty() || cls.isEmpty()) continue;
-                        byte[] png = readComponentIcon(pm, new ComponentName(pkg, cls), r);
+                        byte[] png = readComponentIcon(pm, new ComponentName(pkg, cls), r, iconSize);
                         if (png != null) {
                             String name = "icons/" + String.format(Locale.ROOT, "%04d", ++iconIndex) + ".png";
                             zip.putNextEntry(new ZipEntry(name));
@@ -309,7 +322,7 @@ final class Feedback {
                 zip.write(data.toString(2).getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
             }
-            return new PackResult(file, missing);
+            return new PackResult(file, missing, file.length());
         } catch (Exception e) {
             file.delete();
             throw e;

@@ -1,9 +1,6 @@
 package com.alice.toast
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -56,14 +53,15 @@ import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeDialog
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeEmptyState
-import com.orange.ui.OrangeScrollableTabRow
 import com.orange.ui.OrangeSearchBar
+import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeText
 import com.orange.ui.OrangeTextField
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Full-screen system package inspector and manual launcher-entry builder. */
@@ -76,7 +74,6 @@ internal fun SystemPackagesPage(
 ) {
     val colors = OrangeTheme.colors
     val ctx = LocalContext.current
-    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
 
     LaunchedEffect(Unit) { state.ensureSystemPackagesLoaded() }
 
@@ -97,12 +94,7 @@ internal fun SystemPackagesPage(
     }
 
     fun copyComponent(id: String) {
-        if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("组件入口", id))
-            state.toast("已复制 $id")
-        } else {
-            state.toast("无法访问系统剪贴板")
-        }
+        copyToClipboard(ctx, "组件入口", id, state, "已复制 $id")
     }
 
     fun buildValidatedEntry(): CustomUiApps.Entry? {
@@ -126,21 +118,32 @@ internal fun SystemPackagesPage(
     val allPackages = state.systemPackages.orEmpty()
     val launcherIds = remember(state.apps) { state.apps?.entries?.mapTo(HashSet()) { it.id }.orEmpty() }
     val actsCache = remember { mutableStateMapOf<String, List<CustomUiApps.ActivityEntry>>() }
-    val q = query.trim().lowercase(Locale.ROOT)
+    val debouncedQuery by produceState(initialValue = query, key1 = query) {
+        if (query.isNotEmpty()) delay(120L)
+        value = query
+    }
+    val q = debouncedQuery.trim().lowercase(Locale.ROOT)
     val hiddenCount = remember(allPackages) {
         allPackages.count { it.isSystem && !it.hasLauncherEntry }
     }
     val sysCount = remember(allPackages) { allPackages.count { it.isSystem } }
     val tabs = listOf("隐藏 $hiddenCount", "系统 $sysCount", "全部 ${allPackages.size}")
 
-    val shownPackages = remember(allPackages, tabIndex, q) {
-        allPackages.filter { pkg ->
-            val tabMatch = when (tabIndex) {
-                0 -> pkg.isSystem && !pkg.hasLauncherEntry
-                1 -> pkg.isSystem
-                else -> true
+    val shownPackages by produceState<List<CustomUiApps.PackageEntry>>(
+        initialValue = emptyList(),
+        allPackages,
+        tabIndex,
+        q,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            allPackages.filter { pkg ->
+                val tabMatch = when (tabIndex) {
+                    0 -> pkg.isSystem && !pkg.hasLauncherEntry
+                    1 -> pkg.isSystem
+                    else -> true
+                }
+                tabMatch && (q.isEmpty() || pkg.keywords.contains(q))
             }
-            tabMatch && (q.isEmpty() || pkg.keywords.contains(q))
         }
     }
 
@@ -148,11 +151,11 @@ internal fun SystemPackagesPage(
         title = "系统包与手动入口",
         contentPadding = contentPadding,
         onBack = onBack,
-        maxWidth = 760.dp,
+        maxWidth = UiSpace.SubPageMaxWidth,
         trailing = {
             OrangeChip(
                 label = "手动创建",
-                minHeight = 32.dp,
+                minHeight = UiHeight.Chip,
                 onClick = { openManual() },
             )
         },
@@ -164,11 +167,13 @@ internal fun SystemPackagesPage(
             useGlass = false,
         )
         Spacer(Modifier.height(8.dp))
-        OrangeScrollableTabRow(
+        OrangeSegmentedTabRow(
             tabs = tabs,
             selectedIndex = tabIndex,
             onTabSelected = { tabIndex = it },
-            contentPadding = PaddingValues(0.dp),
+            height = UiHeight.SegmentedTab,
+            cornerRadius = UiRadius.Card,
+            accentSelected = true,
         )
         Spacer(Modifier.height(8.dp))
 
@@ -210,7 +215,7 @@ internal fun SystemPackagesPage(
                     items(shownPackages, key = { it.packageName }) { pkg ->
                         val isExpanded = expandedPkg == pkg.packageName
                         OrangeCard(
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = UiSpace.CardPadding,
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -269,7 +274,6 @@ internal fun SystemPackagesPage(
                                             val loaded = withContext(Dispatchers.IO) {
                                                 CustomUiApps.loadPackageActivities(ctx, pkg.packageName, pkg.label, launcherIds)
                                             }
-                                            pkg.activities = loaded
                                             actsCache[pkg.packageName] = loaded
                                         }
                                     }
@@ -310,10 +314,10 @@ internal fun SystemPackagesPage(
                                                 Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .clip(G2RoundedCornerShape(10.dp))
+                                                        .clip(G2RoundedCornerShape(UiRadius.Inner))
                                                         .background(colors.pageBackground)
                                                         .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(5.dp),
                                                 ) {
                                                     OrangeText(
                                                         text = act.shortName,
@@ -330,26 +334,32 @@ internal fun SystemPackagesPage(
                                                         maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis,
                                                     )
+                                                    if (chosen || act.inLauncher || !act.exported || !act.enabled) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                        ) {
+                                                            if (chosen) OrangeTag("已自选", tone = OrangeTagTone.Primary)
+                                                            if (act.inLauncher) OrangeTag("桌面", tone = OrangeTagTone.Success)
+                                                            if (!act.exported) OrangeTag("非导出", tone = OrangeTagTone.Neutral)
+                                                            if (!act.enabled) OrangeTag("禁用", tone = OrangeTagTone.Destructive)
+                                                        }
+                                                    }
                                                     Row(
                                                         modifier = Modifier.fillMaxWidth(),
                                                         verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                                                     ) {
-                                                        if (chosen) OrangeTag("已自选", tone = OrangeTagTone.Primary)
-                                                        if (act.inLauncher) OrangeTag("桌面", tone = OrangeTagTone.Success)
-                                                        if (!act.exported) OrangeTag("非导出", tone = OrangeTagTone.Neutral)
-                                                        if (!act.enabled) OrangeTag("禁用", tone = OrangeTagTone.Destructive)
-                                                        Spacer(Modifier.weight(1f))
                                                         OrangeChip(
                                                             label = "换图",
-                                                            minHeight = 28.dp,
+                                                            minHeight = UiHeight.ChipCompact,
                                                             onClick = {
                                                                 state.quickPickerTarget = CustomUiApps.adHocEntry(ctx, act.id, pkg.label)
                                                             },
                                                         )
                                                         OrangeChip(
                                                             label = "反馈",
-                                                            minHeight = 28.dp,
+                                                            minHeight = UiHeight.ChipCompact,
                                                             onClick = {
                                                                 val entry = CustomUiApps.adHocEntry(ctx, act.id, pkg.label)
                                                                 state.openFeedback(
@@ -361,13 +371,13 @@ internal fun SystemPackagesPage(
                                                         )
                                                         OrangeChip(
                                                             label = "复制",
-                                                            minHeight = 28.dp,
+                                                            minHeight = UiHeight.ChipCompact,
                                                             onClick = { copyComponent(act.id) },
                                                         )
                                                     }
                                                 }
                                             }
-                                            if ((acts?.size ?: 0) > 60) {
+                                            if (acts.size > 60) {
                                                 OrangeText(
                                                     text = "仅显示前 60 个入口，可输入类名关键词过滤。",
                                                     fontSize = 11.sp,
@@ -381,7 +391,7 @@ internal fun SystemPackagesPage(
                                         ) {
                                             OrangeChip(
                                                 label = "手动指定此包入口",
-                                                minHeight = 28.dp,
+                                                minHeight = UiHeight.ChipCompact,
                                                 onClick = { openManual(prefillPkg = pkg.packageName) },
                                             )
                                         }
@@ -447,6 +457,7 @@ internal fun SystemPackagesPage(
                     )
                 },
                 style = OrangeButtonStyle.Secondary,
+                cornerRadius = UiRadius.Inner,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 OrangeText("加入邮件反馈", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
@@ -473,13 +484,13 @@ private fun PackageIconImage(loader: IconLoader, packageName: String, size: Dp) 
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .size(size)
-                .clip(G2RoundedCornerShape(10.dp)),
+                .clip(G2RoundedCornerShape(UiRadius.Inner)),
         )
     } else {
         Box(
             modifier = Modifier
                 .size(size)
-                .clip(G2RoundedCornerShape(10.dp))
+                .clip(G2RoundedCornerShape(UiRadius.Inner))
                 .background(OrangeTheme.colors.buttonGrayFill),
             contentAlignment = Alignment.Center,
         ) {

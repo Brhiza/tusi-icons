@@ -1024,19 +1024,19 @@ def dimensions(fmt: str, style):
     if fmt == "itz" and style is False:
         return cfg["prefix"], 192, 0
     if fmt == "magisk" and style is True:
-        return cfg["prefix"], 240, 22
+        return cfg["prefix"], 240, 14
     return cfg["prefix"], cfg["size"], cfg.get("inset", 0)
 
 
 _TARGET_CONTENT = {
-    "itz": 196,
-    "magisk_vivo": 196,
-    "itz_compat": 178,
-    "mtz": 208,
-    "magisk": 208,
-    "hnt": 162,
-    "hwt": 178,
-    "theme": 178,
+    "itz": 212,
+    "magisk_vivo": 212,
+    "itz_compat": 182,
+    "mtz": 212,
+    "magisk": 212,
+    "hnt": 174,
+    "hwt": 182,
+    "theme": 182,
 }
 
 
@@ -1060,8 +1060,10 @@ def pack_draw_side(fmt: str, vivo_style, pack_style: str | None) -> int:
         source_fill = 1.0
     elif pack_style == "toast":
         source_fill = 272.0 / 288.0
-    else:
+    elif pack_style in ("glass", "line"):
         source_fill = 236.0 / 288.0
+    else:
+        source_fill = 262.0 / 288.0
     target = _TARGET_CONTENT.get(eff_fmt)
     if target is None:
         _, size, inset = dimensions(fmt, vivo_style)
