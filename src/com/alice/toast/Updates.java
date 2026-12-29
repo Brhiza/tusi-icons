@@ -184,7 +184,7 @@ public final class Updates extends BroadcastReceiver {
                         if (!Integer.valueOf(1).equals(d.get("schemaVersion")) || !"latest".equals(d.getString("channel"))
                                 || !"android".equals(d.getString("platform")) || !(d.get("versionCode") instanceof Integer)
                                 || !validSize
-                                || !UpdateFile.metadata(d.getLong("apkSize"), d.getString("sha256"))
+                                || !UpdatePolicy.validMetadata(d.getLong("apkSize"), d.getString("sha256"))
                                 || !UpdatePolicy.valid(id, pkg, d.getString("appId"), d.getString("packageName"),
                                 d.getString("version"), d.getString("fileName"), d.getString("apkUrl"), d.getInt("versionCode")))
                             throw new IOException();
