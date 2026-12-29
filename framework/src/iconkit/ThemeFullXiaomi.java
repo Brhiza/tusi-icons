@@ -41,20 +41,63 @@ final class ThemeFullXiaomi {
     )));
 
     private static final String[][] MIUI_SETTINGS_ICONS = new String[][]{
-            {"wifi", "ic_wifi_settings.png"},
-            {"bt", "ic_bluetooth_settings.png"},
-            {"display", "ic_display_settings.png"},
-            {"sound", "ic_sound_settings.png"},
-            {"battery", "ic_battery_settings.png"},
-            {"security", "ic_security_settings_settings.png"},
-            {"storage", "ic_storage_settings.png"},
-            {"about", "ic_about_settings.png"},
-            {"accounts", "ic_account_settings.png"},
-            {"accessibility", "ic_accessibility_settings.png"},
-            {"aod", "ic_aod_settings.png"},
-            {"finger_face", "ic_password_settings.png"},
-            {"update", "ic_system_update_settings.png"},
-            {"game", "ic_game_settings.png"},
+            // Existing 14 group icons (84x84)
+            {"theme/settings/wifi.png", "ic_wifi_settings.png", "84"},
+            {"theme/settings/bt.png", "ic_bluetooth_settings.png", "84"},
+            {"theme/settings/display.png", "ic_display_settings.png", "84"},
+            {"theme/settings/sound.png", "ic_sound_settings.png", "84"},
+            {"theme/settings/battery.png", "ic_battery_settings.png", "84"},
+            {"theme/settings/security.png", "ic_security_settings_settings.png", "84"},
+            {"theme/settings/storage.png", "ic_storage_settings.png", "84"},
+            {"theme/settings/about.png", "ic_about_settings.png", "84"},
+            {"theme/settings/accounts.png", "ic_account_settings.png", "84"},
+            {"theme/settings/accessibility.png", "ic_accessibility_settings.png", "84"},
+            {"theme/settings/aod.png", "ic_aod_settings.png", "84"},
+            {"theme/settings/finger_face.png", "ic_password_settings.png", "84"},
+            {"theme/settings/update.png", "ic_system_update_settings.png", "84"},
+            {"theme/settings/game.png", "ic_game_settings.png", "84"},
+            // Device specs ("全部参数与信息") & 84x84 secondary settings icons
+            {"theme/settings/battery.png", "device_description_battery.png", "84"},
+            {"theme/camera_packet_icon.png", "device_description_camera.png", "84"},
+            {"theme/settings/fan.png", "device_description_cpu.png", "84"},
+            {"theme/settings/about.png", "device_description_model.png", "84"},
+            {"theme/settings/storage.png", "device_description_ram.png", "84"},
+            {"theme/settings/display.png", "device_description_resolution.png", "84"},
+            {"theme/settings/display.png", "device_description_screen.png", "84"},
+            {"theme/settings/fan.png", "ic_cooling_fan.png", "84"},
+            {"theme/settings/aod.png", "healthy_use_device_icon.png", "84"},
+            {"theme/settings/accessibility.png", "ic_accessibility_function.png", "84"},
+            {"theme/settings/accessibility.png", "ic_accessibility_generic.png", "84"},
+            {"theme/settings/bt.png", "ic_device_connection.png", "84"},
+            {"theme/settings/security.png", "ic_privacy_protection.png", "84"},
+            {"theme/settings/display.png", "ic_tablet_screen_settings.png", "84"},
+            // HyperOS main & extended settings icons (104x104)
+            {"theme/settings/display.png", "com_android_thememanager.png", "104"},
+            {"theme/settings/aod.png", "dynamic_item_icon.png", "104"},
+            {"theme/settings/finger_face.png", "flip_lock_screen_icon_new.png", "104"},
+            {"theme/settings/aod.png", "ic_app_timer.png", "104"},
+            {"theme/settings/about.png", "ic_bugreport_settings.png", "104"},
+            {"theme/settings/update.png", "ic_enhanced.png", "104"},
+            {"theme/settings/jovi.png", "ic_hyper_ai.png", "104"},
+            {"theme/settings/bt.png", "ic_interconnection.png", "104"},
+            {"theme/settings/accessibility.png", "ic_minors_control.png", "104"},
+            {"theme/settings/display.png", "ic_miui_home_settings.png", "104"},
+            {"theme/settings/about.png", "ic_my_device.png", "104"},
+            {"theme/settings/sound.png", "ic_notification_center.png", "104"},
+            {"theme/settings/about.png", "ic_other_advanced_settings.png", "104"},
+            {"theme/settings/wifi.png", "ic_portable_wlan_hotspot_settings.png", "104"},
+            {"theme/settings/aod.png", "ic_rear_display.png", "104"},
+            {"theme/settings/security.png", "ic_security_center_settings.png", "104"},
+            {"theme/settings/wifi.png", "ic_settings_dualsim.png", "104"},
+            {"theme/settings/wifi.png", "ic_settings_satellite.png", "104"},
+            {"theme/settings/aod.png", "ic_sub_screen.png", "104"},
+            {"theme/settings/storage.png", "ic_system_app_settings.png", "104"},
+            {"theme/settings/finger_face.png", "ic_unlock_set_settings.png", "104"},
+            {"theme/settings/accessibility.png", "ic_user_guide.png", "104"},
+            {"theme/settings/accounts.png", "ic_vip_service_settings.png", "104"},
+            {"theme/settings/security.png", "ic_vpn.png", "104"},
+            {"theme/settings/accounts.png", "wallet_icon.png", "104"},
+            {"theme/settings/jovi.png", "xiaoai.png", "104"},
     };
 
     private static final String[][] MIUI_FM_ICONS = new String[][]{
@@ -1884,7 +1927,8 @@ final class ThemeFullXiaomi {
         putCardPair9p(settingsFiles, "miuix_appcompat_dialog_bg.9.png", 240, 140,
                 m.settingsCardLight, m.settingsCardDark, strokeL, strokeD, cardRad, variant, 2, 20, 16);
         for (String[] pair : MIUI_SETTINGS_ICONS) {
-            putBothImg(settingsFiles, r, "theme/settings/" + pair[0] + ".png", pair[1], 84, 84);
+            int sz = Integer.parseInt(pair[2]);
+            putBothImg(settingsFiles, r, pair[0], pair[1], sz, sz);
         }
         putBothImg(settingsFiles, r, "theme/about_banner_os.png", "device_info_banner.png", 640, 422);
         putBothImg(settingsFiles, r, "theme/switch_track_on.png", "miuix_appcompat_sliding_button_bar_on_bg.png", 100, 60);

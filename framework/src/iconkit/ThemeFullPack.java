@@ -1223,14 +1223,21 @@ final class ThemeFullPack {
                             + "  <dimen name=\"app_group_icon_back_plane_size\">78px</dimen>\n"
                             + "</AppGroupIcon>\n"
             ).getBytes(StandardCharsets.UTF_8), true);
-            byte[] rawMask = readRawIfPresent(r, "theme/launcher_icon_mask.png");
+            byte[] customMask = r.renderUnadaptedMaskAsset("mask", 168);
+            byte[] rawMask = (customMask != null && customMask.length > 0) ? customMask : readRawIfPresent(r, "theme/launcher_icon_mask.png");
             requirePut(outer, "launcher/icon_mask.png", rawMask != null ? rawMask : FALLBACK_MASK_168_PNG, false);
             byte[] trans240 = encodeTransparentPng(240, 240);
-            byte[] rawBgSolid = readRawIfPresent(r, "theme/launcher_icon_bg_solid.png");
-            byte[] rawBgFrost = readRawIfPresent(r, "theme/launcher_icon_bg_frost.png");
+            byte[] customBack = r.renderUnadaptedMaskAsset("back", 240);
+            byte[] customUpon = r.renderUnadaptedMaskAsset("upon", 240);
+            boolean hasCustomBack = customBack != null && customBack.length > 0;
+            boolean hasCustomUpon = customUpon != null && customUpon.length > 0;
+            byte[] rawBgSolid = hasCustomBack ? customBack : readRawIfPresent(r, "theme/launcher_icon_bg_solid.png");
+            byte[] rawBgFrost = hasCustomBack ? customBack : readRawIfPresent(r, "theme/launcher_icon_bg_frost.png");
             byte[] rawFolderDark = readRawIfPresent(r, "theme/launcher_icon_folder_dark.png");
             for (String slot : VIVO_BACKDROP_SLOTS) {
-                if (rawBgSolid != null && ("launcher/icon_bg_default.png".equals(slot) || "launcher/icon_bg_one.png".equals(slot))) {
+                if ("launcher/icon_cover.png".equals(slot) && hasCustomUpon) {
+                    requirePut(outer, slot, customUpon, false);
+                } else if (rawBgSolid != null && ("launcher/icon_bg_default.png".equals(slot) || "launcher/icon_bg_one.png".equals(slot))) {
                     requirePut(outer, slot, rawBgFrost != null ? rawBgFrost : rawBgSolid, false);
                 } else if (rawBgSolid != null && slot.startsWith("launcher/icon_bg_")) {
                     requirePut(outer, slot, rawBgSolid, false);
@@ -2889,7 +2896,7 @@ final class ThemeFullPack {
             double py = y + 0.5;
             for (int x = 0; x < size; x++) {
                 double px = x + 0.5;
-                int a = roundedRectAlpha(px, py, 15.0, 153.0, 31.0);
+                int a = roundedRectAlpha(px, py, 10.0, 158.0, 33.0);
                 raw[pos++] = 0;
                 raw[pos++] = 0;
                 raw[pos++] = 0;

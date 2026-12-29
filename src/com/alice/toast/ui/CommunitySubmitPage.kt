@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,10 +19,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +54,8 @@ import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeCheckbox
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeDialog
+import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeSearchBar
 import com.orange.ui.OrangeText
@@ -70,8 +69,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun CommunitySubmitPage(
     state: ToastAppState,
-    initialApp: CustomUiApps.Entry?,
-    initialLocalKey: String?,
+    initialItems: List<Pair<CustomUiApps.Entry, String>>,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onRequestSaveZip: (File, String) -> Unit,
@@ -86,7 +84,8 @@ internal fun CommunitySubmitPage(
     var authorBio by remember { mutableStateOf(initialProfile.bio) }
     var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var drafts by remember { mutableStateOf<List<CommunitySubmission.DraftItem>>(emptyList()) }
-    var consentAgreed by remember { mutableStateOf(false) }
+    var consentAgreed by remember { mutableStateOf(CommunitySubmission.hasConsentedCurrentLicense(ctx)) }
+    var consentExpanded by remember { mutableStateOf(!consentAgreed) }
     var busy by remember { mutableStateOf(false) }
     var previewText by remember { mutableStateOf<String?>(null) }
 
@@ -102,12 +101,15 @@ internal fun CommunitySubmitPage(
             CommunitySubmission.cleanupDraftFiles(ctx)
         }
         avatarBitmap = withContext(Dispatchers.IO) { CommunitySubmission.loadAvatar(ctx) }
-        if (initialApp != null && initialLocalKey != null && initialLocalKey.startsWith("u/")) {
+        if (initialItems.isNotEmpty()) {
             val preloaded = withContext(Dispatchers.IO) {
-                runCatching { CommunitySubmission.createDraftFromLocalKey(ctx, initialApp, initialLocalKey) }.getOrNull()
+                initialItems.mapNotNull { (app, uKey) ->
+                    if (!uKey.startsWith("u/")) null
+                    else runCatching { CommunitySubmission.createDraftFromLocalKey(ctx, app, uKey) }.getOrNull()
+                }
             }
-            if (preloaded != null) {
-                drafts = listOf(preloaded)
+            if (preloaded.isNotEmpty()) {
+                drafts = preloaded
             }
         }
     }
@@ -142,29 +144,43 @@ internal fun CommunitySubmitPage(
     }
 
     val singleImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val uri = res.data?.data
+        val uris = buildList {
+            val clip = res.data?.clipData
+            if (clip != null) {
+                for (i in 0 until clip.itemCount.coerceAtMost(20)) {
+                    val u = clip.getItemAt(i)?.uri
+                    if (u != null && u.scheme == "content") add(u)
+                }
+            } else {
+                res.data?.data?.takeIf { it.scheme == "content" }?.let(::add)
+            }
+        }
         val appTarget = pendingTargetApp
         val manualTarget = pendingManualMeta
         pendingTargetApp = null
         pendingManualMeta = null
-        if (res.resultCode == Activity.RESULT_OK && uri != null && uri.scheme == "content") {
+        if (res.resultCode == Activity.RESULT_OK && uris.isNotEmpty()) {
             scope.launch {
-                val draft = withContext(Dispatchers.IO) {
-                    runCatching {
-                        when {
-                            appTarget != null -> CommunitySubmission.createDraftFromUri(
-                                ctx, uri, appTarget.label, "", appTarget.id, "",
-                            )
-                            manualTarget != null -> CommunitySubmission.createDraftFromUri(
-                                ctx, uri, manualTarget.first, manualTarget.second, manualTarget.third, "",
-                            )
-                            else -> CommunitySubmission.createDraftFromUri(ctx, uri, "未命名应用", "", "", "")
-                        }
-                    }.getOrNull()
+                val created = withContext(Dispatchers.IO) {
+                    uris.mapIndexedNotNull { idx, uri ->
+                        runCatching {
+                            when {
+                                idx == 0 && appTarget != null -> CommunitySubmission.createDraftFromUri(
+                                    ctx, uri, appTarget.label, "", appTarget.id, "",
+                                )
+                                idx == 0 && manualTarget != null -> CommunitySubmission.createDraftFromUri(
+                                    ctx, uri, manualTarget.first, manualTarget.second, manualTarget.third, "",
+                                )
+                                else -> CommunitySubmission.createDraftFromUri(ctx, uri, "未命名应用", "", "", "")
+                            }
+                        }.getOrNull()
+                    }
                 }
-                if (draft != null) {
-                    drafts = drafts + draft
-                    state.toast("已添加「${draft.appName}」")
+                if (created.isNotEmpty()) {
+                    drafts = drafts + created
+                    val msg = if (created.size == 1) "已添加「${created.first().appName}」"
+                    else "已添加 ${created.size} 枚图标"
+                    state.toast(msg)
                 } else {
                     state.toast("无法读取图标，请选择 PNG、JPEG 或 WebP 图片")
                 }
@@ -233,6 +249,7 @@ internal fun CommunitySubmitPage(
             return
         }
         val savedProfile = CommunitySubmission.saveProfile(ctx, cleanName, authorBio)
+        CommunitySubmission.saveConsent(ctx, true)
         authorId = savedProfile.authorId
         authorName = savedProfile.name
         authorBio = savedProfile.bio
@@ -286,7 +303,7 @@ internal fun CommunitySubmitPage(
             OrangeChip(
                 label = if (previewText != null) "返回" else "预览",
                 enabled = !busy && (previewText != null || drafts.isNotEmpty()),
-                minHeight = 32.dp,
+                minHeight = UiHeight.Chip,
                 onClick = {
                     if (previewText != null) {
                         previewText = null
@@ -317,7 +334,8 @@ internal fun CommunitySubmitPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(G2RoundedCornerShape(14.dp))
+                    .padding(bottom = 16.dp)
+                    .clip(G2RoundedCornerShape(UiRadius.Card))
                     .background(colors.buttonGrayFill)
                     .verticalScroll(rememberScrollState())
                     .padding(12.dp),
@@ -376,7 +394,7 @@ internal fun CommunitySubmitPage(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OrangeChip(
                                     label = if (avatarBitmap != null) "更换头像" else "选择头像",
-                                    minHeight = 28.dp,
+                                    minHeight = UiHeight.ChipCompact,
                                     onClick = {
                                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
                                             .addCategory(Intent.CATEGORY_OPENABLE)
@@ -388,7 +406,7 @@ internal fun CommunitySubmitPage(
                                 if (avatarBitmap != null) {
                                     OrangeChip(
                                         label = "移除",
-                                        minHeight = 28.dp,
+                                        minHeight = UiHeight.ChipCompact,
                                         onClick = {
                                             CommunitySubmission.clearAvatar(ctx)
                                             avatarBitmap = null
@@ -419,13 +437,13 @@ internal fun CommunitySubmitPage(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SubmitSourceTile(
+                    ActionSourceTile(
                         label = "相册选图",
                         modifier = Modifier.weight(1f),
                         icon = { ToastImageIcon(size = 20.dp, tint = colors.primary) },
                         onClick = { showTargetPicker = true },
                     )
-                    SubmitSourceTile(
+                    ActionSourceTile(
                         label = "导入压缩包",
                         modifier = Modifier.weight(1f),
                         icon = { ToastZipIcon(size = 20.dp, tint = colors.primary) },
@@ -441,7 +459,7 @@ internal fun CommunitySubmitPage(
                             catch (_: Exception) { state.toast("未找到系统文件选择器") }
                         },
                     )
-                    SubmitSourceTile(
+                    ActionSourceTile(
                         label = "已自选(${localChoiceEntries.size})",
                         modifier = Modifier.weight(1f),
                         icon = { ToastAppsIcon(size = 20.dp, tint = colors.primary) },
@@ -470,7 +488,7 @@ internal fun CommunitySubmitPage(
                     if (drafts.isNotEmpty()) {
                         OrangeChip(
                             label = "清空",
-                            minHeight = 28.dp,
+                            minHeight = UiHeight.ChipCompact,
                             onClick = {
                                 drafts.forEach { it.iconFile.delete() }
                                 drafts = emptyList()
@@ -503,7 +521,7 @@ internal fun CommunitySubmitPage(
                 Spacer(Modifier.height(4.dp))
                 OrangeCard(
                     containerColor = colors.primary.copy(alpha = 0.08f),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                    contentPadding = UiSpace.BannerPadding,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -514,32 +532,49 @@ internal fun CommunitySubmitPage(
                             OrangeText("审核邮箱 ${Feedback.EMAIL}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
                             OrangeText("支持导出 ZIP 手动发送，审核收录后同步「用户上传」与榜单", fontSize = 11.sp, color = colors.textSecondary)
                         }
-                        OrangeChip(label = "复制", minHeight = 28.dp, onClick = { copyFeedbackEmail(ctx, state) })
+                        OrangeChip(label = "复制", minHeight = UiHeight.ChipCompact, onClick = { copyFeedbackEmail(ctx, state) })
                     }
                 }
                 OrangeCard(
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    onClick = { consentAgreed = !consentAgreed },
+                    contentPadding = UiSpace.CardPadding,
+                    onClick = {
+                        val next = !consentAgreed
+                        consentAgreed = next
+                        consentExpanded = !next
+                    },
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        OrangeCheckbox(
-                            checked = consentAgreed,
-                            onCheckedChange = { consentAgreed = it },
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            OrangeCheckbox(
+                                checked = consentAgreed,
+                                onCheckedChange = {
+                                    consentAgreed = it
+                                    consentExpanded = !it
+                                },
+                            )
                             OrangeText(
-                                text = "开源共创与授权声明（必选）",
+                                text = if (consentAgreed) "已同意开源共创与授权声明" else "开源共创与授权声明（必选）",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.textPrimary,
+                                modifier = Modifier.weight(1f),
                             )
+                            if (consentAgreed) {
+                                OrangeChip(
+                                    label = if (consentExpanded) "收起" else "查看",
+                                    minHeight = UiHeight.ChipCompact,
+                                    onClick = { consentExpanded = !consentExpanded },
+                                )
+                            }
+                        }
+                        if (!consentAgreed || consentExpanded) {
                             OrangeText(
                                 text = "1. 本项目为开源软件（github.com/Brhiza/tusi-icons，代码 MIT 开源）。\n" +
                                     "2. 投稿图标与头像须为本人原创或已获合法授权，不含侵权内容。\n" +
@@ -555,22 +590,25 @@ internal fun CommunitySubmitPage(
                 Spacer(Modifier.height(6.dp))
             }
 
+            OrangeDivider()
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OrangeButton(
                     onClick = { validateAndPack(asZip = true) },
                     enabled = drafts.isNotEmpty() && !busy,
                     style = OrangeButtonStyle.Secondary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1f),
                 ) {
-                    OrangeText("导出压缩包", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
+                    OrangeText("导出 ZIP", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
                 }
                 OrangeButton(
                     onClick = { validateAndPack(asZip = false) },
                     enabled = drafts.isNotEmpty() && !busy,
                     style = OrangeButtonStyle.Primary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1.25f),
                 ) {
                     OrangeText(
@@ -597,6 +635,7 @@ internal fun CommunitySubmitPage(
                 pendingManualMeta = null
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                     .setType("image/*")
                 try { singleImagePicker.launch(intent) }
                 catch (_: Exception) {
@@ -610,6 +649,7 @@ internal fun CommunitySubmitPage(
                 pendingManualMeta = Triple(appName, pkg, comp)
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                     .setType("image/*")
                 try { singleImagePicker.launch(intent) }
                 catch (_: Exception) {
@@ -657,32 +697,6 @@ internal fun CommunitySubmitPage(
 }
 
 @Composable
-private fun SubmitSourceTile(
-    label: String,
-    modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-) {
-    val colors = OrangeTheme.colors
-    OrangeCard(
-        modifier = modifier,
-        cornerRadius = 14.dp,
-        containerColor = colors.buttonGrayFill,
-        contentPadding = PaddingValues(vertical = 10.dp),
-        onClick = onClick,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            icon()
-            Spacer(Modifier.height(4.dp))
-            OrangeText(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1)
-        }
-    }
-}
-
-@Composable
 private fun DraftItemRow(
     item: CommunitySubmission.DraftItem,
     onEdit: () -> Unit,
@@ -691,7 +705,15 @@ private fun DraftItemRow(
     val colors = OrangeTheme.colors
     val thumb by produceState<Bitmap?>(initialValue = null, item.iconFile.absolutePath) {
         value = withContext(Dispatchers.IO) {
-            runCatching { BitmapFactory.decodeFile(item.iconFile.absolutePath) }.getOrNull()
+            runCatching {
+                val path = item.iconFile.absolutePath
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+                while (maxDim / (sample * 2) >= 128) sample *= 2
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+            }.getOrNull()
         }
     }
     OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
@@ -734,7 +756,7 @@ private fun DraftItemRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            OrangeChip(label = "编辑", minHeight = 28.dp, onClick = onEdit)
+            OrangeChip(label = "编辑", minHeight = UiHeight.ChipCompact, onClick = onEdit)
             OrangeIconButton(
                 onClick = onDelete,
                 size = 32.dp,
@@ -775,13 +797,16 @@ private fun TargetAppPickerSheet(
         headerTrailing = {
             OrangeChip(
                 label = if (manualMode) "选已装" else "手动填写",
-                minHeight = 28.dp,
+                minHeight = UiHeight.ChipCompact,
                 onClick = { manualMode = !manualMode },
             )
         },
     ) {
         if (manualMode) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OrangeTextField(
                     value = manualName,
                     onValueChange = { manualName = it },
@@ -790,8 +815,16 @@ private fun TargetAppPickerSheet(
                 )
                 OrangeTextField(
                     value = manualPkg,
-                    onValueChange = { manualPkg = it },
-                    label = "包名",
+                    onValueChange = { raw ->
+                        val slash = raw.indexOf('/')
+                        if (slash > 0 && slash < raw.length - 1) {
+                            manualPkg = raw.substring(0, slash).trim()
+                            manualComp = raw.substring(slash + 1).trim()
+                        } else {
+                            manualPkg = raw
+                        }
+                    },
+                    label = "包名（支持直接粘贴 包名/启动类）",
                     placeholder = "例如：com.example.app",
                 )
                 OrangeTextField(
@@ -806,6 +839,7 @@ private fun TargetAppPickerSheet(
                     },
                     enabled = manualName.isNotBlank() || manualPkg.isNotBlank(),
                     style = OrangeButtonStyle.Primary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     OrangeText("下一步：选图片", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
@@ -819,20 +853,29 @@ private fun TargetAppPickerSheet(
                 useGlass = false,
             )
             Spacer(Modifier.height(8.dp))
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 380.dp).orangeOverScroll(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(apps, key = { it.id }) { app ->
-                    OrangeCard(
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        onClick = { onPickApp(app) },
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LauncherDrawableImage(app.id, 34.dp, loader = state.iconLoader)
-                            Column(modifier = Modifier.weight(1f)) {
-                                OrangeText(app.label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                OrangeText(app.id, fontSize = 10.5.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (apps.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
+                    OrangeEmptyState(
+                        title = if (state.appsLoading) "正在读取手机应用…" else "没有找到匹配应用",
+                        description = if (state.appsLoading) null else "试试其他关键词，或切换右上角「手动填写」。",
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).orangeOverScroll(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(apps, key = { it.id }) { app ->
+                        OrangeCard(
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            onClick = { onPickApp(app) },
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LauncherDrawableImage(app.id, 34.dp, loader = state.iconLoader)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    OrangeText(app.label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                    OrangeText(app.id, fontSize = 10.5.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -858,7 +901,8 @@ private fun LocalChoicesImportSheet(
         title = "导入本地自选图标（${entries.size}）",
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).orangeOverScroll(),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).orangeOverScroll(),
+            contentPadding = PaddingValues(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(entries, key = { it.first.id }) { (app, uKey) ->
@@ -885,6 +929,7 @@ private fun LocalChoicesImportSheet(
             onClick = { onConfirm(entries.filter { it.first.id in selectedIds }) },
             enabled = selectedIds.isNotEmpty(),
             style = OrangeButtonStyle.Primary,
+            cornerRadius = UiRadius.Inner,
             modifier = Modifier.fillMaxWidth(),
         ) {
             OrangeText("导入所选 (${selectedIds.size})", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)
@@ -915,7 +960,20 @@ private fun EditDraftDialog(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OrangeTextField(value = name, onValueChange = { name = it }, label = "应用名", placeholder = "应用名称")
-            OrangeTextField(value = pkg, onValueChange = { pkg = it }, label = "包名", placeholder = "com.example.app")
+            OrangeTextField(
+                value = pkg,
+                onValueChange = { raw ->
+                    val slash = raw.indexOf('/')
+                    if (slash > 0 && slash < raw.length - 1) {
+                        pkg = raw.substring(0, slash).trim()
+                        comp = raw.substring(slash + 1).trim()
+                    } else {
+                        pkg = raw
+                    }
+                },
+                label = "包名（支持直接粘贴 包名/启动类）",
+                placeholder = "com.example.app",
+            )
             OrangeTextField(value = comp, onValueChange = { comp = it }, label = "启动类（选填）", placeholder = "包名/启动类")
             OrangeTextField(value = note, onValueChange = { note = it }, label = "备注（选填）", placeholder = "配色或版本说明")
         }

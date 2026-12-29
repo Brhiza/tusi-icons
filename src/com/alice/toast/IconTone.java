@@ -79,7 +79,7 @@ final class IconTone implements PackWriter.Transform {
         }
     }
 
-    static final int MIN_SCALE = 70, MAX_SCALE = 120, USER_MAX_SCALE = 100, DEFAULT_SCALE = 100;
+    static final int MIN_SCALE = 70, MAX_SCALE = 120, USER_MAX_SCALE = 112, DEFAULT_SCALE = 100;
     static final int CUSTOM_PACK_SIZE = 192;
     static final int CUSTOM_WEBP_QUALITY = 90;
 
