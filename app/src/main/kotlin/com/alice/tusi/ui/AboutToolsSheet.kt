@@ -235,7 +235,7 @@ internal fun AboutToolsSheet(
                     CompactGuideRow(
                         step = 4,
                         title = "导出与生效方式",
-                        detail = "默认推荐「自选包 APK」（纯资源无代码、仅打包本机已装应用），安装后在桌面图标包设置中选择「吐司自选图标包」生效；桌面不支持图标包时可选 ITZ / MTZ / HWT / HNT / THEME 并在主题混搭中只勾「图标」，另支持 Magisk 模块与透明 PNG 包。",
+                        detail = "默认推荐「自选包 APK」（纯资源无代码、仅打包本机已装应用），安装后在桌面图标包设置中选择「吐司自选」生效；桌面不支持图标包时可选 ITZ / MTZ / HWT / HNT / THEME 并在主题混搭中只勾「图标」，另支持 Magisk 模块与透明 PNG 包。",
                         expanded = 4 in expandedSteps,
                         onToggle = { toggleStep(4) },
                     )

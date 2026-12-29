@@ -30,6 +30,10 @@ class CustomApkPackerTest {
         assertTrue(bundle.entries.any { it.first == "AndroidManifest.xml" })
         assertTrue(bundle.entries.any { it.first == "resources.arsc" })
         assertTrue("code-free custom pack template must not contain classes.dex", bundle.entries.none { it.first == "classes.dex" })
+        val manifestBytes = bundle.entries.first { it.first == "AndroidManifest.xml" }.second
+        val manifestText = manifestBytes.toString(Charsets.UTF_16LE)
+        assertTrue("custom APK manifest label must be 吐司自选", manifestText.contains("吐司自选"))
+        assertTrue("custom APK manifest label must not contain 吐司自选图标包", !manifestText.contains("吐司自选图标包"))
 
         val dir = Files.createTempDirectory("custom-apk-test").toFile()
         try {

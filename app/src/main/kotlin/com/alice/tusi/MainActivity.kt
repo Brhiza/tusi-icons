@@ -321,7 +321,7 @@ class MainActivity : ComponentActivity() {
                         OrangeDialog(
                             visible = hubState.needsUnknownSourcePrompt,
                             onDismissRequest = { hubState.needsUnknownSourcePrompt = false },
-                            title = "允许安装自选图标包",
+                            title = "允许安装自选包",
                             confirmText = "去设置",
                             onConfirm = {
                                 hubState.needsUnknownSourcePrompt = false
@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { hubState.needsUnknownSourcePrompt = false },
                         ) {
                             OrangeText(
-                                text = "安装本机生成的「吐司自选图标包」需要允许安装未知应用。",
+                                text = "安装本机生成的「吐司自选」需要允许安装未知应用。",
                                 color = colors.textSecondary,
                             )
                         }

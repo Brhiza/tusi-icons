@@ -226,7 +226,8 @@ object OnlineThemeExporter {
             }
 
             val packMeta = catalog.packById[recipe.primaryStyleId]
-            val title = "${packMeta?.name ?: "吐司图标"} · ${recipe.name}"
+            val packName = (packMeta?.name ?: "吐司图标").removeSuffix("图标包")
+            val title = "$packName · ${recipe.name}"
             val orderedKeys = iconKeys.keys.toList()
             val renderer = object : ThemeArchive.Renderer {
                 override fun icon(key: String, out: OutputStream) {
