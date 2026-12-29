@@ -22,7 +22,7 @@ Android 图标包框架，客户端界面基于 Kotlin + Jetpack Compose + [橘�
 
 ## 社区投稿与开源授权
 
-客户端内置「用户上传」广场、贡献榜 / 热门榜与「适配上传」（支持相册选图、导入已自选图、导入/导出 `.zip` 压缩包并邮件投稿至 `tusiicon@163.com`）。投稿须勾选同意开源共创与公开分发声明（`TOAST-COMMUNITY-ATTRIBUTION-v1`）；维护者通过 `./tusi community inspect|approve|rebuild|export-site` 审核、收录并导出静态索引（`approve` 默认校验授权声明）。完整许可边界与撤稿通道见 [assets/community/README.md](../assets/community/README.md)。
+客户端内置「用户上传」广场、贡献榜 / 热门榜与「适配上传」（支持相册选图、导入已自选图、导入/导出 `.zip` 压缩包并邮件投稿至 `tusiicon@163.com`）。社区图标与台账独立存放在公开仓库 `Brhiza/tusi-community`，APK 不再内置社区图片，客户端通过官网注入的统一 `mirrors.json` 镜像源加速拉取并回退 `tusi.cc`。投稿须勾选同意开源共创与公开分发声明（`TOAST-COMMUNITY-ATTRIBUTION-v1`）；维护者通过 `./tusi community review|inspect|approve|revoke|edit-author|set-icon|rebuild|publish|export-site` 管理。说明见 [assets/community/README.md](../assets/community/README.md)。
 
 ## 电脑端导出
 
