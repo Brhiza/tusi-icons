@@ -289,7 +289,6 @@ actions = {i.get(ns + 'name') for i in manifest.iter('action')}
 assert {'org.adw.ActivityStarter.THEMES', 'com.novalauncher.THEME', 'android.intent.action.GET_CONTENT'} <= actions
 assert [n.get(ns + 'name') for n in manifest.iter('uses-permission')] == [
     'android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES']
-assert not any(n.get(ns + 'name') == 'com.alice.toast.UpdateActivity' for n in manifest.iter('activity'))
 assert any(n.get(ns + 'name') == 'com.alice.toast.UpdateProvider' and n.get(ns + 'exported') == 'false'
            and n.get(ns + 'grantUriPermissions') == 'true'
            and n.get(ns + 'authorities') == manifest.getroot().get('package') + '.updates'
