@@ -50,19 +50,37 @@ object PngBundleExporter {
         mapping: MappingBundle,
         assetStore: HybridIconAssetStore,
         studioRepo: StudioRepository,
+        includeCoreApps: Boolean = false,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val remoteNeeded = mutableListOf<IconAssetKey>()
+            val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val resolved = ArrayList<Pair<InstalledAppEntry, ResolvedIconSource>>()
+            val installedPkgSet = HashSet<String>(installedApps.size)
             for (app in installedApps) {
+                installedPkgSet.add(app.packageName)
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
                 resolved.add(app to src)
                 if (src is ResolvedIconSource.RemoteAsset) remoteNeeded.add(src.key)
             }
+            val coreExtras = if (includeCoreApps) {
+                CustomApkPacker.resolveCoreExtras(
+                    recipe = recipe,
+                    catalog = catalog,
+                    mapping = mapping,
+                    excludedComponents = emptySet(),
+                    excludedPackages = installedPkgSet,
+                ).also { extras ->
+                    for (entry in extras) {
+                        if (entry.packages.isNotEmpty()) remoteNeeded.add(entry.key)
+                    }
+                }
+            } else {
+                emptyList()
+            }
             onProgress("正在准备透明 PNG 资源…", 10)
-            val fetched = assetStore.prefetch(remoteNeeded) { done, total ->
+            val fetched = assetStore.prefetch(remoteNeeded.toList()) { done, total ->
                 val pct = 10 + ((done * 60f) / total.coerceAtLeast(1)).toInt()
                 onProgress("正在下载图标 $done / $total", pct)
             }
@@ -124,6 +142,29 @@ object PngBundleExporter {
                         } ?: return@forEachIndexed
                         val entryName = "${app.packageName}.png"
                         if (!seenNames.add(entryName)) return@forEachIndexed
+                        zos.putNextEntry(ZipEntry(entryName))
+                        zos.write(bytes)
+                        zos.closeEntry()
+                        count++
+                    }
+                    for (entry in coreExtras) {
+                        if (cancelled.get()) throw IOException("已取消导出")
+                        val primaryPkg = entry.packages.firstOrNull { "${it}.png" !in seenNames } ?: continue
+                        val raw = fetched[entry.key] ?: continue
+                        val bytes = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
+                            IconTransformEngine.transformPngBytes(
+                                raw,
+                                recipe.appearanceCode,
+                                entry.key.styleId,
+                                entry.key.iconId,
+                                entry.brandHex,
+                                null,
+                            )
+                        } else {
+                            raw
+                        }
+                        val entryName = "$primaryPkg.png"
+                        if (!seenNames.add(entryName)) continue
                         zos.putNextEntry(ZipEntry(entryName))
                         zos.write(bytes)
                         zos.closeEntry()

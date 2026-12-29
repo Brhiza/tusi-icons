@@ -1,5 +1,12 @@
 package com.alice.tusi.packer
 
+import com.alice.tusi.catalog.CatalogData
+import com.alice.tusi.catalog.CatalogItem
+import com.alice.tusi.catalog.CatalogPackMeta
+import com.alice.tusi.catalog.CatalogSeriesRef
+import com.alice.tusi.catalog.IconAssetKind
+import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.studio.MixRecipe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -86,5 +93,135 @@ class CustomApkPackerTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun writeUnsignedApkMappedSharesSlotsAcrossComponents() {
+        val tplCandidates = listOf(
+            File("src/main/assets/custom_tusi.dat"),
+            File("app/src/main/assets/custom_tusi.dat"),
+        )
+        val tplFile = tplCandidates.firstOrNull { it.isFile }
+        assertNotNull("custom_tusi.dat must exist", tplFile)
+        val bundle = tplFile!!.inputStream().use { CustomApkPacker.readTemplateBundle(it) }
+
+        val dir = Files.createTempDirectory("custom-apk-mapped-test").toFile()
+        try {
+            val unsigned = File(dir, "unsigned.apk")
+            val mapping = linkedMapOf(
+                "com.a/Main1" to 0,
+                "com.a/Main2" to 0,
+                "com.b/Main1" to 1,
+                "com.b/Main2" to 1,
+                "com.b/Main3" to 1,
+            )
+            val written = CustomApkPacker.writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = unsigned,
+                launcherIconPng = bundle.placeholderPng,
+                slotPngs = listOf(bundle.placeholderPng, bundle.placeholderPng),
+                componentToSlotIndex = mapping,
+            )
+            assertEquals(2, written)
+            ZipFile(unsigned).use { zip ->
+                val xml = zip.getInputStream(zip.getEntry("assets/appfilter.xml")).bufferedReader().readText()
+                for (comp in mapping.keys) {
+                    assertTrue("missing component $comp", xml.contains("ComponentInfo{$comp}"))
+                }
+                assertTrue(xml.contains("""drawable="toast_local_0""""))
+                assertTrue(xml.contains("""drawable="toast_local_1""""))
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun resolveCoreExtrasPrioritizesT1ExcludesInstalledAndHonorsSeries() {
+        val pack = CatalogPackMeta(
+            id = "toast",
+            name = "吐司拟物",
+            shortName = "拟物",
+            mode = "full",
+            mainCount = 3,
+            seriesCount = 1,
+            expectedSeriesCount = 1,
+            version = "1.0.0",
+            downloadUrl = "",
+            hasSeries = true,
+            isGlass = false,
+            isFangwu = false,
+            needsDarkBg = false,
+            bitIndex = 0,
+        )
+        val items = listOf(
+            CatalogItem(
+                id = "item_other",
+                name = "Other",
+                category = "工具",
+                packages = listOf("com.other"),
+                tier = "",
+                aliases = emptyList(),
+                mainMask = 1,
+                series = null,
+                updatedAtSec = 1L,
+            ),
+            CatalogItem(
+                id = "item_t2",
+                name = "T2",
+                category = "工具",
+                packages = listOf("com.t2"),
+                tier = "T2",
+                aliases = emptyList(),
+                mainMask = 1,
+                series = CatalogSeriesRef("video", "影视", "series_item_t2", 1),
+                updatedAtSec = 1L,
+            ),
+            CatalogItem(
+                id = "item_t1",
+                name = "T1",
+                category = "社交",
+                packages = listOf("com.t1", "com.t1.installed"),
+                tier = "T1",
+                aliases = emptyList(),
+                mainMask = 1,
+                series = null,
+                updatedAtSec = 1L,
+            ),
+        )
+        val catalog = CatalogData("", listOf(pack), emptyList(), emptyList(), items)
+        val mapping = MappingBundle(
+            schemaVersion = 1,
+            updatedAt = "",
+            componentToDrawable = mapOf(
+                "com.t1/A" to "item_t1",
+                "com.t1.installed/A" to "item_t1",
+                "com.t2/A" to "item_t2",
+                "com.other/A" to "item_other",
+            ),
+            packageToDrawable = mapOf("com.t1" to "item_t1", "com.t2" to "item_t2", "com.other" to "item_other"),
+            aliases = emptyMap(),
+            regionByPackage = emptyMap(),
+            brandColors = emptyMap(),
+        )
+        val recipe = MixRecipe(
+            id = "r1",
+            name = "默认",
+            primaryStyleId = "toast",
+            enabledSeriesByStyle = mapOf("toast" to setOf("video")),
+        )
+        val extras = CustomApkPacker.resolveCoreExtras(
+            recipe = recipe,
+            catalog = catalog,
+            mapping = mapping,
+            excludedComponents = setOf("com.t1.installed/A"),
+            excludedPackages = setOf("com.t1.installed"),
+        )
+        assertEquals(listOf("item_t1", "item_t2"), extras.map { it.itemId })
+        assertEquals(listOf("com.t1/A"), extras[0].components)
+        assertEquals(listOf("com.t1"), extras[0].packages)
+        assertEquals(IconAssetKind.MAIN, extras[0].key.kind)
+        assertEquals(IconAssetKind.SERIES, extras[1].key.kind)
+        assertEquals("series_item_t2", extras[1].key.iconId)
     }
 }

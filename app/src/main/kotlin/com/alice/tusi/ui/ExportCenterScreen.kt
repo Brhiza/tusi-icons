@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.OnlineThemeExporter
 import com.alice.tusi.packer.ThemeExportTarget
 import com.orange.core.motion.orangeOverScroll
@@ -146,6 +147,36 @@ internal fun ExportCenterScreen(
                             color = colors.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    val extraCoreCount = remember(
+                        hub.catalogData,
+                        hub.mappingBundle,
+                        hub.installedApps,
+                        recipe.primaryStyleId,
+                        recipe.enabledSeriesByStyle,
+                        recipe.preferOriginalsByStyle,
+                    ) {
+                        val cat = hub.catalogData ?: return@remember 0
+                        val map = hub.mappingBundle ?: return@remember 0
+                        CustomApkPacker.resolveCoreExtras(
+                            recipe = recipe,
+                            catalog = cat,
+                            mapping = map,
+                            excludedComponents = hub.installedApps.mapTo(HashSet()) { it.flatComponent },
+                            excludedPackages = emptySet(),
+                        ).count { it.components.isNotEmpty() }
+                    }
+                    OrangeCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        OrangeSwitchPreference(
+                            title = "附带常用图标",
+                            summary = if (extraCoreCount > 0) "额外打包 $extraCoreCount 款热门应用，新装常用软件免重打" else "额外打包热门常用应用，减少重新打包频率",
+                            checked = hub.includeCoreApps,
+                            onCheckedChange = { hub.updateIncludeCoreApps(it) },
                         )
                     }
 

@@ -140,6 +140,7 @@ object OnlineThemeExporter {
         mapping: MappingBundle,
         assetStore: HybridIconAssetStore,
         studioRepo: StudioRepository,
+        includeCoreApps: Boolean = false,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<OnlineThemeResult> = withContext(Dispatchers.IO) {
@@ -148,10 +149,12 @@ object OnlineThemeExporter {
             val canvasSize = format.canvas()
             val inset = format.inset()
 
-            val remoteNeeded = mutableListOf<IconAssetKey>()
+            val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val resolvedMap = LinkedHashMap<String, ResolvedIconSource>()
+            val installedPkgSet = HashSet<String>(installedApps.size)
             for (app in installedApps) {
                 if (cancelled.get()) error("已取消导出")
+                installedPkgSet.add(app.packageName)
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
                 when (src) {
                     is ResolvedIconSource.RemoteAsset -> {
@@ -167,12 +170,27 @@ object OnlineThemeExporter {
                     ResolvedIconSource.KeepOriginal -> Unit
                 }
             }
-            if (resolvedMap.isEmpty()) {
+            val coreExtras = if (includeCoreApps) {
+                CustomApkPacker.resolveCoreExtras(
+                    recipe = recipe,
+                    catalog = catalog,
+                    mapping = mapping,
+                    excludedComponents = emptySet(),
+                    excludedPackages = installedPkgSet,
+                ).also { extras ->
+                    for (entry in extras) {
+                        if (entry.packages.isNotEmpty()) remoteNeeded.add(entry.key)
+                    }
+                }
+            } else {
+                emptyList()
+            }
+            if (resolvedMap.isEmpty() && coreExtras.isEmpty()) {
                 throw IllegalStateException("未匹配到可导出的图标，请检查网络或切换主风格")
             }
 
             onProgress("拉取图标 0 / ${remoteNeeded.size}", 12)
-            val fetched = assetStore.prefetch(remoteNeeded) { done, total ->
+            val fetched = assetStore.prefetch(remoteNeeded.toList()) { done, total ->
                 val pct = 12 + ((done * 58f) / total.coerceAtLeast(1)).toInt()
                 onProgress("拉取图标 $done / $total", pct)
             }
@@ -219,6 +237,33 @@ object OnlineThemeExporter {
                 } ?: continue
                 iconBytesByPkg[pkg] = finalBytes
                 iconKeys[pkg] = pkg
+            }
+
+            for (entry in coreExtras) {
+                if (cancelled.get()) error("已取消导出")
+                if (iconKeys.size >= 1950) break
+                val remainingPkgs = entry.packages.filter { it !in iconKeys }
+                if (remainingPkgs.isEmpty()) continue
+                val raw = fetched[entry.key] ?: continue
+                val finalBytes = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
+                    IconTransformEngine.transformPngBytes(
+                        raw,
+                        recipe.appearanceCode,
+                        entry.key.styleId,
+                        entry.key.iconId,
+                        entry.brandHex,
+                        null,
+                        canvasSize,
+                    )
+                } else {
+                    raw
+                }
+                val sharedKey = "core_${entry.itemId}"
+                iconBytesByPkg[sharedKey] = finalBytes
+                for (pkg in remainingPkgs) {
+                    if (iconKeys.size >= 1950) break
+                    iconKeys[pkg] = sharedKey
+                }
             }
 
             if (iconKeys.isEmpty()) {
@@ -270,7 +315,8 @@ object OnlineThemeExporter {
                         for (i in 0 until maxCount) {
                             val keyIdx = offset + i
                             if (keyIdx >= orderedKeys.size) break
-                            val raw = iconBytesByPkg[orderedKeys[keyIdx]] ?: continue
+                            val assetKey = iconKeys[orderedKeys[keyIdx]] ?: continue
+                            val raw = iconBytesByPkg[assetKey] ?: continue
                             val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: continue
                             val c = i % cols
                             val r = i / cols

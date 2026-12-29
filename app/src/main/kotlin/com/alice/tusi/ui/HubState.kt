@@ -68,6 +68,7 @@ class HubState(
     val snackbarHostState: OrangeSnackbarHostState,
 ) {
     private val appContext = context.applicationContext
+    private val exportPrefs = appContext.getSharedPreferences("tusi_export_prefs", Context.MODE_PRIVATE)
 
     val catalogRepo = RemoteCatalogRepository(appContext)
     val communityRepo = CommunityCatalogRepository(appContext)
@@ -116,9 +117,16 @@ class HubState(
 
     // Export preferences (defaults to custom APK)
     var selectedExportTarget by mutableStateOf(ThemeExportTarget.CUSTOM_APK)
+    var includeCoreApps by mutableStateOf(exportPrefs.getBoolean("include_core_apps", false))
+        private set
     var vivoCompat192 by mutableStateOf(false)
     var miuiUiVersion by mutableIntStateOf(OnlineThemeExporter.defaultMiuiUiVersion())
     var colorEditorVersion by mutableStateOf(OnlineThemeExporter.defaultColorEditorVersion())
+
+    fun updateIncludeCoreApps(enabled: Boolean) {
+        includeCoreApps = enabled
+        exportPrefs.edit().putBoolean("include_core_apps", enabled).apply()
+    }
 
     // Waitlist & feedback
     var waitlist by mutableStateOf<List<WaitlistItem>>(feedbackManager.loadWaitlist())
@@ -701,6 +709,7 @@ class HubState(
                 mapping = map,
                 assetStore = assetStore,
                 studioRepo = studioRepo,
+                includeCoreApps = includeCoreApps,
                 cancelled = packingCancelFlag,
                 onProgress = { phase, pct ->
                     scope.launch(Dispatchers.Main) {
@@ -769,6 +778,7 @@ class HubState(
                 mapping = map,
                 assetStore = assetStore,
                 studioRepo = studioRepo,
+                includeCoreApps = includeCoreApps,
                 cancelled = packingCancelFlag,
                 onProgress = { phase, pct ->
                     scope.launch(Dispatchers.Main) {
@@ -832,6 +842,7 @@ class HubState(
                 mapping = map,
                 assetStore = assetStore,
                 studioRepo = studioRepo,
+                includeCoreApps = includeCoreApps,
                 cancelled = packingCancelFlag,
                 onProgress = { phase, pct ->
                     scope.launch(Dispatchers.Main) {

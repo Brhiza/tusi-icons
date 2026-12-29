@@ -70,6 +70,14 @@ data class CustomPackSnapshot(
     val builtAtMs: Long,
 )
 
+data class CoreExtraEntry(
+    val itemId: String,
+    val key: IconAssetKey,
+    val brandHex: String?,
+    val components: List<String>,
+    val packages: List<String>,
+)
+
 /**
  * Resolves the effective icon asset for a single installed app under a MixRecipe.
  */
@@ -216,6 +224,71 @@ class CustomApkPacker(
         }
 
         /**
+         * Resolves uninstalled T1/T2 popular apps (T1 first, then T2) so exported packs stay
+         * useful as users install common apps later.
+         */
+        fun resolveCoreExtras(
+            recipe: MixRecipe,
+            catalog: CatalogData,
+            mapping: MappingBundle,
+            excludedComponents: Set<String>,
+            excludedPackages: Set<String>,
+        ): List<CoreExtraEntry> {
+            val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
+            val bitIdx = catalog.packBitIndex(primaryStyle)
+            val enabledSeries = recipe.enabledSeriesFor(primaryStyle)
+            val preferOriginals = recipe.preferOriginalsFor(primaryStyle)
+
+            val compByBase = HashMap<String, MutableList<String>>()
+            for ((comp, raw) in mapping.componentToDrawable) {
+                val base = mapping.resolveBaseDrawable(raw)
+                compByBase.getOrPut(base) { ArrayList() }.add(comp)
+            }
+            val pkgByBase = HashMap<String, LinkedHashSet<String>>()
+            for ((pkg, raw) in mapping.packageToDrawable) {
+                val base = mapping.resolveBaseDrawable(raw)
+                pkgByBase.getOrPut(base) { LinkedHashSet() }.add(pkg)
+            }
+
+            val coreItems = catalog.items
+                .filter { it.tier == "T1" || it.tier == "T2" }
+                .sortedBy { if (it.tier == "T1") 0 else 1 }
+
+            val result = ArrayList<CoreExtraEntry>(coreItems.size)
+            for (item in coreItems) {
+                val key: IconAssetKey = when {
+                    item.series != null && item.series.groupId in enabledSeries && item.hasSeriesIn(bitIdx) ->
+                        IconAssetKey(primaryStyle, IconAssetKind.SERIES, item.series.stem)
+                    preferOriginals -> {
+                        val origRef = OriginalsCatalogStore.resolveDefaultOriginalRef(primaryStyle, item.id, item.id)
+                        when {
+                            origRef != null -> IconAssetKey(primaryStyle, IconAssetKind.ORIGINAL, origRef)
+                            item.hasMainIn(bitIdx) -> IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id)
+                            else -> continue
+                        }
+                    }
+                    item.hasMainIn(bitIdx) -> IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id)
+                    else -> continue
+                }
+
+                val comps = compByBase[item.id]
+                    .orEmpty()
+                    .filter { it !in excludedComponents }
+                    .distinct()
+                val pkgs = LinkedHashSet<String>().apply {
+                    addAll(item.packages)
+                    addAll(pkgByBase[item.id].orEmpty())
+                    removeAll(excludedPackages)
+                }.toList()
+
+                if (comps.isNotEmpty() || pkgs.isNotEmpty()) {
+                    result.add(CoreExtraEntry(item.id, key, mapping.brandColors[item.id], comps, pkgs))
+                }
+            }
+            return result
+        }
+
+        /**
          * Pure JVM builder: assembles an unsigned custom icon pack APK from a TPL1 template stream.
          * Returns the number of mapped icon slots written.
          */
@@ -285,24 +358,27 @@ class CustomApkPacker(
             }
         }
 
-        fun writeUnsignedApk(
+        fun writeUnsignedApkMapped(
             bundle: TemplateBundle,
             unsignedOut: File,
             launcherIconPng: ByteArray?,
-            componentToPng: Map<String, ByteArray>,
+            slotPngs: List<ByteArray>,
+            componentToSlotIndex: Map<String, Int>,
             scaleFactor: String = "1.0",
             cancelled: AtomicBoolean = AtomicBoolean(false),
         ): Int {
             val maxSlots = bundle.placeholderCount
-            val items = componentToPng.entries.take(maxSlots)
-            val slotNames = ArrayList<String>(items.size)
-            val slotBytes = ArrayList<ByteArray>(items.size)
-            items.forEachIndexed { idx, (_, pngBytes) ->
-                slotNames.add("toast_local_$idx")
-                slotBytes.add(pngBytes)
+            val usableSlots = minOf(slotPngs.size, maxSlots)
+            val slotNames = ArrayList<String>(usableSlots)
+            for (i in 0 until usableSlots) {
+                slotNames.add("toast_local_$i")
             }
 
-            val appfilterText = buildAppFilterText(scaleFactor, items.mapIndexed { idx, e -> e.key to "toast_local_$idx" })
+            val mappedEntries = componentToSlotIndex.entries
+                .filter { it.value in 0 until usableSlots }
+                .map { it.key to "toast_local_${it.value}" }
+
+            val appfilterText = buildAppFilterText(scaleFactor, mappedEntries)
             val drawableText = buildDrawableText(slotNames)
             val appfilterBin = PackMapping(
                 ByteArrayInputStream(appfilterText),
@@ -332,11 +408,37 @@ class CustomApkPacker(
                 putBytes(zos, "${DRAWABLE_PREFIX}toast_mask_upon.png", bundle.placeholderPng)
                 for (i in 0 until maxSlots) {
                     if (cancelled.get()) throw IOException("已取消打包")
-                    val bytes = if (i < slotBytes.size) slotBytes[i] else bundle.placeholderPng
+                    val bytes = if (i < usableSlots) slotPngs[i] else bundle.placeholderPng
                     putBytes(zos, "${DRAWABLE_PREFIX}toast_local_$i.png", bytes)
                 }
             }
-            return items.size
+            return usableSlots
+        }
+
+        fun writeUnsignedApk(
+            bundle: TemplateBundle,
+            unsignedOut: File,
+            launcherIconPng: ByteArray?,
+            componentToPng: Map<String, ByteArray>,
+            scaleFactor: String = "1.0",
+            cancelled: AtomicBoolean = AtomicBoolean(false),
+        ): Int {
+            val entries = componentToPng.entries.take(bundle.placeholderCount)
+            val slotPngs = ArrayList<ByteArray>(entries.size)
+            val compToSlot = LinkedHashMap<String, Int>(entries.size)
+            entries.forEachIndexed { idx, (comp, png) ->
+                slotPngs.add(png)
+                compToSlot[comp] = idx
+            }
+            return writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = unsignedOut,
+                launcherIconPng = launcherIconPng,
+                slotPngs = slotPngs,
+                componentToSlotIndex = compToSlot,
+                scaleFactor = scaleFactor,
+                cancelled = cancelled,
+            )
         }
 
         fun signApk(
@@ -473,6 +575,7 @@ class CustomApkPacker(
         mapping: MappingBundle,
         assetStore: HybridIconAssetStore,
         studioRepo: StudioRepository,
+        includeCoreApps: Boolean = false,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<CustomPackBuildResult> = withContext(Dispatchers.IO) {
@@ -482,32 +585,57 @@ class CustomApkPacker(
             onProgress("正在读取自选包模板…", 5)
             val bundle = ctx.assets.open(TEMPLATE_ASSET).use { readTemplateBundle(it) }
 
-            val remoteNeeded = mutableListOf<IconAssetKey>()
+            val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val resolvedEntries = ArrayList<Pair<InstalledAppEntry, ResolvedIconSource>>(installedApps.size)
+            val installedCompSet = HashSet<String>(installedApps.size)
             for (app in installedApps) {
+                installedCompSet.add(app.flatComponent)
                 val src = resolveSourceForApp(app, recipe, catalog, mapping)
                 resolvedEntries.add(app to src)
                 if (src is ResolvedIconSource.RemoteAsset) {
                     remoteNeeded.add(src.key)
                 }
             }
+            val coreExtras = if (includeCoreApps) {
+                resolveCoreExtras(
+                    recipe = recipe,
+                    catalog = catalog,
+                    mapping = mapping,
+                    excludedComponents = installedCompSet,
+                    excludedPackages = emptySet(),
+                ).also { extras ->
+                    for (entry in extras) {
+                        if (entry.components.isNotEmpty()) remoteNeeded.add(entry.key)
+                    }
+                }
+            } else {
+                emptyList()
+            }
 
             onProgress("正在准备图标资源…", 15)
-            val fetchedAssets = assetStore.prefetch(remoteNeeded) { done, total ->
+            val fetchedAssets = assetStore.prefetch(remoteNeeded.toList()) { done, total ->
                 val pct = 15 + ((done * 50f) / total.coerceAtLeast(1)).toInt()
                 onProgress("正在准备图标 $done / $total", pct)
             }
 
-            val componentToPng = LinkedHashMap<String, ByteArray>()
+            val slotPngs = ArrayList<ByteArray>()
+            val componentToSlot = LinkedHashMap<String, Int>()
             var skipped = 0
             val totalApps = resolvedEntries.size.coerceAtLeast(1)
 
+            fun addInstalledSlot(component: String, png: ByteArray) {
+                if (slotPngs.size >= bundle.placeholderCount) return
+                val slotIdx = slotPngs.size
+                slotPngs.add(png)
+                componentToSlot[component] = slotIdx
+            }
+
             for ((idx, pair) in resolvedEntries.withIndex()) {
                 if (cancelled.get()) throw IOException("已取消打包")
-                if (componentToPng.size >= bundle.placeholderCount) break
+                if (slotPngs.size >= bundle.placeholderCount) break
                 val (app, src) = pair
                 if (idx % 12 == 0) {
-                    val pct = 65 + ((idx * 25f) / totalApps).toInt()
+                    val pct = 65 + ((idx * 18f) / totalApps).toInt()
                     onProgress("正在合成图标 ${idx + 1} / ${resolvedEntries.size}", pct)
                 }
                 when (src) {
@@ -527,7 +655,7 @@ class CustomApkPacker(
                             } else {
                                 raw
                             }
-                            componentToPng[app.flatComponent] = processed
+                            addInstalledSlot(app.flatComponent, processed)
                         } else {
                             skipped++
                         }
@@ -547,7 +675,7 @@ class CustomApkPacker(
                             } else {
                                 raw
                             }
-                            componentToPng[app.flatComponent] = processed
+                            addInstalledSlot(app.flatComponent, processed)
                         } else {
                             skipped++
                         }
@@ -555,7 +683,7 @@ class CustomApkPacker(
                     is ResolvedIconSource.MaskedOriginal -> {
                         val masked = renderUnadaptedAppIcon(ctx.packageManager, app, recipe)
                         if (masked != null) {
-                            componentToPng[app.flatComponent] = masked
+                            addInstalledSlot(app.flatComponent, masked)
                         } else {
                             skipped++
                         }
@@ -564,7 +692,7 @@ class CustomApkPacker(
                         if (recipe.unadaptedMask) {
                             val masked = renderUnadaptedAppIcon(ctx.packageManager, app, recipe)
                             if (masked != null) {
-                                componentToPng[app.flatComponent] = masked
+                                addInstalledSlot(app.flatComponent, masked)
                             } else {
                                 skipped++
                             }
@@ -575,7 +703,43 @@ class CustomApkPacker(
                 }
             }
 
-            if (componentToPng.isEmpty()) {
+            var coreAddedSlots = 0
+            if (coreExtras.isNotEmpty() && slotPngs.size < bundle.placeholderCount) {
+                val totalCore = coreExtras.size.coerceAtLeast(1)
+                for ((idx, entry) in coreExtras.withIndex()) {
+                    if (cancelled.get()) throw IOException("已取消打包")
+                    if (slotPngs.size >= bundle.placeholderCount) break
+                    if (entry.components.isEmpty()) continue
+                    if (idx % 16 == 0) {
+                        val pct = 83 + ((idx * 8f) / totalCore).toInt()
+                        onProgress("正在附加常用图标 ${idx + 1} / ${coreExtras.size}", pct)
+                    }
+                    val raw = fetchedAssets[entry.key] ?: continue
+                    val processed = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
+                        IconTransformEngine.transformPngBytes(
+                            raw,
+                            recipe.appearanceCode,
+                            entry.key.styleId,
+                            entry.key.iconId,
+                            entry.brandHex,
+                            null,
+                        )
+                    } else {
+                        raw
+                    }
+                    val slotIdx = slotPngs.size
+                    var linked = 0
+                    for (comp in entry.components) {
+                        if (componentToSlot.putIfAbsent(comp, slotIdx) == null) linked++
+                    }
+                    if (linked > 0) {
+                        slotPngs.add(processed)
+                        coreAddedSlots++
+                    }
+                }
+            }
+
+            if (slotPngs.isEmpty()) {
                 throw IOException("当前没有可写入的匹配图标，请先检查网络或切换主风格")
             }
 
@@ -586,11 +750,12 @@ class CustomApkPacker(
             val tmpUnsigned = File.createTempFile("custom_unsigned_", ".apk", ctx.cacheDir)
             val outputFile = ApkInstallProvider.customApkFile(ctx)
             try {
-                val written = writeUnsignedApk(
+                val written = writeUnsignedApkMapped(
                     bundle = bundle,
                     unsignedOut = tmpUnsigned,
                     launcherIconPng = launcherPng,
-                    componentToPng = componentToPng,
+                    slotPngs = slotPngs,
+                    componentToSlotIndex = componentToSlot,
                     cancelled = cancelled,
                 )
                 val store = obtainSigningKeyStore()
@@ -602,19 +767,25 @@ class CustomApkPacker(
                         recipeId = recipe.id,
                         recipeFingerprint = recipe.fingerprint(),
                         catalogUpdatedAt = catalog.updatedAt,
-                        packedComponents = componentToPng.keys.toSet(),
+                        packedComponents = componentToSlot.keys.toSet(),
                         iconCount = written,
                         builtAtMs = System.currentTimeMillis(),
                     ),
                 )
                 onProgress("打包完成", 100)
+                val sizeMb = String.format("%.1f", outputFile.length() / 1048576.0)
+                val msg = if (coreAddedSlots > 0) {
+                    "已打包 $written 枚图标（含常用 $coreAddedSlots 枚，$sizeMb MB）"
+                } else {
+                    "已打包 $written 枚图标（$sizeMb MB）"
+                }
                 CustomPackBuildResult(
                     ok = true,
                     outputFile = outputFile,
                     iconCount = written,
                     skippedCount = skipped,
                     outputBytes = outputFile.length(),
-                    message = "已打包 $written 枚图标（${String.format("%.1f", outputFile.length() / 1048576.0)} MB）",
+                    message = msg,
                 )
             } finally {
                 tmpUnsigned.delete()
