@@ -1,20 +1,13 @@
 package com.alice.toast
 
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,14 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.motion.orangeOverScroll
-import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeBottomSheet
 import com.orange.ui.OrangeButton
@@ -39,8 +30,10 @@ import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeIconButton
 import com.orange.ui.OrangeText
 import com.orange.ui.OrangeTextArea
+import com.orange.ui.OrangeTextField
 
 @Composable
 internal fun AppearanceRecipeSheet(state: ToastAppState) {
@@ -57,13 +50,7 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
     val saved = state.savedAppearancePresets
 
     fun copyText(label: String, value: String) {
-        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText(label, value))
-            state.toast("已复制$label")
-        } else {
-            state.toast("无法访问系统剪贴板")
-        }
+        copyToClipboard(ctx, label, value, state, "已复制$label")
     }
 
     OrangeBottomSheet(
@@ -74,19 +61,15 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 520.dp)
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .orangeOverScroll(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            OrangeTextArea(
+            OrangeTextField(
                 value = presetName,
                 onValueChange = { if (it.length <= AppearanceRecipe.MAX_NAME_LEN) presetName = it },
-                label = "保存当前外观（${saved.size}/${AppearanceRecipe.MAX_SAVED}）",
-                placeholder = "预设名称（留空自动编号）",
-                minLines = 1,
-                maxLines = 1,
-                maxLength = AppearanceRecipe.MAX_NAME_LEN,
+                placeholder = "配方名称（留空自动编号）",
             )
             OrangeButton(
                 onClick = {
@@ -96,10 +79,11 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
                 },
                 enabled = saved.size < AppearanceRecipe.MAX_SAVED,
                 style = OrangeButtonStyle.Primary,
+                cornerRadius = UiRadius.Inner,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 OrangeText(
-                    if (saved.size < AppearanceRecipe.MAX_SAVED) "保存为预设" else "已满 ${AppearanceRecipe.MAX_SAVED} 组，请先删除旧预设",
+                    if (saved.size < AppearanceRecipe.MAX_SAVED) "保存为配方（${saved.size}/${AppearanceRecipe.MAX_SAVED}）" else "已满 ${AppearanceRecipe.MAX_SAVED} 组，请先删除旧配方",
                     color = colors.onPrimary,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -107,10 +91,8 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
 
             if (saved.isNotEmpty()) {
                 val sampleKey = remember(state.library) { studioSampleIconOptions(state).first().first }
-                val miniShape = G2RoundedCornerShape(12.dp)
                 OrangeDivider()
                 saved.forEach { item ->
-                    val darkStage = IconBackdrop.needsDarkPreview(item.backdrop, item.tone)
                     val brandHint = remember(sampleKey, state.brandColors) {
                         if (!state.brandColors.isEmpty()) state.brandColors.colorForKey(sampleKey) else 0
                     }
@@ -124,105 +106,101 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
                     val itemTone = item.tone.copy(scale = IconTone.DEFAULT_SCALE).let { tn ->
                         if (tn.brandHint == 0 && brandHint != 0) tn.withBrandHint(brandHint) else tn
                     }
-                    OrangeCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
-                        Row(
+                    OrangeCard(contentPadding = UiSpace.CardPadding) {
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(miniShape)
-                                    .background(if (darkStage) GlassShowcaseBrush else GlassLightShowcaseBrush)
-                                    .border(1.dp, colors.divider, miniShape),
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                ToastIconImage(
-                                    loader = state.iconLoader,
+                                ToastIconShowcaseBox(
+                                    state = state,
                                     key = sampleKey,
+                                    size = 44.dp,
+                                    iconSize = 36.dp,
+                                    cornerRadius = UiRadius.Inner,
                                     tone = itemTone,
-                                    size = 34.dp,
                                     backdrop = itemBackdrop,
                                 )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                OrangeText(
-                                    item.name,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                OrangeText(
-                                    item.summary(),
-                                    fontSize = 11.sp,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            OrangeChip(
-                                label = "应用",
-                                selected = item.matches(currentBackdrop, currentTone),
-                                minHeight = 30.dp,
-                                onClick = {
-                                    state.ensureAppearanceDraftInitialized()
-                                    state.updateBackdropDraft(
-                                        if (Product.BACKDROP) {
-                                            item.backdrop.copy(
-                                                official = currentBackdrop.official,
-                                                local = currentBackdrop.local,
-                                            )
-                                        } else {
-                                            IconBackdrop.NONE.withOverlay(item.backdrop.plateOverlay, item.backdrop.plateOverlayStrength)
-                                        },
+                                Column(modifier = Modifier.weight(1f)) {
+                                    OrangeText(
+                                        item.name,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
-                                    state.updateToneDraft(
-                                        item.tone.copy(
-                                            official = currentTone.official,
-                                            local = currentTone.local,
-                                        ),
+                                    OrangeText(
+                                        item.summary(),
+                                        fontSize = 11.sp,
+                                        color = colors.textSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
-                                    state.showAppearanceRecipeSheet = false
-                                    state.toast("已应用「${item.name}」")
-                                },
-                            )
-                            OrangeChip(
-                                label = "复制",
-                                minHeight = 30.dp,
-                                onClick = { copyText("配方码", item.code) },
-                            )
-                            OrangeChip(
-                                label = "删除",
-                                minHeight = 30.dp,
-                                onClick = { state.deleteSavedAppearancePreset(item.id) },
-                            )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            ) {
+                                OrangeChip(
+                                    label = "应用",
+                                    selected = item.matches(currentBackdrop, currentTone),
+                                    minHeight = UiHeight.ChipCompact,
+                                    onClick = {
+                                        state.ensureAppearanceDraftInitialized()
+                                        state.updateBackdropDraft(
+                                            if (Product.BACKDROP) {
+                                                item.backdrop.copy(
+                                                    official = currentBackdrop.official,
+                                                    local = currentBackdrop.local,
+                                                )
+                                            } else {
+                                                IconBackdrop.NONE.withOverlay(item.backdrop.plateOverlay, item.backdrop.plateOverlayStrength)
+                                            },
+                                        )
+                                        state.updateToneDraft(
+                                            item.tone.copy(
+                                                official = currentTone.official,
+                                                local = currentTone.local,
+                                            ),
+                                        )
+                                        state.showAppearanceRecipeSheet = false
+                                        state.toast("已应用「${item.name}」")
+                                    },
+                                )
+                                OrangeChip(
+                                    label = "复制",
+                                    minHeight = UiHeight.ChipCompact,
+                                    onClick = { copyText("配方码", item.code) },
+                                )
+                                OrangeIconButton(
+                                    onClick = { state.deleteSavedAppearancePreset(item.id) },
+                                    size = UiHeight.ChipCompact,
+                                    useGlass = false,
+                                    containerColor = colors.destructive.copy(alpha = 0.12f),
+                                ) {
+                                    ToastTrashIcon(size = 14.dp, tint = colors.destructive)
+                                }
+                            }
                         }
                     }
                 }
             }
 
             OrangeDivider()
-            Row(
+            OrangeButton(
+                onClick = { copyText("当前配方码", currentCode) },
+                style = OrangeButtonStyle.Secondary,
+                cornerRadius = UiRadius.Inner,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OrangeText(
-                    text = currentCode,
-                    fontSize = 11.sp,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                OrangeChip(
-                    label = "复制当前配方码",
-                    minHeight = 32.dp,
-                    onClick = { copyText("当前配方码", currentCode) },
-                )
+                OrangeText("复制当前配方码", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
             }
 
             OrangeTextArea(
@@ -249,6 +227,7 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
                         }
                     },
                     style = OrangeButtonStyle.Secondary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1f),
                 ) {
                     OrangeText("粘贴", color = colors.buttonGrayText, fontWeight = FontWeight.SemiBold)
@@ -261,6 +240,7 @@ internal fun AppearanceRecipeSheet(state: ToastAppState) {
                         }
                     },
                     style = OrangeButtonStyle.Primary,
+                    cornerRadius = UiRadius.Inner,
                     modifier = Modifier.weight(1.3f),
                 ) {
                     OrangeText("导入预览", color = colors.onPrimary, fontWeight = FontWeight.SemiBold)

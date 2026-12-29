@@ -1,7 +1,6 @@
 package com.alice.toast
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,10 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
@@ -138,13 +142,15 @@ internal fun defaultToneForBackdropProduct(scale: Int = IconTone.DEFAULT_SCALE):
         fgStyle = if ("glass" == Product.STYLE) IconTone.FG_FROSTED_WHITE else IconTone.FG_ORIGINAL,
     )
 
-internal fun canResetBackdropStudio(backdrop: IconBackdrop, tone: IconTone): Boolean {
+private fun canResetBackdropStudio(backdrop: IconBackdrop, tone: IconTone): Boolean {
     val defaultBd = defaultBackdropForProduct()
     val defaultFg = if ("glass" == Product.STYLE) IconTone.FG_FROSTED_WHITE else IconTone.FG_ORIGINAL
     val fgChanged = tone.fgStyle != IconTone.FG_AUTO && tone.fgStyle != defaultFg
     return !defaultBd.matchesPreset(backdrop) ||
         fgChanged ||
         tone.brightness != 0 || tone.warmth != 0 || tone.saturation != 100 || tone.contrast != 0 ||
+        tone.preShadows != 0 || tone.effectMix != IconTone.DEFAULT_EFFECT_MIX ||
+        tone.fgLightAngle != IconTone.DEFAULT_FG_LIGHT_ANGLE ||
         tone.fgOpacity != IconTone.DEFAULT_FG_OPACITY || tone.fgEmboss != 0 || tone.fgGlow != 0 ||
         tone.fgShadow != IconTone.FG_SHADOW_AUTO ||
         tone.colorHarmony != IconTone.HARMONY_NONE || tone.colorHarmonyStrength != 0 ||
@@ -157,18 +163,57 @@ internal fun canResetBackdropStudio(backdrop: IconBackdrop, tone: IconTone): Boo
         backdrop.local || tone.local
 }
 
-@Composable
-private fun StudioSectionTitle(label: String) {
-    OrangeText(
-        label,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = OrangeTheme.colors.textSecondary,
-        modifier = Modifier.padding(top = 10.dp, bottom = 5.dp),
-    )
+internal fun canResetAppearanceStudio(
+    backdrop: IconBackdrop,
+    tone: IconTone,
+    hasBackdropStudio: Boolean,
+): Boolean = tone.scale != IconTone.DEFAULT_SCALE || if (hasBackdropStudio) {
+    canResetBackdropStudio(backdrop, tone)
+} else {
+    tone.hasColorOrFx() || tone.official || tone.local || backdrop.hasOverlay()
 }
 
-/** Layer 1 (`底板`): visual base-family thumbnails, categorized 53-plate gallery, and plate optics/geometry. */
+@Composable
+internal fun StudioLayerTabHeader(
+    title: String,
+    locked: Boolean,
+    onToggleLock: () -> Unit,
+    showLock: Boolean = true,
+    clearLabel: String? = null,
+    onClear: (() -> Unit)? = null,
+) {
+    val colors = OrangeTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        OrangeText(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        if (clearLabel != null && onClear != null && !locked) {
+            OrangeChip(
+                label = clearLabel,
+                minHeight = UiHeight.ChipCompact,
+                onClick = onClear,
+            )
+        }
+        if (showLock) {
+            OrangeChip(
+                label = if (locked) "已锁定" else "锁定本层",
+                selected = locked,
+                minHeight = UiHeight.ChipCompact,
+                onClick = onToggleLock,
+            )
+        }
+    }
+}
+
+/** Layer 1 (`底板`): visual base-family thumbnails, categorized real-plate gallery, and streamlined plate options. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GlassBackdropLayerTab(
@@ -176,15 +221,27 @@ internal fun GlassBackdropLayerTab(
     sampleKey: String,
     backdrop: IconBackdrop,
     tone: IconTone,
-    fadeColor: Color = OrangeTheme.colors.pageBackground,
+    locked: Boolean,
+    onToggleLock: () -> Unit,
+    showLock: Boolean = true,
+    onClearBackdrop: () -> Unit,
     onUpdateBackdrop: (IconBackdrop) -> Unit,
     onApplyPair: (IconBackdrop, IconTone) -> Unit,
     onPickBackdropImage: () -> Unit = {},
 ) {
     val family = currentBaseFamily(backdrop)
     val defPreset = IconBackdrop.defaultPresetFor(backdrop.style)
+    var showPlateFine by remember { mutableStateOf(false) }
+    var showAdvancedOptics by remember { mutableStateOf(false) }
 
-    StudioSectionTitle("底板基底")
+    StudioLayerTabHeader(
+        title = "底板基底",
+        locked = locked,
+        onToggleLock = onToggleLock,
+        showLock = showLock,
+        clearLabel = if (backdrop.hasPlate()) "无底" else null,
+        onClear = onClearBackdrop,
+    )
     ProceduralBackdropVisualGrid(
         loader = state.iconLoader,
         sampleKey = sampleKey,
@@ -200,11 +257,10 @@ internal fun GlassBackdropLayerTab(
 
     val variantOptions = remember(backdrop.style) { stylizedVariantOptions(backdrop.style) }
     if (backdrop.isImagePlate()) {
-        StudioSectionTitle("实拍材质图库（53 款）")
+        StudioSectionTitle("实拍材质图库（${BackdropImageStore.BUILTIN_COUNT} 款）")
         BuiltinPlateVisualGrid(
             state = state,
             backdrop = backdrop,
-            fadeColor = fadeColor,
             onSelectBuiltin = { variant ->
                 val (nb, nt) = applyImagePlateVariantDefaults(backdrop, variant, tone)
                 onApplyPair(nb, nt)
@@ -255,13 +311,13 @@ internal fun GlassBackdropLayerTab(
             OrangeChip(
                 label = "原图轮廓",
                 selected = !backdrop.squircle,
-                minHeight = 30.dp,
+                minHeight = UiHeight.Chip,
                 onClick = { onUpdateBackdrop(backdrop.copy(squircle = false)) },
             )
             OrangeChip(
                 label = "形状裁切",
                 selected = backdrop.squircle,
-                minHeight = 30.dp,
+                minHeight = UiHeight.Chip,
                 onClick = {
                     val c = if (backdrop.corner == 0 || backdrop.corner >= 48) 25 else backdrop.corner
                     onUpdateBackdrop(backdrop.copy(squircle = true, corner = c))
@@ -280,40 +336,41 @@ internal fun GlassBackdropLayerTab(
                     OrangeChip(
                         label = shape.label,
                         selected = selected,
-                        minHeight = 30.dp,
+                        minHeight = UiHeight.Chip,
                         onClick = { onUpdateBackdrop(backdrop.copy(corner = shape.corner, squircle = true)) },
                     )
                 }
             }
         }
 
-        StudioSectionTitle("实拍底板精调")
-        BackdropSlider("底板边距", backdrop.outerInset, defPreset.outerInset, IconBackdrop.MIN_INSET..IconBackdrop.MAX_INSET) {
-            onUpdateBackdrop(backdrop.copy(outerInset = it))
-        }
-        BackdropSlider("图标占比", backdrop.iconScale, defPreset.iconScale, IconBackdrop.MIN_ICON_SCALE..IconBackdrop.MAX_ICON_SCALE) {
-            onUpdateBackdrop(backdrop.copy(iconScale = it))
-        }
-        if (backdrop.squircle) {
-            BackdropSlider("圆角", backdrop.corner, defPreset.corner, IconBackdrop.MIN_CORNER..IconBackdrop.MAX_CORNER) {
-                onUpdateBackdrop(backdrop.copy(corner = it))
+        StudioCollapsibleSectionHeader(
+            title = "底板精调",
+            summary = "圆角 / 光泽 / 落影",
+            expanded = showPlateFine,
+            onToggle = { showPlateFine = !showPlateFine },
+        )
+        if (showPlateFine) {
+            if (backdrop.squircle) {
+                BackdropSlider("圆角", backdrop.corner, defPreset.corner, IconBackdrop.MIN_CORNER..IconBackdrop.MAX_CORNER) {
+                    onUpdateBackdrop(backdrop.copy(corner = it))
+                }
             }
-        }
-        if (backdrop.glassTint == IconBackdrop.GLASS_TINT_BRAND || backdrop.glassTint == IconBackdrop.GLASS_TINT_CUSTOM) {
-            BackdropSlider("染色浓度", backdrop.fillOpacity, 78) {
-                onUpdateBackdrop(backdrop.copy(fillOpacity = it))
+            if (backdrop.glassTint == IconBackdrop.GLASS_TINT_BRAND || backdrop.glassTint == IconBackdrop.GLASS_TINT_CUSTOM) {
+                BackdropSlider("染色浓度", backdrop.fillOpacity, 78) {
+                    onUpdateBackdrop(backdrop.copy(fillOpacity = it))
+                }
             }
-        }
-        if (backdrop.plateImageKey.isEmpty() && backdrop.plateVariant == 6) {
-            BackdropSlider("标心点缀", backdrop.plateDepth, 58) {
-                onUpdateBackdrop(backdrop.copy(plateDepth = it))
+            if (backdrop.plateImageKey.isEmpty() && backdrop.plateVariant == 6) {
+                BackdropSlider("标心点缀", backdrop.plateDepth, 58) {
+                    onUpdateBackdrop(backdrop.copy(plateDepth = it))
+                }
             }
-        }
-        BackdropSlider("封层光泽", backdrop.specularSweep, defPreset.specularSweep) {
-            onUpdateBackdrop(backdrop.copy(specularSweep = it))
-        }
-        BackdropSlider("底部落影", backdrop.shadow, defPreset.shadow) {
-            onUpdateBackdrop(backdrop.copy(shadow = it))
+            BackdropSlider("封层光泽", backdrop.specularSweep, defPreset.specularSweep) {
+                onUpdateBackdrop(backdrop.copy(specularSweep = it))
+            }
+            BackdropSlider("底部落影", backdrop.shadow, defPreset.shadow) {
+                onUpdateBackdrop(backdrop.copy(shadow = it))
+            }
         }
         return
     }
@@ -359,7 +416,7 @@ internal fun GlassBackdropLayerTab(
                 OrangeChip(
                     label = if (backdrop.dualColorPlate) "双色渐变 · 开" else "双色渐变",
                     selected = backdrop.dualColorPlate,
-                    minHeight = 28.dp,
+                    minHeight = UiHeight.ChipCompact,
                     onClick = {
                         onUpdateBackdrop(
                             backdrop.copy(
@@ -370,8 +427,8 @@ internal fun GlassBackdropLayerTab(
                     },
                 )
                 if (backdrop.dualColorPlate) {
-                    OrangeChip(label = "起色", selected = !editPlateEnd, minHeight = 28.dp, onClick = { editPlateEnd = false })
-                    OrangeChip(label = "终色", selected = editPlateEnd, minHeight = 28.dp, onClick = { editPlateEnd = true })
+                    OrangeChip(label = "起色", selected = !editPlateEnd, minHeight = UiHeight.ChipCompact, onClick = { editPlateEnd = false })
+                    OrangeChip(label = "终色", selected = editPlateEnd, minHeight = UiHeight.ChipCompact, onClick = { editPlateEnd = true })
                 }
             }
             if (backdrop.dualColorPlate) {
@@ -379,7 +436,6 @@ internal fun GlassBackdropLayerTab(
                 DuotonePaletteStrip(
                     selectedStart = backdrop.customColor,
                     selectedEnd = backdrop.secondaryColor,
-                    fadeColor = fadeColor,
                     onSelect = { pal -> onUpdateBackdrop(backdrop.copy(customColor = pal.startColor, secondaryColor = pal.endColor)) },
                 )
             }
@@ -395,28 +451,12 @@ internal fun GlassBackdropLayerTab(
             }
         }
     } else if (stylizedCustomColor) {
-        Spacer(Modifier.height(4.dp))
+        StudioSectionTitle("着色")
         BackdropColorPicker(
             selected = backdrop.customColor,
             wallpaperColors = state.wallpaperPaletteColors,
             compact = true,
         ) { color -> onUpdateBackdrop(backdrop.copy(customColor = color)) }
-    }
-
-    StudioSectionTitle("材质纹理")
-    BackdropChoiceRow(PLATE_TEXTURES, backdrop.plateTexture) { tex ->
-        onUpdateBackdrop(
-            backdrop.copy(
-                plateTexture = tex,
-                plateTextureStrength = if (tex == IconBackdrop.TEXTURE_NONE) 0
-                else if (backdrop.plateTextureStrength < 20) 62 else backdrop.plateTextureStrength,
-            ),
-        )
-    }
-    if (backdrop.plateTexture != IconBackdrop.TEXTURE_NONE) {
-        BackdropSlider("纹理强度", backdrop.plateTextureStrength, 62) {
-            onUpdateBackdrop(backdrop.copy(plateTextureStrength = it))
-        }
     }
 
     val fixedSilhouette = backdrop.style == IconBackdrop.STYLE_COIN || backdrop.style == IconBackdrop.STYLE_STAMP
@@ -433,73 +473,99 @@ internal fun GlassBackdropLayerTab(
                 OrangeChip(
                     label = shape.label,
                     selected = selected,
-                    minHeight = 30.dp,
+                    minHeight = UiHeight.ChipCompact,
                     onClick = { onUpdateBackdrop(backdrop.copy(corner = shape.corner, squircle = shape.squircle)) },
                 )
             }
         }
-    }
-
-    StudioSectionTitle("光学与几何")
-    ToneSliderRow(
-        "光向角度",
-        formatAngleLabel(backdrop.lightAngle),
-        backdrop.lightAngle.toFloat(),
-        0f..360f,
-        defPreset.lightAngle.toFloat(),
-    ) { angle -> onUpdateBackdrop(backdrop.copy(lightAngle = (angle.roundToInt() % 360 + 360) % 360)) }
-    if (backdrop.isStylized()) {
-        BackdropSlider(if (family == GlassBaseFamily.KEYCAP) "键帽深浅" else "结构深度", backdrop.plateDepth, defPreset.plateDepth) {
-            onUpdateBackdrop(backdrop.copy(plateDepth = it))
-        }
-    }
-    if (!fixedSilhouette) {
         BackdropSlider("圆角", backdrop.corner, defPreset.corner, IconBackdrop.MIN_CORNER..IconBackdrop.MAX_CORNER) {
             onUpdateBackdrop(backdrop.copy(corner = it))
         }
     }
-    BackdropSlider("底板边距", backdrop.outerInset, defPreset.outerInset, IconBackdrop.MIN_INSET..IconBackdrop.MAX_INSET) {
-        onUpdateBackdrop(backdrop.copy(outerInset = it))
-    }
-    BackdropSlider("图标占比", backdrop.iconScale, defPreset.iconScale, IconBackdrop.MIN_ICON_SCALE..IconBackdrop.MAX_ICON_SCALE) {
-        onUpdateBackdrop(backdrop.copy(iconScale = it))
-    }
-    if (!fixedSilhouette && backdrop.corner in 1..47) {
-        BackdropCheckbox("连续曲率（超椭圆）", backdrop.squircle) { onUpdateBackdrop(backdrop.copy(squircle = it)) }
-    }
-    if (backdrop.isGlass()) {
+
+    if (backdrop.isStylized()) {
+        BackdropSlider(if (family == GlassBaseFamily.KEYCAP) "键帽深浅" else "结构深度", backdrop.plateDepth, defPreset.plateDepth) {
+            onUpdateBackdrop(backdrop.copy(plateDepth = it))
+        }
+    } else if (backdrop.isGlass()) {
         BackdropSlider("染色浓度", backdrop.fillOpacity, defPreset.fillOpacity, IconBackdrop.MIN_FILL..IconBackdrop.MAX_FILL) {
             onUpdateBackdrop(backdrop.copy(fillOpacity = it))
         }
-        BackdropSlider("焦散光斑", backdrop.caustics, defPreset.caustics) { onUpdateBackdrop(backdrop.copy(caustics = it)) }
-        BackdropSlider("镜面扫光", backdrop.specularSweep, defPreset.specularSweep) { onUpdateBackdrop(backdrop.copy(specularSweep = it)) }
-        BackdropSlider("渐变反差", backdrop.plateGradient, defPreset.plateGradient) { onUpdateBackdrop(backdrop.copy(plateGradient = it)) }
-        BackdropSlider("棱边色散", backdrop.chromatic, defPreset.chromatic) { onUpdateBackdrop(backdrop.copy(chromatic = it)) }
-    } else if (backdrop.isOutline()) {
-        BackdropSlider("内衬暗度", backdrop.fillOpacity, defPreset.fillOpacity) { onUpdateBackdrop(backdrop.copy(fillOpacity = it)) }
-        BackdropSlider("霓虹微光", backdrop.ambientGlow, defPreset.ambientGlow) { onUpdateBackdrop(backdrop.copy(ambientGlow = it)) }
-    } else {
-        if (backdrop.style == IconBackdrop.STYLE_DARK ||
-            (backdrop.style == IconBackdrop.STYLE_BRAND && backdrop.brandMode == IconBackdrop.BRAND_MODE_WHITE)
-        ) {
-            BackdropSlider("底色明度", backdrop.plateLightness, defPreset.plateLightness) { onUpdateBackdrop(backdrop.copy(plateLightness = it)) }
-        }
-        BackdropSlider("渐变反差", backdrop.plateGradient, defPreset.plateGradient) { onUpdateBackdrop(backdrop.copy(plateGradient = it)) }
-        if (backdrop.style == IconBackdrop.STYLE_DARK || backdrop.isStylized()) {
-            BackdropSlider("背光/辉光", backdrop.ambientGlow, defPreset.ambientGlow) { onUpdateBackdrop(backdrop.copy(ambientGlow = it)) }
+    } else if (backdrop.style == IconBackdrop.STYLE_DARK ||
+        (backdrop.style == IconBackdrop.STYLE_BRAND && backdrop.brandMode == IconBackdrop.BRAND_MODE_WHITE)
+    ) {
+        BackdropSlider("底色明度", backdrop.plateLightness, defPreset.plateLightness) {
+            onUpdateBackdrop(backdrop.copy(plateLightness = it))
         }
     }
-    BackdropSlider("高光棱边", backdrop.rim, defPreset.rim) { onUpdateBackdrop(backdrop.copy(rim = it)) }
-    BackdropSlider("棱边粗细", backdrop.rimWidth, defPreset.rimWidth, IconBackdrop.MIN_RIM_WIDTH..IconBackdrop.MAX_RIM_WIDTH) {
-        onUpdateBackdrop(backdrop.copy(rimWidth = it))
+    BackdropSlider("高光棱边", backdrop.rim, defPreset.rim) {
+        onUpdateBackdrop(backdrop.copy(rim = it))
     }
-    if (!backdrop.isOutline()) {
-        BackdropSlider("内侧柔光", backdrop.innerGlow, defPreset.innerGlow) { onUpdateBackdrop(backdrop.copy(innerGlow = it)) }
-        BackdropSlider("底部落影", backdrop.shadow, defPreset.shadow) { onUpdateBackdrop(backdrop.copy(shadow = it)) }
+
+    val advancedSummary = buildString {
+        if (backdrop.plateTexture != IconBackdrop.TEXTURE_NONE) {
+            append(PLATE_TEXTURES.firstOrNull { it.second == backdrop.plateTexture }?.first ?: "已加纹理")
+        } else {
+            append("纹理 / 光向 / 落影")
+        }
+    }
+    StudioCollapsibleSectionHeader(
+        title = "高级光学与纹理",
+        summary = advancedSummary,
+        expanded = showAdvancedOptics,
+        onToggle = { showAdvancedOptics = !showAdvancedOptics },
+    )
+    if (showAdvancedOptics) {
+        StudioSectionTitle("材质纹理")
+        BackdropChoiceRow(PLATE_TEXTURES, backdrop.plateTexture) { tex ->
+            onUpdateBackdrop(
+                backdrop.copy(
+                    plateTexture = tex,
+                    plateTextureStrength = if (tex == IconBackdrop.TEXTURE_NONE) 0
+                    else if (backdrop.plateTextureStrength < 20) 62 else backdrop.plateTextureStrength,
+                ),
+            )
+        }
+        if (backdrop.plateTexture != IconBackdrop.TEXTURE_NONE) {
+            BackdropSlider("纹理强度", backdrop.plateTextureStrength, 62) {
+                onUpdateBackdrop(backdrop.copy(plateTextureStrength = it))
+            }
+        }
+        ToneSliderRow(
+            "光向角度",
+            formatAngleLabel(backdrop.lightAngle),
+            backdrop.lightAngle.toFloat(),
+            0f..360f,
+            defPreset.lightAngle.toFloat(),
+        ) { angle -> onUpdateBackdrop(backdrop.copy(lightAngle = (angle.roundToInt() % 360 + 360) % 360)) }
+        if (!fixedSilhouette && backdrop.corner in 1..47) {
+            BackdropCheckbox("超椭圆圆角", backdrop.squircle) { onUpdateBackdrop(backdrop.copy(squircle = it)) }
+        }
+        if (backdrop.isGlass()) {
+            BackdropSlider("折射光斑", backdrop.caustics, defPreset.caustics) { onUpdateBackdrop(backdrop.copy(caustics = it)) }
+            BackdropSlider("镜面扫光", backdrop.specularSweep, defPreset.specularSweep) { onUpdateBackdrop(backdrop.copy(specularSweep = it)) }
+            BackdropSlider("渐变反差", backdrop.plateGradient, defPreset.plateGradient) { onUpdateBackdrop(backdrop.copy(plateGradient = it)) }
+            BackdropSlider("彩虹棱边", backdrop.chromatic, defPreset.chromatic) { onUpdateBackdrop(backdrop.copy(chromatic = it)) }
+        } else if (backdrop.isOutline()) {
+            BackdropSlider("内衬暗度", backdrop.fillOpacity, defPreset.fillOpacity) { onUpdateBackdrop(backdrop.copy(fillOpacity = it)) }
+            BackdropSlider("霓虹微光", backdrop.ambientGlow, defPreset.ambientGlow) { onUpdateBackdrop(backdrop.copy(ambientGlow = it)) }
+        } else {
+            BackdropSlider("渐变反差", backdrop.plateGradient, defPreset.plateGradient) { onUpdateBackdrop(backdrop.copy(plateGradient = it)) }
+            if (backdrop.style == IconBackdrop.STYLE_DARK || backdrop.isStylized()) {
+                BackdropSlider("背光/辉光", backdrop.ambientGlow, defPreset.ambientGlow) { onUpdateBackdrop(backdrop.copy(ambientGlow = it)) }
+            }
+        }
+        BackdropSlider("棱边粗细", backdrop.rimWidth, defPreset.rimWidth, IconBackdrop.MIN_RIM_WIDTH..IconBackdrop.MAX_RIM_WIDTH) {
+            onUpdateBackdrop(backdrop.copy(rimWidth = it))
+        }
+        if (!backdrop.isOutline()) {
+            BackdropSlider("内侧柔光", backdrop.innerGlow, defPreset.innerGlow) { onUpdateBackdrop(backdrop.copy(innerGlow = it)) }
+            BackdropSlider("底部落影", backdrop.shadow, defPreset.shadow) { onUpdateBackdrop(backdrop.copy(shadow = it)) }
+        }
     }
 }
 
-/** Layer 2 (`本体`): visual foreground crafts, 12 color harmonies with 3-dot swatches, FX & tone sliders. */
+/** Layer 2 (`本体`): unified foreground crafts, palette micro-tuning, optional harmony section, and collapsible FX/pre-tone. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GlassBodyLayerTab(
@@ -507,12 +573,23 @@ internal fun GlassBodyLayerTab(
     sampleKey: String,
     backdrop: IconBackdrop,
     tone: IconTone,
-    fadeColor: Color = OrangeTheme.colors.pageBackground,
+    locked: Boolean,
+    onToggleLock: () -> Unit,
+    showLock: Boolean = true,
+    showHarmonySection: Boolean = true,
     onUpdateTone: (IconTone) -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    val hasPlate = backdrop.hasPlate()
-    val warning = detectGlassContrastWarning(backdrop, tone)
+    val hasPlate = showHarmonySection && backdrop.hasPlate()
+    var showBodyFine by remember { mutableStateOf(false) }
+
+    StudioLayerTabHeader(
+        title = "本体工艺",
+        locked = locked,
+        onToggleLock = onToggleLock,
+        showLock = showLock,
+    )
+    val warning = if (showHarmonySection) detectGlassContrastWarning(backdrop, tone) else null
     if (warning != null) {
         OrangeCard(
             containerColor = colors.primary.copy(alpha = 0.10f),
@@ -534,7 +611,7 @@ internal fun GlassBodyLayerTab(
                 OrangeChip(
                     label = warning.actionLabel,
                     selected = true,
-                    minHeight = 28.dp,
+                    minHeight = UiHeight.ChipCompact,
                     onClick = { onUpdateTone(warning.fixTone(tone)) },
                 )
             }
@@ -542,7 +619,6 @@ internal fun GlassBodyLayerTab(
         Spacer(Modifier.height(6.dp))
     }
 
-    StudioSectionTitle("本体工艺")
     ForegroundCraftVisualGrid(
         loader = state.iconLoader,
         sampleKey = sampleKey,
@@ -570,167 +646,122 @@ internal fun GlassBodyLayerTab(
     ForegroundMaterialSection(
         state = state,
         tone = tone,
-        hasPlate = hasPlate,
-        fadeColor = fadeColor,
         title = "配色微调",
-        showMaterialChips = false,
         onUpdateTone = onUpdateTone,
     )
 
-    val supportsHarmony = tone.fgStyle == IconTone.FG_ORIGINAL ||
-        tone.fgStyle == IconTone.FG_AUTO ||
-        tone.fgStyle == IconTone.FG_TINTED_GLASS ||
-        tone.fgStyle == IconTone.FG_DEBOSSED ||
-        tone.fgStyle == IconTone.FG_INK_OUTLINE ||
-        tone.fgStyle == IconTone.FG_LINE_NEON ||
-        tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
-        tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
-        tone.fgStyle == IconTone.FG_CEL_GOUACHE
-    if (supportsHarmony) {
-        StudioSectionTitle("氛围色系（14 款胶片/影调调色）")
-        ColorHarmonyVisualGrid(
-            loader = state.iconLoader,
-            sampleKey = sampleKey,
-            tone = tone,
-            wallpaperPrimary = state.wallpaperPaletteColors.firstOrNull(),
-            onSelectHarmony = { mode ->
-                val anchor = when {
-                    mode == IconTone.HARMONY_WALLPAPER -> state.wallpaperPaletteColors.firstOrNull() ?: tone.fgCustomColor
-                    mode == IconTone.HARMONY_SPLIT_TONE -> if (tone.colorHarmony == mode) tone.fgCustomColor else 0xFF1F4B5C.toInt()
-                    mode == IconTone.HARMONY_HUE_SHIFT -> if (tone.colorHarmony == mode) tone.fgCustomColor else colorFromHueShiftDegrees(28)
-                    else -> tone.fgCustomColor
-                }
-                val secondary = if (mode == IconTone.HARMONY_SPLIT_TONE && tone.colorHarmony != mode) 0xFFFFC98B.toInt() else tone.fgSecondaryColor
-                onUpdateTone(
-                    tone.copy(
-                        colorHarmony = mode,
-                        fgCustomColor = anchor,
-                        fgSecondaryColor = secondary,
-                        colorHarmonyStrength = if (mode == IconTone.HARMONY_NONE) 0
-                        else if (tone.colorHarmonyStrength < 20) 76 else tone.colorHarmonyStrength,
-                    ),
-                )
-            },
-        )
-        ColorHarmonyFineControls(
-            state = state,
-            tone = tone,
-            fadeColor = fadeColor,
-            onUpdateTone = onUpdateTone,
-        )
-    }
-
-    StudioSectionTitle("前景质感参数")
-    ForegroundFxSliders(
-        tone = tone,
-        backdrop = backdrop,
-        hasPlate = hasPlate,
-        showOpacity = true,
-        tintLabel = if (tone.isOutlineStyle()) "线条粗细" else "材质融合",
-        onChange = onUpdateTone,
-    )
-    val resolvedShadow = tone.resolvedFgShadow(backdrop)
-    val needsCraftAngle = tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
-        tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
-        tone.fgStyle == IconTone.FG_RISOGRAPH ||
-        tone.fgStyle == IconTone.FG_GRADIENT_MAP
-    if (needsCraftAngle || (!hasPlate && (resolvedShadow > 0 || tone.fgEmboss > 0))) {
-        ToneSliderRow(
-            if (tone.fgStyle == IconTone.FG_RISOGRAPH) "错版角度" else "光向角度",
-            formatAngleLabel(tone.fgLightAngle),
-            tone.fgLightAngle.toFloat(),
-            0f..360f,
-            IconTone.DEFAULT_FG_LIGHT_ANGLE.toFloat(),
-        ) { angle -> onUpdateTone(tone.copy(fgLightAngle = (angle.roundToInt() % 360 + 360) % 360)) }
-    }
-
-    StudioSectionTitle("源图前调（应用前）")
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        TONE_PRESETS.forEachIndexed { idx, tonePreset ->
-            val selected = if (idx == 0) {
-                tone.isColorDefault
-            } else {
-                tone.brightness == tonePreset.tone.brightness &&
-                    tone.warmth == tonePreset.tone.warmth &&
-                    tone.saturation == tonePreset.tone.saturation &&
-                    tone.contrast == tonePreset.tone.contrast
-            }
-            OrangeChip(
-                label = tonePreset.name,
-                selected = selected,
-                minHeight = 30.dp,
-                onClick = {
-                    if (idx == 0) {
-                        onUpdateTone(tone.copy(brightness = 0, warmth = 0, saturation = 100, contrast = 0))
-                    } else {
-                        onUpdateTone(
-                            tone.copy(
-                                brightness = tonePreset.tone.brightness,
-                                warmth = tonePreset.tone.warmth,
-                                saturation = tonePreset.tone.saturation,
-                                contrast = tonePreset.tone.contrast,
-                            ),
-                        )
-                    }
-                },
+    if (showHarmonySection) {
+        val supportsHarmony = tone.fgStyle == IconTone.FG_ORIGINAL ||
+            tone.fgStyle == IconTone.FG_AUTO ||
+            tone.fgStyle == IconTone.FG_TINTED_GLASS ||
+            tone.fgStyle == IconTone.FG_DEBOSSED ||
+            tone.fgStyle == IconTone.FG_INK_OUTLINE ||
+            tone.fgStyle == IconTone.FG_LINE_NEON ||
+            tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+            tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+            tone.fgStyle == IconTone.FG_CEL_GOUACHE
+        if (supportsHarmony) {
+            StudioColorHarmonyAndPreToneSection(
+                state = state,
+                sampleKey = sampleKey,
+                tone = tone,
+                showMinimalPalette = false,
+                showPreToneSection = false,
+                fallbackUnsupportedToOriginal = false,
+                onUpdateTone = onUpdateTone,
             )
         }
     }
-    Spacer(Modifier.height(4.dp))
-    ToneColorSliders(tone = tone, includeScale = false, onChange = onUpdateTone)
+
+    StudioCollapsibleSectionHeader(
+        title = "质感与微调",
+        summary = if (showHarmonySection) "浮雕 / 辉光 / 原图调色" else "浮雕 / 辉光 / 光向",
+        expanded = showBodyFine,
+        onToggle = { showBodyFine = !showBodyFine },
+    )
+    if (showBodyFine) {
+        StudioSectionTitle("前景质感参数")
+        ForegroundFxSliders(
+            tone = tone,
+            backdrop = backdrop,
+            hasPlate = hasPlate,
+            showOpacity = true,
+            tintLabel = if (tone.isOutlineStyle()) "线条粗细" else "材质融合",
+            onChange = onUpdateTone,
+        )
+        val resolvedShadow = tone.resolvedFgShadow(backdrop)
+        val needsCraftAngle = tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+            tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
+            tone.fgStyle == IconTone.FG_RISOGRAPH ||
+            tone.fgStyle == IconTone.FG_GRADIENT_MAP
+        if (needsCraftAngle || (!hasPlate && (resolvedShadow > 0 || tone.fgEmboss > 0))) {
+            ToneSliderRow(
+                if (tone.fgStyle == IconTone.FG_RISOGRAPH) "错版角度" else "光向角度",
+                formatAngleLabel(tone.fgLightAngle),
+                tone.fgLightAngle.toFloat(),
+                0f..360f,
+                IconTone.DEFAULT_FG_LIGHT_ANGLE.toFloat(),
+            ) { angle -> onUpdateTone(tone.copy(fgLightAngle = (angle.roundToInt() % 360 + 360) % 360)) }
+        }
+
+        if (showHarmonySection) {
+            StudioSectionTitle("原图调色")
+            StudioPreTonePresetRow(tone = tone, onUpdateTone = onUpdateTone)
+            Spacer(Modifier.height(4.dp))
+            ToneColorSliders(tone = tone, includeScale = false, onChange = onUpdateTone)
+        }
+    }
 }
 
-/** Layer 3 (`上层`): visual 12-overlay grid (works with OR without a backplate), strength, scope & overrides. */
+/** Layer 3 (`上层`): unified overlay picker working identically with or without a backplate. */
 @Composable
-internal fun GlassOverlayLayerTab(
+internal fun StudioOverlayLayerTab(
     state: ToastAppState,
     sampleKey: String,
     backdrop: IconBackdrop,
     tone: IconTone,
+    locked: Boolean,
+    onToggleLock: () -> Unit,
+    showLock: Boolean = true,
+    onClearOverlay: () -> Unit,
     onUpdateBackdrop: (IconBackdrop) -> Unit,
-    onUpdateTone: (IconTone) -> Unit,
-    onOpenOverrides: () -> Unit,
 ) {
-    StudioSectionTitle(if (backdrop.hasPlate()) "上层封层（叠加于底板与图标之上）" else "上层叠加（直用于无底图标）")
+    val effectiveBd = if (Product.BACKDROP) backdrop
+    else IconBackdrop.NONE.withOverlay(backdrop.plateOverlay, backdrop.plateOverlayStrength)
+        .copy(official = tone.official, local = tone.local)
+
+    StudioLayerTabHeader(
+        title = if (Product.BACKDROP && effectiveBd.hasPlate()) "上层封层" else "上层叠效",
+        locked = locked,
+        onToggleLock = onToggleLock,
+        showLock = showLock,
+        clearLabel = if (effectiveBd.hasOverlay()) "清除" else null,
+        onClear = onClearOverlay,
+    )
     OverlayLayerVisualGrid(
         loader = state.iconLoader,
         sampleKey = sampleKey,
-        backdrop = backdrop,
+        backdrop = effectiveBd,
         tone = tone,
         tuning = state.glassIconTuning,
         brandColors = state.brandColors,
         onSelectOverlay = { ov ->
             val strength = if (ov == IconBackdrop.OVERLAY_NONE) 0
-            else if (backdrop.plateOverlayStrength < 15) IconBackdrop.DEFAULT_OVERLAY_STRENGTH
-            else backdrop.plateOverlayStrength
-            onUpdateBackdrop(backdrop.withOverlay(ov, strength))
+            else if (effectiveBd.plateOverlayStrength < 15) IconBackdrop.DEFAULT_OVERLAY_STRENGTH
+            else effectiveBd.plateOverlayStrength
+            onUpdateBackdrop(
+                if (Product.BACKDROP) effectiveBd.withOverlay(ov, strength)
+                else IconBackdrop.NONE.withOverlay(ov, strength).copy(official = tone.official, local = tone.local),
+            )
         },
     )
-    if (backdrop.plateOverlay != IconBackdrop.OVERLAY_NONE) {
+    if (effectiveBd.plateOverlay != IconBackdrop.OVERLAY_NONE) {
         Spacer(Modifier.height(6.dp))
-        BackdropSlider("叠加浓度", backdrop.plateOverlayStrength, IconBackdrop.DEFAULT_OVERLAY_STRENGTH) {
-            onUpdateBackdrop(backdrop.withOverlay(backdrop.plateOverlay, it))
+        BackdropSlider("叠加浓度", effectiveBd.plateOverlayStrength, IconBackdrop.DEFAULT_OVERLAY_STRENGTH) {
+            onUpdateBackdrop(
+                if (Product.BACKDROP) effectiveBd.withOverlay(effectiveBd.plateOverlay, it)
+                else IconBackdrop.NONE.withOverlay(effectiveBd.plateOverlay, it).copy(official = tone.official, local = tone.local),
+            )
         }
     }
-
-    StudioSectionTitle("适用范围")
-    if (Product.SMARTISAN) {
-        BackdropCheckbox("${Product.ORIGINALS_LABEL}图标", backdrop.official, Modifier.fillMaxWidth()) { checked ->
-            onUpdateBackdrop(backdrop.copy(official = checked))
-            onUpdateTone(tone.copy(official = checked))
-        }
-    }
-    BackdropCheckbox("自选导入图（相册 / 原图 / 其他图标包）", tone.local, Modifier.fillMaxWidth()) { checked ->
-        onUpdateBackdrop(backdrop.copy(local = checked))
-        onUpdateTone(tone.copy(local = checked))
-    }
-
-    StudioOverridesHintCard(
-        overrideCount = state.toneProfile.overrideCount(),
-        onClick = onOpenOverrides,
-    )
 }
