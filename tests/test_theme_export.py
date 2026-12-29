@@ -1550,7 +1550,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         Image.new("RGB", (640, 400), (255, 255, 255)).save(land_buf, "WEBP", quality=80)
         mac_apk = self.root / "mac84_v122.apk"
         mac_meta = (
-            '{"schemaVersion":1,"style":"mac84","displayName":"吐司麦金塔主题",'
+            '{"schemaVersion":1,"style":"mac84","displayName":"吐司版画主题",'
             '"palette":{"accent":"#000000","accentPressed":"#222222",'
             '"accentDark":"#FFFFFF","accentPressedDark":"#CCCCCC",'
             '"surfaceLight":"#FFFFFF","surfaceDark":"#000000",'
