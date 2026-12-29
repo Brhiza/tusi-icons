@@ -77,7 +77,6 @@ internal fun SettingsAndMoreScreen(
         OrangeTopAppBar(
             title = "更多",
             compact = true,
-            applyStatusBarsPadding = false,
         )
 
         Column(

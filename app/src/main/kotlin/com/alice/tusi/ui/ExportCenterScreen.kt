@@ -392,7 +392,6 @@ internal fun ExportCenterScreen(
         OrangeTopAppBar(
             title = "导出主题",
             compact = true,
-            applyStatusBarsPadding = false,
         )
 
         if (useTwoPane) {

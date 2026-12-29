@@ -106,7 +106,6 @@ internal fun StudioWorkbenchScreen(
         OrangeTopAppBar(
             title = "吐司图标",
             compact = true,
-            applyStatusBarsPadding = false,
             actions = {
                 OrangeIconButton(
                     onClick = {
@@ -136,7 +135,7 @@ internal fun StudioWorkbenchScreen(
             OrangeLinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = OrangeSpacing.CardHorizontalMargin),
+                    .padding(start = startPad, end = endPad),
             )
             Spacer(Modifier.height(6.dp))
         }
@@ -145,7 +144,7 @@ internal fun StudioWorkbenchScreen(
         if (packs.isNotEmpty()) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = OrangeSpacing.CardHorizontalMargin),
+                contentPadding = PaddingValues(start = startPad, end = endPad),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(packs, key = { it.styleId }) { pack ->
@@ -202,7 +201,7 @@ internal fun StudioWorkbenchScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = OrangeSpacing.CardHorizontalMargin),
+                .padding(start = startPad, end = endPad),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -234,7 +233,7 @@ internal fun StudioWorkbenchScreen(
                 placeholder = if (modeTab == 0) "搜索应用或包名" else "搜索图标名或别名",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = OrangeSpacing.CardHorizontalMargin, vertical = 8.dp),
+                    .padding(start = startPad, end = endPad, top = 8.dp, bottom = 8.dp),
             )
         }
 
@@ -257,7 +256,7 @@ internal fun StudioWorkbenchScreen(
             // Compact filter chips row
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = OrangeSpacing.CardHorizontalMargin),
+                contentPadding = PaddingValues(start = startPad, end = endPad),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(APP_FILTERS.size) { idx ->
@@ -390,7 +389,7 @@ internal fun StudioWorkbenchScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = OrangeSpacing.CardHorizontalMargin),
+                    .padding(start = startPad, end = endPad),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 OrangeChip(
