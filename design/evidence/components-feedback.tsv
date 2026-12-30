@@ -6291,3 +6291,21 @@ app_sony_wall7fon_08e6d8	sony.wall7Fon	ru.wall7Fon.ui.activities.SplashActivity	
 app_fumiama_copymangaweb_e345dc	top.fumiama.copymangaweb	top.fumiama.copymangaweb.activity.MainActivity	maildec30c 反馈 v1.6.0，图像 SHA-256 7db11a84262c0a763456420b06258a5102910512ac6aefe8b3438e6eac69d6c7；未独立核验 APK 或设备
 app_mochi_demo_0a3474	ui.feice.mochi.demo	ui.feice.mochi.demo.MainActivity	maildec30c 反馈 v0.1.449，图像 SHA-256 5c99a1a383681034003ad9c6ad58affbb614e3bc9e6f9cd26e467b6807754c04；未独立核验 APK 或设备
 app_uni_uni4c1352a_b7fa38	uni.app.UNI4C1352A	io.dcloud.uniappxv.UniAppActivity	maildec30c 反馈 v1.0.0，图像 SHA-256 171b2927aca84f0f99518f5a4f8ab118d2a32921627bf05b6631586fceea08cd；未独立核验 APK 或设备
+app_toast_blackgold	com.alice.toast.blackgold	com.alice.toast.MainActivity	own_product_icon
+app_toast_braun	com.alice.toast.braun	com.alice.toast.MainActivity	own_product_icon
+app_toast_clearvoxel	com.alice.toast.clearvoxel	com.alice.toast.MainActivity	own_product_icon
+app_toast_crossstitch	com.alice.toast.crossstitch	com.alice.toast.MainActivity	own_product_icon
+app_toast_doodle	com.alice.toast.doodle	com.alice.toast.MainActivity	own_product_icon
+app_toast_irasutoya	com.alice.toast.irasutoya	com.alice.toast.MainActivity	own_product_icon
+app_toast_layer	com.alice.toast.layer	com.alice.toast.MainActivity	own_product_icon
+app_toast_line	com.alice.toast.line	com.alice.toast.MainActivity	own_product_icon
+app_toast_mac84	com.alice.toast.mac84	com.alice.toast.MainActivity	own_product_icon
+app_toast_minimal	com.alice.toast.minimal	com.alice.toast.MainActivity	own_product_icon
+app_toast_nook	com.alice.toast.nook	com.alice.toast.MainActivity	own_product_icon
+app_toast_origami	com.alice.toast.origami	com.alice.toast.MainActivity	own_product_icon
+app_toast_perler	com.alice.toast.perler	com.alice.toast.MainActivity	own_product_icon
+app_toast_plush	com.alice.toast.plush	com.alice.toast.MainActivity	own_product_icon
+app_toast_push	com.alice.toast.push	com.alice.toast.MainActivity	own_product_icon
+app_toast_spatial	com.alice.toast.spatial	com.alice.toast.MainActivity	own_product_icon
+app_toast_stainedglass	com.alice.toast.stainedglass	com.alice.toast.MainActivity	own_product_icon
+app_toast_win95	com.alice.toast.win95	com.alice.toast.MainActivity	own_product_icon
