@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.alice.tusi.catalog.RemoteArtifactInfo
+import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.provider.ApkInstallProvider
 import java.io.File
 
@@ -22,6 +23,14 @@ data class InstalledArtifactSnapshot(
     val versionName: String,
     val versionCode: Long,
     val status: PackInstallStatus,
+)
+
+data class InstalledCustomPackInfo(
+    val packageName: String,
+    val label: String,
+    val versionName: String,
+    val versionCode: Long,
+    val isLegacy: Boolean,
 )
 
 sealed class InstallOutcome {
@@ -55,14 +64,56 @@ class PackInstallManager(context: Context) {
         }
     }
 
-    fun inspectCustomPack(): InstalledArtifactSnapshot? {
-        val pkg = "${appContext.packageName}.custom"
+    fun inspectCustomPack(styleId: String? = null): InstalledArtifactSnapshot? {
+        val pkg = if (styleId.isNullOrBlank()) {
+            CustomApkPacker.TEMPLATE_PACKAGE_NAME
+        } else {
+            CustomApkPacker.customPackageNameForStyle(styleId)
+        }
         return try {
             val info = appContext.packageManager.getPackageInfo(pkg, 0)
             InstalledArtifactSnapshot(pkg, info.versionName.orEmpty(), versionCodeOf(info), PackInstallStatus.UP_TO_DATE)
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Discovers all installed coexisting custom packs (com.alice.tusi.custom.* and legacy com.alice.tusi.custom)
+     * via the ADW theme intent query so future icon packs are detected automatically without manifest edits.
+     */
+    fun inspectAllInstalledCustomPacks(): List<InstalledCustomPackInfo> {
+        val pm = appContext.packageManager
+        val discovered = LinkedHashMap<String, InstalledCustomPackInfo>()
+
+        fun addIfPresent(pkg: String) {
+            if (!CustomApkPacker.isCustomPackPackage(pkg) || discovered.containsKey(pkg)) return
+            val info = runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull() ?: return
+            val label = runCatching {
+                info.applicationInfo?.loadLabel(pm)?.toString()?.trim().orEmpty()
+            }.getOrDefault("").ifEmpty { CustomApkPacker.TEMPLATE_APP_LABEL }
+            discovered[pkg] = InstalledCustomPackInfo(
+                packageName = pkg,
+                label = label,
+                versionName = info.versionName.orEmpty(),
+                versionCode = versionCodeOf(info),
+                isLegacy = pkg == CustomApkPacker.TEMPLATE_PACKAGE_NAME,
+            )
+        }
+
+        runCatching {
+            val resolved = pm.queryIntentActivities(Intent("org.adw.launcher.THEMES"), 0)
+            for (ri in resolved) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                addIfPresent(pkg)
+            }
+        }
+        addIfPresent(CustomApkPacker.TEMPLATE_PACKAGE_NAME)
+
+        return discovered.values.sortedWith(
+            compareBy<InstalledCustomPackInfo> { it.isLegacy }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label },
+        )
     }
 
     fun canRequestPackageInstalls(): Boolean {

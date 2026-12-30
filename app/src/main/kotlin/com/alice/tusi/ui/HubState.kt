@@ -44,6 +44,7 @@ import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.studio.StudioToneConfig
 import com.alice.tusi.updater.InstallOutcome
 import com.alice.tusi.updater.InstalledArtifactSnapshot
+import com.alice.tusi.updater.InstalledCustomPackInfo
 import com.alice.tusi.updater.PackInstallManager
 import com.alice.tusi.updater.PackInstallStatus
 import com.orange.ui.OrangeSnackbarHostState
@@ -106,11 +107,22 @@ class HubState(
         private set
     var selfUpdate by mutableStateOf<RemoteArtifactInfo?>(null)
         private set
-    var customPackSnapshot by mutableStateOf<InstalledArtifactSnapshot?>(null)
+    var installedCustomPacks by mutableStateOf<List<InstalledCustomPackInfo>>(emptyList())
         private set
+    val customPackSnapshot: InstalledArtifactSnapshot?
+        get() {
+            val targetPkg = CustomApkPacker.customPackageNameForStyle(activeRecipe.primaryStyleId)
+            val match = installedCustomPacks.firstOrNull { it.packageName == targetPkg } ?: return null
+            return InstalledArtifactSnapshot(
+                packageName = match.packageName,
+                versionName = match.versionName,
+                versionCode = match.versionCode,
+                status = PackInstallStatus.UP_TO_DATE,
+            )
+        }
     var isThemeAssistantInstalled by mutableStateOf(false)
         private set
-    var lastCustomBuildMeta by mutableStateOf<CustomPackSnapshot?>(customPacker.loadSnapshot())
+    var lastCustomBuildMeta by mutableStateOf<CustomPackSnapshot?>(null)
         private set
     var pendingRefreshAppsCount by mutableIntStateOf(0)
         private set
@@ -248,7 +260,7 @@ class HubState(
             val foundSelfUpdate = idx?.assistant?.takeIf {
                 it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
             }
-            val customInfo = installManager.inspectCustomPack()
+            val customPacks = installManager.inspectAllInstalledCustomPacks()
             val assistantInstalled = checkThemeAssistantInstalled()
             val cat = catalogData
             val map = mappingBundle
@@ -262,14 +274,16 @@ class HubState(
             } else {
                 0
             }
+            val buildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
             lastLocalRefreshAtMs = System.currentTimeMillis()
             withContext(Dispatchers.Main) {
                 installedApps = apps
                 installStatusById = statuses
                 selfUpdate = foundSelfUpdate
-                customPackSnapshot = customInfo
+                installedCustomPacks = customPacks
                 isThemeAssistantInstalled = assistantInstalled
                 coverageByStyle = cov
+                lastCustomBuildMeta = buildMeta
                 pendingRefreshAppsCount = pendingRefresh
             }
         }
@@ -365,7 +379,7 @@ class HubState(
                 val foundSelfUpdate = idx?.assistant?.takeIf {
                     it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
                 }
-                val customInfo = installManager.inspectCustomPack()
+                val customPacks = installManager.inspectAllInstalledCustomPacks()
                 val assistantInstalled = checkThemeAssistantInstalled()
                 val reconciled = if (cat != null && map != null && waitlist.isNotEmpty()) {
                     val updated = UnifiedFeedbackManager.reconcileWaitlist(waitlist, cat, map)
@@ -382,22 +396,23 @@ class HubState(
                 val iconBytes = assetStore.diskCacheSizeBytes()
                 Triple(
                     Triple(cov, statuses, foundSelfUpdate),
-                    Triple(customInfo, assistantInstalled, reconciled),
+                    Triple(customPacks, assistantInstalled, reconciled),
                     pendingRefresh to iconBytes,
                 )
             }
 
             val (cov, statuses, foundSelfUpdate) = computed.first
-            val (customInfo, assistantInstalled, reconciled) = computed.second
+            val (customPacks, assistantInstalled, reconciled) = computed.second
             val (pendingRefresh, iconBytes) = computed.third
 
             installedApps = apps
             coverageByStyle = cov
             installStatusById = statuses
             selfUpdate = foundSelfUpdate
-            customPackSnapshot = customInfo
+            installedCustomPacks = customPacks
             isThemeAssistantInstalled = assistantInstalled
             waitlist = reconciled
+            lastCustomBuildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
             pendingRefreshAppsCount = pendingRefresh
             iconCacheBytes = iconBytes
             lastLocalRefreshAtMs = System.currentTimeMillis()
@@ -774,6 +789,7 @@ class HubState(
     }
 
     private fun refreshPendingDelta() {
+        lastCustomBuildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
         val cat = catalogData ?: return
         val map = mappingBundle ?: return
         pendingRefreshAppsCount = customPacker.countPendingRefreshApps(installedApps, activeRecipe, cat, map)
@@ -903,7 +919,7 @@ class HubState(
                 toast("打包失败：${e.message ?: "请重试"}")
                 return@launch
             }
-            lastCustomBuildMeta = customPacker.loadSnapshot()
+            lastCustomBuildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
             pendingRefreshAppsCount = 0
 
             if (saveCopyUri != null) {

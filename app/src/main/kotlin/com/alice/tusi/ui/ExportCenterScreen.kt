@@ -87,11 +87,11 @@ internal fun ExportCenterScreen(
 
     fun targetSubtitle(t: ThemeExportTarget): String = when (t) {
         ThemeExportTarget.VIVO_ITZ -> if (hub.vivoCompat192) ".itz · 192 px" else ".itz · 320 px"
-        ThemeExportTarget.XIAOMI_MTZ -> ".mtz · ${if (hub.miuiUiVersion < 15) "MIUI 12–14" else if (hub.miuiUiVersion >= 17) "澎湃 3" else "澎湃 1–2"}"
-        ThemeExportTarget.HUAWEI_HWT -> ".hwt"
-        ThemeExportTarget.HONOR_HNT -> ".hnt"
+        ThemeExportTarget.XIAOMI_MTZ -> ".mtz · ${if (hub.miuiUiVersion < 15) "MIUI 12–14" else if (hub.miuiUiVersion >= 17) "澎湃 3–4" else "澎湃 1–2"}"
+        ThemeExportTarget.HUAWEI_HWT -> ".hwt · EMUI / 鸿蒙 2–4"
+        ThemeExportTarget.HONOR_HNT -> ".hnt · MagicOS 7–11"
         ThemeExportTarget.COLOR_THEME -> ".theme · ColorOS ${hub.colorEditorVersion.take(2)}"
-        ThemeExportTarget.CUSTOM_APK -> "纯资源无代码 APK"
+        ThemeExportTarget.CUSTOM_APK -> "纯资源无代码 APK · 各风格可共存"
         ThemeExportTarget.MAGISK -> "模块 ZIP"
         ThemeExportTarget.PNG_ZIP -> "透明 PNG ZIP"
     }
@@ -278,22 +278,33 @@ internal fun ExportCenterScreen(
                                 if (isApkSelected) CheckIcon(tint = colors.primary)
                             }
                             AnimatedVisibility(
-                                visible = isApkSelected && hub.customPackSnapshot != null,
+                                visible = isApkSelected && hub.installedCustomPacks.isNotEmpty(),
                                 enter = expandVertically(),
                                 exit = shrinkVertically(),
                             ) {
-                                hub.customPackSnapshot?.let { snap ->
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        OrangeDivider(modifier = Modifier.padding(vertical = 8.dp))
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
+                                val currentPkg = CustomApkPacker.customPackageNameForStyle(recipe.primaryStyleId)
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    OrangeDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        hub.installedCustomPacks.forEach { pack ->
+                                            val isCurrent = pack.packageName == currentPkg
+                                            val chipLabel = when {
+                                                isCurrent -> "${pack.label} · 详情"
+                                                pack.isLegacy -> "${pack.label}（旧版）"
+                                                else -> pack.label
+                                            }
                                             OrangeChip(
-                                                label = "应用详情 / 卸载",
-                                                minHeight = 30.dp,
-                                                onClick = { hub.installManager.openAppDetails(snap.packageName) },
+                                                label = chipLabel,
+                                                selected = isCurrent,
+                                                minHeight = 28.dp,
+                                                cornerRadius = 8.dp,
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                                modifier = Modifier.height(28.dp),
+                                                onClick = { hub.installManager.openAppDetails(pack.packageName) },
                                             )
                                         }
                                     }
@@ -407,7 +418,7 @@ internal fun ExportCenterScreen(
                                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                             verticalArrangement = Arrangement.spacedBy(6.dp),
                                                         ) {
-                                                            listOf(14 to "MIUI 12–14", 15 to "澎湃 1–2", 17 to "澎湃 3").forEach { (ver, label) ->
+                                                            listOf(14 to "MIUI 12–14", 15 to "澎湃 1–2", 17 to "澎湃 3–4").forEach { (ver, label) ->
                                                                 OrangeChip(
                                                                     label = label,
                                                                     selected = hub.miuiUiVersion == ver,

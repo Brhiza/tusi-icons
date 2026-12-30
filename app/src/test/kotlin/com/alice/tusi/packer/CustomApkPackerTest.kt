@@ -302,4 +302,67 @@ class CustomApkPackerTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun customPackageNameForStyleHandlesAliasesAndFutureStyles() {
+        assertEquals("com.alice.tusi.custom.toast", CustomApkPacker.customPackageNameForStyle("toast"))
+        assertEquals("com.alice.tusi.custom.crystal", CustomApkPacker.customPackageNameForStyle("ios6"))
+        assertEquals("com.alice.tusi.custom.s_3d_clay", CustomApkPacker.customPackageNameForStyle("3d-clay"))
+        assertEquals("com.alice.tusi.custom.s_default", CustomApkPacker.customPackageNameForStyle("default"))
+        assertEquals("com.alice.tusi.custom.neo_retro", CustomApkPacker.customPackageNameForStyle("Neo-Retro"))
+        assertEquals("com.alice.tusi.custom", CustomApkPacker.customPackageNameForStyle("   "))
+        assertTrue(CustomApkPacker.isCustomPackPackage("com.alice.tusi.custom"))
+        assertTrue(CustomApkPacker.isCustomPackPackage("com.alice.tusi.custom.light"))
+        assertTrue(!CustomApkPacker.isCustomPackPackage("com.alice.tusi.customizer"))
+    }
+
+    @Test
+    fun patchResourcesAndManifestPackageNameProducesAlignedCoexistingApk() {
+        val tplCandidates = listOf(
+            File("src/main/assets/custom_tusi.dat"),
+            File("app/src/main/assets/custom_tusi.dat"),
+        )
+        val tplFile = tplCandidates.firstOrNull { it.isFile }
+        assertNotNull("custom_tusi.dat must exist", tplFile)
+        val bundle = tplFile!!.inputStream().use { CustomApkPacker.readTemplateBundle(it) }
+
+        val origArsc = bundle.entries.first { it.first == "resources.arsc" }.second
+        val targetPkg = CustomApkPacker.customPackageNameForStyle("light")
+        val patchedArsc = CustomApkPacker.patchResourcesPackageName(origArsc, CustomApkPacker.TEMPLATE_PACKAGE_NAME, targetPkg)
+        assertEquals("ARSC byte length must remain unchanged", origArsc.size, patchedArsc.size)
+        val arscStr = patchedArsc.toString(Charsets.UTF_16LE)
+        assertTrue("patched ARSC must contain $targetPkg", arscStr.contains("$targetPkg\u0000"))
+
+        val shorterPkg = "com.alice.tusi.custom.a"
+        val patchedShort = CustomApkPacker.patchResourcesPackageName(origArsc, CustomApkPacker.TEMPLATE_PACKAGE_NAME, shorterPkg)
+        assertEquals(origArsc.size, patchedShort.size)
+        assertTrue(patchedShort.toString(Charsets.UTF_16LE).contains("$shorterPkg\u0000"))
+
+        val dir = Files.createTempDirectory("custom-apk-coexist-test").toFile()
+        try {
+            val unsigned = File(dir, "unsigned.apk")
+            val written = CustomApkPacker.writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = unsigned,
+                launcherIconPng = bundle.placeholderPng,
+                slotPngs = listOf(bundle.placeholderPng),
+                componentToSlotIndex = mapOf("com.tencent.mm/com.tencent.mm.ui.LauncherUI" to 0),
+                appLabel = "吐司轻拟物 · 自选",
+                packageName = targetPkg,
+            )
+            assertEquals(1, written)
+            ZipFile(unsigned).use { zip ->
+                val arsc = zip.getEntry("resources.arsc")
+                assertEquals(ZipEntry.STORED, arsc.method)
+                val mfBytes = zip.getInputStream(zip.getEntry("AndroidManifest.xml")).readBytes()
+                val mfText = mfBytes.toString(Charsets.UTF_16LE)
+                assertTrue(mfText.contains(targetPkg))
+                assertTrue(mfText.contains("吐司轻拟物 · 自选"))
+                val arscBytes = zip.getInputStream(arsc).readBytes()
+                assertTrue(arscBytes.toString(Charsets.UTF_16LE).contains("$targetPkg\u0000"))
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

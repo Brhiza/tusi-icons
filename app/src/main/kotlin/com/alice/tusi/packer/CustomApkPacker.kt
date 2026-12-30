@@ -100,16 +100,58 @@ sealed class ResolvedIconSource {
 class CustomApkPacker(
     private val context: Context? = null,
 ) {
-    private val snapshotFile: File? = context?.applicationContext?.let {
-        File(File(it.filesDir, "hub").apply { mkdirs() }, "custom_pack_snapshot.json")
+    private val hubDir: File? = context?.applicationContext?.let {
+        File(it.filesDir, "hub").apply { mkdirs() }
+    }
+
+    private fun snapshotFileFor(styleId: String?): File? {
+        val dir = hubDir ?: return null
+        val seg = styleId?.let { safeStyleSegment(it) }.orEmpty()
+        return if (seg.isEmpty()) {
+            File(dir, "custom_pack_snapshot.json")
+        } else {
+            File(dir, "custom_pack_snapshot_$seg.json")
+        }
     }
 
     companion object {
         const val TEMPLATE_ASSET = "custom_tusi.dat"
+        const val TEMPLATE_PACKAGE_NAME = "com.alice.tusi.custom"
         const val TEMPLATE_APP_LABEL = "吐司自选"
         private const val KEYSTORE_ALIAS = "tusi-custom-v1"
         private const val DRAWABLE_PREFIX = "res/drawable-nodpi-v4/"
         private val TEMPLATE_MAGIC = byteArrayOf('T'.code.toByte(), 'P'.code.toByte(), 'L'.code.toByte(), '1'.code.toByte())
+        private val JAVA_KEYWORDS = setOf(
+            "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const",
+            "continue", "default", "do", "double", "else", "enum", "extends", "final", "finally", "float",
+            "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long", "native",
+            "new", "package", "private", "protected", "public", "return", "short", "static", "strictfp",
+            "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try", "void",
+            "volatile", "while", "true", "false", "null",
+        )
+
+        fun safeStyleSegment(styleId: String): String {
+            val cleaned = normalizeStyleId(styleId)
+                .lowercase()
+                .replace('-', '_')
+                .replace(Regex("[^a-z0-9_]"), "")
+                .trim('_')
+                .take(32)
+            if (cleaned.isEmpty()) return ""
+            return if (cleaned[0] !in 'a'..'z' || cleaned in JAVA_KEYWORDS) {
+                "s_$cleaned".take(32)
+            } else {
+                cleaned
+            }
+        }
+
+        fun customPackageNameForStyle(styleId: String): String {
+            val seg = safeStyleSegment(styleId)
+            return if (seg.isEmpty()) TEMPLATE_PACKAGE_NAME else "$TEMPLATE_PACKAGE_NAME.$seg"
+        }
+
+        fun isCustomPackPackage(packageName: String): Boolean =
+            packageName == TEMPLATE_PACKAGE_NAME || packageName.startsWith("$TEMPLATE_PACKAGE_NAME.")
 
         fun resolveCustomAppLabel(recipe: MixRecipe, catalog: CatalogData): String {
             val baseName = (catalog.packById[normalizeStyleId(recipe.primaryStyleId)]?.name ?: "吐司图标")
@@ -120,22 +162,21 @@ class CustomApkPacker(
         }
 
         /**
-         * Rewrites the exact UTF-16LE application label inside a compiled binary AndroidManifest.xml
-         * StringPool, preserving 4-byte chunk alignment and updating both chunk and file sizes.
+         * Rewrites exact UTF-16LE entries inside a compiled binary AndroidManifest.xml StringPool
+         * (e.g., package name and application label), preserving 4-byte chunk alignment.
          */
-        fun patchManifestLabel(
+        fun patchManifestStrings(
             axml: ByteArray,
-            oldLabel: String = TEMPLATE_APP_LABEL,
-            newLabel: String,
+            replacements: Map<String, String>,
         ): ByteArray {
-            val cleanNew = newLabel.trim().take(64)
-            if (cleanNew.isEmpty() || cleanNew == oldLabel || axml.size < 36) return axml
+            val effective = replacements.filter { (k, v) -> k.isNotEmpty() && v.isNotBlank() && k != v }
+            if (effective.isEmpty() || axml.size < 36) return axml
             val buf = ByteBuffer.wrap(axml).order(ByteOrder.LITTLE_ENDIAN)
             val fileType = buf.getShort(0).toInt() and 0xFFFF
             val fileHeaderSize = buf.getShort(2).toInt() and 0xFFFF
             val fileSize = buf.getInt(4)
             if (fileType != 0x0003 || fileSize != axml.size || fileHeaderSize + 28 > axml.size) {
-                throw IOException("清单格式异常，无法更新自选包名称")
+                throw IOException("清单格式异常，无法更新自选包信息")
             }
 
             val spOff = fileHeaderSize
@@ -147,7 +188,7 @@ class CustomApkPacker(
             val flags = buf.getInt(spOff + 16)
             val stringsStart = buf.getInt(spOff + 20)
             if (spType != 0x0001 || stylesCount != 0 || (flags and 0x100) != 0 || stringCount <= 0 || spOff + spSize > axml.size) {
-                throw IOException("清单字符串池格式不支持动态改名")
+                throw IOException("清单字符串池格式不支持动态改写")
             }
 
             val strings = ArrayList<String>(stringCount)
@@ -158,8 +199,9 @@ class CustomApkPacker(
                 val charLen = buf.getShort(p).toInt() and 0xFFFF
                 if ((charLen and 0x8000) != 0) throw IOException("清单字符串长度超限")
                 val str = String(axml, p + 2, charLen * 2, Charsets.UTF_16LE)
-                if (str == oldLabel) {
-                    strings.add(cleanNew)
+                val replacement = effective[str]
+                if (replacement != null) {
+                    strings.add(replacement)
                     replaced = true
                 } else {
                     strings.add(str)
@@ -200,6 +242,63 @@ class CustomApkPacker(
             out.put(payload.toByteArray())
             out.put(axml, tailOff, tailLen)
             return out.array()
+        }
+
+        fun patchManifestLabel(
+            axml: ByteArray,
+            oldLabel: String = TEMPLATE_APP_LABEL,
+            newLabel: String,
+        ): ByteArray = patchManifestStrings(axml, mapOf(oldLabel to newLabel.trim().take(64)))
+
+        /**
+         * Rewrites the fixed 256-byte UTF-16LE package name inside resources.arsc's
+         * RES_TABLE_PACKAGE_TYPE header without changing the chunk or file size.
+         */
+        fun patchResourcesPackageName(
+            arsc: ByteArray,
+            oldPackage: String = TEMPLATE_PACKAGE_NAME,
+            newPackage: String,
+        ): ByteArray {
+            val cleanNew = newPackage.trim()
+            if (cleanNew.isEmpty() || cleanNew.length > 127) {
+                throw IOException("自选包名长度无效：$cleanNew")
+            }
+            if (cleanNew == oldPackage) return arsc
+            val out = arsc.copyOf()
+            val buf = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+            if (out.size < 12) throw IOException("资源表体积异常")
+            val tableType = buf.getShort(0).toInt() and 0xFFFF
+            val tableHeaderSize = buf.getShort(2).toInt() and 0xFFFF
+            val tableSize = buf.getInt(4)
+            if (tableType != 0x0002 || tableSize != out.size || tableHeaderSize > out.size) {
+                throw IOException("资源表头格式异常，无法生成独立自选包")
+            }
+            var pos = tableHeaderSize
+            var replaced = false
+            while (pos + 8 <= out.size) {
+                val chunkType = buf.getShort(pos).toInt() and 0xFFFF
+                val chunkHeaderSize = buf.getShort(pos + 2).toInt() and 0xFFFF
+                val chunkSize = buf.getInt(pos + 4)
+                if (chunkSize < 8 || pos + chunkSize > out.size) {
+                    throw IOException("资源表区块长度异常")
+                }
+                if (chunkType == 0x0200 && chunkHeaderSize >= 268) {
+                    val nameOff = pos + 12
+                    val rawName = String(out, nameOff, 256, Charsets.UTF_16LE)
+                    val curPkg = rawName.substringBefore('\u0000')
+                    if (curPkg == oldPackage) {
+                        java.util.Arrays.fill(out, nameOff, nameOff + 256, 0.toByte())
+                        val encoded = cleanNew.toByteArray(Charsets.UTF_16LE)
+                        System.arraycopy(encoded, 0, out, nameOff, encoded.size)
+                        replaced = true
+                    }
+                }
+                pos += chunkSize
+            }
+            if (!replaced) {
+                throw IOException("资源表包名格式异常，无法生成独立自选包")
+            }
+            return out
         }
 
         fun resolveSourceForApp(
@@ -462,6 +561,7 @@ class CustomApkPacker(
             componentToSlotIndex: Map<String, Int>,
             scaleFactor: String = "1.0",
             appLabel: String? = null,
+            packageName: String? = null,
             cancelled: AtomicBoolean = AtomicBoolean(false),
         ): Int {
             val maxSlots = bundle.placeholderCount
@@ -485,16 +585,32 @@ class CustomApkPacker(
             ).binaryXml()
             val drawableBin = PackMapping.drawableBinaryXml(slotNames)
 
+            val manifestReplacements = LinkedHashMap<String, String>()
+            if (!packageName.isNullOrBlank() && packageName != TEMPLATE_PACKAGE_NAME) {
+                manifestReplacements[TEMPLATE_PACKAGE_NAME] = packageName.trim()
+            }
+            if (!appLabel.isNullOrBlank()) {
+                manifestReplacements[TEMPLATE_APP_LABEL] = appLabel.trim().take(64)
+            }
+
             unsignedOut.parentFile?.mkdirs()
             val counter = CountingOutputStream(BufferedOutputStream(FileOutputStream(unsignedOut), 65536))
             ZipOutputStream(counter).use { zos ->
                 zos.setLevel(Deflater.DEFAULT_COMPRESSION)
                 for ((name, bytes) in bundle.entries) {
                     if (cancelled.get()) throw IOException("已取消打包")
-                    val finalBytes = if (name == "AndroidManifest.xml" && !appLabel.isNullOrBlank()) {
-                        patchManifestLabel(bytes, TEMPLATE_APP_LABEL, appLabel)
-                    } else {
-                        bytes
+                    val finalBytes = when (name) {
+                        "AndroidManifest.xml" -> if (manifestReplacements.isNotEmpty()) {
+                            patchManifestStrings(bytes, manifestReplacements)
+                        } else {
+                            bytes
+                        }
+                        "resources.arsc" -> if (!packageName.isNullOrBlank() && packageName != TEMPLATE_PACKAGE_NAME) {
+                            patchResourcesPackageName(bytes, TEMPLATE_PACKAGE_NAME, packageName)
+                        } else {
+                            bytes
+                        }
+                        else -> bytes
                     }
                     putBytes(zos, counter, name, finalBytes)
                 }
@@ -525,6 +641,7 @@ class CustomApkPacker(
             componentToPng: Map<String, ByteArray>,
             scaleFactor: String = "1.0",
             appLabel: String? = null,
+            packageName: String? = null,
             cancelled: AtomicBoolean = AtomicBoolean(false),
         ): Int {
             val entries = componentToPng.entries.take(bundle.placeholderCount)
@@ -542,6 +659,7 @@ class CustomApkPacker(
                 componentToSlotIndex = compToSlot,
                 scaleFactor = scaleFactor,
                 appLabel = appLabel,
+                packageName = packageName,
                 cancelled = cancelled,
             )
         }
@@ -646,8 +764,8 @@ class CustomApkPacker(
         }
     }
 
-    fun loadSnapshot(): CustomPackSnapshot? {
-        val f = snapshotFile ?: return null
+    fun loadSnapshot(styleId: String? = null): CustomPackSnapshot? {
+        val f = snapshotFileFor(styleId) ?: return null
         if (!f.isFile) return null
         return runCatching {
             val obj = JSONObject(f.readText(StandardCharsets.UTF_8))
@@ -670,8 +788,8 @@ class CustomApkPacker(
         }.getOrNull()
     }
 
-    fun saveSnapshot(snap: CustomPackSnapshot) {
-        val f = snapshotFile ?: return
+    fun saveSnapshot(styleId: String, snap: CustomPackSnapshot) {
+        val f = snapshotFileFor(styleId) ?: return
         val arr = JSONArray()
         snap.packedComponents.forEach { arr.put(it) }
         val json = JSONObject()
@@ -694,7 +812,7 @@ class CustomApkPacker(
         catalog: CatalogData,
         mapping: MappingBundle,
     ): Int {
-        val snap = loadSnapshot() ?: return 0
+        val snap = loadSnapshot(recipe.primaryStyleId) ?: return 0
         var delta = 0
         for (app in installedApps) {
             if (app.flatComponent in snap.packedComponents) continue
@@ -889,6 +1007,7 @@ class CustomApkPacker(
 
             onProgress("正在封装并签名自选 APK…", 92)
             val customLabel = resolveCustomAppLabel(recipe, catalog)
+            val targetPackage = customPackageNameForStyle(recipe.primaryStyleId)
             val tmpUnsigned = File.createTempFile("custom_unsigned_", ".apk", ctx.cacheDir)
             val outputFile = ApkInstallProvider.customApkFile(ctx)
             try {
@@ -899,6 +1018,7 @@ class CustomApkPacker(
                     slotPngs = slotPngs,
                     componentToSlotIndex = componentToSlot,
                     appLabel = customLabel,
+                    packageName = targetPackage,
                     cancelled = cancelled,
                 )
                 val store = obtainSigningKeyStore()
@@ -906,6 +1026,7 @@ class CustomApkPacker(
                 val cert = store.getCertificate(KEYSTORE_ALIAS).encoded
                 signApk(tmpUnsigned, outputFile, priv, cert, cancelled)
                 saveSnapshot(
+                    recipe.primaryStyleId,
                     CustomPackSnapshot(
                         recipeId = recipe.id,
                         recipeFingerprint = recipe.fingerprint(),
