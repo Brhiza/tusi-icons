@@ -286,10 +286,11 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     series_grade_state = None
     try:
         pack(graded, res / 'drawable-nodpi', cache, apk_prefix='res/drawable-nodpi-v4/',
-             quality=product.webp_quality, method=method)
+             quality=product.webp_quality, method=method, alpha_quality=product.webp_alpha_quality)
         if product.smartisan and mat.smartisan_refs:
             pack(work / 'smartisan_src', assets / 'smartisan', cache,
-                 apk_prefix='assets/smartisan/', quality=product.webp_quality, method=method)
+                 apk_prefix='assets/smartisan/', quality=product.webp_quality, method=method,
+                 alpha_quality=product.webp_alpha_quality)
         series_src = ROOT / 'assets/series'
         active_series_files = sorted(
             series_src / f'{row[3]}.png' for row in mat.series_rows
@@ -308,7 +309,7 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
                 for p in active_series_files:
                     link_or_copy(p, series_graded / p.name)
             pack(series_graded, assets / 'series', cache, apk_prefix='assets/series/',
-                 quality=product.webp_quality, method=method)
+                 quality=product.webp_quality, method=method, alpha_quality=product.webp_alpha_quality)
     finally:
         cache.close()
     build_templates(product, work / 'templates', assets, res / 'drawable-nodpi', BT, JAR, res_dir=res)
@@ -604,7 +605,10 @@ def build(args, work):
     use_cache = not args.no_cache
     webp_method = _resolve_webp_method(release)
     cache_file = DIST / ('.images-cache.json' if release else '.images-cache-debug.json')
-    cache = ImageCache(cache_file, product.package, use_cache, quality=product.webp_quality, method=webp_method)
+    cache = ImageCache(
+        cache_file, product.package, use_cache,
+        quality=product.webp_quality, method=webp_method, alpha_quality=product.webp_alpha_quality,
+    )
     print(f'[2/7] 准备资源与增量校色（用时 {time.monotonic() - start_t:.1f}s）', flush=True)
     grade_state, series_grade_state, norm_state = stage(
         product, work, cache, use_cache, release=release, webp_method=webp_method

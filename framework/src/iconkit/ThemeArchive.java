@@ -290,6 +290,11 @@ public final class ThemeArchive {
         public final float weatherPillBorderWidth;
         public final float weatherPillRadius;
         public final boolean weatherBgTransparent;
+        public final boolean calendarWeekdayShow;
+        public final String calendarWeekdayText;
+        public final float calendarWeekdayY;
+        public final float calendarWeekdaySize;
+        public final boolean calendarWeekdayBold;
 
         DynamicMeta(String calDate, String calWeek, String calShadow, String weatherText,
                     boolean calendarUseBg, float calendarDateX, float calendarDateY, float calendarDateSize,
@@ -312,6 +317,23 @@ public final class ThemeArchive {
                     float weatherTextSize, float weatherPillY, String weatherPillFill,
                     String weatherPillBorder, float weatherPillBorderWidth, float weatherPillRadius,
                     boolean weatherBgTransparent) {
+            this(calDate, calWeek, calShadow, weatherText,
+                    calendarUseBg, calendarDateX, calendarDateY, calendarDateSize,
+                    calendarDateRotate, calendarDateStrokeColor, calendarDateStrokeWidth,
+                    calendarDateShadowColor, calendarDateShadowDy, calendarAntiAlias,
+                    weatherTextSize, weatherPillY, weatherPillFill,
+                    weatherPillBorder, weatherPillBorderWidth, weatherPillRadius,
+                    weatherBgTransparent, false, "", 0.24f, 0.14f, false);
+        }
+
+        DynamicMeta(String calDate, String calWeek, String calShadow, String weatherText,
+                    boolean calendarUseBg, float calendarDateX, float calendarDateY, float calendarDateSize,
+                    float calendarDateRotate, String calendarDateStrokeColor, float calendarDateStrokeWidth,
+                    String calendarDateShadowColor, float calendarDateShadowDy, boolean calendarAntiAlias,
+                    float weatherTextSize, float weatherPillY, String weatherPillFill,
+                    String weatherPillBorder, float weatherPillBorderWidth, float weatherPillRadius,
+                    boolean weatherBgTransparent, boolean calendarWeekdayShow, String calendarWeekdayText,
+                    float calendarWeekdayY, float calendarWeekdaySize, boolean calendarWeekdayBold) {
             this.calendarDateColor = calDate;
             this.calendarWeekdayColor = calWeek;
             this.calendarShadowColor = calShadow;
@@ -333,6 +355,11 @@ public final class ThemeArchive {
             this.weatherPillBorderWidth = weatherPillBorderWidth;
             this.weatherPillRadius = weatherPillRadius;
             this.weatherBgTransparent = weatherBgTransparent;
+            this.calendarWeekdayShow = calendarWeekdayShow;
+            this.calendarWeekdayText = calendarWeekdayText == null ? "" : calendarWeekdayText;
+            this.calendarWeekdayY = calendarWeekdayY;
+            this.calendarWeekdaySize = calendarWeekdaySize;
+            this.calendarWeekdayBold = calendarWeekdayBold;
         }
 
         public static DynamicMeta parse(byte[] raw) {
@@ -437,9 +464,14 @@ public final class ThemeArchive {
             + "clear_caches() {\n"
             + "  rm -rf /data/system/package_cache/* \\\n"
             + "         /data/system/theme_magic/customized_icons/* \\\n"
+            + "         /data/system/theme_magic/customized_icons_dark/* \\\n"
             + "         /data/system/customized_icons/* \\\n"
+            + "         /data/user/0/com.miui.home/cache/icons/* \\\n"
+            + "         /data/user/0/com.miui.home/files/icon_cache/* \\\n"
+            + "         /data/user/0/com.android.thememanager/cache/icons/* \\\n"
             + "         /data/user/0/com.xiaomi.market/files/download_icon/* \\\n"
-            + "         /data/user/0/com.xiaomi.market/cache/icons/* 2>/dev/null || true\n"
+            + "         /data/user/0/com.xiaomi.market/cache/icons/* \\\n"
+            + "         /data/user/0/com.xiaomi.market/files/icons/* 2>/dev/null || true\n"
             + "}\n"
             + "\n"
             + "write_empty_zip() {\n"
@@ -455,9 +487,12 @@ public final class ThemeArchive {
             + "}\n"
             + "\n"
             + "MIUI_VER=\"$(getprop ro.miui.ui.version.code 2>/dev/null)\"\n"
+            + "MI_OS_VER=\"$(getprop ro.mi.os.version.name 2>/dev/null)\"\n"
+            + "MI_OS_CODE=\"$(getprop ro.mi.os.version.code 2>/dev/null)\"\n"
             + "VIVO_VER=\"$(getprop ro.vivo.os.build.display.id 2>/dev/null)\"\n"
+            + "VIVO_ROM_VER=\"$(getprop ro.vivo.os.version 2>/dev/null)\"\n"
             + "\n"
-            + "if [ -n \"$MIUI_VER\" ] || [ -d /mi_ext/product/media/theme/default ] || [ -d /product/media/theme/default ] || [ -d /system/media/theme/default ] || [ -d /vendor/media/theme/default ]; then\n"
+            + "if [ -n \"$MIUI_VER\" ] || [ -n \"$MI_OS_VER\" ] || [ -n \"$MI_OS_CODE\" ] || [ -d /mi_ext/product/media/theme/default ] || [ -d /product/media/theme/default ] || [ -d /system/media/theme/default ] || [ -d /vendor/media/theme/default ] || [ -d /system_ext/media/theme/default ] || [ -d /odm/media/theme/default ]; then\n"
             + "  if [ -d /mi_ext/product/media/theme/default ]; then\n"
             + "    REAL_MEDIA=\"$(readlink -f /mi_ext/product/media 2>/dev/null || echo /mi_ext/product/media)\"\n"
             + "  elif [ -d /product/media/theme/default ]; then\n"
@@ -466,6 +501,10 @@ public final class ThemeArchive {
             + "    REAL_MEDIA=\"$(readlink -f /system/media 2>/dev/null || echo /system/media)\"\n"
             + "  elif [ -d /vendor/media/theme/default ]; then\n"
             + "    REAL_MEDIA=\"$(readlink -f /vendor/media 2>/dev/null || echo /vendor/media)\"\n"
+            + "  elif [ -d /system_ext/media/theme/default ]; then\n"
+            + "    REAL_MEDIA=\"$(readlink -f /system_ext/media 2>/dev/null || echo /system_ext/media)\"\n"
+            + "  elif [ -d /odm/media/theme/default ]; then\n"
+            + "    REAL_MEDIA=\"$(readlink -f /odm/media 2>/dev/null || echo /odm/media)\"\n"
             + "  elif [ -e /system/media ]; then\n"
             + "    REAL_MEDIA=\"$(readlink -f /system/media 2>/dev/null || echo /system/media)\"\n"
             + "  elif [ -d /product/media ]; then\n"
@@ -486,20 +525,31 @@ public final class ThemeArchive {
             + "    printf '%s\\n' \"$REAL_MEDIA/theme\" > \"$MODPATH/.bind_target\"\n"
             + "    ui_print \"- 检测到 MIUI / HyperOS 独立分区（$REAL_MEDIA）\"\n"
             + "  fi\n"
-            + "  mkdir -p \"$THEME_BASE/default\" \"$THEME_BASE/miui_mod_icons\"\n"
+            + "  mkdir -p \"$THEME_BASE/default\" \"$THEME_BASE/miui_mod_icons/dynamic\"\n"
             + "  [ -n \"$MOUNT_MEDIA\" ] && REPLACE=\"/$MOUNT_MEDIA/theme/miui_mod_icons/dynamic\"\n"
             + "  write_empty_zip \"$THEME_BASE/default/dynamicicons\"\n"
             + "  unzip -oj \"$ZIPFILE\" icons -d \"$THEME_BASE/default\" >/dev/null 2>&1 || abort \"! 写入 icons 失败\"\n"
             + "  unzip -oj \"$THEME_BASE/default/icons\" \"res/drawable-xxhdpi/*.png\" -d \"$THEME_BASE/miui_mod_icons\" >/dev/null 2>&1 || true\n"
+            + "  printf '%s\\n' \"dynamic\" > \"$MODPATH/.skip_seed\"\n"
             + "  if unzip -l \"$THEME_BASE/default/icons\" 2>/dev/null | grep -q 'fancy_icons/'; then\n"
             + "    for dp in $(unzip -l \"$THEME_BASE/default/icons\" 2>/dev/null | sed -n 's|.*fancy_icons/\\([^/]*\\)/.*|\\1|p' | sort -u); do\n"
             + "      rm -f \"$THEME_BASE/miui_mod_icons/$dp.png\" 2>/dev/null || true\n"
+            + "      printf '%s.png\\n' \"$dp\" >> \"$MODPATH/.skip_seed\"\n"
             + "    done\n"
             + "  fi\n"
+            + "  rm -f \"$MODPATH/.cache_cleared\" 2>/dev/null || true\n"
             + "  clear_caches\n"
-            + "elif [ -n \"$VIVO_VER\" ] || [ -d /system/etc/theme/style/1/icons ] || [ -d /system/etc/theme/icons ]; then\n"
+            + "elif [ -n \"$VIVO_VER\" ] || [ -n \"$VIVO_ROM_VER\" ] || [ -d /system/etc/theme/style/1/icons ] || [ -d /product/etc/theme/style/1/icons ] || [ -d /system_ext/etc/theme/style/1/icons ] || [ -d /vendor/etc/theme/style/1/icons ] || [ -d /vgc/etc/theme/style/1/icons ] || [ -d /system/etc/theme/icons ]; then\n"
             + "  if [ -d /system/etc/theme/style/1/icons ]; then\n"
             + "    RAW_TARGET=/system/etc/theme/style/1/icons\n"
+            + "  elif [ -d /product/etc/theme/style/1/icons ]; then\n"
+            + "    RAW_TARGET=/product/etc/theme/style/1/icons\n"
+            + "  elif [ -d /system_ext/etc/theme/style/1/icons ]; then\n"
+            + "    RAW_TARGET=/system_ext/etc/theme/style/1/icons\n"
+            + "  elif [ -d /vendor/etc/theme/style/1/icons ]; then\n"
+            + "    RAW_TARGET=/vendor/etc/theme/style/1/icons\n"
+            + "  elif [ -d /vgc/etc/theme/style/1/icons ]; then\n"
+            + "    RAW_TARGET=/vgc/etc/theme/style/1/icons\n"
             + "  elif [ -d /system/etc/theme/icons ]; then\n"
             + "    RAW_TARGET=/system/etc/theme/icons\n"
             + "  else\n"
@@ -530,6 +580,7 @@ public final class ThemeArchive {
             + "set_perm \"$MODPATH/post-fs-data.sh\" 0 0 0755\n"
             + "set_perm \"$MODPATH/service.sh\" 0 0 0755\n"
             + "set_perm \"$MODPATH/uninstall.sh\" 0 0 0755\n"
+            + "[ -d \"$MODPATH/payload\" ] && chcon -R u:object_r:system_file:s0 \"$MODPATH/payload\" 2>/dev/null || true\n"
             + "ui_print \"- 完成，重启设备生效\"\n";
     private static final String MAGISK_POST_FS_DATA =
             "#!/system/bin/sh\n"
@@ -538,22 +589,38 @@ public final class ThemeArchive {
             + "seed_missing() {\n"
             + "  src_dir=\"$1\"\n"
             + "  dst_dir=\"$2\"\n"
+            + "  skip_file=\"$3\"\n"
             + "  [ -d \"$src_dir\" ] && [ -d \"$dst_dir\" ] || return 0\n"
             + "  for f in \"$src_dir\"/*; do\n"
             + "    [ -e \"$f\" ] || continue\n"
             + "    b=\"${f##*/}\"\n"
+            + "    [ -n \"$skip_file\" ] && [ -f \"$skip_file\" ] && grep -Fxq \"$b\" \"$skip_file\" 2>/dev/null && continue\n"
             + "    [ -e \"$dst_dir/$b\" ] || cp -a \"$f\" \"$dst_dir/$b\" 2>/dev/null || true\n"
             + "  done\n"
+            + "}\n"
+            + "\n"
+            + "fix_secontext() {\n"
+            + "  ref=\"$1\"\n"
+            + "  dst=\"$2\"\n"
+            + "  [ -e \"$dst\" ] || return 0\n"
+            + "  chcon --reference=\"$ref\" \"$dst\" 2>/dev/null || chcon -R u:object_r:system_file:s0 \"$dst\" 2>/dev/null || true\n"
             + "}\n"
             + "\n"
             + "if [ -f \"$MODDIR/.bind_target\" ]; then\n"
             + "  TARGET=\"$(cat \"$MODDIR/.bind_target\" 2>/dev/null)\"\n"
             + "  SRC=\"$MODDIR/payload/miui/theme\"\n"
             + "  if [ -n \"$TARGET\" ] && [ -d \"$SRC\" ]; then\n"
-            + "    [ -f \"$SRC/default/icons\" ] && [ -f \"$TARGET/default/icons\" ] && mount --bind \"$SRC/default/icons\" \"$TARGET/default/icons\" 2>/dev/null || true\n"
-            + "    [ -f \"$SRC/default/dynamicicons\" ] && [ -f \"$TARGET/default/dynamicicons\" ] && mount --bind \"$SRC/default/dynamicicons\" \"$TARGET/default/dynamicicons\" 2>/dev/null || true\n"
+            + "    if [ -f \"$SRC/default/icons\" ] && [ -f \"$TARGET/default/icons\" ]; then\n"
+            + "      fix_secontext \"$TARGET/default/icons\" \"$SRC/default/icons\"\n"
+            + "      mount --bind \"$SRC/default/icons\" \"$TARGET/default/icons\" 2>/dev/null || true\n"
+            + "    fi\n"
+            + "    if [ -f \"$SRC/default/dynamicicons\" ] && [ -f \"$TARGET/default/dynamicicons\" ]; then\n"
+            + "      fix_secontext \"$TARGET/default/dynamicicons\" \"$SRC/default/dynamicicons\"\n"
+            + "      mount --bind \"$SRC/default/dynamicicons\" \"$TARGET/default/dynamicicons\" 2>/dev/null || true\n"
+            + "    fi\n"
             + "    if [ -d \"$SRC/miui_mod_icons\" ] && [ -d \"$TARGET/miui_mod_icons\" ]; then\n"
-            + "      seed_missing \"$TARGET/miui_mod_icons\" \"$SRC/miui_mod_icons\"\n"
+            + "      seed_missing \"$TARGET/miui_mod_icons\" \"$SRC/miui_mod_icons\" \"$MODDIR/.skip_seed\"\n"
+            + "      fix_secontext \"$TARGET/miui_mod_icons\" \"$SRC/miui_mod_icons\"\n"
             + "      mount --bind \"$SRC/miui_mod_icons\" \"$TARGET/miui_mod_icons\" 2>/dev/null || true\n"
             + "    fi\n"
             + "  fi\n"
@@ -563,25 +630,47 @@ public final class ThemeArchive {
             + "  TARGET=\"$(cat \"$MODDIR/.bind_dir\" 2>/dev/null)\"\n"
             + "  SRC=\"$MODDIR/payload/vivo_icons\"\n"
             + "  if [ -n \"$TARGET\" ] && [ -d \"$TARGET\" ] && [ -d \"$SRC\" ]; then\n"
-            + "    seed_missing \"$TARGET\" \"$SRC\"\n"
+            + "    seed_missing \"$TARGET\" \"$SRC\" \"\"\n"
+            + "    fix_secontext \"$TARGET\" \"$SRC\"\n"
             + "    mount --bind \"$SRC\" \"$TARGET\" 2>/dev/null || true\n"
             + "  fi\n"
             + "fi\n";
     private static final String MAGISK_SERVICE =
             "#!/system/bin/sh\n"
-            + "while [ \"$(getprop sys.boot_completed 2>/dev/null)\" != \"1\" ]; do\n"
+            + "MODDIR=\"${0%/*}\"\n"
+            + "i=0\n"
+            + "while [ \"$(getprop sys.boot_completed 2>/dev/null)\" != \"1\" ] && [ \"$i\" -lt 90 ]; do\n"
             + "  sleep 2\n"
+            + "  i=$((i + 1))\n"
             + "done\n"
-            + "for d in /data/user/0/com.xiaomi.market/files/download_icon /data/user/0/com.xiaomi.market/cache/icons; do\n"
+            + "for d in /data/user/0/com.xiaomi.market/files/download_icon \\\n"
+            + "         /data/user/0/com.xiaomi.market/cache/icons \\\n"
+            + "         /data/user/0/com.xiaomi.market/files/icons; do\n"
             + "  [ -d \"$d\" ] && rm -rf \"$d\"/* 2>/dev/null || true\n"
-            + "done\n";
+            + "done\n"
+            + "if [ ! -f \"$MODDIR/.cache_cleared\" ]; then\n"
+            + "  for d in /data/system/theme_magic/customized_icons \\\n"
+            + "           /data/system/theme_magic/customized_icons_dark \\\n"
+            + "           /data/system/customized_icons \\\n"
+            + "           /data/user/0/com.miui.home/cache/icons \\\n"
+            + "           /data/user/0/com.miui.home/files/icon_cache \\\n"
+            + "           /data/user/0/com.android.thememanager/cache/icons; do\n"
+            + "    [ -d \"$d\" ] && rm -rf \"$d\"/* 2>/dev/null || true\n"
+            + "  done\n"
+            + "  : > \"$MODDIR/.cache_cleared\" 2>/dev/null || true\n"
+            + "fi\n";
     private static final String MAGISK_UNINSTALL =
             "#!/system/bin/sh\n"
             + "rm -rf /data/system/package_cache/* \\\n"
             + "       /data/system/theme_magic/customized_icons/* \\\n"
+            + "       /data/system/theme_magic/customized_icons_dark/* \\\n"
             + "       /data/system/customized_icons/* \\\n"
+            + "       /data/user/0/com.miui.home/cache/icons/* \\\n"
+            + "       /data/user/0/com.miui.home/files/icon_cache/* \\\n"
+            + "       /data/user/0/com.android.thememanager/cache/icons/* \\\n"
             + "       /data/user/0/com.xiaomi.market/files/download_icon/* \\\n"
-            + "       /data/user/0/com.xiaomi.market/cache/icons/* 2>/dev/null || true\n";
+            + "       /data/user/0/com.xiaomi.market/cache/icons/* \\\n"
+            + "       /data/user/0/com.xiaomi.market/files/icons/* 2>/dev/null || true\n";
 
     private static String propValue(String value) {
         return value.replace('\r', ' ').replace('\n', ' ').trim();
@@ -738,12 +827,13 @@ public final class ThemeArchive {
     public static String miuiAdapterVersion(int uiVersion) {
         if (uiVersion < 15) return "2.0";
         if (uiVersion <= 16) return "3.1";
-        return "3.2";
+        return "3.3";
     }
 
     private static String colorOsModuleVersion(String mod, String colorEditorVersion) {
         int ver = parseLeadingInt(normalizeEditorVersion(colorEditorVersion));
-        if (ver < 0) ver = 16000;
+        if (ver < 0) ver = parseLeadingInt(DEFAULT_COLOR_EDITOR_VERSION);
+        if (ver < 0) ver = 17000;
         if ("com.android.mms".equals(mod)) {
             if (ver >= 16000) return "007";
             if (ver >= 12000) return "006";
@@ -833,7 +923,7 @@ public final class ThemeArchive {
     }
 
     /**
-     * Detect Xiaomi MTZ target uiVersion: 17 (HyperOS 3+), 15 (HyperOS 1-2 / default), or 14 (MIUI 12-14).
+     * Detect Xiaomi MTZ target uiVersion: 17 (HyperOS 3-4), 15 (HyperOS 1-2 / default), or 14 (MIUI 12-14).
      */
     public static int detectMiuiUiVersion(String miOsName, String miOsCode,
                                           String miuiName, String miuiCode, int sdkInt) {
@@ -865,11 +955,57 @@ public final class ThemeArchive {
                 || uiUpper.contains("816")
                 || uiUpper.startsWith("V15") || uiUpper.startsWith("V16")
                 || parsedUiCode >= 15) {
-            return 15;
+            return sdkInt >= 36 ? 17 : 15;
         }
         if (uiUpper.startsWith("V12") || uiUpper.startsWith("V13") || uiUpper.startsWith("V14")
                 || (parsedUiCode >= 1 && parsedUiCode <= 14)
                 || !uiName.isEmpty()) {
+            return 14;
+        }
+        return 15;
+    }
+
+    /**
+     * Detect Xiaomi major OS tier for UI labels: 4 (HyperOS 4), 3 (HyperOS 3),
+     * 15 (HyperOS 1-2 / default), or 14 (MIUI 12-14).
+     */
+    public static int detectMiuiMajorOs(String miOsName, String miOsCode,
+                                        String miuiName, String miuiCode, int sdkInt) {
+        String osName = miOsName == null ? "" : miOsName.trim();
+        String osCode = miOsCode == null ? "" : miOsCode.trim();
+        String uiName = miuiName == null ? "" : miuiName.trim();
+        String uiCode = miuiCode == null ? "" : miuiCode.trim();
+        String uiUpper = uiName.toUpperCase(Locale.ROOT);
+        int parsedOsCode = parseLeadingInt(osCode);
+        int osMajor = -1;
+        if (!osName.isEmpty()) {
+            osMajor = parseLeadingInt(osName);
+            if (osMajor < 0) {
+                Matcher m = MI_OS_MAJOR.matcher(osName);
+                if (m.lookingAt()) {
+                    try {
+                        osMajor = Integer.parseInt(m.group(1));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        if (parsedOsCode >= 4 || osMajor >= 4) {
+            return 4;
+        }
+        if (parsedOsCode == 3 || osMajor == 3) {
+            return 3;
+        }
+        int parsedUiCode = parseLeadingInt(uiCode);
+        if (!osName.isEmpty() || parsedOsCode >= 1
+                || uiUpper.contains("816")
+                || uiUpper.startsWith("V15") || uiUpper.startsWith("V16")
+                || parsedUiCode >= 15) {
+            if (sdkInt >= 37) return 4;
+            if (sdkInt == 36) return 3;
+            return 15;
+        }
+        if (detectMiuiUiVersion(miOsName, miOsCode, miuiName, miuiCode, sdkInt) < 15) {
             return 14;
         }
         return 15;
@@ -907,6 +1043,42 @@ public final class ThemeArchive {
     public static boolean isLegacyMiuiSystem(String miOsName, String miOsCode,
                                              String miuiName, String miuiCode) {
         return detectMiuiUiVersion(miOsName, miOsCode, miuiName, miuiCode, 0) < 15;
+    }
+
+    /**
+     * Detect Honor MagicOS display label (e.g. "MagicOS 10", "MagicOS 11") from
+     * {@code ro.build.version.magic}, stripping redundant prefixes if already present.
+     */
+    public static String detectHonorOsLabel(String magicVer) {
+        String raw = magicVer == null ? "" : magicVer.trim();
+        if (raw.isEmpty()) return "";
+        String stripped = raw.replaceFirst("(?i)^Magic(?:OS|UI)?\\s*[_-]?\\s*", "").trim();
+        int major = parseLeadingInt(stripped);
+        if (major > 0) return "MagicOS " + major;
+        return stripped.isEmpty() ? "MagicOS" : "MagicOS " + stripped;
+    }
+
+    /**
+     * Detect Huawei HarmonyOS / EMUI display label (e.g. "鸿蒙 4", "鸿蒙 6", "EMUI 12")
+     * from {@code hw_sc.build.platform.version} and {@code ro.build.version.emui},
+     * stripping redundant prefixes if already present.
+     */
+    public static String detectHuaweiOsLabel(String harmonyVer, String emuiVer) {
+        String hm = harmonyVer == null ? "" : harmonyVer.trim();
+        if (!hm.isEmpty()) {
+            String stripped = hm.replaceFirst("(?i)^(?:HarmonyOS|鸿蒙)\\s*[_-]?\\s*", "").trim();
+            int major = parseLeadingInt(stripped);
+            if (major > 0) return "鸿蒙 " + major;
+            return stripped.isEmpty() ? "鸿蒙" : "鸿蒙 " + stripped;
+        }
+        String em = emuiVer == null ? "" : emuiVer.trim();
+        if (!em.isEmpty()) {
+            String stripped = em.replaceFirst("(?i)^(?:EmotionUI|EMUI)\\s*[_-]?\\s*", "").trim();
+            int major = parseLeadingInt(stripped);
+            if (major > 0) return "EMUI " + major;
+            return stripped.isEmpty() ? "EMUI" : "EMUI " + stripped;
+        }
+        return "";
     }
 
     private static String metadata(Format f, String name, String asciiTitle, String author,
@@ -973,6 +1145,7 @@ public final class ThemeArchive {
                         + "  <version>" + v + "</version>\n"
                         + "  <uiVersion>" + resolvedUi + "</uiVersion>\n"
                         + "  <miuiAdapterVersion>" + miuiAdapterVersion(resolvedUi) + "</miuiAdapterVersion>\n"
+                        + "  <resourceType>theme</resourceType>\n"
                         + "  <author>" + by + "</author>\n"
                         + "  <designer>" + by + "</designer>\n"
                         + "  <title>" + title + "</title>\n"
@@ -1008,7 +1181,7 @@ public final class ThemeArchive {
                         + "  <briefinfo>" + title + "</briefinfo>\n"
                         + "</HwTheme>\n";
             case HNT: {
-                String extraJson = "{\"extraContentFlag\":\"0\","
+                String extraJson = "{\"extraContentFlag\":\"" + (fullTheme ? "1" : "0") + "\","
                         + "\"zh\":{\"title\":" + jsonString(name) + ",\"briefInfo\":" + jsonString(name) + "},"
                         + "\"en\":{\"title\":" + jsonString(asciiTitle) + ",\"briefInfo\":" + jsonString(asciiTitle) + "}}";
                 return header + "<HnTheme>\n"
@@ -1200,15 +1373,21 @@ public final class ThemeArchive {
         } else if (format == Format.MTZ || format == Format.MAGISK) {
             requirePutBytes(z, "transform_config.xml",
                     ThemeDynamicIcons.transformConfig(useDynamicIcon, legacyMiuiTransform).getBytes(StandardCharsets.UTF_8), true);
-            writeStaticMaskLayers(z, renderer, format.canvas(), "res/drawable-xxhdpi/", "icon_mask.png", "icon_background.png", "icon_border.png");
+            writeStaticMaskLayers(z, renderer, format.canvas(), "res/drawable-xxhdpi/", "icon_mask.png", "icon_pattern.png", "icon_background.png", "icon_border.png");
         } else if (format == Format.HWT || format == Format.HNT) {
-            writeStaticMaskLayers(z, renderer, format.canvas(), "", "icon_mask.png", "icon_background.png", "icon_border.png");
+            writeStaticMaskLayers(z, renderer, format.canvas(), "", "icon_mask.png", "icon_background.png", null, "icon_border.png");
         }
         return counters;
     }
 
     private static void writeStaticMaskLayers(ThemeZip z, Renderer renderer, int size,
                                               String prefix, String maskName, String backName, String uponName) throws IOException {
+        writeStaticMaskLayers(z, renderer, size, prefix, maskName, backName, null, uponName);
+    }
+
+    private static void writeStaticMaskLayers(ThemeZip z, Renderer renderer, int size,
+                                              String prefix, String maskName, String backName, String backAliasName,
+                                              String uponName) throws IOException {
         byte[] maskBytes = renderer.renderUnadaptedMaskAsset("mask", size);
         if (maskBytes != null && maskBytes.length > 0) {
             z.putBytes(prefix + maskName, maskBytes, false);
@@ -1216,6 +1395,9 @@ public final class ThemeArchive {
         byte[] backBytes = renderer.renderUnadaptedMaskAsset("back", size);
         if (backBytes != null && backBytes.length > 0) {
             z.putBytes(prefix + backName, backBytes, false);
+            if (backAliasName != null && !backAliasName.isEmpty() && !backAliasName.equals(backName)) {
+                z.putBytes(prefix + backAliasName, backBytes, false);
+            }
         }
         byte[] uponBytes = renderer.renderUnadaptedMaskAsset("upon", size);
         if (uponBytes != null && uponBytes.length > 0) {
@@ -1381,6 +1563,9 @@ public final class ThemeArchive {
                     byte[] customUpon = renderer.renderUnadaptedMaskAsset("upon", 240);
                     if (customUpon != null && customUpon.length > 0) {
                         requirePutBytes(outer, "launcher/icon_cover.png", customUpon, false);
+                    }
+                    for (Map.Entry<String, byte[]> cf : ThemeFullPack.vivoCloneFlagFiles(renderer).entrySet()) {
+                        requirePutBytes(outer, cf.getKey(), cf.getValue(), false);
                     }
                     requirePutBytes(outer, "preview/preview_launcher_0.jpg",
                             renderPreview(renderer, 0, 4, 8, 1080, 2376, false), false);

@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 import unittest
@@ -6,7 +7,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'framework'))
+sys.path.insert(0, str(ROOT / 'tests'))
 from common import sdk_tools
+from kotlin_test_utils import compile_mixed_sources, kotlin_runtime_cp, resolve_toast_source
 
 _, _, ANDROID_JAR = sdk_tools()
 
@@ -874,30 +877,31 @@ class GlassStudioV2Tests(unittest.TestCase):
                 str(stubs_dir / 'ColorMatrix.java'),
                 str(stubs_dir / 'ColorMatrixColorFilter.java'),
             ], check=True)
-            subprocess.run([
-                'javac', '--release', '11', '-encoding', 'UTF-8',
-                '-cp', str(ANDROID_JAR), '-d', str(td),
-                str(prod),
-                str(ROOT / 'src/com/alice/toast/PackWriter.java'),
-                str(ROOT / 'src/com/alice/toast/SeriesIcons.java'),
-                str(ROOT / 'src/com/alice/toast/RegionSeries.java'),
-                str(ROOT / 'src/com/alice/toast/RegionBadge.java'),
-                str(ROOT / 'src/com/alice/toast/GlassIconTuning.java'),
-                str(ROOT / 'src/com/alice/toast/BrandColorTable.java'),
-                str(ROOT / 'src/com/alice/toast/DesignerStylizeEngine.java'),
-                str(ROOT / 'src/com/alice/toast/IconForegroundPipeline.java'),
-                str(ROOT / 'src/com/alice/toast/BackdropImageStore.java'),
-                str(ROOT / 'src/com/alice/toast/BackdropRenderer.java'),
-                str(ROOT / 'src/com/alice/toast/StylizedPlateRenderer.java'),
-                str(ROOT / 'src/com/alice/toast/DynamicIconStyle.java'),
-                str(ROOT / 'src/com/alice/toast/IconBackdrop.java'),
-                str(ROOT / 'src/com/alice/toast/IconTone.java'),
-                str(ROOT / 'src/com/alice/toast/AppearanceRecipe.java'),
-                *map(str, (ROOT / 'framework/src/iconkit').glob('*.java')),
-                str(harness),
-            ], check=True)
+            compile_mixed_sources([
+                prod,
+                *(resolve_toast_source(ROOT, stem) for stem in (
+                    'PackWriter',
+                    'SeriesIcons',
+                    'RegionSeries',
+                    'RegionBadge',
+                    'GlassIconTuning',
+                    'BrandColorTable',
+                    'DesignerStylizeEngine',
+                    'IconForegroundPipeline',
+                    'BackdropImageStore',
+                    'BackdropRenderer',
+                    'StylizedPlateRenderer',
+                    'DynamicIconStyle',
+                    'IconBackdrop',
+                    'IconTone',
+                    'AppearanceRecipe',
+                )),
+                *(ROOT / 'framework/src/iconkit').glob('*.java'),
+                harness,
+            ], td, classpath=[ANDROID_JAR])
+            run_cp = os.pathsep.join([str(rt_dir), str(td), str(ANDROID_JAR), *(str(p) for p in kotlin_runtime_cp())])
             res = subprocess.run(
-                ['java', '-cp', f'{rt_dir}:{td}:{ANDROID_JAR}', 'com.alice.toast.CheckGlassStudioV2'],
+                ['java', '-cp', run_cp, 'com.alice.toast.CheckGlassStudioV2'],
                 capture_output=True, text=True,
             )
             self.assertEqual(res.returncode, 0, f'stdout={res.stdout}\nstderr={res.stderr}')
@@ -928,20 +932,26 @@ class GlassStudioV2Tests(unittest.TestCase):
 
     def test_no_raw_set_shader_alpha_leak(self):
         import re
-        pattern = re.compile(r'\b\w+\.setShader\s*\(([^;]+)\)')
+        patterns = (
+            re.compile(r'\b\w+\.setShader\s*\(([^;)]+)\)'),
+            re.compile(r'\b\w+\.shader\s*=\s*([^\n;]+)'),
+        )
         offenders = []
-        for rel in (
-            'src/com/alice/toast/BackdropRenderer.java',
-            'src/com/alice/toast/StylizedPlateRenderer.java',
-            'src/com/alice/toast/DynamicIconStyle.java',
+        for stem in (
+            'BackdropRenderer',
+            'StylizedPlateRenderer',
+            'DynamicIconStyle',
         ):
-            text = (ROOT / rel).read_text(encoding='utf-8')
-            for m in pattern.finditer(text):
-                arg = m.group(1).strip()
-                if arg in ('null', 'shader'):
-                    continue
-                line = text.count('\n', 0, m.start()) + 1
-                offenders.append(f'{rel}:{line}: {m.group(0)}')
+            src = resolve_toast_source(ROOT, stem)
+            rel = src.relative_to(ROOT).as_posix()
+            text = src.read_text(encoding='utf-8')
+            for pattern in patterns:
+                for m in pattern.finditer(text):
+                    arg = m.group(1).strip()
+                    if arg in ('null', 'shader'):
+                        continue
+                    line = text.count('\n', 0, m.start()) + 1
+                    offenders.append(f'{rel}:{line}: {m.group(0)}')
         self.assertEqual(offenders, [], f'Found raw non-null setShader calls prone to Paint alpha leak:\n' + '\n'.join(offenders))
 
     def test_no_duplicate_preset_ids(self):

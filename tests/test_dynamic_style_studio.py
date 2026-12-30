@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 import unittest
@@ -6,7 +7,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "framework"))
+sys.path.insert(0, str(ROOT / "tests"))
 from common import sdk_tools
+from kotlin_test_utils import compile_mixed_sources, kotlin_runtime_cp
 
 _, _, ANDROID_JAR = sdk_tools()
 
@@ -325,22 +328,26 @@ class DynamicStyleStudioTests(unittest.TestCase):
             harness = td / "CheckDynamicStyleStudio.java"
             harness.write_text(JAVA_HARNESS, encoding="utf-8")
 
-            # Compile ALL src/com/alice/toast/*.java + framework/src/iconkit/*.java against ANDROID_JAR
-            all_java = [
-                str(prod),
-                str(r_stub),
-                str(entry_stub),
-                *map(str, sorted((ROOT / "src/com/alice/toast").glob("*.java"))),
-                *map(str, sorted((ROOT / "framework/src/iconkit").glob("*.java"))),
-                str(harness),
+            # Compile ALL app-core src/com/alice/toast/*.{java,kt} + framework/src/iconkit/*.java against ANDROID_JAR
+            # Exclude Compose/AndroidX entrypoints that require Gradle dependencies.
+            excluded_kt = {"MainActivity.kt", "PreviewWallpaper.kt"}
+            toast_dir = ROOT / "src/com/alice/toast"
+            toast_sources = sorted(
+                p for p in (*toast_dir.glob("*.java"), *toast_dir.glob("*.kt"))
+                if p.name not in excluded_kt
+            )
+            all_sources = [
+                prod,
+                r_stub,
+                entry_stub,
+                *toast_sources,
+                *sorted((ROOT / "framework/src/iconkit").glob("*.java")),
+                harness,
             ]
             out_dir = td / "classes"
             out_dir.mkdir()
-            comp = subprocess.run(
-                ["javac", "--release", "11", "-encoding", "UTF-8", "-cp", str(ANDROID_JAR), "-d", str(out_dir), *all_java],
-                capture_output=True, text=True,
-            )
-            self.assertEqual(comp.returncode, 0, f"javac failed for {style}:\n{comp.stderr}")
+            comp = compile_mixed_sources(all_sources, out_dir, classpath=[ANDROID_JAR], check=False)
+            self.assertEqual(comp.returncode, 0, f"compile failed for {style}:\n{comp.stdout}\n{comp.stderr}")
 
             # Build minimal host-JVM graphics stubs so pure logic assertions execute
             stubs_dir = td / "stubs/android/graphics"
@@ -355,8 +362,9 @@ class DynamicStyleStudioTests(unittest.TestCase):
                 check=True,
             )
 
+            run_cp = os.pathsep.join([str(rt_dir), str(out_dir), str(ANDROID_JAR), *(str(p) for p in kotlin_runtime_cp())])
             res = subprocess.run(
-                ["java", "-cp", f"{rt_dir}:{out_dir}:{ANDROID_JAR}", "com.alice.toast.CheckDynamicStyleStudio"],
+                ["java", "-cp", run_cp, "com.alice.toast.CheckDynamicStyleStudio"],
                 capture_output=True, text=True,
             )
             self.assertEqual(res.returncode, 0, f"stdout={res.stdout}\nstderr={res.stderr}")
