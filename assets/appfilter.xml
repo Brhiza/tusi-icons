@@ -3255,6 +3255,7 @@
   <package name="com.pccw.clubsim" drawable="os_clubsim" />
   <package name="com.realtech.xiaocan" drawable="os_xiaocan" />
   <package name="com.resukisu.resukisu" drawable="os_bakasu" />
+  <package name="com.sukisu.nova" drawable="toast_root_sukisu_nova" />
   <package name="com.revanced.net.revancedmanager" drawable="os_revanced" />
   <package name="com.sayqz.tunefreenext.app" drawable="os_tunefree" />
   <package name="com.shanliang.llk" drawable="os_assists" />
