@@ -474,7 +474,8 @@ final class IconForegroundPipeline {
                 || fgStyle == IconTone.FG_INK_OUTLINE || fgStyle == IconTone.FG_STICKER_BORDER
                 || fgStyle == IconTone.FG_MINIMAL_IOS18 || fgStyle == IconTone.FG_VOXEL_Y2K
                 || fgStyle == IconTone.FG_SDF_RELIGHT || fgStyle == IconTone.FG_EXTRUDE_3D
-                || fgStyle == IconTone.FG_CEL_GOUACHE);
+                || fgStyle == IconTone.FG_CEL_GOUACHE
+                || (fgStyle == IconTone.FG_LIQUID_GLASS && toneCfg.colorHarmony != IconTone.HARMONY_WALLPAPER));
         boolean doEmboss = toneCfg.fgEmboss > 0 && fgStyle < IconTone.FG_LINE_NEON && width >= 3 && height >= 3;
         if (!doPreGrade && !doDarkLift && !doLightTone && !doFgStyle && !doHarmony && !doEmboss) {
             return source;
@@ -515,7 +516,8 @@ final class IconForegroundPipeline {
                 || fgStyle == IconTone.FG_EXTRUDE_3D
                 || fgStyle == IconTone.FG_CEL_GOUACHE
                 || fgStyle == IconTone.FG_INK_OUTLINE
-                || fgStyle == IconTone.FG_STICKER_BORDER);
+                || fgStyle == IconTone.FG_STICKER_BORDER
+                || fgStyle == IconTone.FG_LIQUID_GLASS);
         if (harmonyBeforeCraft) {
             if (!applyColorHarmonyPixels(cur, alt, len, toneCfg.colorHarmony,
                     toneCfg.colorHarmonyStrength, toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, pool, cancelled)) return null;
@@ -612,6 +614,10 @@ final class IconForegroundPipeline {
                 modified = true;
             } else if (fgStyle == IconTone.FG_GRADIENT_MAP) {
                 if (!DesignerStylizeEngine.applyGradientMapPixels(cur, alt, width, height, toneCfg, lightAngle, cancelled)) return null;
+                int[] swap = cur; cur = alt; alt = swap;
+                modified = true;
+            } else if (fgStyle == IconTone.FG_LIQUID_GLASS) {
+                if (!DesignerStylizeEngine.applyLiquidGlassPixels(cur, alt, width, height, toneCfg, lightAngle, cancelled)) return null;
                 int[] swap = cur; cur = alt; alt = swap;
                 modified = true;
             } else {

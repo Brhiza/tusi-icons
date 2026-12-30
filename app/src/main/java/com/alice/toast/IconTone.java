@@ -112,7 +112,8 @@ final class IconTone implements PackWriter.Transform {
     static final int FG_RISOGRAPH = 26;
     static final int FG_HALFTONE_DITHER = 27;
     static final int FG_GRADIENT_MAP = 28;
-    static final int MAX_FG_STYLE = FG_GRADIENT_MAP;
+    static final int FG_LIQUID_GLASS = 29;
+    static final int MAX_FG_STYLE = FG_LIQUID_GLASS;
 
     static final int HARMONY_NONE = 0;
     static final int HARMONY_FILM = 1;
@@ -307,7 +308,7 @@ final class IconTone implements PackWriter.Transform {
         if (fgGlow > 0) return true;
         if (fgStyle == FG_FROSTED_WHITE || fgStyle == FG_TINTED_GLASS || fgStyle == FG_MONO_WHITE
                 || fgStyle == FG_OUTLINE_WHITE || fgStyle == FG_OUTLINE_BRAND || fgStyle == FG_PHOSPHOR
-                || fgStyle == FG_LINE_NEON || fgStyle == FG_MINIMAL_IOS18) {
+                || fgStyle == FG_LINE_NEON || fgStyle == FG_MINIMAL_IOS18 || fgStyle == FG_LIQUID_GLASS) {
             return true;
         }
         if (fgStyle == FG_VOXEL_Y2K) {
@@ -477,6 +478,7 @@ final class IconTone implements PackWriter.Transform {
             case FG_RISOGRAPH: return "孔版错印";
             case FG_HALFTONE_DITHER: return "半调抖动";
             case FG_GRADIENT_MAP: return "多色渐变";
+            case FG_LIQUID_GLASS: return "iOS液态玻璃";
             case FG_ORIGINAL: return "原彩";
             case FG_AUTO:
             default: return "自动";
@@ -628,6 +630,72 @@ final class IconTone implements PackWriter.Transform {
         return applyBitmap(source, t, b, 0);
     }
 
+    static int[] measureOpaqueBounds(Bitmap raw) {
+        if (raw == null || raw.isRecycled()) return null;
+        int w = raw.getWidth(), h = raw.getHeight();
+        if (w <= 0 || h <= 0) return null;
+        if (Build.VERSION.SDK_INT >= 26 && raw.getConfig() == Bitmap.Config.HARDWARE) return null;
+        try {
+            int[] px = new int[w * h];
+            raw.getPixels(px, 0, w, 0, 0, w, h);
+            int minX = w, minY = h, maxX = -1, maxY = -1;
+            for (int y = 0; y < h; y++) {
+                int row = y * w;
+                for (int x = 0; x < w; x++) {
+                    if (((px[row + x] >>> 24) & 0xFF) > 12) {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+            }
+            return (maxX < minX || maxY < minY) ? null : new int[]{minX, minY, maxX + 1, maxY + 1};
+        } catch (IllegalStateException | IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    static float computeCenteredFill(int w, int h, int[] bounds) {
+        if (w <= 0 || h <= 0 || bounds == null || bounds.length < 4) return 1f;
+        float cx = w / 2f, cy = h / 2f;
+        float spanX = Math.max(1f, 2f * Math.max(cx - bounds[0], bounds[2] - cx));
+        float spanY = Math.max(1f, 2f * Math.max(cy - bounds[1], bounds[3] - cy));
+        return Math.max(0.1f, Math.min(1f, Math.max(spanX / w, spanY / h)));
+    }
+
+    static float measureCenteredOpaqueFill(Bitmap raw) {
+        if (raw == null || raw.isRecycled()) return 1f;
+        return computeCenteredFill(raw.getWidth(), raw.getHeight(), measureOpaqueBounds(raw));
+    }
+
+    static float clampScaledSide(int targetSize, float baseSide, float fill, float userScale) {
+        if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale);
+        float desired = baseSide * userScale;
+        float canvasSafe = Math.max(1f, targetSize - 4f);
+        float maxNoClip = canvasSafe / Math.max(0.1f, fill);
+        return Math.min(desired, Math.max(baseSide, maxNoClip));
+    }
+
+    static float clampScaleFactorForBounds(int srcW, int srcH, int[] bounds,
+                                           int targetW, int targetH, float desiredScale) {
+        if (desiredScale <= 1.0f || srcW <= 0 || srcH <= 0 || targetW <= 0 || targetH <= 0) return desiredScale;
+        if (bounds == null || bounds.length < 4) return 1.0f;
+        float cx = srcW / 2f, cy = srcH / 2f;
+        float spanX = Math.max(1f, 2f * Math.max(cx - bounds[0], bounds[2] - cx));
+        float spanY = Math.max(1f, 2f * Math.max(cy - bounds[1], bounds[3] - cy));
+        float fit = Math.min((float) targetW / srcW, (float) targetH / srcH);
+        float safeW = Math.max(1f, targetW - 4f);
+        float safeH = Math.max(1f, targetH - 4f);
+        float maxNoClip = Math.min(safeW / Math.max(1f, fit * spanX), safeH / Math.max(1f, fit * spanY));
+        return Math.min(desiredScale, Math.max(1.0f, maxNoClip));
+    }
+
+    static float clampScaleFactor(Bitmap source, int targetW, int targetH, float desiredScale) {
+        if (desiredScale <= 1.0f || source == null || source.isRecycled() || targetW <= 0 || targetH <= 0) return desiredScale;
+        return clampScaleFactorForBounds(source.getWidth(), source.getHeight(), measureOpaqueBounds(source), targetW, targetH, desiredScale);
+    }
+
     static Bitmap applyBitmap(Bitmap source, IconTone t, IconBackdrop b, int maxSide) {
         int sw = source.getWidth(), sh = source.getHeight();
         int w = sw, h = sh;
@@ -652,7 +720,8 @@ final class IconTone implements PackWriter.Transform {
             if (w == sw && h == sh) canvas.drawBitmap(source, 0, 0, paint);
             else canvas.drawBitmap(source, null, new RectF(0, 0, w, h), paint);
         } else {
-            float f = t.scaleFactor(), hw = w * f / 2f, hh = h * f / 2f;
+            float f = clampScaleFactor(source, w, h, t.scaleFactor());
+            float hw = w * f / 2f, hh = h * f / 2f;
             canvas.drawBitmap(source, null, new RectF(w / 2f - hw, h / 2f - hh, w / 2f + hw, h / 2f + hh), paint);
         }
         return result;

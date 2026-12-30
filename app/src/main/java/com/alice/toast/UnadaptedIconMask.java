@@ -918,10 +918,10 @@ final class UnadaptedIconMask {
                 }
             }
 
-            // Align closed edge-to-edge masks with normalized 262/288 (~91.5%) adapted icons.
+            // Align closed edge-to-edge masks with normalized 280/288 (~94.6% target content ratio 212/224) adapted icons.
             RectF shapeRect = targetRect;
             if (!spec.hasBackPlate && inset == 0) {
-                float pad = innerSize * 0.042f;
+                float pad = innerSize * 0.027f;
                 shapeRect = new RectF(targetRect.left + pad, targetRect.top + pad,
                         targetRect.right - pad, targetRect.bottom - pad);
             }

@@ -8,6 +8,7 @@ import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.studio.IconCanvasNormalizer
 import com.alice.tusi.studio.IconTransformEngine
 import com.alice.tusi.studio.MixRecipe
 import com.alice.tusi.studio.StudioRepository
@@ -95,9 +96,10 @@ object PngBundleExporter {
                         }
                         val bytes = when (src) {
                             is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { b ->
+                                val normalized = IconCanvasNormalizer.normalizePngBytesTo288(b)
                                 if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
                                     IconTransformEngine.transformPngBytes(
-                                        b,
+                                        normalized,
                                         recipe.appearanceCode,
                                         src.key.styleId,
                                         src.key.iconId,
@@ -105,13 +107,14 @@ object PngBundleExporter {
                                         src.regionBadge,
                                     )
                                 } else {
-                                    b
+                                    normalized
                                 }
                             }
                             is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { b ->
+                                val normalized = IconCanvasNormalizer.normalizePngBytesTo288(b)
                                 if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
                                     IconTransformEngine.transformPngBytes(
-                                        b,
+                                        normalized,
                                         recipe.appearanceCode,
                                         recipe.primaryStyleId,
                                         null,
@@ -119,7 +122,7 @@ object PngBundleExporter {
                                         src.regionBadge,
                                     )
                                 } else {
-                                    b
+                                    normalized
                                 }
                             }
                             is ResolvedIconSource.MaskedOriginal -> OnlineThemeExporter.renderMaskedPackageBytes(
@@ -151,9 +154,10 @@ object PngBundleExporter {
                         if (cancelled.get()) throw IOException("已取消导出")
                         val primaryPkg = entry.packages.firstOrNull { "${it}.png" !in seenNames } ?: continue
                         val raw = fetched[entry.key] ?: continue
+                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
                         val bytes = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
                             IconTransformEngine.transformPngBytes(
-                                raw,
+                                normalized,
                                 recipe.appearanceCode,
                                 entry.key.styleId,
                                 entry.key.iconId,
@@ -161,7 +165,7 @@ object PngBundleExporter {
                                 null,
                             )
                         } else {
-                            raw
+                            normalized
                         }
                         val entryName = "$primaryPkg.png"
                         if (!seenNames.add(entryName)) continue

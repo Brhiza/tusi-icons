@@ -1553,7 +1553,7 @@ final class StylizedPlateRenderer {
             if (fgMaskBmp == null || fgMaskBmp.isRecycled() || fgMaskDest == null || fgMaskDest.isEmpty()) return;
             int cp = canvas.saveLayer(bounds, null);
             try {
-                drawOverlayContent(canvas, fgMaskDest, fgMaskDest, paint, b.plateOverlay, s);
+                drawOverlayContent(canvas, fgMaskDest, fgMaskDest, paint, b, b.plateOverlay, s);
                 Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
                 canvas.drawBitmap(fgMaskBmp, null, fgMaskDest, maskPaint);
@@ -1579,7 +1579,7 @@ final class StylizedPlateRenderer {
         if (useAlphaMask) {
             int cp = canvas.saveLayer(bounds, null);
             try {
-                drawOverlayContent(canvas, maskRect, card, paint, b.plateOverlay, s);
+                drawOverlayContent(canvas, maskRect, card, paint, b, b.plateOverlay, s);
                 Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
                 canvas.drawBitmap(entry.bitmap, null, maskRect, maskPaint);
@@ -1600,7 +1600,7 @@ final class StylizedPlateRenderer {
             int cp = canvas.save();
             canvas.clipPath(clipPath);
             try {
-                drawOverlayContent(canvas, card, card, paint, b.plateOverlay, s);
+                drawOverlayContent(canvas, card, card, paint, b, b.plateOverlay, s);
             } finally {
                 paint.setShader(null);
                 canvas.restoreToCount(cp);
@@ -1609,7 +1609,7 @@ final class StylizedPlateRenderer {
     }
 
     private static void drawOverlayContent(Canvas canvas, RectF imgDest, RectF card, Paint paint,
-                                           int overlayId, float s) {
+                                           IconBackdrop b, int overlayId, float s) {
         Bitmap ovBmp = BackdropImageStore.loadOverlay(overlayId);
         if (ovBmp != null && !ovBmp.isRecycled()) {
             Paint ovPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -1787,6 +1787,100 @@ final class StylizedPlateRenderer {
                         Shader.TileMode.CLAMP));
                 canvas.drawRect(card, paint);
                 paint.setShader(null);
+                break;
+            }
+            case IconBackdrop.OVERLAY_LIQUID_GLASS: {
+                int angle = b.hasPlate() ? b.lightAngle : IconBackdrop.DEFAULT_LIGHT_ANGLE;
+                float[] lv = IconForegroundPipeline.lightVector(angle);
+                int cornerPct = b.hasPlate() ? b.corner : 24;
+                boolean squircle = !b.hasPlate() || b.squircle;
+                Path platePath = BackdropRenderer.buildPlatePath(card, cornerPct, squircle);
+                // 1) Whisper-subtle top optical plane sheen (clipped to plate, NO foggy diagonal oval)
+                int cpTop = canvas.save();
+                canvas.clipPath(platePath);
+                paint.setStyle(Paint.Style.FILL);
+                BackdropRenderer.setOpaqueShader(paint, new LinearGradient(
+                        cx, card.top, cx, card.top + card.height() * 0.22f,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(22 * s)),
+                            0x00FFFFFF,
+                        },
+                        new float[]{0f, 1f},
+                        Shader.TileMode.CLAMP));
+                canvas.drawRect(card.left, card.top, card.right, card.top + card.height() * 0.22f, paint);
+                canvas.restoreToCount(cpTop);
+                // 2) iOS 27 outer darkened hairline boundary for sharp silhouette separation
+                float darkStroke = Math.max(0.9f, half * 0.015f);
+                RectF darkRect = new RectF(card);
+                darkRect.inset(darkStroke * 0.5f, darkStroke * 0.5f);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(darkStroke);
+                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
+                        card, angle,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0x050914, Math.round(36 * s)),
+                            IconForegroundPipeline.withAlpha(0x050914, Math.round(78 * s)),
+                            IconForegroundPipeline.withAlpha(0x050914, Math.round(48 * s)),
+                        },
+                        new float[]{0f, 0.5f, 1f}));
+                canvas.drawPath(BackdropRenderer.buildPlatePath(darkRect, cornerPct, squircle), paint);
+                // 3) Delicate tight inner meniscus catch strictly at opposing corners
+                float rimStroke = Math.max(1.2f, half * 0.022f);
+                float innerStroke = Math.max(1.8f, half * 0.032f);
+                int cpInner = canvas.save();
+                canvas.clipPath(platePath);
+                RectF innerRect = new RectF(card);
+                innerRect.inset(darkStroke + rimStroke + innerStroke * 0.42f, darkStroke + rimStroke + innerStroke * 0.42f);
+                paint.setStrokeWidth(innerStroke);
+                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
+                        card, angle,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(52 * s)),
+                            IconForegroundPipeline.withAlpha(0xDCF2FF, Math.round(14 * s)),
+                            0x00FFFFFF,
+                            0x00FFFFFF,
+                            IconForegroundPipeline.withAlpha(0xEAE8FF, Math.round(12 * s)),
+                            IconForegroundPipeline.withAlpha(0xF5FAFF, Math.round(42 * s)),
+                        },
+                        new float[]{0f, 0.18f, 0.34f, 0.66f, 0.82f, 1f}));
+                canvas.drawPath(BackdropRenderer.buildPlatePath(innerRect, cornerPct, squircle), paint);
+                canvas.restoreToCount(cpInner);
+                // 4) Razor-sharp primary specular glass lip + whisper chromatic dispersion
+                RectF rimRect = new RectF(card);
+                rimRect.inset(darkStroke + rimStroke * 0.5f, darkStroke + rimStroke * 0.5f);
+                paint.setStrokeWidth(rimStroke);
+                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
+                        card, angle,
+                        new int[]{
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(252 * s)),
+                            IconForegroundPipeline.withAlpha(0xF0F8FF, Math.round(118 * s)),
+                            IconForegroundPipeline.withAlpha(0xE6F2FF, Math.round(22 * s)),
+                            IconForegroundPipeline.withAlpha(0xE6F2FF, Math.round(18 * s)),
+                            IconForegroundPipeline.withAlpha(0xF0F4FF, Math.round(98 * s)),
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(215 * s)),
+                        },
+                        new float[]{0f, 0.16f, 0.36f, 0.64f, 0.84f, 1f}));
+                canvas.drawPath(BackdropRenderer.buildPlatePath(rimRect, cornerPct, squircle), paint);
+                float dispOff = Math.max(0.6f, half * 0.012f);
+                float dispW = Math.max(0.8f, half * 0.014f);
+                RectF dispRect = new RectF(rimRect);
+                dispRect.inset(dispOff * 1.2f, dispOff * 1.2f);
+                Path dispPath = BackdropRenderer.buildPlatePath(dispRect, cornerPct, squircle);
+                paint.setStrokeWidth(dispW);
+                dispPath.offset(lv[0] * dispOff, lv[1] * dispOff);
+                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
+                        card, angle,
+                        new int[]{IconForegroundPipeline.withAlpha(0x80D8FF, Math.round(48 * s)), 0x0080D8FF},
+                        new float[]{0f, 0.48f}));
+                canvas.drawPath(dispPath, paint);
+                dispPath.offset(-2f * lv[0] * dispOff, -2f * lv[1] * dispOff);
+                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
+                        card, angle,
+                        new int[]{0x00E2C6FF, IconForegroundPipeline.withAlpha(0xE2C6FF, Math.round(40 * s))},
+                        new float[]{0.52f, 1f}));
+                canvas.drawPath(dispPath, paint);
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
                 break;
             }
             default:

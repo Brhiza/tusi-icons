@@ -214,21 +214,27 @@ final class BackdropRenderer {
         drawBackdropInternal(canvas, bounds, source, tone, b, fgPaint, cancelled, lockCenter, false);
     }
 
-    private static RectF computeForegroundDest(RectF bounds, RectF fgRect, int srcW, int srcH,
+    private static RectF computeForegroundDest(RectF bounds, RectF fgRect, Bitmap refBitmap, int srcW, int srcH,
                                                boolean hasPlate, IconBackdrop plateCfg, IconTone toneCfg,
                                                IconForegroundPipeline.SourceAnalysis analysis, boolean lockCenter) {
+        float rawFactor = (hasPlate ? plateCfg.iconScaleFactor() : 1f) * toneCfg.scaleFactor();
         if (lockCenter) {
             float cx = bounds.centerX(), cy = bounds.centerY();
             float halfW = Math.max(0.5f, Math.min(cx - fgRect.left, fgRect.right - cx));
             float halfH = Math.max(0.5f, Math.min(cy - fgRect.top, fgRect.bottom - cy));
             float symSide = Math.min(halfW, halfH) * 2f;
             float fit = Math.min(symSide / srcW, symSide / srcH);
-            float scale = fit * (hasPlate ? plateCfg.iconScaleFactor() : 1f) * toneCfg.scaleFactor();
+            int targetSide = Math.max(1, Math.round(symSide));
+            float factor = rawFactor > 1f ? IconTone.clampScaleFactor(refBitmap, targetSide, targetSide, rawFactor) : rawFactor;
+            float scale = fit * factor;
             float hw = srcW * scale / 2f, hh = srcH * scale / 2f;
             return new RectF(cx - hw, cy - hh, cx + hw, cy + hh);
         }
         float fit = Math.min(fgRect.width() / srcW, fgRect.height() / srcH);
-        float scale = fit * (hasPlate ? plateCfg.iconScaleFactor() : 1f) * toneCfg.scaleFactor();
+        int fgW = Math.max(1, Math.round(fgRect.width()));
+        int fgH = Math.max(1, Math.round(fgRect.height()));
+        float factor = rawFactor > 1f ? IconTone.clampScaleFactor(refBitmap, fgW, fgH, rawFactor) : rawFactor;
+        float scale = fit * factor;
         float hw = srcW * scale / 2f, hh = srcH * scale / 2f;
         float[] offset = hasPlate ? analysis.opticalOffset(fgRect, hw * 2f, hh * 2f) : new float[]{0f, 0f};
         return new RectF(
@@ -312,7 +318,7 @@ final class BackdropRenderer {
                 : plateCfg.isImagePlate() ? StylizedPlateRenderer.imagePlateForegroundRect(card, plateCfg) : card;
         Bitmap drawn = foreground;
         try {
-            RectF dest = computeForegroundDest(bounds, fgRect, layerSource.getWidth(), layerSource.getHeight(),
+            RectF dest = computeForegroundDest(bounds, fgRect, ref, layerSource.getWidth(), layerSource.getHeight(),
                     hasPlate, plateCfg, toneCfg, layerAnalysis, lockCenter);
             if (dest.width() >= 16f && foreground.getWidth() > dest.width() * 2.1f && foreground.getHeight() > dest.height() * 2.1f) {
                 drawn = Bitmap.createScaledBitmap(foreground, Math.max(1, foreground.getWidth() / 2),
@@ -469,7 +475,7 @@ final class BackdropRenderer {
             try {
                 if (hasPlate && (!imagePlate || imageClipToShape)) canvas.clipPath(fgClip);
                 else canvas.clipRect(bounds);
-                RectF dest = computeForegroundDest(bounds, fgRect, source.getWidth(), source.getHeight(),
+                RectF dest = computeForegroundDest(bounds, fgRect, source, source.getWidth(), source.getHeight(),
                         hasPlate, plateCfg, toneCfg, analysis, lockCenter);
             if (dest.width() >= 16f && foreground.getWidth() > dest.width() * 2.1f && foreground.getHeight() > dest.height() * 2.1f) {
                 drawn = Bitmap.createScaledBitmap(foreground, Math.max(1, foreground.getWidth() / 2),
@@ -527,6 +533,20 @@ final class BackdropRenderer {
                                 ? IconForegroundPipeline.mixArgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, 0.5f)
                                 : toneCfg.fgCustomColor;
                         glowColor = IconForegroundPipeline.boostGlowColor(rawGlow);
+                    } else {
+                        glowColor = IconForegroundPipeline.boostGlowColor(resolvedBrandTint);
+                    }
+                } else if (fgStyle == IconTone.FG_LIQUID_GLASS) {
+                    if (toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER) {
+                        double lum = relativeLuminance(toneCfg.fgCustomColor);
+                        if (lum > 0.78) {
+                            glowColor = 0xFFDCEBFF;
+                        } else if (lum < 0.22) {
+                            glowColor = IconForegroundPipeline.boostGlowColor(toneCfg.fgSecondaryColor);
+                        } else {
+                            glowColor = IconForegroundPipeline.boostGlowColor(
+                                    IconForegroundPipeline.mixArgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, 0.5f));
+                        }
                     } else {
                         glowColor = IconForegroundPipeline.boostGlowColor(resolvedBrandTint);
                     }

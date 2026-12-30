@@ -7,15 +7,20 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
+import com.alice.toast.ToastAppearanceBridge
 import com.alice.tusi.catalog.CatalogData
 import com.alice.tusi.catalog.HybridIconAssetStore
+import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.catalog.normalizeStyleId
+import com.alice.tusi.studio.IconCanvasNormalizer
 import com.alice.tusi.studio.IconTransformEngine
 import com.alice.tusi.studio.MixRecipe
 import com.alice.tusi.studio.StudioRepository
 import iconkit.ThemeArchive
+import iconkit.ThemeVendorRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -23,6 +28,7 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.regex.Pattern
 
 enum class ThemeExportTarget(
     val label: String,
@@ -51,6 +57,7 @@ data class ThemeExportOptions(
     val vivoCompat192: Boolean = false,
     val miuiUiVersion: Int = 15,
     val colorEditorVersion: String = ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION,
+    val vivoLegacy1x1ClockHands: Boolean = OnlineThemeExporter.defaultVivoLegacy1x1ClockHands(),
 )
 
 data class OnlineThemeResult(
@@ -64,13 +71,15 @@ data class OnlineThemeResult(
  * Uses only public android.os.Build fields for brand detection (no SystemProperties reflection).
  */
 object OnlineThemeExporter {
-    fun detectDeviceTarget(): ThemeExportTarget {
-        val brand = (Build.BRAND ?: "").lowercase(Locale.ROOT)
-        val maker = (Build.MANUFACTURER ?: "").lowercase(Locale.ROOT)
+    fun detectDeviceTarget(): ThemeExportTarget = detectDeviceTarget(Build.BRAND, Build.MANUFACTURER)
+
+    internal fun detectDeviceTarget(brandRaw: String?, manufacturerRaw: String?): ThemeExportTarget {
+        val brand = (brandRaw ?: "").lowercase(Locale.ROOT)
+        val maker = (manufacturerRaw ?: "").lowercase(Locale.ROOT)
         val combined = "$brand $maker"
         return when {
             "vivo" in combined || "iqoo" in combined -> ThemeExportTarget.VIVO_ITZ
-            "xiaomi" in combined || "redmi" in combined || "poco" in combined -> ThemeExportTarget.XIAOMI_MTZ
+            "xiaomi" in combined || "redmi" in combined || "poco" in combined || "blackshark" in combined -> ThemeExportTarget.XIAOMI_MTZ
             "honor" in combined || "hihonor" in combined -> ThemeExportTarget.HONOR_HNT
             "huawei" in combined -> ThemeExportTarget.HUAWEI_HWT
             "oppo" in combined || "oneplus" in combined || "realme" in combined || "oplus" in combined -> ThemeExportTarget.COLOR_THEME
@@ -107,12 +116,17 @@ object OnlineThemeExporter {
         }
     }.getOrNull()
 
-    fun defaultMiuiUiVersion(): Int = if (Build.VERSION.SDK_INT >= 35) 17 else 15
+    fun defaultMiuiUiVersion(sdkInt: Int = Build.VERSION.SDK_INT): Int =
+        if (sdkInt >= 36) 17 else 15
 
-    fun defaultColorEditorVersion(): String = when {
-        Build.VERSION.SDK_INT >= 36 -> "16000"
-        Build.VERSION.SDK_INT == 35 -> "15000"
-        Build.VERSION.SDK_INT == 34 -> "14000"
+    fun defaultVivoLegacy1x1ClockHands(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
+        sdkInt <= 36
+
+    fun defaultColorEditorVersion(sdkInt: Int = Build.VERSION.SDK_INT): String = when {
+        sdkInt >= 37 -> "17000"
+        sdkInt == 36 -> "16000"
+        sdkInt == 35 -> "15000"
+        sdkInt == 34 -> "14000"
         else -> ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION
     }
 
@@ -127,6 +141,60 @@ object OnlineThemeExporter {
         ThemeExportTarget.COLOR_THEME -> ThemeArchive.Format.COLOR
         ThemeExportTarget.MAGISK -> if (isVivoDevice()) ThemeArchive.Format.MAGISK_VIVO else ThemeArchive.Format.MAGISK
         ThemeExportTarget.PNG_ZIP, ThemeExportTarget.CUSTOM_APK -> ThemeArchive.Format.ZIP
+    }
+
+    private val VALID_CLASS: Pattern = Pattern.compile("[a-zA-Z0-9_$]+(\\.[a-zA-Z0-9_$]+)*")
+
+    internal fun isDialerPackage(pkg: String): Boolean =
+        pkg == "com.android.dialer" || pkg.endsWith(".dialer") || pkg.endsWith(".phone")
+
+    internal fun isDialerActivity(fullCls: String): Boolean {
+        val dot = fullCls.lastIndexOf('.')
+        val simple = (if (dot >= 0) fullCls.substring(dot + 1) else fullCls).lowercase(Locale.ROOT)
+        return "dial" in simple || "phone" in simple || "call" in simple || "twelvekey" in simple
+    }
+
+    internal fun isSecondaryShortcutActivity(fullCls: String): Boolean {
+        val low = fullCls.lowercase(Locale.ROOT)
+        if (".packet." in low) return true
+        val dot = low.lastIndexOf('.')
+        val simple = if (dot >= 0) low.substring(dot + 1) else low
+        return simple.endsWith("shortcutactivity")
+    }
+
+    internal fun renderKeyForSource(src: ResolvedIconSource, pkg: String): String = when (src) {
+        is ResolvedIconSource.RemoteAsset -> "r:${src.key.cacheKey}:${src.regionBadge.orEmpty()}"
+        is ResolvedIconSource.LocalFile -> "l:${src.fileName}:${src.regionBadge.orEmpty()}"
+        is ResolvedIconSource.MaskedOriginal,
+        ResolvedIconSource.Unadapted,
+        -> "m:$pkg"
+        ResolvedIconSource.KeepOriginal -> "k:$pkg"
+    }
+
+    internal fun assignThemeKeys(
+        iconKeys: MutableMap<String, String>,
+        pkgPriority: MutableMap<String, Int>,
+        pkg: String,
+        activityName: String,
+        renderKey: String,
+        supportsActivityNames: Boolean,
+    ) {
+        val validCls = activityName.isNotEmpty() && activityName != pkg && VALID_CLASS.matcher(activityName).matches()
+        if (supportsActivityNames && validCls) {
+            iconKeys.putIfAbsent(activityName, renderKey)
+        }
+        val dialerPkg = isDialerPackage(pkg)
+        val priority = when {
+            dialerPkg && isDialerActivity(activityName) -> 3
+            !dialerPkg && !isDialerActivity(activityName) && !isSecondaryShortcutActivity(activityName) -> 3
+            !dialerPkg && !isDialerActivity(activityName) -> 2
+            else -> 1
+        }
+        val prev = pkgPriority[pkg] ?: 0
+        if (priority > prev || pkg !in iconKeys) {
+            iconKeys[pkg] = renderKey
+            pkgPriority[pkg] = priority
+        }
     }
 
     suspend fun exportThemeToFile(
@@ -147,36 +215,91 @@ object OnlineThemeExporter {
         runCatching {
             val format = resolveArchiveFormat(target, options)
             val canvasSize = format.canvas()
-            val inset = format.inset()
+            val supportsActivities = format.supportsActivityNames()
+            val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
+            val primaryBit = catalog.packBitIndex(primaryStyle)
+            val recipeHasPlate = ToastAppearanceBridge.hasPlate(recipe.appearanceCode)
 
             val remoteNeeded = LinkedHashSet<IconAssetKey>()
-            val resolvedMap = LinkedHashMap<String, ResolvedIconSource>()
-            val installedPkgSet = HashSet<String>(installedApps.size)
+            val sourceByRenderKey = LinkedHashMap<String, ResolvedIconSource>()
+            val pkgByRenderKey = HashMap<String, String>()
+            val rawIconKeys = LinkedHashMap<String, String>()
+            val pkgPriority = HashMap<String, Int>()
+            val visibleComponents = LinkedHashSet<String>()
+            val rawInstalledPackages = HashSet<String>(installedApps.size)
             for (app in installedApps) {
                 if (cancelled.get()) error("已取消导出")
-                installedPkgSet.add(app.packageName)
+                rawInstalledPackages.add(app.packageName)
+                if (app.activityName.isNotEmpty()) {
+                    visibleComponents.add("ComponentInfo{${app.packageName}/${app.activityName}}")
+                }
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
-                when (src) {
+                val include = when (src) {
                     is ResolvedIconSource.RemoteAsset -> {
                         remoteNeeded.add(src.key)
-                        resolvedMap[app.packageName] = src
+                        true
                     }
                     is ResolvedIconSource.LocalFile,
                     is ResolvedIconSource.MaskedOriginal,
-                    -> resolvedMap[app.packageName] = src
-                    ResolvedIconSource.Unadapted -> if (recipe.unadaptedMask) {
-                        resolvedMap[app.packageName] = src
-                    }
-                    ResolvedIconSource.KeepOriginal -> Unit
+                    -> true
+                    ResolvedIconSource.Unadapted -> recipe.unadaptedMask
+                    ResolvedIconSource.KeepOriginal -> false
+                }
+                if (!include) continue
+                val rKey = renderKeyForSource(src, app.packageName)
+                sourceByRenderKey.putIfAbsent(rKey, src)
+                pkgByRenderKey.putIfAbsent(rKey, app.packageName)
+                assignThemeKeys(
+                    iconKeys = rawIconKeys,
+                    pkgPriority = pkgPriority,
+                    pkg = app.packageName,
+                    activityName = app.activityName,
+                    renderKey = rKey,
+                    supportsActivityNames = supportsActivities,
+                )
+            }
+            runCatching {
+                context.packageManager.getInstalledPackages(0).forEach { pi ->
+                    pi.packageName?.takeIf { it.isNotEmpty() }?.let { rawInstalledPackages.add(it) }
                 }
             }
+            val expandedInstalled = ThemeVendorRules.expandInstalledPackages(rawInstalledPackages)
+
+            val supplementedKeys = ThemeArchive.supplementSystemSlots(
+                format,
+                rawIconKeys,
+                { drawableId ->
+                    if (drawableId.isNullOrEmpty()) return@supplementSystemSlots null
+                    val baseId = mapping.resolveBaseDrawable(drawableId)
+                    val item = catalog.itemById[drawableId] ?: catalog.itemById[baseId]
+                        ?: return@supplementSystemSlots null
+                    if (!item.hasMainIn(primaryBit)) return@supplementSystemSlots null
+                    val key = IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id)
+                    val src = ResolvedIconSource.RemoteAsset(
+                        key = key,
+                        brandHex = mapping.brandColors[item.id] ?: mapping.brandColors[drawableId],
+                        regionBadge = null,
+                    )
+                    val rKey = renderKeyForSource(src, item.id)
+                    sourceByRenderKey.putIfAbsent(rKey, src)
+                    remoteNeeded.add(key)
+                    rKey
+                },
+                expandedInstalled,
+            )
+            val dedupedKeys = if (format.vivo() && visibleComponents.isNotEmpty()) {
+                ThemeVendorRules.deduplicateDeviceEntries(format, supplementedKeys, visibleComponents, expandedInstalled)
+            } else {
+                supplementedKeys
+            }
+
             val coreExtras = if (includeCoreApps) {
                 CustomApkPacker.resolveCoreExtras(
                     recipe = recipe,
                     catalog = catalog,
                     mapping = mapping,
                     excludedComponents = emptySet(),
-                    excludedPackages = installedPkgSet,
+                    excludedPackages = rawInstalledPackages,
                 ).also { extras ->
                     for (entry in extras) {
                         if (entry.packages.isNotEmpty()) remoteNeeded.add(entry.key)
@@ -185,7 +308,7 @@ object OnlineThemeExporter {
             } else {
                 emptyList()
             }
-            if (resolvedMap.isEmpty() && coreExtras.isEmpty()) {
+            if (sourceByRenderKey.isEmpty() && coreExtras.isEmpty()) {
                 throw IllegalStateException("未匹配到可导出的图标，请检查网络或切换主风格")
             }
 
@@ -196,14 +319,20 @@ object OnlineThemeExporter {
             }
             if (cancelled.get()) error("已取消导出")
 
-            val iconBytesByPkg = LinkedHashMap<String, ByteArray>()
-            val iconKeys = LinkedHashMap<String, String>()
-            for ((pkg, src) in resolvedMap) {
+            val iconBytesByKey = LinkedHashMap<String, ByteArray>()
+            val transformedKeys = HashSet<String>()
+            val platedKeys = HashSet<String>()
+            for ((rKey, src) in sourceByRenderKey) {
+                var wasTransformed = false
+                var wasPlated = false
                 val finalBytes = when (src) {
                     is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { raw ->
+                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
                         if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                            wasTransformed = true
+                            wasPlated = recipeHasPlate
                             IconTransformEngine.transformPngBytes(
-                                raw,
+                                normalized,
                                 recipe.appearanceCode,
                                 src.key.styleId,
                                 src.key.iconId,
@@ -212,13 +341,16 @@ object OnlineThemeExporter {
                                 canvasSize,
                             )
                         } else {
-                            raw
+                            normalized
                         }
                     }
                     is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { raw ->
+                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
                         if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                            wasTransformed = true
+                            wasPlated = recipeHasPlate
                             IconTransformEngine.transformPngBytes(
-                                raw,
+                                normalized,
                                 recipe.appearanceCode,
                                 recipe.primaryStyleId,
                                 null,
@@ -227,27 +359,45 @@ object OnlineThemeExporter {
                                 canvasSize,
                             )
                         } else {
-                            raw
+                            normalized
                         }
                     }
                     is ResolvedIconSource.MaskedOriginal,
                     ResolvedIconSource.Unadapted,
-                    -> renderMaskedPackageBytes(context, pkg, recipe, canvasSize)
+                    -> {
+                        val pkg = pkgByRenderKey[rKey]
+                        if (pkg == null) null else {
+                            wasTransformed = true
+                            wasPlated = recipeHasPlate
+                            renderMaskedPackageBytes(context, pkg, recipe, canvasSize)
+                        }
+                    }
                     ResolvedIconSource.KeepOriginal -> null
                 } ?: continue
-                iconBytesByPkg[pkg] = finalBytes
-                iconKeys[pkg] = pkg
+                iconBytesByKey[rKey] = finalBytes
+                if (wasTransformed) transformedKeys.add(rKey)
+                if (wasPlated) platedKeys.add(rKey)
             }
 
+            val iconKeys = LinkedHashMap<String, String>(dedupedKeys.size)
+            for ((entryName, rKey) in dedupedKeys) {
+                if (rKey in iconBytesByKey) {
+                    iconKeys[entryName] = rKey
+                }
+            }
+
+            val maxCoreEntries = minOf(1950, format.maxIcons())
             for (entry in coreExtras) {
                 if (cancelled.get()) error("已取消导出")
-                if (iconKeys.size >= 1950) break
+                if (iconKeys.size >= maxCoreEntries) break
                 val remainingPkgs = entry.packages.filter { it !in iconKeys }
                 if (remainingPkgs.isEmpty()) continue
                 val raw = fetched[entry.key] ?: continue
-                val finalBytes = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
+                val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
+                val wasTransformed = IconTransformEngine.needsTransform(recipe.appearanceCode, null)
+                val finalBytes = if (wasTransformed) {
                     IconTransformEngine.transformPngBytes(
-                        raw,
+                        normalized,
                         recipe.appearanceCode,
                         entry.key.styleId,
                         entry.key.iconId,
@@ -256,12 +406,16 @@ object OnlineThemeExporter {
                         canvasSize,
                     )
                 } else {
-                    raw
+                    normalized
                 }
                 val sharedKey = "core_${entry.itemId}"
-                iconBytesByPkg[sharedKey] = finalBytes
+                iconBytesByKey[sharedKey] = finalBytes
+                if (wasTransformed) {
+                    transformedKeys.add(sharedKey)
+                    if (recipeHasPlate) platedKeys.add(sharedKey)
+                }
                 for (pkg in remainingPkgs) {
-                    if (iconKeys.size >= 1950) break
+                    if (iconKeys.size >= maxCoreEntries) break
                     iconKeys[pkg] = sharedKey
                 }
             }
@@ -276,23 +430,14 @@ object OnlineThemeExporter {
             val orderedKeys = iconKeys.keys.toList()
             val renderer = object : ThemeArchive.Renderer {
                 override fun icon(key: String, out: OutputStream) {
-                    val bytes = iconBytesByPkg[key] ?: return
+                    val bytes = iconBytesByKey[key] ?: return
                     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
-                    val canvasBmp = Bitmap.createBitmap(canvasSize, canvasSize, Bitmap.Config.ARGB_8888)
+                    val canvasBmp = when (key) {
+                        in platedKeys -> IconCanvasNormalizer.renderPlatedThemeBitmap(bmp, format)
+                        in transformedKeys -> IconCanvasNormalizer.renderPreStyledThemeBitmap(bmp, format, recipe.primaryStyleId)
+                        else -> IconCanvasNormalizer.renderNormalizedThemeBitmap(bmp, format)
+                    }
                     try {
-                        val canvas = Canvas(canvasBmp)
-                        val inner = (canvasSize - inset * 2).coerceAtLeast(16).toFloat()
-                        val ratio = minOf(inner / bmp.width.coerceAtLeast(1), inner / bmp.height.coerceAtLeast(1))
-                        val w = bmp.width * ratio
-                        val h = bmp.height * ratio
-                        val left = (canvasSize - w) / 2f
-                        val top = (canvasSize - h) / 2f
-                        canvas.drawBitmap(
-                            bmp,
-                            null,
-                            RectF(left, top, left + w, top + h),
-                            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
-                        )
                         canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
                     } finally {
                         canvasBmp.recycle()
@@ -316,7 +461,7 @@ object OnlineThemeExporter {
                             val keyIdx = offset + i
                             if (keyIdx >= orderedKeys.size) break
                             val assetKey = iconKeys[orderedKeys[keyIdx]] ?: continue
-                            val raw = iconBytesByPkg[assetKey] ?: continue
+                            val raw = iconBytesByKey[assetKey] ?: continue
                             val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: continue
                             val c = i % cols
                             val r = i / cols
@@ -361,7 +506,7 @@ object OnlineThemeExporter {
                         false,
                         false,
                         options.miuiUiVersion < 15,
-                        true,
+                        options.vivoLegacy1x1ClockHands,
                         options.miuiUiVersion,
                     )
                 }

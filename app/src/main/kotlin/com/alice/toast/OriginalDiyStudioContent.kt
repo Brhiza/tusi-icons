@@ -1,10 +1,13 @@
 package com.alice.toast
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,10 +20,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -30,21 +36,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alice.tusi.ui.SearchIcon
@@ -63,6 +81,7 @@ import com.orange.ui.OrangeText
 import com.orange.ui.OrangeTextField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private val STUDIO_TABS = listOf("预设", "底板", "本体", "上层", "调色")
@@ -169,6 +188,7 @@ fun OriginalDiyStudioContent(
         ToastAppearanceBridge.decodePair(appearanceCode)
     }
 
+    var proMode by remember { mutableStateOf(false) }
     var activeTab by remember { mutableIntStateOf(0) }
     var presetCat by remember { mutableStateOf("ALL") }
     var showSearch by remember { mutableStateOf(false) }
@@ -251,10 +271,136 @@ fun OriginalDiyStudioContent(
 
     Column(modifier = modifier.fillMaxSize()) {
         OrangeSegmentedTabRow(
+            tabs = listOf("默认", "专业"),
+            selectedIndex = if (proMode) 1 else 0,
+            onTabSelected = { proMode = it == 1 },
+            accentSelected = false,
+            height = 33.dp,
+            cornerRadius = 9.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = startPad, end = endPad, bottom = 6.dp),
+        )
+
+        if (!proMode) {
+            val quickFiltered = remember(allPresets, presetCat, presetQuery) {
+                val q = presetQuery.trim()
+                allPresets.filter { p ->
+                    val catOk = when (presetCat) {
+                        "ALL" -> true
+                        "FILTER" -> p.isFilterPreset
+                        else -> !p.isFilterPreset && p.categoryKey == presetCat
+                    }
+                    catOk && (q.isEmpty() || p.name.contains(q, ignoreCase = true))
+                }
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 76.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
+                contentPadding = PaddingValues(start = startPad, end = endPad, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item(key = "tusi_quick_panel", span = { GridItemSpan(maxLineSpan) }) {
+                    TusiLiquidQuickSection(
+                        styleId = styleId,
+                        backdrop = backdrop,
+                        tone = tone,
+                        unadaptedMask = unadaptedMask,
+                        sampleBitmap = sampleBitmap,
+                        sampleIconId = sampleIconId,
+                        sampleBrandHex = sampleBrandHex,
+                        onEmit = ::emit,
+                        onUnadaptedMaskChange = onUnadaptedMaskChange,
+                    )
+                }
+                item(key = "tusi_presets_header", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            OrangeText(
+                                text = "风格预设",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OrangeIconButton(
+                                onClick = {
+                                    showSearch = !showSearch
+                                    if (!showSearch) presetQuery = ""
+                                },
+                                size = 26.dp,
+                            ) {
+                                SearchIcon(tint = if (showSearch) colors.primary else colors.textPrimary, size = 14.dp)
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            items(presetCategories, key = { "q_${it.first}" }) { (key, label) ->
+                                OrangeChip(
+                                    label = label,
+                                    selected = presetCat == key,
+                                    minHeight = 25.dp,
+                                    onClick = { presetCat = key },
+                                )
+                            }
+                        }
+                        if (showSearch) {
+                            OrangeTextField(
+                                value = presetQuery,
+                                onValueChange = { presetQuery = it },
+                                placeholder = "搜索预设（共 ${allPresets.size} 款）",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+                items(quickFiltered, key = { "q_${it.id}" }) { p ->
+                    val selected = remember(backdrop, tone, p) {
+                        if (p.isFilterPreset) {
+                            !backdrop.hasPlate() &&
+                                backdrop.plateOverlay == p.backdrop.plateOverlay &&
+                                tone.matchesPreset(p.tone)
+                        } else {
+                            p.backdrop.matchesPreset(backdrop) && p.tone.fgStyle == tone.fgStyle &&
+                                p.tone.fgCustomColor == tone.fgCustomColor &&
+                                p.tone.colorHarmony == tone.colorHarmony
+                        }
+                    }
+                    RenderedSampleCard(
+                        label = p.name,
+                        selected = selected,
+                        darkStage = p.darkStage,
+                        sampleBitmap = sampleBitmap,
+                        backdrop = p.backdrop,
+                        tone = p.tone,
+                        styleId = styleId,
+                        iconId = sampleIconId,
+                        brandHex = sampleBrandHex,
+                        onClick = {
+                            val mergedTone = p.tone.copy(scale = tone.scale)
+                            val mergedBd = if (p.isFilterPreset && backdrop.hasPlate()) {
+                                backdrop.withOverlay(p.backdrop.plateOverlay, p.backdrop.plateOverlayStrength)
+                            } else {
+                                p.backdrop
+                            }
+                            emit(mergedBd, mergedTone)
+                        },
+                    )
+                }
+            }
+        } else {
+        OrangeSegmentedTabRow(
             tabs = STUDIO_TABS,
             selectedIndex = activeTab,
             onTabSelected = { activeTab = it },
-            accentSelected = true,
+            accentSelected = false,
             height = 31.dp,
             cornerRadius = 9.dp,
             modifier = Modifier
@@ -620,7 +766,7 @@ fun OriginalDiyStudioContent(
                         RenderedSampleCard(
                             label = label,
                             selected = tone.fgStyle == fgStyle,
-                            darkStage = fgStyle == IconTone.FG_MONO_WHITE || fgStyle == IconTone.FG_OUTLINE_WHITE || fgStyle == IconTone.FG_LINE_NEON || fgStyle == IconTone.FG_DOT_MATRIX,
+                            darkStage = fgStyle == IconTone.FG_MONO_WHITE || fgStyle == IconTone.FG_OUTLINE_WHITE || fgStyle == IconTone.FG_LINE_NEON || fgStyle == IconTone.FG_DOT_MATRIX || fgStyle == IconTone.FG_LIQUID_GLASS,
                             sampleBitmap = sampleBitmap,
                             backdrop = backdrop,
                             tone = previewTone,
@@ -845,6 +991,552 @@ fun OriginalDiyStudioContent(
                 }
             }
         }
+        }
+    }
+}
+
+private val TUSI_RAINBOW_HUE_COLORS = listOf(
+    Color(0xFFFF3B30),
+    Color(0xFFFF9500),
+    Color(0xFFFFCC00),
+    Color(0xFF34C759),
+    Color(0xFF00C7BE),
+    Color(0xFF007AFF),
+    Color(0xFFAF52DE),
+    Color(0xFFFF2D55),
+    Color(0xFFFF3B30),
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TusiLiquidQuickSection(
+    styleId: String,
+    backdrop: IconBackdrop,
+    tone: IconTone,
+    unadaptedMask: Boolean,
+    sampleBitmap: Bitmap?,
+    sampleIconId: String?,
+    sampleBrandHex: String?,
+    onEmit: (IconBackdrop, IconTone) -> Unit,
+    onUnadaptedMaskChange: (Boolean) -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val snap = remember(backdrop, tone) {
+        LiquidGlassQuickModel.inspect(backdrop, tone, hasBackdrop = true)
+    }
+
+    var savedHue by remember { mutableFloatStateOf(snap.hue) }
+    var savedIntensity by remember { mutableIntStateOf(snap.intensity) }
+    var savedFrost by remember { mutableIntStateOf(snap.frost) }
+    var savedDefaultVar by remember { mutableIntStateOf(0) }
+    var savedDarkVar by remember { mutableIntStateOf(0) }
+    var savedClearVar by remember { mutableIntStateOf(0) }
+    var savedTintedVar by remember { mutableIntStateOf(0) }
+    var savedWithPlate by remember { mutableStateOf(snap.withPlate) }
+
+    LaunchedEffect(snap) {
+        if (snap.isLiquidGlassActive) {
+            savedFrost = snap.frost
+            savedWithPlate = snap.withPlate
+            when (snap.mode) {
+                LiquidGlassMode.DEFAULT -> savedDefaultVar = snap.variant
+                LiquidGlassMode.DARK -> savedDarkVar = snap.variant
+                LiquidGlassMode.CLEAR -> savedClearVar = snap.variant
+                LiquidGlassMode.TINTED -> {
+                    savedTintedVar = snap.variant
+                    savedHue = snap.hue
+                    savedIntensity = snap.intensity
+                }
+            }
+        }
+    }
+
+    fun variantFor(mode: LiquidGlassMode): Int = when (mode) {
+        LiquidGlassMode.DEFAULT -> savedDefaultVar
+        LiquidGlassMode.DARK -> savedDarkVar
+        LiquidGlassMode.CLEAR -> savedClearVar
+        LiquidGlassMode.TINTED -> savedTintedVar
+    }
+
+    fun applySnap(next: LiquidGlassQuickSnapshot) {
+        val (nb, nt) = LiquidGlassQuickModel.apply(next, backdrop, tone, hasBackdrop = true)
+        onEmit(nb, nt)
+    }
+
+    val activeMode = snap.mode
+    val activeVariant = snap.variant
+    val activeWithPlate = if (snap.isLiquidGlassActive) snap.withPlate else savedWithPlate
+    val activeFrost = if (snap.isLiquidGlassActive) snap.frost else savedFrost
+    val activeHue = if (snap.mode == LiquidGlassMode.TINTED && snap.isLiquidGlassActive) snap.hue else savedHue
+    val activeIntensity = if (snap.mode == LiquidGlassMode.TINTED && snap.isLiquidGlassActive) snap.intensity else savedIntensity
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            LiquidGlassMode.entries.forEach { mode ->
+                val selected = snap.isLiquidGlassActive && activeMode == mode
+                val pvVar = if (selected) activeVariant else variantFor(mode)
+                val (pvBd, pvTone) = remember(mode, pvVar, activeHue, activeIntensity, activeFrost, activeWithPlate) {
+                    LiquidGlassQuickModel.previewPair(
+                        mode = mode,
+                        variant = pvVar,
+                        hue = activeHue,
+                        intensity = activeIntensity,
+                        frost = activeFrost,
+                        hasBackdrop = true,
+                        withPlate = activeWithPlate,
+                    )
+                }
+                val darkStage = mode == LiquidGlassMode.DARK ||
+                    mode == LiquidGlassMode.TINTED ||
+                    (mode == LiquidGlassMode.CLEAR && pvVar == 1)
+                Box(modifier = Modifier.weight(1f)) {
+                    RenderedSampleCard(
+                        label = mode.label,
+                        selected = selected,
+                        darkStage = darkStage,
+                        sampleBitmap = sampleBitmap,
+                        backdrop = pvBd,
+                        tone = pvTone,
+                        styleId = styleId,
+                        iconId = sampleIconId,
+                        brandHex = sampleBrandHex,
+                        onClick = {
+                            applySnap(
+                                LiquidGlassQuickSnapshot(
+                                    mode = mode,
+                                    variant = variantFor(mode),
+                                    frost = activeFrost,
+                                    hue = activeHue,
+                                    intensity = activeIntensity,
+                                    withPlate = activeWithPlate,
+                                    largeIcons = snap.largeIcons,
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
+        val subLabels = remember(activeMode) {
+            LiquidGlassQuickModel.subVariantLabels(activeMode, hasBackdrop = true)
+        }
+        if (snap.isLiquidGlassActive && subLabels.size >= 2) {
+            OrangeSegmentedTabRow(
+                tabs = subLabels,
+                selectedIndex = activeVariant.coerceIn(0, subLabels.lastIndex),
+                onTabSelected = { idx ->
+                    when (activeMode) {
+                        LiquidGlassMode.DEFAULT -> savedDefaultVar = idx
+                        LiquidGlassMode.DARK -> savedDarkVar = idx
+                        LiquidGlassMode.CLEAR -> savedClearVar = idx
+                        LiquidGlassMode.TINTED -> savedTintedVar = idx
+                    }
+                    applySnap(
+                        LiquidGlassQuickSnapshot(
+                            mode = activeMode,
+                            variant = idx,
+                            frost = activeFrost,
+                            hue = activeHue,
+                            intensity = activeIntensity,
+                            withPlate = activeWithPlate,
+                            largeIcons = snap.largeIcons,
+                        ),
+                    )
+                },
+                accentSelected = false,
+                height = 30.dp,
+                cornerRadius = 9.dp,
+            )
+        }
+
+        if (snap.isLiquidGlassActive) {
+            OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OrangeText("玻璃质感", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                        OrangeText("$activeFrost%", fontSize = 11.sp, color = colors.textSecondary)
+                        if (activeFrost != LiquidGlassQuickModel.DEFAULT_FROST) {
+                            Spacer(Modifier.width(6.dp))
+                            OrangeChip(
+                                label = "复位",
+                                minHeight = 24.dp,
+                                onClick = {
+                                    savedFrost = LiquidGlassQuickModel.DEFAULT_FROST
+                                    applySnap(
+                                        LiquidGlassQuickSnapshot(
+                                            mode = activeMode,
+                                            variant = activeVariant,
+                                            frost = LiquidGlassQuickModel.DEFAULT_FROST,
+                                            hue = activeHue,
+                                            intensity = activeIntensity,
+                                            withPlate = activeWithPlate,
+                                            largeIcons = snap.largeIcons,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    TusiLiquidGradientSlider(
+                        label = "玻璃质感",
+                        value = activeFrost.toFloat(),
+                        valueRange = 0f..100f,
+                        valueText = "$activeFrost%",
+                        trackColors = listOf(Color(0x00FFFFFF), Color(0x88CBD5E1), Color(0xEBF1F5F9)),
+                        showCheckerboard = true,
+                        defaultFraction = 0.5f,
+                        onValueChange = { v ->
+                            val nextFrost = v.roundToInt().coerceIn(0, 100)
+                            savedFrost = nextFrost
+                            applySnap(
+                                LiquidGlassQuickSnapshot(
+                                    mode = activeMode,
+                                    variant = activeVariant,
+                                    frost = nextFrost,
+                                    hue = activeHue,
+                                    intensity = activeIntensity,
+                                    withPlate = activeWithPlate,
+                                    largeIcons = snap.largeIcons,
+                                ),
+                            )
+                        },
+                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        OrangeText("清透", fontSize = 10.sp, color = colors.textTertiary, modifier = Modifier.weight(1f))
+                        OrangeText("磨砂", fontSize = 10.sp, color = colors.textTertiary)
+                    }
+                }
+            }
+        }
+
+        if (snap.isLiquidGlassActive && activeMode == LiquidGlassMode.TINTED) {
+            val pureHueColor = remember(activeHue) {
+                Color(LiquidGlassQuickModel.hsvToRgb(activeHue, 0.78f, 0.96f))
+            }
+            val dotColor = remember(activeHue, activeIntensity) {
+                Color(LiquidGlassQuickModel.deriveTintedColors(activeHue, activeIntensity, airy = false)[0])
+            }
+            OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OrangeText("色相", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                        Box(Modifier.size(14.dp).background(dotColor, CircleShape).border(1.dp, colors.textPrimary.copy(alpha = 0.24f), CircleShape))
+                        OrangeText("${activeHue.roundToInt()}°", fontSize = 11.sp, color = colors.textSecondary)
+                    }
+                    TusiLiquidGradientSlider(
+                        label = "色相",
+                        value = activeHue,
+                        valueRange = 0f..360f,
+                        valueText = "${activeHue.roundToInt()}°",
+                        trackColors = TUSI_RAINBOW_HUE_COLORS,
+                        onValueChange = { h ->
+                            savedHue = h
+                            applySnap(
+                                LiquidGlassQuickSnapshot(
+                                    mode = LiquidGlassMode.TINTED,
+                                    variant = activeVariant,
+                                    frost = activeFrost,
+                                    hue = h,
+                                    intensity = activeIntensity,
+                                    withPlate = activeWithPlate,
+                                    largeIcons = snap.largeIcons,
+                                ),
+                            )
+                        },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OrangeText("浓郁度", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                        OrangeText("$activeIntensity%", fontSize = 11.sp, color = colors.textSecondary)
+                    }
+                    TusiLiquidGradientSlider(
+                        label = "浓郁度",
+                        value = activeIntensity.toFloat(),
+                        valueRange = 0f..100f,
+                        valueText = "$activeIntensity%",
+                        trackColors = listOf(Color(0xFFDDE3EC), pureHueColor),
+                        onValueChange = { v ->
+                            val nextInt = v.roundToInt().coerceIn(0, 100)
+                            savedIntensity = nextInt
+                            applySnap(
+                                LiquidGlassQuickSnapshot(
+                                    mode = LiquidGlassMode.TINTED,
+                                    variant = activeVariant,
+                                    frost = activeFrost,
+                                    hue = activeHue,
+                                    intensity = nextInt,
+                                    withPlate = activeWithPlate,
+                                    largeIcons = snap.largeIcons,
+                                ),
+                            )
+                        },
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(QUICK_SWATCH_COLORS) { argb ->
+                            val hsv = remember(argb) { LiquidGlassQuickModel.rgbToHsv(argb) }
+                            val isSel = kotlin.math.abs(hsv[0] - activeHue) < 8f && hsv[1] > 0.1f
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(if (isSel) 2.dp else 0.75.dp, if (isSel) colors.primary else colors.divider, CircleShape)
+                                    .clickable {
+                                        val nextH = if (hsv[1] > 0.05f) hsv[0] else activeHue
+                                        val nextI = ((hsv[1] - 0.15f) / 0.65f * 100f).roundToInt().coerceIn(25, 100)
+                                        savedHue = nextH
+                                        savedIntensity = nextI
+                                        applySnap(
+                                            LiquidGlassQuickSnapshot(
+                                                mode = LiquidGlassMode.TINTED,
+                                                variant = activeVariant,
+                                                frost = activeFrost,
+                                                hue = nextH,
+                                                intensity = nextI,
+                                                withPlate = activeWithPlate,
+                                                largeIcons = snap.largeIcons,
+                                            ),
+                                        )
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TusiMiniDualToggle(
+                leftLabel = "标准",
+                rightLabel = "大图",
+                rightSelected = snap.largeIcons,
+                onSelectRight = { isLarge ->
+                    if (isLarge != snap.largeIcons) {
+                        if (snap.isLiquidGlassActive) {
+                            applySnap(
+                                LiquidGlassQuickSnapshot(
+                                    mode = activeMode,
+                                    variant = activeVariant,
+                                    frost = activeFrost,
+                                    hue = activeHue,
+                                    intensity = activeIntensity,
+                                    withPlate = activeWithPlate,
+                                    largeIcons = isLarge,
+                                ),
+                            )
+                        } else {
+                            onEmit(
+                                backdrop,
+                                tone.copy(scale = if (isLarge) LiquidGlassQuickModel.LARGE_ICON_SCALE else LiquidGlassQuickModel.STANDARD_ICON_SCALE),
+                            )
+                        }
+                    }
+                },
+            )
+            if (snap.isLiquidGlassActive) {
+                TusiMiniDualToggle(
+                    leftLabel = "有底",
+                    rightLabel = "无底",
+                    rightSelected = !activeWithPlate,
+                    onSelectRight = { bare ->
+                        val nextPlate = !bare
+                        if (nextPlate != activeWithPlate) {
+                            savedWithPlate = nextPlate
+                            applySnap(
+                                LiquidGlassQuickSnapshot(
+                                    mode = activeMode,
+                                    variant = activeVariant,
+                                    frost = activeFrost,
+                                    hue = activeHue,
+                                    intensity = activeIntensity,
+                                    withPlate = nextPlate,
+                                    largeIcons = snap.largeIcons,
+                                ),
+                            )
+                        }
+                    },
+                )
+            }
+            OrangeChip(
+                label = "未适配遮罩",
+                selected = unadaptedMask,
+                minHeight = 28.dp,
+                onClick = { onUnadaptedMaskChange(!unadaptedMask) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TusiMiniDualToggle(
+    leftLabel: String,
+    rightLabel: String,
+    rightSelected: Boolean,
+    onSelectRight: (Boolean) -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val trackShape = G2RoundedCornerShape(9.dp)
+    val pillShape = G2RoundedCornerShape(7.dp)
+    Row(
+        modifier = Modifier
+            .height(28.dp)
+            .clip(trackShape)
+            .background(colors.divider.copy(alpha = 0.55f))
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(false to leftLabel, true to rightLabel).forEach { (isRight, text) ->
+            val selected = isRight == rightSelected
+            Box(
+                modifier = Modifier
+                    .height(24.dp)
+                    .clip(pillShape)
+                    .background(if (selected) colors.cardSurface else Color.Transparent)
+                    .then(
+                        if (selected) Modifier.border(0.5.dp, colors.divider, pillShape) else Modifier,
+                    )
+                    .clickable { onSelectRight(isRight) }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                OrangeText(
+                    text = text,
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) colors.textPrimary else colors.textSecondary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TusiLiquidGradientSlider(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    trackColors: List<Color>,
+    showCheckerboard: Boolean = false,
+    defaultFraction: Float? = null,
+    onValueChange: (Float) -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val density = LocalDensity.current
+    val thumbSize = 20.dp
+    val thumbPx = with(density) { thumbSize.toPx() }
+    val cellPx = with(density) { 5.dp.toPx() }
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-4f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val travelPx = (trackWidthPx - thumbPx).coerceAtLeast(1f)
+
+    val currentOnChange by rememberUpdatedState(onValueChange)
+    val currentTravel by rememberUpdatedState(travelPx)
+    val currentStart by rememberUpdatedState(valueRange.start)
+    val currentSpan by rememberUpdatedState(span)
+
+    fun mapX(x: Float): Float {
+        val f = ((x - thumbPx * 0.5f) / currentTravel).coerceIn(0f, 1f)
+        return currentStart + f * currentSpan
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .onSizeChanged { trackWidthPx = it.width }
+            .pointerInput(Unit) {
+                detectTapGestures { offset -> currentOnChange(mapX(offset.x)) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset -> currentOnChange(mapX(offset.x)) },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        currentOnChange(mapX(change.position.x))
+                    },
+                )
+            }
+            .semantics {
+                contentDescription = label
+                stateDescription = valueText
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(20.dp)
+                .clip(CircleShape)
+                .background(if (showCheckerboard) Color(0xFFFFFFFF) else Color.Transparent),
+        ) {
+            if (showCheckerboard) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val cols = ceil(size.width / cellPx).toInt()
+                    val rows = ceil(size.height / cellPx).toInt()
+                    val dark = Color(0xFFD5DCE6)
+                    for (r in 0 until rows) {
+                        for (c in 0 until cols) {
+                            if ((r + c) and 1 == 1) {
+                                drawRect(
+                                    color = dark,
+                                    topLeft = Offset(c * cellPx, r * cellPx),
+                                    size = Size(cellPx, cellPx),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Brush.horizontalGradient(trackColors))
+                    .border(1.dp, colors.textPrimary.copy(alpha = 0.14f), CircleShape),
+            )
+        }
+        if (defaultFraction != null && trackWidthPx > 0) {
+            val tickX = (thumbPx * 0.5f + defaultFraction.coerceIn(0f, 1f) * travelPx).roundToInt()
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(tickX - 1, 0) }
+                    .width(2.dp)
+                    .height(9.dp)
+                    .background(colors.textPrimary.copy(alpha = 0.28f), CircleShape),
+            )
+        }
+        if (trackWidthPx > 0) {
+            val thumbOffsetX = (fraction * travelPx).roundToInt()
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(thumbOffsetX, 0) }
+                    .size(thumbSize)
+                    .background(Color.White, CircleShape)
+                    .border(1.5.dp, colors.textPrimary.copy(alpha = 0.24f), CircleShape),
+            )
+        }
     }
 }
 
@@ -857,6 +1549,7 @@ private fun palettesForFg(fgStyle: Int): List<DuotonePalette> = when (fgStyle) {
     IconTone.FG_STICKER_BORDER -> STICKER_PALETTES
     IconTone.FG_VOXEL_Y2K -> VOXEL_Y2K_PALETTES
     IconTone.FG_MINIMAL_IOS18 -> MINIMAL_PALETTES
+    IconTone.FG_LIQUID_GLASS -> LIQUID_GLASS_PALETTES
     else -> emptyList()
 }
 

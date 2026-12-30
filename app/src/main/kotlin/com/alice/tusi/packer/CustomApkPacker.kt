@@ -16,6 +16,7 @@ import com.alice.tusi.catalog.MappingBundle
 import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.provider.ApkInstallProvider
+import com.alice.tusi.studio.IconCanvasNormalizer
 import com.alice.tusi.studio.IconOverride
 import com.alice.tusi.studio.IconTransformEngine
 import com.alice.tusi.studio.MixRecipe
@@ -902,9 +903,10 @@ class CustomApkPacker(
                     is ResolvedIconSource.LocalFile -> {
                         val raw = studioRepo.localIconBytes(src.fileName)
                         if (raw != null) {
+                            val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
                             val processed = if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
                                 IconTransformEngine.transformPngBytes(
-                                    raw,
+                                    normalized,
                                     recipe.appearanceCode,
                                     recipe.primaryStyleId,
                                     null,
@@ -912,7 +914,7 @@ class CustomApkPacker(
                                     src.regionBadge,
                                 )
                             } else {
-                                raw
+                                normalized
                             }
                             addInstalledSlot(app.flatComponent, processed)
                         } else {
@@ -922,9 +924,10 @@ class CustomApkPacker(
                     is ResolvedIconSource.RemoteAsset -> {
                         val raw = fetchedAssets[src.key]
                         if (raw != null) {
+                            val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
                             val processed = if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
                                 IconTransformEngine.transformPngBytes(
-                                    raw,
+                                    normalized,
                                     recipe.appearanceCode,
                                     src.key.styleId,
                                     src.key.iconId,
@@ -932,7 +935,7 @@ class CustomApkPacker(
                                     src.regionBadge,
                                 )
                             } else {
-                                raw
+                                normalized
                             }
                             addInstalledSlot(app.flatComponent, processed)
                         } else {
@@ -974,9 +977,10 @@ class CustomApkPacker(
                         onProgress("正在附加常用图标 ${idx + 1} / ${coreExtras.size}", pct)
                     }
                     val raw = fetchedAssets[entry.key] ?: continue
+                    val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
                     val processed = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
                         IconTransformEngine.transformPngBytes(
-                            raw,
+                            normalized,
                             recipe.appearanceCode,
                             entry.key.styleId,
                             entry.key.iconId,
@@ -984,7 +988,7 @@ class CustomApkPacker(
                             null,
                         )
                     } else {
-                        raw
+                        normalized
                     }
                     val slotIdx = slotPngs.size
                     var linked = 0

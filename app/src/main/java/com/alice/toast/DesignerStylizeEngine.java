@@ -872,4 +872,393 @@ final class DesignerStylizeEngine {
         }
         return true;
     }
+
+    /** Pure-RGB bilinear sample falling back cleanly when any contributing pixel has alpha < 96. */
+    private static void sampleBilinearRgb(int[] src, int w, int h, float fx, float fy, int fallbackPx, float[] outRgb) {
+        float cfx = clampf(fx, 0f, w - 1f);
+        float cfy = clampf(fy, 0f, h - 1f);
+        int x0 = (int) cfx;
+        int y0 = (int) cfy;
+        int x1 = x0 + 1 < w ? x0 + 1 : x0;
+        int y1 = y0 + 1 < h ? y0 + 1 : y0;
+        int p00 = src[y0 * w + x0];
+        int p10 = src[y0 * w + x1];
+        int p01 = src[y1 * w + x0];
+        int p11 = src[y1 * w + x1];
+        if (((p00 >>> 24) & 0xFF) < 96 || ((p10 >>> 24) & 0xFF) < 96
+                || ((p01 >>> 24) & 0xFF) < 96 || ((p11 >>> 24) & 0xFF) < 96) {
+            outRgb[0] = ((fallbackPx >>> 16) & 0xFF) / 255f;
+            outRgb[1] = ((fallbackPx >>> 8) & 0xFF) / 255f;
+            outRgb[2] = (fallbackPx & 0xFF) / 255f;
+            return;
+        }
+        float tx = cfx - x0;
+        float ty = cfy - y0;
+        float itx = 1f - tx;
+        float ity = 1f - ty;
+        float w00 = itx * ity;
+        float w10 = tx * ity;
+        float w01 = itx * ty;
+        float w11 = tx * ty;
+        outRgb[0] = (((p00 >>> 16) & 0xFF) * w00 + ((p10 >>> 16) & 0xFF) * w10
+                + ((p01 >>> 16) & 0xFF) * w01 + ((p11 >>> 16) & 0xFF) * w11) / 255f;
+        outRgb[1] = (((p00 >>> 8) & 0xFF) * w00 + ((p10 >>> 8) & 0xFF) * w10
+                + ((p01 >>> 8) & 0xFF) * w01 + ((p11 >>> 8) & 0xFF) * w11) / 255f;
+        outRgb[2] = ((p00 & 0xFF) * w00 + (p10 & 0xFF) * w10
+                + (p01 & 0xFF) * w01 + (p11 & 0xFF) * w11) / 255f;
+    }
+
+    /**
+     * 7) FG_LIQUID_GLASS: optical iOS 27 liquid glass using pure RGB math.
+     * Synthesizes 2D-SDF meniscus refraction + micro chromatic dispersion, Sobel internal ridges,
+     * opposing-corner dual specular rim arcs, and 4 modes:
+     * original layered / clear light / clear dark / tinted glass.
+     */
+    static boolean applyLiquidGlassPixels(int[] src, int[] dst, int w, int h,
+                                          IconTone tone, int lightAngle, BooleanSupplier cancelled) {
+        int len = w * h;
+        Scratch sc = SCRATCH.get();
+        float[] sdf = computeInteriorSdf(src, w, h, sc);
+        float[] height = sc.ensureF1(len);
+        float[] srcLum = sc.ensureF2(len);
+
+        float refractNorm = clamp(tone.fgTint, 0, 100) / 100f;
+        float rimNorm = clamp(tone.fgEmboss, 0, 100) / 100f;
+        float minDim = Math.min(w, h);
+        float bevelRadius = Math.max(3.5f, minDim * (0.050f + 0.035f * refractNorm));
+
+        double rad = Math.toRadians(lightAngle);
+        float lx = (float) Math.sin(rad);
+        float ly = (float) (-Math.cos(rad));
+
+        int x0 = w, x1 = -1, y0 = h, y1 = -1;
+        for (int y = 0; y < h; y++) {
+            if (cancelled(cancelled, y)) return false;
+            int row = y * w;
+            for (int x = 0; x < w; x++) {
+                int idx = row + x;
+                float u = clampf(sdf[idx] / bevelRadius, 0f, 1f);
+                float inv = 1f - u;
+                height[idx] = (float) Math.sqrt(Math.max(0f, 1f - inv * inv));
+                int px = src[idx];
+                int a = (px >>> 24) & 0xFF;
+                if (a > 0) {
+                    srcLum[idx] = lum01((px >>> 16) & 0xFF, (px >>> 8) & 0xFF, px & 0xFF);
+                    if (a > 120) {
+                        if (x < x0) x0 = x;
+                        if (x > x1) x1 = x;
+                        if (y < y0) y0 = y;
+                        if (y > y1) y1 = y;
+                    }
+                } else {
+                    srcLum[idx] = 0f;
+                }
+            }
+        }
+        if (x1 <= x0 || y1 <= y0) {
+            System.arraycopy(src, 0, dst, 0, len);
+            return true;
+        }
+
+        float bw = x1 - x0;
+        float bh = y1 - y0;
+        float cx = (x0 + x1) * 0.5f;
+        float cy = (y0 + y1) * 0.5f;
+
+        int step = Math.max(1, Math.min(x1 - x0, y1 - y0) / 28);
+        int ixOuter = Math.round(bw * 0.10f);
+        int ixInner = Math.round(bw * 0.18f);
+        int iyOuter = Math.round(bh * 0.10f);
+        int iyInner = Math.round(bh * 0.18f);
+        int ringTotal = 0;
+        int ringOpaque = 0;
+        int sampleCap = Math.max(16, (((x1 - x0) / step) + 2) * (((y1 - y0) / step) + 2));
+        int[] srArr = new int[sampleCap];
+        int[] sgArr = new int[sampleCap];
+        int[] sbArr = new int[sampleCap];
+        for (int sy = y0 + iyOuter; sy <= y1 - iyOuter; sy += step) {
+            for (int sx = x0 + ixOuter; sx <= x1 - ixOuter; sx += step) {
+                boolean inTop = sy <= y0 + iyInner;
+                boolean inBot = sy >= y1 - iyInner;
+                boolean inLeft = sx <= x0 + ixInner;
+                boolean inRight = sx >= x1 - ixInner;
+                if (inTop || inBot || inLeft || inRight) {
+                    ringTotal++;
+                    int sp = src[sy * w + sx];
+                    if (((sp >>> 24) & 0xFF) > 180 && ringOpaque < sampleCap) {
+                        srArr[ringOpaque] = (sp >>> 16) & 0xFF;
+                        sgArr[ringOpaque] = (sp >>> 8) & 0xFF;
+                        sbArr[ringOpaque] = sp & 0xFF;
+                        ringOpaque++;
+                    }
+                }
+            }
+        }
+        float borderOpaqueRatio = ringTotal > 0 ? (float) ringOpaque / ringTotal : 0f;
+        int c1x = clamp(x0 + Math.round(bw * 0.14f), 0, w - 1);
+        int c2x = clamp(x1 - Math.round(bw * 0.14f), 0, w - 1);
+        int c1y = clamp(y0 + Math.round(bh * 0.14f), 0, h - 1);
+        int c2y = clamp(y1 - Math.round(bh * 0.14f), 0, h - 1);
+        int cornersOpaque =
+                (((src[c1y * w + c1x] >>> 24) & 0xFF) > 180 ? 1 : 0)
+                + (((src[c1y * w + c2x] >>> 24) & 0xFF) > 180 ? 1 : 0)
+                + (((src[c2y * w + c1x] >>> 24) & 0xFF) > 180 ? 1 : 0)
+                + (((src[c2y * w + c2x] >>> 24) & 0xFF) > 180 ? 1 : 0);
+        boolean isCardIcon = borderOpaqueRatio > 0.85f && cornersOpaque == 4
+                && bw >= w * 0.60f && bh >= h * 0.60f;
+        float bgR = 0.5f, bgG = 0.5f, bgB = 0.5f;
+        if (ringOpaque > 0) {
+            Arrays.sort(srArr, 0, ringOpaque);
+            Arrays.sort(sgArr, 0, ringOpaque);
+            Arrays.sort(sbArr, 0, ringOpaque);
+            int mid = ringOpaque / 2;
+            bgR = srArr[mid] / 255f;
+            bgG = sgArr[mid] / 255f;
+            bgB = sbArr[mid] / 255f;
+        }
+
+        boolean customMode = tone.colorHarmony == IconTone.HARMONY_WALLPAPER;
+        float pr = Color.red(tone.fgCustomColor) / 255f;
+        float pg = Color.green(tone.fgCustomColor) / 255f;
+        float pb = Color.blue(tone.fgCustomColor) / 255f;
+        float sr = Color.red(tone.fgSecondaryColor) / 255f;
+        float sg = Color.green(tone.fgSecondaryColor) / 255f;
+        float sb = Color.blue(tone.fgSecondaryColor) / 255f;
+        float pLum = 0.299f * pr + 0.587f * pg + 0.114f * pb;
+        float pMax = Math.max(pr, Math.max(pg, pb));
+        float pMin = Math.min(pr, Math.min(pg, pb));
+        float pSat = pMax > 0.001f ? (pMax - pMin) / pMax : 0f;
+        int mode;
+        if (!customMode) mode = 0;
+        else if (pLum >= 0.78f && pSat <= 0.22f) mode = 1;
+        else if (pLum <= 0.24f && pSat <= 0.50f) mode = 2;
+        else mode = 3;
+
+        float rimPeak = Math.max(0.8f, minDim * 0.008f);
+        float rimSigma = Math.max(0.85f, minDim * 0.010f);
+        float rimStrength = 0.28f + 0.88f * rimNorm;
+        int borderSuppress = Math.max(2, Math.round(minDim * 0.025f));
+        float[] rgbR = new float[3];
+        float[] rgbG = new float[3];
+        float[] rgbB = new float[3];
+
+        for (int y = 0; y < h; y++) {
+            if (cancelled(cancelled, y)) return false;
+            int ym = y > 0 ? y - 1 : 0;
+            int yp = y < h - 1 ? y + 1 : h - 1;
+            int row = y * w;
+            float tyDiag = clampf((y - y0) / Math.max(1f, bh), 0f, 1f);
+            for (int x = 0; x < w; x++) {
+                int idx = row + x;
+                int px = src[idx];
+                int a = (px >>> 24) & 0xFF;
+                if (a == 0) {
+                    dst[idx] = 0;
+                    continue;
+                }
+                int xm = x > 0 ? x - 1 : 0;
+                int xp = x < w - 1 ? x + 1 : w - 1;
+                float d = sdf[idx];
+                float meniscus = 1f - clampf(d / bevelRadius, 0f, 1f);
+
+                float dx = (height[row + xp] - height[row + xm]) * 2.25f;
+                float dy = (height[yp * w + x] - height[ym * w + x]) * 2.25f;
+                float nx = -dx;
+                float ny = -dy;
+                float nz = 1.35f;
+                float nLen = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                nx /= nLen;
+                ny /= nLen;
+                nz /= nLen;
+
+                float refractPx = minDim * (0.008f + 0.022f * refractNorm) * meniscus * meniscus;
+                float rx = x - nx * refractPx;
+                float ry = y - ny * refractPx;
+                float dispPx = refractPx * (0.14f + 0.14f * rimNorm);
+                sampleBilinearRgb(src, w, h, rx - nx * dispPx, ry - ny * dispPx, px, rgbR);
+                sampleBilinearRgb(src, w, h, rx, ry, px, rgbG);
+                sampleBilinearRgb(src, w, h, rx + nx * dispPx, ry + ny * dispPx, px, rgbB);
+                float refR = rgbR[0];
+                float refG = rgbG[1];
+                float refB = rgbB[2];
+                float refLum = 0.299f * refR + 0.587f * refG + 0.114f * refB;
+
+                float edgeMag = 0f, ridgeSpec = 0f, ridgeShade = 0f;
+                if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+                    int iTL = ym * w + xm, iTC = ym * w + x, iTR = ym * w + xp;
+                    int iML = row + xm, iMR = row + xp;
+                    int iBL = yp * w + xm, iBC = yp * w + x, iBR = yp * w + xp;
+                    if (((src[iTL] >>> 24) & 0xFF) >= 96 && ((src[iTC] >>> 24) & 0xFF) >= 96
+                            && ((src[iTR] >>> 24) & 0xFF) >= 96 && ((src[iML] >>> 24) & 0xFF) >= 96
+                            && ((src[iMR] >>> 24) & 0xFF) >= 96 && ((src[iBL] >>> 24) & 0xFF) >= 96
+                            && ((src[iBC] >>> 24) & 0xFF) >= 96 && ((src[iBR] >>> 24) & 0xFF) >= 96) {
+                        float lTL = srcLum[iTL], lTC = srcLum[iTC], lTR = srcLum[iTR];
+                        float lML = srcLum[iML], lMR = srcLum[iMR];
+                        float lBL = srcLum[iBL], lBC = srcLum[iBC], lBR = srcLum[iBR];
+                        float gx = -lTL + lTR - 2f * lML + 2f * lMR - lBL + lBR;
+                        float gy = -lTL - 2f * lTC - lTR + lBL + 2f * lBC + lBR;
+                        edgeMag = clampf((float) Math.sqrt(gx * gx + gy * gy) * 0.95f, 0f, 1f);
+                        float ridgeLight = gx * lx + gy * ly;
+                        ridgeSpec = clampf(ridgeLight * 1.9f, 0f, 1f) * (0.24f + 0.44f * rimNorm);
+                        ridgeShade = clampf(-ridgeLight * 1.4f, 0f, 1f) * (0.14f + 0.22f * rimNorm);
+                    }
+                }
+
+                float xyLen = (float) Math.sqrt(nx * nx + ny * ny);
+                float edgePresent = clampf(xyLen * 2.5f, 0f, 1f);
+                float invXY = xyLen > 1e-4f ? 1f / xyLen : 0f;
+                float align = (nx * invXY * lx + ny * invXY * ly) * edgePresent;
+                float keyArc = (float) Math.pow(Math.max(0f, align), 2.6);
+                float bounceArc = (float) Math.pow(Math.max(0f, -align), 3.0) * 0.74f;
+                float diffLip = (d - rimPeak) / rimSigma;
+                float outerLip = (float) Math.exp(-diffLip * diffLip);
+                float innerBevel = (float) Math.pow(meniscus, 3.2);
+                float rimKey = (outerLip * (0.03f + 0.98f * keyArc) + innerBevel * (0.18f * keyArc)) * rimStrength;
+                float rimBounce = (outerLip * (0.02f + 0.68f * bounceArc) + innerBevel * (0.12f * bounceArc)) * rimStrength;
+                float rimTotal = rimKey + rimBounce;
+
+                float symbolMask;
+                if (isCardIcon) {
+                    float bdr = refR - bgR, bdg = refG - bgG, bdb = refB - bgB;
+                    float bgDist = (float) Math.sqrt(bdr * bdr + bdg * bdg + bdb * bdb);
+                    symbolMask = clampf((bgDist - 0.10f) / 0.22f, 0f, 1f);
+                    if (d < borderSuppress) symbolMask = 0f;
+                } else {
+                    symbolMask = clampf(edgeMag * 0.72f + Math.abs(refLum - 0.5f) * 0.55f, 0f, 1f);
+                }
+
+                float specR = rimKey * 0.94f + rimBounce * 0.96f;
+                float specG = rimKey * 0.98f + rimBounce * 0.95f;
+                float specB = rimKey * 1.00f + rimBounce * 1.00f;
+                float origA = a / 255f;
+                float refMax = Math.max(refR, Math.max(refG, refB));
+                float glassVal = clampf(refLum * 0.52f + refMax * 0.48f, 0f, 1f);
+                float outR, outG, outB, outA;
+
+                if (mode == 1) {
+                    float rimLift = clampf(rimTotal * 0.90f + ridgeSpec * 0.55f + edgeMag * 0.32f, 0f, 1f);
+                    if (!isCardIcon) {
+                        float detailMul = refLum < 0.25f ? (0.76f + 0.96f * refLum) : 1f;
+                        float quietEdge = outerLip * clampf(1f - keyArc * 1.1f - bounceArc * 0.9f, 0f, 1f);
+                        float edgeShade = 1f - quietEdge * 0.16f;
+                        float baseR = (0.78f + 0.22f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade;
+                        float baseG = (0.82f + 0.18f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade;
+                        float baseB = (0.88f + 0.12f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade;
+                        float addWhite = ridgeSpec * 0.72f;
+                        outR = baseR + addWhite + specR;
+                        outG = baseG + addWhite + specG;
+                        outB = baseB + addWhite + specB;
+                        float bodyA = clampf((0.52f + 0.34f * (1f - refractNorm) + 0.20f * edgeMag) * (0.88f + 0.12f * glassVal), 0.46f, 0.94f);
+                        outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift);
+                    } else {
+                        float slabR = 0.72f + 0.10f * refLum;
+                        float slabG = 0.75f + 0.10f * refLum;
+                        float slabB = 0.82f + 0.08f * refLum;
+                        float symShade = 1f - ridgeShade * 0.36f;
+                        float baseR = slabR * (1f - symbolMask) + 0.96f * symShade * symbolMask;
+                        float baseG = slabG * (1f - symbolMask) + 0.98f * symShade * symbolMask;
+                        float baseB = slabB * (1f - symbolMask) + 1.00f * symShade * symbolMask;
+                        float addWhite = ridgeSpec * 0.65f;
+                        outR = baseR * (1f - ridgeShade * 0.18f) + addWhite + specR;
+                        outG = baseG * (1f - ridgeShade * 0.18f) + addWhite + specG;
+                        outB = baseB * (1f - ridgeShade * 0.18f) + addWhite + specB;
+                        float slabA = 0.46f + 0.18f * (1f - refractNorm);
+                        float symA = 0.92f + 0.08f * clampf(edgeMag + 0.4f, 0f, 1f);
+                        float bodyA = slabA * (1f - symbolMask) + symA * symbolMask;
+                        outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift);
+                    }
+                } else if (mode == 2) {
+                    float rimLift = clampf(rimTotal * 0.92f + ridgeSpec * 0.58f + edgeMag * 0.34f, 0f, 1f);
+                    if (!isCardIcon) {
+                        float toneScale = 0.56f + 0.44f * glassVal;
+                        float edgeBoost = clampf(outerLip * 0.92f + ridgeSpec * 0.70f, 0f, 1f);
+                        float baseR = sr * toneScale * (1f - edgeBoost) + edgeBoost;
+                        float baseG = sg * toneScale * (1f - edgeBoost) + edgeBoost;
+                        float baseB = sb * toneScale * (1f - edgeBoost) + edgeBoost;
+                        float addWhite = ridgeSpec * 0.72f;
+                        outR = baseR * (1f - ridgeShade * 0.42f) + addWhite + specR;
+                        outG = baseG * (1f - ridgeShade * 0.42f) + addWhite + specG;
+                        outB = baseB * (1f - ridgeShade * 0.42f) + addWhite + specB;
+                        float bodyA = clampf((0.46f + 0.20f * glassVal + 0.22f * edgeMag) * (1f - 0.16f * refractNorm), 0.40f, 0.84f);
+                        outA = origA * (bodyA + (Math.max(bodyA, 0.96f + 0.04f * rimLift) - bodyA) * rimLift);
+                    } else {
+                        float slabR = 0.043f + 0.04f * refLum;
+                        float slabG = 0.059f + 0.04f * refLum;
+                        float slabB = 0.090f + 0.05f * refLum;
+                        float symTone = 0.72f + 0.28f * clampf(refLum * 0.7f + 0.35f, 0f, 1f);
+                        float baseR = slabR * (1f - symbolMask) + sr * symTone * symbolMask;
+                        float baseG = slabG * (1f - symbolMask) + sg * symTone * symbolMask;
+                        float baseB = slabB * (1f - symbolMask) + sb * symTone * symbolMask;
+                        float addWhite = ridgeSpec * 0.70f;
+                        outR = baseR * (1f - ridgeShade * 0.45f) + addWhite + specR;
+                        outG = baseG * (1f - ridgeShade * 0.45f) + addWhite + specG;
+                        outB = baseB * (1f - ridgeShade * 0.45f) + addWhite + specB;
+                        float slabA = 0.58f + 0.18f * (1f - refractNorm);
+                        float symA = 0.92f + 0.08f * clampf(edgeMag + 0.4f, 0f, 1f);
+                        float bodyA = slabA * (1f - symbolMask) + symA * symbolMask;
+                        outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift);
+                    }
+                } else if (mode == 3) {
+                    float txDiag = clampf((x - x0) / Math.max(1f, bw), 0f, 1f);
+                    float tDiag = clampf((txDiag + tyDiag) * 0.5f, 0f, 1f);
+                    float tr = pr * (1f - tDiag) + sr * tDiag;
+                    float tg = pg * (1f - tDiag) + sg * tDiag;
+                    float tb = pb * (1f - tDiag) + sb * tDiag;
+                    float rimLift = clampf(rimTotal * 0.90f + ridgeSpec * 0.55f + edgeMag * 0.30f, 0f, 1f);
+                    if (!isCardIcon) {
+                        float lift = 0.48f + 0.52f * glassVal;
+                        float hiMix = clampf(0.14f + 0.34f * glassVal + outerLip * 0.40f, 0.14f, 0.76f);
+                        float baseR = tr * lift * (1f - hiMix) + (tr * 0.34f + 0.66f) * hiMix;
+                        float baseG = tg * lift * (1f - hiMix) + (tg * 0.34f + 0.66f) * hiMix;
+                        float baseB = tb * lift * (1f - hiMix) + (tb * 0.34f + 0.66f) * hiMix;
+                        float addScale = ridgeSpec * 0.68f;
+                        outR = baseR * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tr) + specR;
+                        outG = baseG * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tg) + specG;
+                        outB = baseB * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tb) + specB;
+                        float bodyA = clampf((0.56f + 0.20f * glassVal + 0.18f * edgeMag) * (1f - 0.16f * refractNorm), 0.48f, 0.86f);
+                        outA = origA * (bodyA + (Math.max(bodyA, 0.96f + 0.04f * rimLift) - bodyA) * rimLift);
+                    } else {
+                        float depth = 0.28f + 0.64f * refLum;
+                        float slabR = tr * depth * 0.38f, slabG = tg * depth * 0.38f, slabB = tb * depth * 0.38f;
+                        float symMix = clampf(0.28f + 0.38f * refLum, 0f, 0.72f);
+                        float baseR = slabR * (1f - symbolMask) + (tr * (1f - symMix) + symMix) * symbolMask;
+                        float baseG = slabG * (1f - symbolMask) + (tg * (1f - symMix) + symMix) * symbolMask;
+                        float baseB = slabB * (1f - symbolMask) + (tb * (1f - symMix) + symMix) * symbolMask;
+                        float addScale = ridgeSpec * 0.65f;
+                        outR = baseR * (1f - ridgeShade * 0.42f) + addScale * (0.72f + 0.28f * tr) + specR;
+                        outG = baseG * (1f - ridgeShade * 0.42f) + addScale * (0.72f + 0.28f * tg) + specG;
+                        outB = baseB * (1f - ridgeShade * 0.42f) + addScale * (0.72f + 0.28f * tb) + specB;
+                        float slabA = 0.60f + 0.18f * (1f - refractNorm);
+                        float symA = 0.92f + 0.08f * clampf(edgeMag + 0.4f, 0f, 1f);
+                        float bodyA = slabA * (1f - symbolMask) + symA * symbolMask;
+                        outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift);
+                    }
+                } else {
+                    float satLift = 1.12f;
+                    refR = clampf(refLum + (refR - refLum) * satLift, 0f, 1f);
+                    refG = clampf(refLum + (refG - refLum) * satLift, 0f, 1f);
+                    refB = clampf(refLum + (refB - refLum) * satLift, 0f, 1f);
+                    refR = clampf((refR - 0.5f) * 1.06f + 0.5f, 0f, 1f);
+                    refG = clampf((refG - 0.5f) * 1.06f + 0.5f, 0f, 1f);
+                    refB = clampf((refB - 0.5f) * 1.06f + 0.5f, 0f, 1f);
+                    float shadeMul = 1f - ridgeShade * 0.24f;
+                    float addWhite = ridgeSpec * 0.26f;
+                    outR = refR * shadeMul + addWhite + specR * 0.72f;
+                    outG = refG * shadeMul + addWhite + specG * 0.72f;
+                    outB = refB * shadeMul + addWhite + specB * 0.72f;
+                    float flatness = 1f - clampf(symbolMask * 0.7f + edgeMag * 0.6f, 0f, 1f);
+                    float baseAlphaMul = 1f - 0.16f * refractNorm * flatness * (1f - outerLip);
+                    float liftBack = clampf(rimTotal * 0.85f + ridgeSpec * 0.5f, 0f, 1f);
+                    outA = origA * (baseAlphaMul + (1f - baseAlphaMul) * liftBack);
+                }
+
+                int ia = clamp(Math.round(outA * 255f), 0, 255);
+                int ir = clamp(Math.round(outR * 255f), 0, 255);
+                int ig = clamp(Math.round(outG * 255f), 0, 255);
+                int ib = clamp(Math.round(outB * 255f), 0, 255);
+                dst[idx] = (ia << 24) | (ir << 16) | (ig << 8) | ib;
+            }
+        }
+        return true;
+    }
 }

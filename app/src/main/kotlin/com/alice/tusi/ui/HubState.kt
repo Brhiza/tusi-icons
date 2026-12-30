@@ -211,6 +211,8 @@ class HubState(
         ToastAppearanceBridge.init(appContext)
         OriginalsCatalogStore.init(appContext)
         StudioAssetsStore.init(appContext, studioRepo)
+        assetStore.syncOfficialPackVersions(remoteIndex)
+        assetStore.syncCatalogRevisions(catalogData)
         refreshAll(forceRemote = true, quiet = true)
     }
 
@@ -220,9 +222,14 @@ class HubState(
         if (nextBase != activeImageBaseUrl || nextMirrors != activeMirrorPrefixes) {
             activeImageBaseUrl = nextBase
             activeMirrorPrefixes = nextMirrors
-            assetStore = HybridIconAssetStore(appContext, nextBase, nextMirrors)
+            assetStore = HybridIconAssetStore(appContext, nextBase, nextMirrors).apply {
+                syncOfficialPackVersions(idx)
+                syncCatalogRevisions(catalogData)
+            }
         } else {
             assetStore.invalidateInstalledApkCache()
+            assetStore.syncOfficialPackVersions(idx)
+            assetStore.syncCatalogRevisions(catalogData)
         }
     }
 
@@ -363,7 +370,13 @@ class HubState(
 
             val cat = catRes.getOrNull()?.value ?: prevCatalog
             val map = mapRes.getOrNull()?.value ?: prevMapping
-            if (cat != null) catalogData = cat
+            if (cat != null) {
+                catalogData = cat
+                assetStore.syncCatalogRevisions(cat)
+            }
+            if (idx != null) {
+                assetStore.syncOfficialPackVersions(idx)
+            }
             if (map != null) mappingBundle = map
 
             val computed = withContext(Dispatchers.Default) {

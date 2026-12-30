@@ -127,6 +127,7 @@ final class DynamicIconStyle {
             case IconTone.FG_SDF_RELIGHT:
             case IconTone.FG_CEL_GOUACHE:
             case IconTone.FG_GRADIENT_MAP:
+            case IconTone.FG_LIQUID_GLASS:
                 return isDarkPlate ? IconTone.FG_MONO_WHITE
                         : (isLightPlate ? IconTone.FG_MONO_CHARCOAL : fgStyle);
             default:
@@ -135,30 +136,11 @@ final class DynamicIconStyle {
     }
 
     static float clampScaledSide(int targetSize, float baseSide, float fill, float userScale) {
-        if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale);
-        float desired = baseSide * userScale;
-        float canvasSafe = Math.max(1f, targetSize - 4f);
-        float maxNoClip = canvasSafe / Math.max(0.1f, fill);
-        return Math.min(desired, Math.max(baseSide, maxNoClip));
+        return IconTone.clampScaledSide(targetSize, baseSide, fill, userScale);
     }
 
     static float measureOpaqueFill(Bitmap raw) {
-        if (raw == null || raw.isRecycled()) return 1f;
-        int w = raw.getWidth(), h = raw.getHeight();
-        int step = Math.max(1, Math.min(w, h) / 72);
-        int minX = w, minY = h, maxX = -1, maxY = -1;
-        for (int y = 0; y < h; y += step) {
-            for (int x = 0; x < w; x += step) {
-                if (((raw.getPixel(x, y) >>> 24) & 0xFF) > 12) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-        }
-        if (maxX < minX || maxY < minY) return 1f;
-        return Math.max((maxX - minX + 1f) / w, (maxY - minY + 1f) / h);
+        return IconTone.measureCenteredOpaqueFill(raw);
     }
 
     static void compositeWeatherPill(Canvas c, RectF pillArea, int targetSize,
@@ -561,6 +543,16 @@ final class DynamicIconStyle {
                 }
                 return 0xFFFFFFFF;
             }
+            if (tone.fgStyle == IconTone.FG_LIQUID_GLASS) {
+                if (tone.colorHarmony == IconTone.HARMONY_WALLPAPER) {
+                    if (pureLuminance(tone.fgCustomColor) >= 0.78) return 0xFF1E293B;
+                    return 0xFFFFFFFF;
+                }
+                if (bg != null && bg.hasPlate()) {
+                    return isDarkPlateSafe(bg, tone) ? 0xFFFFFFFF : 0xFF1E293B;
+                }
+                return 0xFFFFFFFF;
+            }
         }
         if (bg != null && bg.hasPlate()) {
             return isDarkPlateSafe(bg, tone) ? 0xFFFFFFFF : 0xFF1E293B;
@@ -600,6 +592,7 @@ final class DynamicIconStyle {
                 || weatherTone.fgStyle == IconTone.FG_ACCENT_REMAP
                 || weatherTone.fgStyle == IconTone.FG_MINIMAL_IOS18
                 || weatherTone.fgStyle == IconTone.FG_SDF_RELIGHT
+                || weatherTone.fgStyle == IconTone.FG_LIQUID_GLASS
                 || weatherTone.fgStyle == IconTone.FG_CEL_GOUACHE
                 || weatherTone.fgStyle == IconTone.FG_RISOGRAPH
                 || weatherTone.fgStyle == IconTone.FG_HALFTONE_DITHER

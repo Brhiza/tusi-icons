@@ -68,6 +68,11 @@ object ToastAppearanceBridge {
         return !bd.isEnabled && tn.isDefault
     }
 
+    fun hasPlate(appearanceCode: String?): Boolean {
+        if (appearanceCode.isNullOrBlank()) return false
+        return decodePair(appearanceCode).first.hasPlate()
+    }
+
     fun needsTransform(
         appearanceCode: String?,
         regionBadge: String? = null,

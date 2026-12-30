@@ -91,7 +91,8 @@ final class IconBackdrop {
     static final int OVERLAY_LIQUID_CHROME = 17;
     static final int OVERLAY_OPAL_PEARL = 18;
     static final int OVERLAY_AMBER_CAUSTIC = 19;
-    static final int MAX_PLATE_OVERLAY = OVERLAY_AMBER_CAUSTIC;
+    static final int OVERLAY_LIQUID_GLASS = 20;
+    static final int MAX_PLATE_OVERLAY = OVERLAY_LIQUID_GLASS;
     static final int DEFAULT_OVERLAY_STRENGTH = 72;
 
     static final int MIN_CORNER = 0, MAX_CORNER = 50, DEFAULT_CORNER = 26;
@@ -120,6 +121,27 @@ final class IconBackdrop {
     static final IconBackdrop CLEAR_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
             false, false, 84, true, GLASS_TINT_CLEAR, 8, 32, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
             50, 50, 52, 44, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0);
+    static final IconBackdrop IOS_LIQUID_DEFAULT_PLATE = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
+            false, false, 0, true, GLASS_TINT_CLEAR, 22, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            50, 50, 0, 46, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_LIQUID_GLASS, 92);
+    static final IconBackdrop IOS_LIQUID_BRAND_PLATE = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
+            false, false, 0, true, GLASS_TINT_BRAND, 62, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            50, 54, 0, 48, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_LIQUID_GLASS, 90);
+    static final IconBackdrop IOS_LIQUID_CLEAR_PLATE = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
+            false, false, 0, true, GLASS_TINT_FROST, 34, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            50, 50, 0, 46, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_LIQUID_GLASS, 92);
+    static final IconBackdrop IOS_LIQUID_DARK_PLATE = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
+            false, false, 0, true, GLASS_TINT_SMOKE, 74, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+            50, 50, 0, 54, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+            .withOverlay(OVERLAY_LIQUID_GLASS, 92);
+    static final IconBackdrop IOS_LIQUID_TINTED_PLATE = new IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
+            false, false, 0, true, GLASS_TINT_CUSTOM, 72, 0, BRAND_MODE_MIX, 0xFF0E223D,
+            50, 52, 0, 52, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
+            TEXTURE_NONE, 0, 0xFF081224, true)
+            .withOverlay(OVERLAY_LIQUID_GLASS, 92);
     static final IconBackdrop DEW_DROP_GLASS = new IconBackdrop(STYLE_LIQUID_GLASS, 25, 60, DEFAULT_INSET,
             false, false, 14, true, GLASS_TINT_CLEAR, 14, 22, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
             50, 48, 22, 42, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
@@ -811,6 +833,7 @@ final class IconBackdrop {
             case OVERLAY_LIQUID_CHROME: return "液银流框";
             case OVERLAY_OPAL_PEARL: return "贝母流光";
             case OVERLAY_AMBER_CAUSTIC: return "琥珀流金";
+            case OVERLAY_LIQUID_GLASS: return "液态玻罩";
             default: return "";
         }
     }
