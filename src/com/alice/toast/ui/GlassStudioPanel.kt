@@ -637,6 +637,7 @@ internal fun GlassBodyLayerTab(
                 IconTone.FG_DOT_MATRIX -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFF38BDF8.toInt(), fgSecondaryColor = 0xFF0B0E14.toInt(), fgTint = 78, fgEmboss = 52, fgGlow = 46, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
                 IconTone.FG_MINIMAL_IOS18 -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgTint = 50, fgEmboss = 42, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
                 IconTone.FG_VOXEL_Y2K -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgCustomColor = 0xFFA855F7.toInt(), fgSecondaryColor = 0xFF7E22CE.toInt(), fgTint = 68, fgEmboss = 42, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
+                IconTone.FG_LIQUID_GLASS -> if (tone.fgStyle == fg) tone else tone.copy(fgStyle = fg, fgTint = 64, fgEmboss = 76, fgGlow = 0, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
                 else -> tone.copy(fgStyle = fg)
             }
             onUpdateTone(next)
@@ -659,7 +660,8 @@ internal fun GlassBodyLayerTab(
             tone.fgStyle == IconTone.FG_LINE_NEON ||
             tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
             tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
-            tone.fgStyle == IconTone.FG_CEL_GOUACHE
+            tone.fgStyle == IconTone.FG_CEL_GOUACHE ||
+            (tone.fgStyle == IconTone.FG_LIQUID_GLASS && tone.colorHarmony != IconTone.HARMONY_WALLPAPER)
         if (supportsHarmony) {
             StudioColorHarmonyAndPreToneSection(
                 state = state,
@@ -693,7 +695,8 @@ internal fun GlassBodyLayerTab(
         val needsCraftAngle = tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
             tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
             tone.fgStyle == IconTone.FG_RISOGRAPH ||
-            tone.fgStyle == IconTone.FG_GRADIENT_MAP
+            tone.fgStyle == IconTone.FG_GRADIENT_MAP ||
+            tone.fgStyle == IconTone.FG_LIQUID_GLASS
         if (needsCraftAngle || (!hasPlate && (resolvedShadow > 0 || tone.fgEmboss > 0))) {
             ToneSliderRow(
                 if (tone.fgStyle == IconTone.FG_RISOGRAPH) "错版角度" else "光向角度",
