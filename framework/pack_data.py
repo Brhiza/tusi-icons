@@ -120,9 +120,15 @@ def materialize(root, product, require_complete=False):
     if extra:
         raise ValueError(f'res/drawable-nodpi 含目录外图标：{extra[:5]}')
 
-    is_sparse = available != master_names
+    dyn_dir = assets / 'dynamic'
+    dynamic_calendar_ready = (
+        (dyn_dir / 'calendar_bg.png').is_file()
+        and (dyn_dir / 'digits.ttf').is_file()
+    )
+    effective_available = (available | CALENDAR_PAGES) if dynamic_calendar_ready else available
+    is_sparse = effective_available != master_names
     if (product.base or require_complete) and is_sparse:
-        missing = len(master_names - available)
+        missing = len(master_names - effective_available)
         raise ValueError(f'正式构建/主包要求全目录定稿，当前缺少 {missing} 枚图标')
 
     use_custom_originals = product.has_custom_originals()
@@ -159,11 +165,6 @@ def materialize(root, product, require_complete=False):
             alias_map[alias_id] = base
 
     active_drawables = available | frozenset(alias_map)
-    dyn_dir = assets / 'dynamic'
-    dynamic_calendar_ready = (
-        (dyn_dir / 'calendar_bg.png').is_file()
-        and (dyn_dir / 'digits.ttf').is_file()
-    )
     calendars_ready = (CALENDAR_PAGES <= available) or dynamic_calendar_ready
 
     src_af_root = ET.parse(assets / 'appfilter.xml').getroot()

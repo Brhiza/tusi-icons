@@ -170,8 +170,19 @@ final class ThemeDynamicIcons {
                 readColor(text, "weatherPillBorder", "#00000000"),
                 readFloat(text, "weatherPillBorderWidth", 1.5f),
                 readFloat(text, "weatherPillRadius", 16.0f),
-                readBool(text, "weatherBgTransparent", false)
+                readBool(text, "weatherBgTransparent", false),
+                readBool(text, "calendarWeekdayShow", false),
+                readString(text, "calendarWeekdayText", ""),
+                readFloat(text, "calendarWeekdayY", 0.24f),
+                readFloat(text, "calendarWeekdaySize", 0.14f),
+                readBool(text, "calendarWeekdayBold", false)
         );
+    }
+
+    private static String readString(String json, String key, String fallback) {
+        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"([^\"\\\\]*)\"");
+        Matcher m = p.matcher(json);
+        return m.find() ? m.group(1) : fallback;
     }
 
     private static String readColor(String json, String key, String fallback) {
@@ -325,11 +336,12 @@ final class ThemeDynamicIcons {
         }
         String extra = includeMiuiExtra ? " " + MIUI_EXTRA_RES : "";
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<Icon version=\"1\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
-                + "\" useVariableUpdater=\"DateTime.Day\" resDensity=\"480\"" + extra + ">\n"
+                + "<Icon version=\"2\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
+                + "\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Day\" resDensity=\"480\"" + extra + ">\n"
                 + "  <VariableBinders>\n"
                 + "    <BroadcastBinder action=\"android.intent.action.TIME_SET\"/>\n"
                 + "    <BroadcastBinder action=\"android.intent.action.DATE_CHANGED\"/>\n"
+                + "    <BroadcastBinder action=\"android.intent.action.TIMEZONE_CHANGED\"/>\n"
                 + "  </VariableBinders>\n"
                 + "  <Image x=\"" + half + "\" y=\"" + half
                 + "\" align=\"center\" alignV=\"center\" src=\"calendar_d.png\" srcid=\"#date\"/>\n"
@@ -355,11 +367,12 @@ final class ThemeDynamicIcons {
         }
         String extra = includeMiuiExtra ? " " + MIUI_EXTRA_RES : "";
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<Icon version=\"1\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
-                + "\" useVariableUpdater=\"DateTime.Day\" resDensity=\"480\"" + extra + ">\n"
+                + "<Icon version=\"2\" frameRate=\"0\" width=\"" + size + "\" height=\"" + size
+                + "\" screenWidth=\"1080\" useVariableUpdater=\"DateTime.Day\" resDensity=\"480\"" + extra + ">\n"
                 + "  <VariableBinders>\n"
                 + "    <BroadcastBinder action=\"android.intent.action.TIME_SET\"/>\n"
                 + "    <BroadcastBinder action=\"android.intent.action.DATE_CHANGED\"/>\n"
+                + "    <BroadcastBinder action=\"android.intent.action.TIMEZONE_CHANGED\"/>\n"
                 + "  </VariableBinders>\n"
                 + "  <Image x=\"" + half + "\" y=\"" + half + "\" align=\"center\" alignV=\"center\" src=\"icon_bg.png\"/>\n"
                 + numNode
@@ -710,10 +723,14 @@ final class ThemeDynamicIcons {
         String minExpr = hasSecond ? "#minute*6+#second/10" : "#minute*6";
         StringBuilder sb = new StringBuilder();
         sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
-        sb.append("<Icon version=\"1\" frameRate=\"").append(frameRate)
+        sb.append("<Icon version=\"2\" frameRate=\"").append(frameRate)
                 .append("\" width=\"").append(size).append("\" height=\"").append(size)
-                .append("\" resDensity=\"480\"").append(extra)
+                .append("\" screenWidth=\"1080\" resDensity=\"480\"").append(extra)
                 .append(" useVariableUpdater=\"").append(updater).append("\">\n");
+        sb.append("  <VariableBinders>\n");
+        sb.append("    <BroadcastBinder action=\"android.intent.action.TIME_SET\"/>\n");
+        sb.append("    <BroadcastBinder action=\"android.intent.action.TIMEZONE_CHANGED\"/>\n");
+        sb.append("  </VariableBinders>\n");
         sb.append("  <Var name=\"hour_angle_raw\" expression=\"#hour12*30+#minute/2\"/>\n");
         sb.append("  <Var name=\"minute_angle_raw\" expression=\"").append(minExpr).append("\"/>\n");
         if (hasSecond) {
@@ -783,8 +800,8 @@ final class ThemeDynamicIcons {
             pill.append(" visibility=\"#has_weather_temp\"/>\n");
         }
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<Icon version=\"1\" frameRate=\"0\" width=\"" + MIUI_SIZE + "\" height=\"" + MIUI_SIZE
-                + "\" resDensity=\"480\" " + MIUI_EXTRA_RES + " useVariableUpdater=\"DateTime.Minute\">\n"
+                + "<Icon version=\"2\" frameRate=\"0\" width=\"" + MIUI_SIZE + "\" height=\"" + MIUI_SIZE
+                + "\" screenWidth=\"1080\" resDensity=\"480\" " + MIUI_EXTRA_RES + " useVariableUpdater=\"DateTime.Minute\">\n"
                 + "  <ExternalCommands>\n"
                 + "    <Trigger action=\"init,resume\">\n"
                 + "      <BinderCommand name=\"weather_local\" command=\"refresh\"/>\n"
