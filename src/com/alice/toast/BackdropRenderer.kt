@@ -245,9 +245,10 @@ class BackdropRenderer private constructor() {
             drawBackdropInternal(canvas, bounds, source, tone, b, fgPaint, cancelled, lockCenter, false)
         }
 
-        private fun computeForegroundDest(bounds: RectF, fgRect: RectF, srcW: Int, srcH: Int,
+        private fun computeForegroundDest(bounds: RectF, fgRect: RectF, refBitmap: Bitmap, srcW: Int, srcH: Int,
                                                    hasPlate: Boolean, plateCfg: IconBackdrop, toneCfg: IconTone,
                                                    analysis: IconForegroundPipeline.SourceAnalysis, lockCenter: Boolean): RectF {
+            val rawFactor = (if (hasPlate) plateCfg.iconScaleFactor() else 1f) * toneCfg.scaleFactor()
             if (lockCenter) {
                 val cx = bounds.centerX()
                 val cy = bounds.centerY()
@@ -255,13 +256,18 @@ class BackdropRenderer private constructor() {
                 val halfH = Math.max(0.5f, Math.min(cy - fgRect.top, fgRect.bottom - cy))
                 val symSide = Math.min(halfW, halfH) * 2f
                 val fit = Math.min(symSide / srcW, symSide / srcH)
-                val scale = fit * (if (hasPlate) plateCfg.iconScaleFactor() else 1f) * toneCfg.scaleFactor()
+                val targetSide = Math.max(1, Math.round(symSide))
+                val factor = if (rawFactor > 1f) IconTone.clampScaleFactor(refBitmap, targetSide, targetSide, rawFactor) else rawFactor
+                val scale = fit * factor
                 val hw = srcW * scale / 2f
                 val hh = srcH * scale / 2f
                 return RectF(cx - hw, cy - hh, cx + hw, cy + hh)
             }
             val fit = Math.min(fgRect.width() / srcW, fgRect.height() / srcH)
-            val scale = fit * (if (hasPlate) plateCfg.iconScaleFactor() else 1f) * toneCfg.scaleFactor()
+            val fgW = Math.max(1, Math.round(fgRect.width()))
+            val fgH = Math.max(1, Math.round(fgRect.height()))
+            val factor = if (rawFactor > 1f) IconTone.clampScaleFactor(refBitmap, fgW, fgH, rawFactor) else rawFactor
+            val scale = fit * factor
             val hw = srcW * scale / 2f
             val hh = srcH * scale / 2f
             val offset = if (hasPlate) analysis.opticalOffset(fgRect, hw * 2f, hh * 2f) else floatArrayOf(0f, 0f)
@@ -349,7 +355,7 @@ class BackdropRenderer private constructor() {
                     else if (plateCfg.isImagePlate()) StylizedPlateRenderer.imagePlateForegroundRect(card, plateCfg) else card
             var drawn = foreground
             try {
-                val dest = computeForegroundDest(bounds, fgRect, layerSource.width, layerSource.height,
+                val dest = computeForegroundDest(bounds, fgRect, ref, layerSource.width, layerSource.height,
                         hasPlate, plateCfg, toneCfg, layerAnalysis, lockCenter)
                 if (dest.width() >= 16f && foreground.width > dest.width() * 2.1f && foreground.height > dest.height() * 2.1f) {
                     drawn = Bitmap.createScaledBitmap(foreground, Math.max(1, foreground.width / 2),
@@ -511,7 +517,7 @@ class BackdropRenderer private constructor() {
                 try {
                     if (hasPlate && (!imagePlate || imageClipToShape)) canvas.clipPath(fgClip!!)
                     else canvas.clipRect(bounds)
-                    val dest = computeForegroundDest(bounds, fgRect, source.width, source.height,
+                    val dest = computeForegroundDest(bounds, fgRect, source, source.width, source.height,
                             hasPlate, plateCfg, toneCfg, analysis, lockCenter)
                     if (dest.width() >= 16f && foreground.width > dest.width() * 2.1f && foreground.height > dest.height() * 2.1f) {
                         drawn = Bitmap.createScaledBitmap(foreground, Math.max(1, foreground.width / 2),
@@ -569,6 +575,18 @@ class BackdropRenderer private constructor() {
                                         IconForegroundPipeline.mixArgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, 0.5f)
                                         else toneCfg.fgCustomColor
                                 glowColor = IconForegroundPipeline.boostGlowColor(rawGlow)
+                            } else {
+                                glowColor = IconForegroundPipeline.boostGlowColor(resolvedBrandTint)
+                            }
+                        } else if (fgStyle == IconTone.FG_LIQUID_GLASS) {
+                            if (toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER) {
+                                val lum = relativeLuminance(toneCfg.fgCustomColor)
+                                glowColor = when {
+                                    lum > 0.78 -> 0xFFDCEBFF.toInt()
+                                    lum < 0.22 -> IconForegroundPipeline.boostGlowColor(toneCfg.fgSecondaryColor)
+                                    else -> IconForegroundPipeline.boostGlowColor(
+                                            IconForegroundPipeline.mixArgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, 0.5f))
+                                }
                             } else {
                                 glowColor = IconForegroundPipeline.boostGlowColor(resolvedBrandTint)
                             }

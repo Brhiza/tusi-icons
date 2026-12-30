@@ -283,7 +283,7 @@ public class CheckGlassStudioV2 {
                     eq(hd.tone.fgSecondaryColor, 0xFFFFC98B, "split-tone highlight color roundtrip");
                 }
             }
-            for (int ov : new int[]{IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_SUN_WINDOW, IconBackdrop.OVERLAY_LIQUID_CHROME, IconBackdrop.OVERLAY_OPAL_PEARL, IconBackdrop.OVERLAY_AMBER_CAUSTIC}) {
+            for (int ov : new int[]{IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_SUN_WINDOW, IconBackdrop.OVERLAY_LIQUID_CHROME, IconBackdrop.OVERLAY_OPAL_PEARL, IconBackdrop.OVERLAY_AMBER_CAUSTIC, IconBackdrop.OVERLAY_LIQUID_GLASS}) {
                 IconBackdrop ovOnly2 = IconBackdrop.NONE.withOverlay(ov, 74);
                 check(!ovOnly2.overlayName().isEmpty() && !"无".equals(ovOnly2.overlayName()), "overlay name " + ov);
                 String oc = AppearanceRecipe.encode(ovOnly2, IconTone.DEFAULT);
@@ -298,6 +298,7 @@ public class CheckGlassStudioV2 {
             eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_LIQUID_CHROME, 80).overlayName(), "液银流框", "chrome label");
             eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_OPAL_PEARL, 80).overlayName(), "贝母流光", "opal label");
             eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_AMBER_CAUSTIC, 80).overlayName(), "琥珀流金", "amber label");
+            eq(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_LIQUID_GLASS, 80).overlayName(), "液态玻罩", "liquid glass overlay label");
             for (int fg : new int[]{IconTone.FG_MINIMAL_IOS18, IconTone.FG_VOXEL_Y2K}) {
                 IconTone ft = new IconTone(0, 0, 100, 0, 100, false, false,
                     fg, 0xFFA855F7, 100, 68, 42, 0, 0, 315, 0xFF7E22CE, IconTone.HARMONY_WALLPAPER, 100);
@@ -593,7 +594,7 @@ public class CheckGlassStudioV2 {
             eq(dec.backdrop.plateOverlay, p.plateOverlay, "Wave 5 overlay mismatch " + i);
             eq(dec.backdrop.plateOverlayStrength, p.plateOverlayStrength, "Wave 5 overlayStrength mismatch " + i);
         }
-        for (int ov : new int[]{IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_SUN_WINDOW, IconBackdrop.OVERLAY_LIQUID_CHROME, IconBackdrop.OVERLAY_OPAL_PEARL, IconBackdrop.OVERLAY_AMBER_CAUSTIC}) {
+        for (int ov : new int[]{IconBackdrop.OVERLAY_CRT_SCANLINES, IconBackdrop.OVERLAY_PAPER_GRAIN, IconBackdrop.OVERLAY_GLOSS_ARC, IconBackdrop.OVERLAY_GLASS_RIM, IconBackdrop.OVERLAY_VIGNETTE_GLOW, IconBackdrop.OVERLAY_WATER_DROPLET, IconBackdrop.OVERLAY_PRISM_CRYSTAL, IconBackdrop.OVERLAY_SUN_WINDOW, IconBackdrop.OVERLAY_LIQUID_CHROME, IconBackdrop.OVERLAY_OPAL_PEARL, IconBackdrop.OVERLAY_AMBER_CAUSTIC, IconBackdrop.OVERLAY_LIQUID_GLASS}) {
             IconBackdrop ovOnly = IconBackdrop.NONE.withOverlay(ov, 80);
             check(ovOnly.isEnabled() && !ovOnly.hasPlate() && ovOnly.hasOverlay(), "overlay-only enabled " + ov);
             check(!ovOnly.overlayName().isEmpty() && !"无".equals(ovOnly.overlayName()), "overlay name " + ov);
@@ -765,6 +766,7 @@ public class CheckGlassStudioV2 {
             IconTone.FG_RISOGRAPH,
             IconTone.FG_HALFTONE_DITHER,
             IconTone.FG_GRADIENT_MAP,
+            IconTone.FG_LIQUID_GLASS,
         };
         for (int ds : designerStyles) {
             IconTone cfg = new IconTone(0, 0, 100, 0, 100, false, false,
@@ -776,11 +778,103 @@ public class CheckGlassStudioV2 {
             else if (ds == IconTone.FG_CEL_GOUACHE) ok = DesignerStylizeEngine.applyCelGouachePixels(src, dst, sw, sh, cfg, null);
             else if (ds == IconTone.FG_RISOGRAPH) ok = DesignerStylizeEngine.applyRisographPixels(src, dst, sw, sh, cfg, 315, null);
             else if (ds == IconTone.FG_HALFTONE_DITHER) ok = DesignerStylizeEngine.applyHalftoneDitherPixels(src, dst, sw, sh, cfg, null);
+            else if (ds == IconTone.FG_LIQUID_GLASS) ok = DesignerStylizeEngine.applyLiquidGlassPixels(src, dst, sw, sh, cfg, 315, null);
             else ok = DesignerStylizeEngine.applyGradientMapPixels(src, dst, sw, sh, cfg, 315, null);
             check(ok, "Designer engine failed for style " + ds);
             int changed = 0;
             for (int i = 0; i < slen; i++) if (dst[i] != src[i]) changed++;
             check(changed > 100, "Designer engine produced too little change for style " + ds + ": " + changed);
+        }
+
+        // --- iOS 26 Liquid Glass: V5 roundtrip, dark preview, 4 modes, translucency & opposing specular rims ---
+        IconTone lgOrig = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_LIQUID_GLASS, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 62, 76, 0, 28, 315,
+            IconTone.DEFAULT_FG_SECONDARY_COLOR, IconTone.HARMONY_NONE, 0, 0, 100, 0);
+        check(lgOrig.needsDarkPreviewWithoutPlate(), "FG_LIQUID_GLASS needs dark preview without plate");
+        eq(lgOrig.fgStyleName(), "iOS液态玻璃", "FG_LIQUID_GLASS label");
+        String lgCode = AppearanceRecipe.encode(IconBackdrop.NONE.withOverlay(IconBackdrop.OVERLAY_LIQUID_GLASS, 72), lgOrig);
+        byte[] lgBuf = Base64.getUrlDecoder().decode(lgCode.substring(AppearanceRecipe.PREFIX.length()));
+        eq((int) lgBuf[0], 5, "FG_LIQUID_GLASS encodes as V5");
+        AppearanceRecipe.Entry lgDec = AppearanceRecipe.decode(lgCode, false, false, false, false);
+        check(lgDec != null, "FG_LIQUID_GLASS V5 decode failed");
+        eq(lgDec.tone.fgStyle, IconTone.FG_LIQUID_GLASS, "FG_LIQUID_GLASS V5 fgStyle roundtrip");
+        eq(lgDec.tone.fgTint, 62, "FG_LIQUID_GLASS V5 fgTint roundtrip");
+        eq(lgDec.tone.fgEmboss, 76, "FG_LIQUID_GLASS V5 fgEmboss roundtrip");
+        eq(lgDec.backdrop.plateOverlay, IconBackdrop.OVERLAY_LIQUID_GLASS, "OVERLAY_LIQUID_GLASS V5 roundtrip");
+        eq(lgDec.backdrop.plateOverlayStrength, 72, "OVERLAY_LIQUID_GLASS strength roundtrip");
+
+        // Flat solid card test for clean directional rim & translucency assertions
+        int[] cardSrc = new int[slen];
+        int[] lgOut = new int[slen];
+        for (int y = 3; y < 29; y++) {
+            for (int x = 3; x < 29; x++) {
+                boolean inSym = (x >= 12 && x <= 19 && y >= 12 && y <= 19);
+                cardSrc[y * sw + x] = inSym ? 0xFFFFFFFF : 0xFF2855A0;
+            }
+        }
+        IconTone[] lgModes = {
+            lgOrig,
+            new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_LIQUID_GLASS, 0xFFF2F7FF, 100, 72, 82, 0, 24, 315,
+                0xFFC8DCF4, IconTone.HARMONY_WALLPAPER, 100, 0, 100, 0),
+            new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_LIQUID_GLASS, 0xFF141A24, 100, 68, 82, 0, 28, 315,
+                0xFFE8F1FC, IconTone.HARMONY_WALLPAPER, 100, 0, 100, 0),
+            new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_LIQUID_GLASS, 0xFF38BDF8, 100, 66, 78, 0, 26, 315,
+                0xFF2563EB, IconTone.HARMONY_WALLPAPER, 100, 0, 100, 0),
+        };
+        for (int m = 0; m < lgModes.length; m++) {
+            check(DesignerStylizeEngine.applyLiquidGlassPixels(cardSrc, lgOut, sw, sh, lgModes[m], 315, null),
+                "LiquidGlass mode failed: " + m);
+            eq(lgOut[0], 0, "LiquidGlass preserves transparent corner in mode " + m);
+            if (m >= 1) {
+                // Translucent slab interior (away from rim & center symbol) must have alpha < 255
+                int slabA = (lgOut[8 * sw + 8] >>> 24) & 0xFF;
+                check(slabA > 80 && slabA < 230, "LiquidGlass mode " + m + " slab alpha expected translucent, got " + slabA);
+            }
+            // Directional specular check at 315°: top-left corner edge brighter than top-right perpendicular edge
+            int tl = lgOut[4 * sw + 4];
+            int tr = lgOut[4 * sw + 27];
+            int br = lgOut[27 * sw + 27];
+            int lumTL = ((tl >> 16) & 0xFF) + ((tl >> 8) & 0xFF) + (tl & 0xFF);
+            int lumTR = ((tr >> 16) & 0xFF) + ((tr >> 8) & 0xFF) + (tr & 0xFF);
+            int lumBR = ((br >> 16) & 0xFF) + ((br >> 8) & 0xFF) + (br & 0xFF);
+            check(lumTL > lumTR + 20, "LiquidGlass mode " + m + " TL key arc must beat TR: TL=" + lumTL + " TR=" + lumTR);
+            check(lumBR > lumTR + 10, "LiquidGlass mode " + m + " BR bounce arc must beat TR: BR=" + lumBR + " TR=" + lumTR);
+        }
+
+        // Regression test: transparent shaped mid-luminance colored glyph (!isCardIcon) must stay luminous crystal
+        int[] glyphSrc = new int[slen];
+        int[] glyphOut = new int[slen];
+        for (int y = 9; y < 23; y++) {
+            for (int x = 9; x < 23; x++) {
+                glyphSrc[y * sw + x] = 0xFF1677FF;
+            }
+        }
+        for (int m = 1; m <= 3; m++) {
+            check(DesignerStylizeEngine.applyLiquidGlassPixels(glyphSrc, glyphOut, sw, sh, lgModes[m], 315, null),
+                "LiquidGlass shaped glyph failed: " + m);
+            eq(glyphOut[0], 0, "LiquidGlass shaped glyph preserves transparent corner in mode " + m);
+        }
+        check(DesignerStylizeEngine.applyLiquidGlassPixels(glyphSrc, glyphOut, sw, sh, lgModes[2], 315, null),
+            "LiquidGlass shaped glyph clear dark rerun");
+        int gMid = glyphOut[16 * sw + 16];
+        int gLum = ((gMid >> 16) & 0xFF) + ((gMid >> 8) & 0xFF) + (gMid & 0xFF);
+        check(gLum > 420, "LiquidGlass clear dark shaped glyph must be luminous silver crystal, got sumRGB=" + gLum);
+
+        // Round-trip checks for dedicated iOS 27 Liquid Glass plates
+        for (IconBackdrop lp : new IconBackdrop[]{
+                IconBackdrop.IOS_LIQUID_DEFAULT_PLATE,
+                IconBackdrop.IOS_LIQUID_BRAND_PLATE,
+                IconBackdrop.IOS_LIQUID_CLEAR_PLATE,
+                IconBackdrop.IOS_LIQUID_DARK_PLATE,
+                IconBackdrop.IOS_LIQUID_TINTED_PLATE}) {
+            String lpCode = AppearanceRecipe.encode(lp, IconTone.DEFAULT);
+            AppearanceRecipe.Entry lpDec = AppearanceRecipe.decode(lpCode, false, false, false, false);
+            check(lpDec != null, "iOS liquid plate decode failed: " + lp.styleName());
+            check(lpDec.backdrop.matchesPreset(lp), "iOS liquid plate mismatch: " + lp.styleName());
+            eq(lpDec.backdrop.plateOverlay, IconBackdrop.OVERLAY_LIQUID_GLASS, "iOS liquid plate overlay");
         }
         // Bayer mode check for FG_HALFTONE_DITHER (fgTint >= 50)
         IconTone bayerCfg = new IconTone(0, 0, 100, 0, 100, false, false,
@@ -803,6 +897,102 @@ public class CheckGlassStudioV2 {
         eq(mix[16 * sw + 16], gmB[16 * sw + 16], "effectMix=100 returns stylized");
         DesignerStylizeEngine.blendWithMix(pre, gmB, mix, slen, 50);
         check(mix[16 * sw + 16] != pre[16 * sw + 16] || mix[16 * sw + 16] != gmB[16 * sw + 16], "effectMix=50 runs cleanly");
+
+        // --- LiquidGlassQuickModel: iOS 27 intuitive quick-mode mapping, frost, hue, plate & flags ---
+        for (boolean hasBd : new boolean[]{true, false}) {
+            IconBackdrop baseBd = hasBd
+                ? new IconBackdrop(IconBackdrop.STYLE_LIQUID_GLASS, 25, 62, 4, true, true, 0, true)
+                : new IconBackdrop(IconBackdrop.STYLE_NONE, 25, 62, 4, true, true, 0, true);
+            IconTone baseTone = new IconTone(0, 0, 100, 0, 100, true, true);
+            for (LiquidGlassMode mode : LiquidGlassMode.values()) {
+                java.util.List<String> labels = LiquidGlassQuickModel.subVariantLabels(mode, hasBd);
+                int maxV = Math.max(0, labels.size() - 1);
+                for (int v = 0; v <= maxV; v++) {
+                    LiquidGlassQuickSnapshot s = new LiquidGlassQuickSnapshot(
+                        mode, v, 50, 210f, 80, hasBd, false, true);
+                    kotlin.Pair<IconBackdrop, IconTone> applied =
+                        LiquidGlassQuickModel.apply(s, baseBd, baseTone, hasBd);
+                    IconBackdrop ab = applied.getFirst();
+                    IconTone at = applied.getSecond();
+                    check(ab.official && ab.local && at.official && at.local,
+                        "QuickModel must preserve official/local flags: " + mode + " v=" + v);
+                    LiquidGlassQuickSnapshot back = LiquidGlassQuickModel.inspect(ab, at, hasBd);
+                    check(back.isLiquidGlassActive(), "QuickModel roundtrip active: " + mode + " v=" + v + " hasBd=" + hasBd);
+                    eq(back.getMode().ordinal(), mode.ordinal(),
+                        "QuickModel mode roundtrip hasBd=" + hasBd + " mode=" + mode + " v=" + v + " got=" + back.getMode());
+                    eq(back.getVariant(), v,
+                        "QuickModel variant roundtrip hasBd=" + hasBd + " mode=" + mode + " v=" + v + " got=" + back.getVariant());
+                    if (!( !hasBd && mode == LiquidGlassMode.DEFAULT && v == 1)) {
+                        check(Math.abs(back.getFrost() - 50) <= 3,
+                            "QuickModel default frost roundtrip hasBd=" + hasBd + " mode=" + mode + " got=" + back.getFrost());
+                    }
+                }
+            }
+            // Verify bare mode on backdrop pack strips plate and stays identifiable
+            if (hasBd) {
+                for (LiquidGlassMode bareMode : new LiquidGlassMode[]{
+                    LiquidGlassMode.DEFAULT, LiquidGlassMode.DARK, LiquidGlassMode.CLEAR, LiquidGlassMode.TINTED
+                }) {
+                    LiquidGlassQuickSnapshot bareSnap = new LiquidGlassQuickSnapshot(
+                        bareMode, 0, 50, 150f, 75, false, false, true);
+                    kotlin.Pair<IconBackdrop, IconTone> bareOut =
+                        LiquidGlassQuickModel.apply(bareSnap, baseBd, baseTone, true);
+                    check(!bareOut.getFirst().hasPlate(), "withPlate=false must strip plate: " + bareMode);
+                    LiquidGlassQuickSnapshot bareBack =
+                        LiquidGlassQuickModel.inspect(bareOut.getFirst(), bareOut.getSecond(), true);
+                    eq(bareBack.getMode().ordinal(), bareMode.ordinal(),
+                        "Bare backdrop mode roundtrip: " + bareMode + " got=" + bareBack.getMode());
+                    check(!bareBack.getWithPlate(), "Bare backdrop inspect withPlate must be false");
+                }
+            }
+            // Monotonic frost slider (0 -> 50 -> 100)
+            for (LiquidGlassMode fm : new LiquidGlassMode[]{LiquidGlassMode.DEFAULT, LiquidGlassMode.CLEAR, LiquidGlassMode.DARK, LiquidGlassMode.TINTED}) {
+                kotlin.Pair<IconBackdrop, IconTone> p0 = LiquidGlassQuickModel.apply(
+                    new LiquidGlassQuickSnapshot(fm, 0, 0, 200f, 80, hasBd, false, true), baseBd, baseTone, hasBd);
+                kotlin.Pair<IconBackdrop, IconTone> p50 = LiquidGlassQuickModel.apply(
+                    new LiquidGlassQuickSnapshot(fm, 0, 50, 200f, 80, hasBd, false, true), baseBd, baseTone, hasBd);
+                kotlin.Pair<IconBackdrop, IconTone> p100 = LiquidGlassQuickModel.apply(
+                    new LiquidGlassQuickSnapshot(fm, 0, 100, 200f, 80, hasBd, false, true), baseBd, baseTone, hasBd);
+                check(p0.getSecond().fgTint > p50.getSecond().fgTint && p50.getSecond().fgTint > p100.getSecond().fgTint,
+                    "Frost 0->50->100 must decrease fgTint monotonically for " + fm + " hasBd=" + hasBd);
+                if (hasBd) {
+                    check(p0.getFirst().fillOpacity < p50.getFirst().fillOpacity && p50.getFirst().fillOpacity < p100.getFirst().fillOpacity,
+                        "Frost 0->50->100 must increase fillOpacity monotonically for " + fm);
+                }
+                int r0 = LiquidGlassQuickModel.inspect(p0.getFirst(), p0.getSecond(), hasBd).getFrost();
+                int r100 = LiquidGlassQuickModel.inspect(p100.getFirst(), p100.getSecond(), hasBd).getFrost();
+                check(r0 <= 3 && r100 >= 97, "Frost endpoints inspect accurately for " + fm + ": " + r0 + ", " + r100);
+            }
+            // largeIcons toggles scale 100 <-> 112
+            kotlin.Pair<IconBackdrop, IconTone> lgBig = LiquidGlassQuickModel.apply(
+                new LiquidGlassQuickSnapshot(LiquidGlassMode.DEFAULT, 0, 50, 200f, 80, hasBd, true, true), baseBd, baseTone, hasBd);
+            eq(lgBig.getSecond().scale, LiquidGlassQuickModel.LARGE_ICON_SCALE, "largeIcons=true sets scale 112");
+            kotlin.Pair<IconBackdrop, IconTone> lgStd = LiquidGlassQuickModel.apply(
+                new LiquidGlassQuickSnapshot(LiquidGlassMode.DEFAULT, 0, 50, 200f, 80, hasBd, false, true), lgBig.getFirst(), lgBig.getSecond(), hasBd);
+            eq(lgStd.getSecond().scale, LiquidGlassQuickModel.STANDARD_ICON_SCALE, "largeIcons=false restores scale 100");
+        }
+        // deriveTintedColors: distinct hues, valid opaque ARGB, airy > deep luminance, hue & intensity roundtrip
+        int[] hueSamples = {0, 120, 210, 330};
+        int[] seenPrimary = new int[hueSamples.length];
+        for (int i = 0; i < hueSamples.length; i++) {
+            float hh = hueSamples[i];
+            int[] deep = LiquidGlassQuickModel.deriveTintedColors(hh, 80, false);
+            int[] airy = LiquidGlassQuickModel.deriveTintedColors(hh, 80, true);
+            for (int c : deep) eq((c >>> 24) & 0xFF, 255, "deep tinted color opaque");
+            for (int c : airy) eq((c >>> 24) & 0xFF, 255, "airy tinted color opaque");
+            seenPrimary[i] = deep[0];
+            float deepLum = 0.299f * ((deep[2] >> 16) & 0xFF) + 0.587f * ((deep[2] >> 8) & 0xFF) + 0.114f * (deep[2] & 0xFF);
+            float airyLum = 0.299f * ((airy[2] >> 16) & 0xFF) + 0.587f * ((airy[2] >> 8) & 0xFF) + 0.114f * (airy[2] & 0xFF);
+            check(airyLum > deepLum + 40f, "Airy tinted plate must be brighter than deep for hue=" + hh);
+            float[] backHsv = LiquidGlassQuickModel.rgbToHsv(deep[0]);
+            float dHue = Math.min(Math.abs(backHsv[0] - hh), 360f - Math.abs(backHsv[0] - hh));
+            check(dHue <= 2.5f, "Hue roundtrip drift too large for " + hh + ": got " + backHsv[0]);
+        }
+        for (int i = 0; i < seenPrimary.length; i++) {
+            for (int j = i + 1; j < seenPrimary.length; j++) {
+                check(seenPrimary[i] != seenPrimary[j], "Tinted primary colors must differ across hues");
+            }
+        }
 
         System.out.println("GlassStudioV2 behavioral tests OK");
     }
@@ -895,6 +1085,7 @@ class GlassStudioV2Tests(unittest.TestCase):
                     'IconBackdrop',
                     'IconTone',
                     'AppearanceRecipe',
+                    'LiquidGlassQuickModel',
                 )),
                 *(ROOT / 'framework/src/iconkit').glob('*.java'),
                 harness,
@@ -979,6 +1170,7 @@ class GlassStudioV2Tests(unittest.TestCase):
         for required in (
             'UiTokens.kt',
             'AppearanceStudioPage.kt',
+            'LiquidGlassQuickPanel.kt',
             'SingleIconStudioPage.kt',
             'ExportCenterPage.kt',
             'SeriesPage.kt',

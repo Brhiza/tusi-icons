@@ -15,6 +15,7 @@ import java.util.function.BooleanSupplier
  *   4. FG_RISOGRAPH (2-plate soy-ink misregistration overprint + paper grain)
  *   5. FG_HALFTONE_DITHER (rotated 45-degree halftone dot screen / Bayer 4x4 ordered dither)
  *   6. FG_GRADIENT_MAP (4-stop designer luminance ramp with midtone pivot & optional bevel)
+ *   7. FG_LIQUID_GLASS (iOS 26 optical liquid glass with meniscus refraction, dispersion & opposing rim arcs)
  */
 class DesignerStylizeEngine private constructor() {
     private class Scratch {
@@ -990,6 +991,480 @@ class DesignerStylizeEngine private constructor() {
                         mapped = Color.rgb(r, g, b)
                     }
                     dst[idx] = ((a shl 24) or (mapped and 0x00FFFFFF))
+                }
+            }
+            return true
+        }
+
+        /** Pure-RGB bilinear sample falling back cleanly when any contributing pixel has alpha < 96. */
+        private fun sampleBilinearRgb(
+            src: IntArray, w: Int, h: Int,
+            fx: Float, fy: Float, fallbackPx: Int, outRgb: FloatArray,
+        ) {
+            val cfx = clampf(fx, 0f, (w - 1).toFloat())
+            val cfy = clampf(fy, 0f, (h - 1).toFloat())
+            val x0 = cfx.toInt()
+            val y0 = cfy.toInt()
+            val x1 = if (x0 + 1 < w) x0 + 1 else x0
+            val y1 = if (y0 + 1 < h) y0 + 1 else y0
+            val p00 = src[y0 * w + x0]
+            val p10 = src[y0 * w + x1]
+            val p01 = src[y1 * w + x0]
+            val p11 = src[y1 * w + x1]
+            if (((p00 ushr 24) and 0xFF) < 96 ||
+                ((p10 ushr 24) and 0xFF) < 96 ||
+                ((p01 ushr 24) and 0xFF) < 96 ||
+                ((p11 ushr 24) and 0xFF) < 96) {
+                outRgb[0] = ((fallbackPx ushr 16) and 0xFF) / 255f
+                outRgb[1] = ((fallbackPx ushr 8) and 0xFF) / 255f
+                outRgb[2] = (fallbackPx and 0xFF) / 255f
+                return
+            }
+            val tx = cfx - x0
+            val ty = cfy - y0
+            val itx = 1f - tx
+            val ity = 1f - ty
+            val w00 = itx * ity
+            val w10 = tx * ity
+            val w01 = itx * ty
+            val w11 = tx * ty
+            outRgb[0] = (((p00 ushr 16) and 0xFF) * w00 +
+                ((p10 ushr 16) and 0xFF) * w10 +
+                ((p01 ushr 16) and 0xFF) * w01 +
+                ((p11 ushr 16) and 0xFF) * w11) / 255f
+            outRgb[1] = (((p00 ushr 8) and 0xFF) * w00 +
+                ((p10 ushr 8) and 0xFF) * w10 +
+                ((p01 ushr 8) and 0xFF) * w01 +
+                ((p11 ushr 8) and 0xFF) * w11) / 255f
+            outRgb[2] = ((p00 and 0xFF) * w00 +
+                (p10 and 0xFF) * w10 +
+                (p01 and 0xFF) * w01 +
+                (p11 and 0xFF) * w11) / 255f
+        }
+
+        /**
+         * 7) FG_LIQUID_GLASS: optical iOS 26 liquid glass using pure RGB math.
+         * Synthesizes 2D-SDF meniscus refraction + micro chromatic dispersion, Sobel internal layered-glass
+         * ridges, opposing-corner dual specular rim arcs, dome sheen, and 4 modes:
+         * original layered / clear light / clear dark / tinted glass.
+         * fgTint: glass translucency & perimeter refraction strength.
+         * fgEmboss: opposing specular rim, prismatic lip & internal ridge intensity.
+         * lightAngle: directional key light matching IconForegroundPipeline.lightVector (315 deg = top-left).
+         */
+        @JvmStatic
+        fun applyLiquidGlassPixels(
+            src: IntArray, dst: IntArray, w: Int, h: Int,
+            tone: IconTone, lightAngle: Int, cancelled: BooleanSupplier?,
+        ): Boolean {
+            val len = w * h
+            val sc = SCRATCH.get()!!
+            val sdf = computeInteriorSdf(src, w, h, sc)
+            val height = sc.ensureF1(len)
+            val srcLum = sc.ensureF2(len)
+
+            val refractNorm = clamp(tone.fgTint, 0, 100) / 100f
+            val rimNorm = clamp(tone.fgEmboss, 0, 100) / 100f
+            val minDim = Math.min(w, h).toFloat()
+            val bevelRadius = Math.max(3.5f, minDim * (0.050f + 0.035f * refractNorm))
+
+            // Light vector matching IconForegroundPipeline.lightVector(lightAngle): 315° -> (-0.707, -0.707)
+            val rad = Math.toRadians(lightAngle.toDouble())
+            val lx = Math.sin(rad).toFloat()
+            val ly = (-Math.cos(rad)).toFloat()
+
+            // Single pass: meniscus heightmap, luminance buffer & opaque bounding box
+            var x0 = w
+            var x1 = -1
+            var y0 = h
+            var y1 = -1
+            for (y in 0 until h) {
+                if (cancelled(cancelled, y)) return false
+                val row = y * w
+                for (x in 0 until w) {
+                    val idx = row + x
+                    val u = clampf(sdf[idx] / bevelRadius, 0f, 1f)
+                    val inv = 1f - u
+                    height[idx] = Math.sqrt(Math.max(0f, 1f - inv * inv).toDouble()).toFloat()
+                    val px = src[idx]
+                    val a = (px ushr 24) and 0xFF
+                    if (a > 0) {
+                        srcLum[idx] = lum01((px ushr 16) and 0xFF, (px ushr 8) and 0xFF, px and 0xFF)
+                        if (a > 120) {
+                            if (x < x0) x0 = x
+                            if (x > x1) x1 = x
+                            if (y < y0) y0 = y
+                            if (y > y1) y1 = y
+                        }
+                    } else {
+                        srcLum[idx] = 0f
+                    }
+                }
+            }
+            if (x1 <= x0 || y1 <= y0) {
+                System.arraycopy(src, 0, dst, 0, len)
+                return true
+            }
+
+            val bw = (x1 - x0).toFloat()
+            val bh = (y1 - y0).toFloat()
+            val cx = (x0 + x1) * 0.5f
+            val cy = (y0 + y1) * 0.5f
+
+            // Sample outer inset ring (10%..18% inside bounding box) to detect card vs shaped icon & border color
+            val step = Math.max(1, Math.min(x1 - x0, y1 - y0) / 28)
+            val ixOuter = Math.round(bw * 0.10f)
+            val ixInner = Math.round(bw * 0.18f)
+            val iyOuter = Math.round(bh * 0.10f)
+            val iyInner = Math.round(bh * 0.18f)
+            var ringTotal = 0
+            var ringOpaque = 0
+            val sampleCap = Math.max(16, (((x1 - x0) / step) + 2) * (((y1 - y0) / step) + 2))
+            val srArr = IntArray(sampleCap)
+            val sgArr = IntArray(sampleCap)
+            val sbArr = IntArray(sampleCap)
+            var sy = y0 + iyOuter
+            while (sy <= y1 - iyOuter) {
+                var sx = x0 + ixOuter
+                while (sx <= x1 - ixOuter) {
+                    val inTop = sy <= y0 + iyInner
+                    val inBot = sy >= y1 - iyInner
+                    val inLeft = sx <= x0 + ixInner
+                    val inRight = sx >= x1 - ixInner
+                    if (inTop || inBot || inLeft || inRight) {
+                        ringTotal++
+                        val sp = src[sy * w + sx]
+                        if (((sp ushr 24) and 0xFF) > 180 && ringOpaque < sampleCap) {
+                            srArr[ringOpaque] = (sp ushr 16) and 0xFF
+                            sgArr[ringOpaque] = (sp ushr 8) and 0xFF
+                            sbArr[ringOpaque] = sp and 0xFF
+                            ringOpaque++
+                        }
+                    }
+                    sx += step
+                }
+                sy += step
+            }
+            val borderOpaqueRatio = if (ringTotal > 0) ringOpaque.toFloat() / ringTotal else 0f
+            val c1x = clamp(x0 + Math.round(bw * 0.14f), 0, w - 1)
+            val c2x = clamp(x1 - Math.round(bw * 0.14f), 0, w - 1)
+            val c1y = clamp(y0 + Math.round(bh * 0.14f), 0, h - 1)
+            val c2y = clamp(y1 - Math.round(bh * 0.14f), 0, h - 1)
+            val cornersOpaque =
+                (if (((src[c1y * w + c1x] ushr 24) and 0xFF) > 180) 1 else 0) +
+                (if (((src[c1y * w + c2x] ushr 24) and 0xFF) > 180) 1 else 0) +
+                (if (((src[c2y * w + c1x] ushr 24) and 0xFF) > 180) 1 else 0) +
+                (if (((src[c2y * w + c2x] ushr 24) and 0xFF) > 180) 1 else 0)
+            val isCardIcon = borderOpaqueRatio > 0.85f && cornersOpaque == 4 &&
+                bw >= w * 0.60f && bh >= h * 0.60f
+            var bgR = 0.5f
+            var bgG = 0.5f
+            var bgB = 0.5f
+            if (ringOpaque > 0) {
+                Arrays.sort(srArr, 0, ringOpaque)
+                Arrays.sort(sgArr, 0, ringOpaque)
+                Arrays.sort(sbArr, 0, ringOpaque)
+                val mid = ringOpaque / 2
+                bgR = srArr[mid] / 255f
+                bgG = sgArr[mid] / 255f
+                bgB = sbArr[mid] / 255f
+            }
+
+            // Classify material mode (pure RGB, zero HSV calls for host unit-test compatibility)
+            val customMode = tone.colorHarmony == IconTone.HARMONY_WALLPAPER
+            val pr = Color.red(tone.fgCustomColor) / 255f
+            val pg = Color.green(tone.fgCustomColor) / 255f
+            val pb = Color.blue(tone.fgCustomColor) / 255f
+            val sr = Color.red(tone.fgSecondaryColor) / 255f
+            val sg = Color.green(tone.fgSecondaryColor) / 255f
+            val sb = Color.blue(tone.fgSecondaryColor) / 255f
+            val pLum = 0.299f * pr + 0.587f * pg + 0.114f * pb
+            val pMax = Math.max(pr, Math.max(pg, pb))
+            val pMin = Math.min(pr, Math.min(pg, pb))
+            val pSat = if (pMax > 0.001f) (pMax - pMin) / pMax else 0f
+            val mode = when {
+                !customMode -> 0 // Original Layered Glass
+                pLum >= 0.78f && pSat <= 0.22f -> 1 // iOS 26 Clear Light
+                pLum <= 0.24f && pSat <= 0.50f -> 2 // iOS 26 Clear Dark
+                else -> 3 // iOS 26 Tinted Liquid Glass
+            }
+
+            val rimPeak = Math.max(0.8f, minDim * 0.008f)
+            val rimSigma = Math.max(0.85f, minDim * 0.010f)
+            val rimStrength = 0.28f + 0.88f * rimNorm
+            val borderSuppress = Math.max(2, Math.round(minDim * 0.025f))
+            val rgbR = FloatArray(3)
+            val rgbG = FloatArray(3)
+            val rgbB = FloatArray(3)
+
+            for (y in 0 until h) {
+                if (cancelled(cancelled, y)) return false
+                val ym = if (y > 0) y - 1 else 0
+                val yp = if (y < h - 1) y + 1 else h - 1
+                val row = y * w
+                val nyPos = (y - cy) / Math.max(1f, bh * 0.5f)
+                val tyDiag = clampf((y - y0) / Math.max(1f, bh), 0f, 1f)
+                for (x in 0 until w) {
+                    val idx = row + x
+                    val px = src[idx]
+                    val a = (px ushr 24) and 0xFF
+                    if (a == 0) {
+                        dst[idx] = 0
+                        continue
+                    }
+                    val xm = if (x > 0) x - 1 else 0
+                    val xp = if (x < w - 1) x + 1 else w - 1
+                    val d = sdf[idx]
+                    val meniscus = 1f - clampf(d / bevelRadius, 0f, 1f)
+
+                    // 2D meniscus normal pointing OUTWARD toward silhouette edge
+                    val dx = (height[row + xp] - height[row + xm]) * 2.25f
+                    val dy = (height[yp * w + x] - height[ym * w + x]) * 2.25f
+                    var nx = -dx
+                    var ny = -dy
+                    var nz = 1.35f
+                    val nLen = Math.sqrt((nx * nx + ny * ny + nz * nz).toDouble()).toFloat()
+                    nx /= nLen
+                    ny /= nLen
+                    nz /= nLen
+
+                    // Crisp subtle iOS 27 edge lensing + micro chromatic dispersion (zero gummy distortion)
+                    val refractPx = minDim * (0.008f + 0.022f * refractNorm) * meniscus * meniscus
+                    val rx = x - nx * refractPx
+                    val ry = y - ny * refractPx
+                    val dispPx = refractPx * (0.14f + 0.14f * rimNorm)
+                    sampleBilinearRgb(src, w, h, rx - nx * dispPx, ry - ny * dispPx, px, rgbR)
+                    sampleBilinearRgb(src, w, h, rx, ry, px, rgbG)
+                    sampleBilinearRgb(src, w, h, rx + nx * dispPx, ry + ny * dispPx, px, rgbB)
+                    var refR = rgbR[0]
+                    var refG = rgbG[1]
+                    var refB = rgbB[2]
+                    val refLum = 0.299f * refR + 0.587f * refG + 0.114f * refB
+
+                    // Internal layered-glass Sobel ridges (only when all 8 neighbors are opaque >= 96)
+                    var edgeMag = 0f
+                    var ridgeSpec = 0f
+                    var ridgeShade = 0f
+                    if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+                        val iTL = ym * w + xm
+                        val iTC = ym * w + x
+                        val iTR = ym * w + xp
+                        val iML = row + xm
+                        val iMR = row + xp
+                        val iBL = yp * w + xm
+                        val iBC = yp * w + x
+                        val iBR = yp * w + xp
+                        if (((src[iTL] ushr 24) and 0xFF) >= 96 &&
+                            ((src[iTC] ushr 24) and 0xFF) >= 96 &&
+                            ((src[iTR] ushr 24) and 0xFF) >= 96 &&
+                            ((src[iML] ushr 24) and 0xFF) >= 96 &&
+                            ((src[iMR] ushr 24) and 0xFF) >= 96 &&
+                            ((src[iBL] ushr 24) and 0xFF) >= 96 &&
+                            ((src[iBC] ushr 24) and 0xFF) >= 96 &&
+                            ((src[iBR] ushr 24) and 0xFF) >= 96) {
+                            val lTL = srcLum[iTL]
+                            val lTC = srcLum[iTC]
+                            val lTR = srcLum[iTR]
+                            val lML = srcLum[iML]
+                            val lMR = srcLum[iMR]
+                            val lBL = srcLum[iBL]
+                            val lBC = srcLum[iBC]
+                            val lBR = srcLum[iBR]
+                            val gx = -lTL + lTR - 2f * lML + 2f * lMR - lBL + lBR
+                            val gy = -lTL - 2f * lTC - lTR + lBL + 2f * lBC + lBR
+                            edgeMag = clampf(Math.sqrt((gx * gx + gy * gy).toDouble()).toFloat() * 0.95f, 0f, 1f)
+                            val ridgeLight = gx * lx + gy * ly
+                            ridgeSpec = clampf(ridgeLight * 1.9f, 0f, 1f) * (0.24f + 0.44f * rimNorm)
+                            ridgeShade = clampf(-ridgeLight * 1.4f, 0f, 1f) * (0.14f + 0.22f * rimNorm)
+                        }
+                    }
+
+                    // Dual-opposing specular rim arcs (key light corner + opposite caustic bounce)
+                    val xyLen = Math.sqrt((nx * nx + ny * ny).toDouble()).toFloat()
+                    val edgePresent = clampf(xyLen * 2.5f, 0f, 1f)
+                    val invXY = if (xyLen > 1e-4f) 1f / xyLen else 0f
+                    val enx = nx * invXY
+                    val eny = ny * invXY
+                    val align = (enx * lx + eny * ly) * edgePresent
+                    val keyArc = Math.pow(Math.max(0f, align).toDouble(), 2.6).toFloat()
+                    val bounceArc = Math.pow(Math.max(0f, -align).toDouble(), 3.0).toFloat() * 0.74f
+                    val diffLip = (d - rimPeak) / rimSigma
+                    val outerLip = Math.exp((-diffLip * diffLip).toDouble()).toFloat()
+                    val innerBevel = Math.pow(meniscus.toDouble(), 3.2).toFloat()
+                    val rimKey = (outerLip * (0.03f + 0.98f * keyArc) + innerBevel * (0.18f * keyArc)) * rimStrength
+                    val rimBounce = (outerLip * (0.02f + 0.68f * bounceArc) + innerBevel * (0.12f * bounceArc)) * rimStrength
+                    val rimTotal = rimKey + rimBounce
+
+                    // Symbol vs slab separation mask
+                    var symbolMask: Float
+                    if (isCardIcon) {
+                        val bdr = refR - bgR
+                        val bdg = refG - bgG
+                        val bdb = refB - bgB
+                        val bgDist = Math.sqrt((bdr * bdr + bdg * bdg + bdb * bdb).toDouble()).toFloat()
+                        symbolMask = clampf((bgDist - 0.10f) / 0.22f, 0f, 1f)
+                        if (d < borderSuppress) symbolMask = 0f
+                    } else {
+                        symbolMask = clampf(edgeMag * 0.72f + Math.abs(refLum - 0.5f) * 0.55f, 0f, 1f)
+                    }
+
+                    // Micro color split on opposing specular arcs: cool-white key + ice-lavender bounce
+                    val specR = rimKey * 0.94f + rimBounce * 0.96f
+                    val specG = rimKey * 0.98f + rimBounce * 0.95f
+                    val specB = rimKey * 1.00f + rimBounce * 1.00f
+
+                    val origA = a / 255f
+                    val refMax = Math.max(refR, Math.max(refG, refB))
+                    val glassVal = clampf(refLum * 0.52f + refMax * 0.48f, 0f, 1f)
+                    var outR: Float
+                    var outG: Float
+                    var outB: Float
+                    var outA: Float
+
+                    when (mode) {
+                        1 -> {
+                            val rimLift = clampf(rimTotal * 0.90f + ridgeSpec * 0.55f + edgeMag * 0.32f, 0f, 1f)
+                            if (!isCardIcon) {
+                                // iOS 27 Clear Light: crisp luminous frosted crystal + hollow translucent interior + dark detail preservation
+                                val detailMul = if (refLum < 0.25f) (0.76f + 0.96f * refLum) else 1f
+                                val quietEdge = outerLip * clampf(1f - keyArc * 1.1f - bounceArc * 0.9f, 0f, 1f)
+                                val edgeShade = 1f - quietEdge * 0.16f
+                                val baseR = (0.78f + 0.22f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade
+                                val baseG = (0.82f + 0.18f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade
+                                val baseB = (0.88f + 0.12f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade
+                                val addWhite = ridgeSpec * 0.72f
+                                outR = baseR + addWhite + specR
+                                outG = baseG + addWhite + specG
+                                outB = baseB + addWhite + specB
+                                val bodyA = clampf((0.52f + 0.34f * (1f - refractNorm) + 0.20f * edgeMag) * (0.88f + 0.12f * glassVal), 0.46f, 0.94f)
+                                outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift)
+                            } else {
+                                // Clear Light card: airy crystal slab + pure bright frosted white symbol + crisp razor rim
+                                val slabR = 0.72f + 0.10f * refLum
+                                val slabG = 0.75f + 0.10f * refLum
+                                val slabB = 0.82f + 0.08f * refLum
+                                val symShade = 1f - ridgeShade * 0.36f
+                                val symR = 0.96f * symShade
+                                val symG = 0.98f * symShade
+                                val symB = 1.00f * symShade
+                                val baseR = slabR * (1f - symbolMask) + symR * symbolMask
+                                val baseG = slabG * (1f - symbolMask) + symG * symbolMask
+                                val baseB = slabB * (1f - symbolMask) + symB * symbolMask
+                                val addWhite = ridgeSpec * 0.65f
+                                outR = baseR * (1f - ridgeShade * 0.18f) + addWhite + specR
+                                outG = baseG * (1f - ridgeShade * 0.18f) + addWhite + specG
+                                outB = baseB * (1f - ridgeShade * 0.18f) + addWhite + specB
+                                val slabA = 0.46f + 0.18f * (1f - refractNorm)
+                                val symA = 0.92f + 0.08f * clampf(edgeMag + 0.4f, 0f, 1f)
+                                val bodyA = slabA * (1f - symbolMask) + symA * symbolMask
+                                outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift)
+                            }
+                        }
+                        2 -> {
+                            val rimLift = clampf(rimTotal * 0.92f + ridgeSpec * 0.58f + edgeMag * 0.34f, 0f, 1f)
+                            if (!isCardIcon) {
+                                // iOS 27 Clear Dark: glass-wall crystal over jet obsidian (hollow translucent body + bright platinum lip)
+                                val toneScale = 0.56f + 0.44f * glassVal
+                                val edgeBoost = clampf(outerLip * 0.92f + ridgeSpec * 0.70f, 0f, 1f)
+                                val baseR = sr * toneScale * (1f - edgeBoost) + edgeBoost
+                                val baseG = sg * toneScale * (1f - edgeBoost) + edgeBoost
+                                val baseB = sb * toneScale * (1f - edgeBoost) + edgeBoost
+                                val addWhite = ridgeSpec * 0.72f
+                                outR = baseR * (1f - ridgeShade * 0.42f) + addWhite + specR
+                                outG = baseG * (1f - ridgeShade * 0.42f) + addWhite + specG
+                                outB = baseB * (1f - ridgeShade * 0.42f) + addWhite + specB
+                                val bodyA = clampf((0.46f + 0.20f * glassVal + 0.22f * edgeMag) * (1f - 0.16f * refractNorm), 0.40f, 0.84f)
+                                outA = origA * (bodyA + (Math.max(bodyA, 0.96f + 0.04f * rimLift) - bodyA) * rimLift)
+                            } else {
+                                // Clear Dark card: deep jet-obsidian translucent slab + luminous white-platinum symbol
+                                val slabR = 0.043f + 0.04f * refLum
+                                val slabG = 0.059f + 0.04f * refLum
+                                val slabB = 0.090f + 0.05f * refLum
+                                val symTone = 0.72f + 0.28f * clampf(refLum * 0.7f + 0.35f, 0f, 1f)
+                                val symR = sr * symTone
+                                val symG = sg * symTone
+                                val symB = sb * symTone
+                                val baseR = slabR * (1f - symbolMask) + symR * symbolMask
+                                val baseG = slabG * (1f - symbolMask) + symG * symbolMask
+                                val baseB = slabB * (1f - symbolMask) + symB * symbolMask
+                                val addWhite = ridgeSpec * 0.70f
+                                outR = baseR * (1f - ridgeShade * 0.45f) + addWhite + specR
+                                outG = baseG * (1f - ridgeShade * 0.45f) + addWhite + specG
+                                outB = baseB * (1f - ridgeShade * 0.45f) + addWhite + specB
+                                val slabA = 0.58f + 0.18f * (1f - refractNorm)
+                                val symA = 0.92f + 0.08f * clampf(edgeMag + 0.4f, 0f, 1f)
+                                val bodyA = slabA * (1f - symbolMask) + symA * symbolMask
+                                outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift)
+                            }
+                        }
+                        3 -> {
+                            // iOS 27 Tinted Crystal: vibrant high-chroma luminous crystal + razor bright white-tinted rim
+                            val txDiag = clampf((x - x0) / Math.max(1f, bw), 0f, 1f)
+                            val tDiag = clampf((txDiag + tyDiag) * 0.5f, 0f, 1f)
+                            val tr = pr * (1f - tDiag) + sr * tDiag
+                            val tg = pg * (1f - tDiag) + sg * tDiag
+                            val tb = pb * (1f - tDiag) + sb * tDiag
+                            val rimLift = clampf(rimTotal * 0.90f + ridgeSpec * 0.55f + edgeMag * 0.30f, 0f, 1f)
+                            if (!isCardIcon) {
+                                val lift = 0.48f + 0.52f * glassVal
+                                val hiMix = clampf(0.14f + 0.34f * glassVal + outerLip * 0.40f, 0.14f, 0.76f)
+                                val baseR = tr * lift * (1f - hiMix) + (tr * 0.34f + 0.66f) * hiMix
+                                val baseG = tg * lift * (1f - hiMix) + (tg * 0.34f + 0.66f) * hiMix
+                                val baseB = tb * lift * (1f - hiMix) + (tb * 0.34f + 0.66f) * hiMix
+                                val addScale = ridgeSpec * 0.68f
+                                outR = baseR * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tr) + specR
+                                outG = baseG * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tg) + specG
+                                outB = baseB * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tb) + specB
+                                val bodyA = clampf((0.56f + 0.20f * glassVal + 0.18f * edgeMag) * (1f - 0.16f * refractNorm), 0.48f, 0.86f)
+                                outA = origA * (bodyA + (Math.max(bodyA, 0.96f + 0.04f * rimLift) - bodyA) * rimLift)
+                            } else {
+                                val depth = 0.28f + 0.64f * refLum
+                                val slabR = tr * depth * 0.38f
+                                val slabG = tg * depth * 0.38f
+                                val slabB = tb * depth * 0.38f
+                                val symMix = clampf(0.28f + 0.38f * refLum, 0f, 0.72f)
+                                val symR = tr * (1f - symMix) + symMix
+                                val symG = tg * (1f - symMix) + symMix
+                                val symB = tb * (1f - symMix) + symMix
+                                val baseR = slabR * (1f - symbolMask) + symR * symbolMask
+                                val baseG = slabG * (1f - symbolMask) + symG * symbolMask
+                                val baseB = slabB * (1f - symbolMask) + symB * symbolMask
+                                val addScale = ridgeSpec * 0.65f
+                                outR = baseR * (1f - ridgeShade * 0.42f) + addScale * (0.72f + 0.28f * tr) + specR
+                                outG = baseG * (1f - ridgeShade * 0.42f) + addScale * (0.72f + 0.28f * tg) + specG
+                                outB = baseB * (1f - ridgeShade * 0.42f) + addScale * (0.72f + 0.28f * tb) + specB
+                                val slabA = 0.60f + 0.18f * (1f - refractNorm)
+                                val symA = 0.92f + 0.08f * clampf(edgeMag + 0.4f, 0f, 1f)
+                                val bodyA = slabA * (1f - symbolMask) + symA * symbolMask
+                                outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift)
+                            }
+                        }
+                        else -> {
+                            // iOS 27 Original Layered Glass: vivid jewel saturation + micro contrast + crisp perimeter lip (zero face fog)
+                            val satLift = 1.12f
+                            refR = clampf(refLum + (refR - refLum) * satLift, 0f, 1f)
+                            refG = clampf(refLum + (refG - refLum) * satLift, 0f, 1f)
+                            refB = clampf(refLum + (refB - refLum) * satLift, 0f, 1f)
+                            // Gentle S-curve micro-contrast for punchy crystal clarity
+                            refR = clampf((refR - 0.5f) * 1.06f + 0.5f, 0f, 1f)
+                            refG = clampf((refG - 0.5f) * 1.06f + 0.5f, 0f, 1f)
+                            refB = clampf((refB - 0.5f) * 1.06f + 0.5f, 0f, 1f)
+                            val shadeMul = 1f - ridgeShade * 0.24f
+                            val addWhite = ridgeSpec * 0.26f
+                            outR = refR * shadeMul + addWhite + specR * 0.72f
+                            outG = refG * shadeMul + addWhite + specG * 0.72f
+                            outB = refB * shadeMul + addWhite + specB * 0.72f
+                            val flatness = 1f - clampf(symbolMask * 0.7f + edgeMag * 0.6f, 0f, 1f)
+                            val baseAlphaMul = 1f - 0.16f * refractNorm * flatness * (1f - outerLip)
+                            val liftBack = clampf(rimTotal * 0.85f + ridgeSpec * 0.5f, 0f, 1f)
+                            outA = origA * (baseAlphaMul + (1f - baseAlphaMul) * liftBack)
+                        }
+                    }
+
+                    val ia = clamp(Math.round(outA * 255f), 0, 255)
+                    val ir = clamp(Math.round(outR * 255f), 0, 255)
+                    val ig = clamp(Math.round(outG * 255f), 0, 255)
+                    val ib = clamp(Math.round(outB * 255f), 0, 255)
+                    dst[idx] = ((((ia shl 24) or (ir shl 16)) or (ig shl 8)) or ib)
                 }
             }
             return true
