@@ -28,11 +28,18 @@ final class ThemeFullXiaomi {
             "system_neutral2_700",
             "system_neutral2_500",
             "system_neutral1_200",
+            "system_neutral1_50",
             "system_accent1_600",
             "system_outline_light",
             "system_surface_container_light",
+            "system_surface_bright_light",
+            "system_on_surface_light",
+            "system_surface_container_high_light",
             "system_surface_container_highest_light",
             "system_on_surface_variant_light",
+            "primary_text_default_material_light",
+            "notification_default_color_light",
+            "materialColorPrimary",
             "materialColorOnSurface",
             "materialColorOnSurfaceVariant",
             "notification_time_color",
@@ -98,6 +105,12 @@ final class ThemeFullXiaomi {
             {"theme/settings/security.png", "ic_vpn.png", "104"},
             {"theme/settings/accounts.png", "wallet_icon.png", "104"},
             {"theme/settings/jovi.png", "xiaoai.png", "104"},
+            // MIX Flip outer-screen settings icons (v17, 84x84)
+            {"theme/settings/display.png", "flip_application_icon_new.png", "84"},
+            {"theme/settings/aod.png", "flip_close_lid_icon_new.png", "84"},
+            {"theme/settings/sound.png", "flip_dial_icon_new.png", "84"},
+            {"theme/settings/wifi.png", "flip_quick_switch_icon_new.png", "84"},
+            {"theme/settings/display.png", "flip_wallpaper_icon_new.png", "84"},
     };
 
     private static final String[][] MIUI_FM_ICONS = new String[][]{
@@ -166,6 +179,12 @@ final class ThemeFullXiaomi {
 
     static byte[] miuiValuesXml(boolean dark, Map<String, String> colors,
                                 Map<String, String> dimens, Map<String, Boolean> bools) {
+        return miuiValuesXml(dark, colors, dimens, bools, null);
+    }
+
+    static byte[] miuiValuesXml(boolean dark, Map<String, String> colors,
+                                Map<String, String> dimens, Map<String, Boolean> bools,
+                                Map<String, Integer> integers) {
         String tpl = dark ? "DarkTemplate" : "LightTemplate";
         StringBuilder sb = new StringBuilder();
         sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
@@ -190,6 +209,12 @@ final class ThemeFullXiaomi {
             for (Map.Entry<String, Boolean> e : bools.entrySet()) {
                 sb.append("  <bool name=\"").append(e.getKey()).append("\">")
                         .append(Boolean.TRUE.equals(e.getValue()) ? "true" : "false").append("</bool>\n");
+            }
+        }
+        if (integers != null) {
+            for (Map.Entry<String, Integer> e : integers.entrySet()) {
+                sb.append("  <integer name=\"").append(e.getKey()).append("\">")
+                        .append(e.getValue()).append("</integer>\n");
             }
         }
         sb.append("</MIUI_Theme_Values>\n");
@@ -346,6 +371,107 @@ final class ThemeFullXiaomi {
             }
         }
         return ThemeFullPack.encodeRgbaPng(w, h, raw);
+    }
+
+    private static byte[] renderQsMarkBadgePng(int size, String fillHex, String glyphHex,
+                                               boolean isPlus, String variant) {
+        int[] fill = parseArgbHex(fillHex);
+        int[] glyph = parseArgbHex(glyphHex);
+        double cx = size * 0.5;
+        double cy = size * 0.5;
+        double rad = size * 0.44;
+        double arm = size * 0.24;
+        double halfT = Math.max(3.0, size * 0.055);
+        boolean isVoxel = "voxel".equals(variant);
+        int pad = Math.max(4, size / 12);
+        int step = Math.max(3, size / 18);
+        byte[] raw = new byte[size * (1 + size * 4)];
+        for (int y = 0; y < size; y++) {
+            int row = y * (1 + size * 4) + 1;
+            double py = y + 0.5;
+            for (int x = 0; x < size; x++) {
+                double px = x + 0.5;
+                boolean inside;
+                if (isVoxel) {
+                    inside = x >= pad && x < size - pad && y >= pad && y < size - pad
+                            && !((x < pad + step || x >= size - pad - step)
+                            && (y < pad + step || y >= size - pad - step));
+                } else {
+                    double dx = px - cx;
+                    double dy = py - cy;
+                    inside = dx * dx + dy * dy <= rad * rad;
+                }
+                if (!inside) continue;
+                boolean inH = Math.abs(py - cy) <= halfT && Math.abs(px - cx) <= arm;
+                boolean inV = isPlus && Math.abs(px - cx) <= halfT && Math.abs(py - cy) <= arm;
+                int[] col = (inH || inV) ? glyph : fill;
+                int off = row + x * 4;
+                raw[off] = (byte) col[0];
+                raw[off + 1] = (byte) col[1];
+                raw[off + 2] = (byte) col[2];
+                raw[off + 3] = (byte) col[3];
+            }
+        }
+        return ThemeFullPack.encodeRgbaPng(size, size, raw);
+    }
+
+    private static final String[] SIM_DIGIT_1 = {"..#..", ".##..", "..#..", "..#..", "..#..", "..#..", "#####"};
+    private static final String[] SIM_DIGIT_2 = {".###.", "#...#", "....#", "..##.", ".#...", "#....", "#####"};
+
+    private static byte[] renderSimBadgePng(int size, int digit, String fgHex) {
+        int[] fg = parseArgbHex(fgHex);
+        int x0 = 8;
+        int x1 = size - 8;
+        int y0 = 5;
+        int y1 = size - 5;
+        int cut = 10;
+        int bw = 3;
+        int cell = 3;
+        int gx0 = (size - 5 * cell) / 2;
+        int gy0 = (size - 7 * cell) / 2 + 2;
+        String[] bitmap = (digit == 1) ? SIM_DIGIT_1 : SIM_DIGIT_2;
+        byte[] raw = new byte[size * (1 + size * 4)];
+        for (int y = 0; y < size; y++) {
+            int row = y * (1 + size * 4) + 1;
+            for (int x = 0; x < size; x++) {
+                int diag = (x - (x1 - cut)) + (y0 + cut - y);
+                boolean inside = x >= x0 && x < x1 && y >= y0 && y < y1 && diag <= cut;
+                if (!inside) continue;
+                boolean inner = x >= x0 + bw && x < x1 - bw && y >= y0 + bw && y < y1 - bw && diag <= cut - bw - 1;
+                boolean paint = !inner;
+                if (!paint) {
+                    int rx = x - gx0;
+                    int ry = y - gy0;
+                    if (rx >= 0 && rx < 5 * cell && ry >= 0 && ry < 7 * cell) {
+                        if (bitmap[ry / cell].charAt(rx / cell) == '#') {
+                            paint = true;
+                        }
+                    }
+                }
+                if (paint) {
+                    int off = row + x * 4;
+                    raw[off] = (byte) fg[0];
+                    raw[off + 1] = (byte) fg[1];
+                    raw[off + 2] = (byte) fg[2];
+                    raw[off + 3] = (byte) fg[3];
+                }
+            }
+        }
+        return ThemeFullPack.encodeRgbaPng(size, size, raw);
+    }
+
+    private static LinkedHashMap<String, Integer> miuiCommonIntegers(boolean dark, boolean lightBgIsDark, boolean includeNav) {
+        int mode = (dark || lightBgIsDark) ? 2 : 1;
+        LinkedHashMap<String, Integer> out = new LinkedHashMap<>();
+        out.put("window_translucent_status", mode);
+        if (includeNav) {
+            out.put("miuix_navigator_default_color_mode", mode);
+        }
+        out.put("checkwidget_background_disable_alpha_light", 15);
+        out.put("checkwidget_background_normal_alpha_light", 15);
+        out.put("checkwidget_stroke_disable_alpha_light", 50);
+        out.put("checkwidget_stroke_normal_alpha_light", 50);
+        return out;
     }
 
     private static void putSurfaceDayNightImg(LinkedHashMap<String, byte[]> dst, ThemeArchive.Renderer r,
@@ -728,21 +854,30 @@ final class ThemeFullXiaomi {
         String editBg = dark ? m.surfaceDark : ThemeFullPack.blendHex(m.surfaceLight, m.accentSecondary, 0.08);
         String offBar = ThemeFullPack.withAlphaHex(textMain, "24");
         String divCol = ThemeFullPack.withAlphaHex(textMain, "14");
+        String sliderOffThumb = isDarkHex(m.surfaceCardLight) ? m.qsIconActive : m.surfaceCardLight;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("miuix_color_blue_light_primary_default", acc);
         c.put("miuix_color_blue_light_primary_hover", accP);
         c.put("miuix_color_blue_light_primary_pressed", accP);
         c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(acc, "1A"));
+        c.put("miuix_color_blue_light_level1", acc);
+        c.put("miuix_default_color_surface_light", winBg);
+        c.put("miuix_default_color_on_surface_light", textMain);
+        c.put("miuix_default_color_surface_high_light", cardBg);
         c.put("miuix_appcompat_action_bar_title_text_color_light", textMain);
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
+        c.put("miuix_appcompat_suspend_menu_bg_light", cardBg);
         c.put("miuix_appcompat_edit_text_bg_color_light", editBg);
         c.put("miuix_preference_primary_text_color_light", textMain);
         c.put("miuix_preference_secondary_text_color_light", textDim);
         c.put("miuix_preference_category_text_color_light", textDim);
+        c.put("miuix_preference_card_group_background_color_light", cardBg);
+        c.put("miuix_recyclerview_card_group_background_light", cardBg);
         c.put("miuix_appcompat_sliding_button_bar_off_normal_color_light", offBar);
+        c.put("miuix_appcompat_sliding_button_bar_on_light", acc);
         c.put("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m.qsIconActive);
-        c.put("miuix_appcompat_sliding_btn_slider_off_normal_color_light", m.surfaceCardLight);
+        c.put("miuix_appcompat_sliding_btn_slider_off_normal_color_light", sliderOffThumb);
         c.put("miuix_appcompat_button_bg_color_normal_light", offBar);
         c.put("miuix_preference_first_last_divider_line_light", divCol);
         c.put("card_view_background_color", cardBg);
@@ -830,6 +965,58 @@ final class ThemeFullXiaomi {
         c.put("qs_media_seek_progress_color", acc);
         c.put("qs_media_seek_track_color", cardOff);
         c.put("miui_keyguard_pin_key_bg_color", cardOff);
+        c.put("qs_restrict_color", ThemeFullPack.withAlphaHex(m.qsActiveBg, "80"));
+        c.put("qs_icon_restrict_color", iconOn);
+        c.put("qs_text_disabled_color", textMain);
+        c.put("qs_detail_enabled_color", acc);
+        c.put("qs_detail_disabled_color", cardOff);
+        c.put("qs_miui_cellular_icon_enabled_color", iconOn);
+        c.put("qs_miui_flashlight_icon_enabled_color", iconOn);
+        c.put("qs_power_safer_icon_enabled_color", iconOn);
+        c.put("qs_auto_brightness_icon_enabled_color", iconOn);
+        c.put("qs_paper_mode_icon_enabled_color", iconOn);
+        c.put("qs_mute_icon_enabled_color", iconOn);
+        c.put("qs_quiet_mode_icon_enabled_color", iconOn);
+        c.put("toggle_slider_brightness_icon_color", iconOn);
+        c.put("toggle_slider_volume_icon_color", iconOn);
+        c.put("toggle_slider_detail_progress_color", acc);
+        c.put("toggle_slider_detail_progress_background_color", cardOff);
+        c.put("header_qs_message_text_color", textMain);
+        c.put("header_customize_title_text_color", textMain);
+        c.put("header_customize_international_title_text_color", textMain);
+        c.put("header_customize_subtitle_text_color", textDim);
+        c.put("customize_panel_not_added_text_color", textMain);
+        c.put("customize_divider_color", ThemeFullPack.withAlphaHex(textMain, "1A"));
+        c.put("external_entry_background_color", cardOff);
+        c.put("external_entry_primary_text_color", textMain);
+        c.put("secondary_panel_background_color", panelBg);
+        c.put("qs_customize_entry_button_background_color", btnBg);
+        c.put("qs_customize_entry_button_text_color", textMain);
+        c.put("media_player_title_text_color", textMain);
+        c.put("media_player_artist_text_color", textDim);
+        c.put("media_player_empty_state_text_color", textDim);
+        c.put("miplay_detail_header_title_text_color", textMain);
+        c.put("miplay_detail_header_subtitle_text_color", textDim);
+        c.put("miplay_detail_header_no_play_text_color", textDim);
+        c.put("miplay_detail_header_hint_text_color", textDim);
+        c.put("miplay_detail_header_action", textMain);
+        c.put("miplay_detail_header_action_disabled", textUnavail);
+        c.put("miplay_detail_item_primary_text_color", textMain);
+        c.put("miplay_detail_item_selected_color", acc);
+        c.put("miplay_detail_item_unselected_background_color", btnBg);
+        c.put("miplay_media_progress_bar_foreground_primary_color", acc);
+        c.put("miplay_media_progress_bar_background_primary_color", cardOff);
+        c.put("miplay_volume_bar_primary_color", acc);
+        c.put("miplay_volume_bar_bg_color", cardOff);
+        c.put("miplay_detail_volume_icon_color", iconOff);
+        c.put("miui_volume_bg_color_collapse", panelBg);
+        c.put("miui_volume_expand_background_cc", panelBg);
+        c.put("miui_volume_seekbar_bg_color_cc", cardOff);
+        c.put("miui_volume_disabled_color", textUnavail);
+        c.put("miui_volume_disabled_color_cc", textUnavail);
+        c.put("miui_volume_expand_button_color_cc", textDim);
+        c.put("miui_volume_tint_light_alpha", textDim);
+        c.put("miui_volume_color_btn_seleted", acc);
         return c;
     }
 
@@ -845,6 +1032,8 @@ final class ThemeFullXiaomi {
         String trackBg = dark ? m.qsInactiveBgDark : m.qsInactiveBgLight;
         String strokeCol = ThemeFullPack.withAlphaHex(dark ? m.textPrimaryDark : m.accentSecondary, "30");
         String sbTint = dark ? m.statusBarTintDark : m.statusBarTintLight;
+        String surfaceCard = dark ? m.surfaceCardDark : m.surfaceCardLight;
+        String surfaceWin = dark ? m.surfaceDark : m.surfaceLight;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("system_neutral1_900", textMain);
         c.put("system_neutral2_700", textDim);
@@ -892,6 +1081,43 @@ final class ThemeFullXiaomi {
         c.put("volume_panel_bg_color", cardBg);
         c.put("keyguard_pin_key_text_color", textMain);
         c.put("keyguard_pin_dot_color", acc);
+        c.put("dark_mode_icon_color_single_tone", m.statusBarTintLight);
+        c.put("light_mode_icon_color_single_tone", m.statusBarTintDark);
+        c.put("notification_primary_text_color_current", textMain);
+        c.put("fold_notif_entrance_text_color", textMain);
+        c.put("modal_dialog_bg_color", cardBg);
+        c.put("modal_dialog_title", textMain);
+        c.put("modal_dialog_message", textMain);
+        c.put("modal_dialog_icon", textMain);
+        c.put("miuix_default_color_on_surface_light", textMain);
+        c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
+        c.put("miuix_appcompat_dialog_default_title_text_color_light", textMain);
+        c.put("miuix_appcompat_dialog_default_message_text_color_light", textMain);
+        c.put("miuix_appcompat_dialog_default_button_text_color_light", textMain);
+        c.put("miuix_appcompat_dialog_default_button_bg_primary_color_normal_light", acc);
+        c.put("miuix_appcompat_dialog_default_button_text_color_guide_normal_light", accFg);
+        c.put("miuix_appcompat_button_bg_color_normal_light", btnBg);
+        c.put("notification_modal_ok_btn_blend_color", acc);
+        c.put("miui_notification_modal_menu_text_color", textMain);
+        c.put("control_center_detail_item_selectable_background_color_n", btnBg);
+        c.put("control_center_detail_button_background_color_p", accP);
+        c.put("control_center_detail_item_title_text_color_n", textMain);
+        c.put("control_center_detail_item_summary_text_color_n", textDim);
+        c.put("control_center_detail_item_title_text_color_s", accFg);
+        c.put("control_center_detail_item_summary_text_color_s", ThemeFullPack.withAlphaHex(accFg, "CC"));
+        c.put("notification_group_collapsed_header", textMain);
+        c.put("system_surface_container_light", surfaceCard);
+        c.put("system_surface_bright_light", surfaceWin);
+        c.put("system_on_surface_light", textMain);
+        c.put("system_surface_container_high_light", ThemeFullPack.blendHex(surfaceCard, textMain, 0.06));
+        c.put("system_surface_container_highest_light", ThemeFullPack.blendHex(surfaceCard, textMain, 0.10));
+        c.put("system_neutral1_200", ThemeFullPack.withAlphaHex(textMain, dark ? "33" : "24"));
+        c.put("system_accent1_600", acc);
+        c.put("system_on_surface_variant_light", textDim);
+        c.put("system_outline_light", textDim);
+        c.put("primary_text_default_material_light", textMain);
+        c.put("notification_default_color_light", textMain);
+        c.put("materialColorPrimary", acc);
         return c;
     }
 
@@ -916,7 +1142,7 @@ final class ThemeFullXiaomi {
         c.put("search_bar_stroke_color_dark", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "2A"));
         c.put("recent_tv_small_window_background_color", ThemeFullPack.withAlphaHex(menuBg, "52"));
         c.put("recents_tv_small_window_text_color", m.textPrimaryDark);
-        c.put("task_manager_no_recents_text", ThemeFullPack.withAlphaHex(textMain, "80"));
+        c.put("task_manager_no_recents_text", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "99"));
         c.put("recent_menu_bg_color", menuBg);
         c.put("recent_tick_anim_color", m.dialerCallBtn);
         c.put("task_manager_text", m.textPrimaryDark);
@@ -937,9 +1163,36 @@ final class ThemeFullXiaomi {
         c.put("edit_mode_bottom_bar_bg_color", menuBg);
         c.put("recent_clear_button_bg_color", acc);
         c.put("recent_clear_button_tint_color", accFg);
-        c.put("grid_cell_activate", ThemeFullPack.withAlphaHex(textMain, dark ? "1A" : "0F"));
+        c.put("grid_cell_activate", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "99"));
+        c.put("miuix_color_blue_light_level1", acc);
+        c.put("miuix_color_white_level1", "#FFFFFFFF");
         c.put("miuix_appcompat_dialog_default_checkbox_btn_on_background_color_light", acc);
         c.put("miuix_appcompat_dialog_default_checkbox_btn_on_foreground_color_light", m.qsIconActive);
+        return c;
+    }
+
+    private static LinkedHashMap<String, String> fliphomeColors(ThemeArchive.FullThemeMeta m, boolean dark) {
+        String acc = darkAccent(m, dark);
+        String textMain = dark ? m.textPrimaryDark : m.textPrimaryLight;
+        String textDim = dark ? m.textSecondaryDark : m.textSecondaryLight;
+        String cardBg = dark ? m.surfaceCardDark : m.surfaceCardLight;
+        String winBg = dark ? m.surfaceDark : m.surfaceLight;
+        LinkedHashMap<String, String> c = miuixSharedColors(m, dark);
+        c.put("icon_title_text_light", m.folderTextDark);
+        c.put("icon_title_text_dark", m.folderTextLight);
+        c.put("icon_notification_message_bg_color", acc);
+        c.put("icon_message_text", m.qsIconActive);
+        c.put("fliphome_window_bg_color", winBg);
+        c.put("fliphome_card_bg_color", cardBg);
+        c.put("fliphome_primary_text_color", textMain);
+        c.put("fliphome_secondary_text_color", textDim);
+        c.put("fliphome_accent_color", acc);
+        c.put("fliphome_indicator_active_color", m.indicatorActive);
+        c.put("fliphome_indicator_inactive_color", m.indicatorInactive);
+        c.put("recent_menu_bg_color", cardBg);
+        c.put("recent_tick_anim_color", m.dialerCallBtn);
+        c.put("task_manager_text", m.textPrimaryDark);
+        c.put("txt_memory_info_color", m.textPrimaryDark);
         return c;
     }
 
@@ -953,6 +1206,7 @@ final class ThemeFullXiaomi {
         String editBg = dark ? m.surfaceDark : ThemeFullPack.blendHex(m.settingsBgLight, m.accentSecondary, 0.08);
         String offBar = ThemeFullPack.withAlphaHex(textMain, "24");
         String divCol = ThemeFullPack.withAlphaHex(textMain, "14");
+        String sliderOffThumb = isDarkHex(m.surfaceCardLight) ? m.qsIconActive : m.surfaceCardLight;
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("miuix_preference_primary_text_color_light", textMain);
         c.put("miuix_preference_secondary_text_color_light", textDim);
@@ -962,19 +1216,37 @@ final class ThemeFullXiaomi {
         c.put("miuix_color_blue_light_primary_hover", accP);
         c.put("miuix_color_blue_light_primary_pressed", accP);
         c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(acc, "1A"));
+        c.put("miuix_color_blue_light_level1", acc);
+        c.put("miuix_default_color_surface_light", winBg);
+        c.put("miuix_default_color_surface_high_light", cardBg);
+        c.put("miuix_preference_card_group_background_color_light", cardBg);
+        c.put("miuix_recyclerview_card_group_background_light", cardBg);
+        c.put("miuix_bottom_sheet_default_bg_color_light", cardBg);
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
+        c.put("miuix_appcompat_dialog_default_title_text_color_light", textMain);
+        c.put("miuix_appcompat_dialog_default_button_bg_primary_color_normal_light", acc);
+        c.put("miuix_appcompat_dialog_default_checkbox_btn_on_background_color_light", acc);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
+        c.put("miuix_appcompat_suspend_menu_bg_light", cardBg);
+        c.put("miuix_appcompat_action_bar_floating_mask_color", winBg);
+        c.put("miuix_appcompat_split_action_bar_mask_color_light", winBg);
         c.put("miuix_appcompat_edit_text_bg_color_light", editBg);
+        c.put("miuix_appcompat_list_text_color_normal_light", textMain);
+        c.put("miuix_preference_right_text_color_normal_light", textDim);
+        c.put("my_device_info_item_summary_color", textDim);
         c.put("card_view_background_color", cardBg);
+        c.put("card_view_title_color", textMain);
         c.put("card_view_checked_color", acc);
         c.put("card_view_value_color", textMain);
         c.put("miuix_appcompat_sliding_button_bar_off_normal_color_light", offBar);
         c.put("miuix_appcompat_sliding_button_bar_on_light", acc);
         c.put("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m.qsIconActive);
-        c.put("miuix_appcompat_sliding_btn_slider_off_normal_color_light", m.surfaceCardLight);
+        c.put("miuix_appcompat_sliding_btn_slider_off_normal_color_light", sliderOffThumb);
         c.put("miuix_appcompat_button_bg_color_normal_light", offBar);
         c.put("miuix_preference_first_last_divider_line_light", divCol);
         c.put("miuix_preference_highlight_bg_color", ThemeFullPack.withAlphaHex(acc, "18"));
+        c.put("navigation_bar_color", cardBg);
+        c.put("main_page_background", winBg);
         c.put("settings_window_bg_color", winBg);
         c.put("device_info_banner_bg_color", cardBg);
         c.put("device_info_title_text_color", textMain);
@@ -993,6 +1265,9 @@ final class ThemeFullXiaomi {
         String dialBg = dark ? m.dialerBgDark : m.dialerBgLight;
         String offBar = ThemeFullPack.withAlphaHex(textMain, "1F");
         String divCol = ThemeFullPack.withAlphaHex(textMain, "14");
+        String sliderOffThumb = isDarkHex(m.surfaceCardLight) ? m.qsIconActive : m.surfaceCardLight;
+        String filterBg = dark ? ThemeFullPack.withAlphaHex(textMain, "24") : cardBg;
+        String filterTabBg = ThemeFullPack.withAlphaHex(textMain, dark ? "24" : "0F");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("contacts_accent_color", acc);
         c.put("dialer_title_text_color", textMain);
@@ -1001,14 +1276,36 @@ final class ThemeFullXiaomi {
         c.put("dialer_digits_location_text_color", textDim);
         c.put("dialer_menu_item_bg_color_fixed", offBar);
         c.put("miuix_color_blue_light_primary_default", acc);
+        c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(acc, dark ? "33" : "1A"));
+        c.put("miuix_color_blue_light_level1", acc);
+        c.put("miuix_default_color_surface_light", dialBg);
+        c.put("miuix_default_color_on_surface_light", textMain);
+        c.put("miuix_default_color_action_icon_tint_light", textMain);
         c.put("miuix_appcompat_action_bar_title_text_color_light", textMain);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
+        c.put("miuix_appcompat_suspend_menu_bg_light", cardBg);
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
         c.put("miuix_appcompat_edit_text_bg_color_light", dialBg);
         c.put("miuix_appcompat_sliding_button_bar_off_normal_color_light", offBar);
+        c.put("miuix_appcompat_sliding_button_bar_on_light", acc);
         c.put("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m.qsIconActive);
+        c.put("miuix_appcompat_sliding_btn_slider_off_normal_color_light", sliderOffThumb);
         c.put("miuix_preference_primary_text_color_light", textMain);
         c.put("miuix_preference_secondary_text_color_light", textDim);
+        c.put("miuix_preference_card_group_background_color_light", cardBg);
+        c.put("miuix_recyclerview_card_group_background_light", cardBg);
+        c.put("miuix_appcompat_list_text_color_normal_light", textMain);
+        c.put("miuix_appcompat_list_secondary_text_color_normal_light", textDim);
+        c.put("contact_title_color", textMain);
+        c.put("contact_detail_list_item_firstly_text_color", textMain);
+        c.put("color_log_item_title_tv", textMain);
+        c.put("miuix_navigator_bottom_tab_light", textMain);
+        c.put("miuix_navigator_bottom_tab_unchecked_light", ThemeFullPack.withAlphaHex(textMain, dark ? "80" : "66"));
+        c.put("fab_white_background", cardBg);
+        c.put("miuix_appcompat_filter_sort_view_bg_color_light", filterBg);
+        c.put("miuix_appcompat_filter_sort_tab_view_bg_color_light", filterTabBg);
+        c.put("miuix_appcompat_filter_sort_tab_view_text_normal_light", textMain);
+        c.put("miuix_appcompat_filter_sort_tab_view_text_selected_light", textMain);
         c.put("contacts_window_bg_color", dialBg);
         c.put("dialer_bg_color", dialBg);
         c.put("dialer_key_bg_color", cardBg);
@@ -1031,19 +1328,45 @@ final class ThemeFullXiaomi {
         String editBg = dark ? m.mmsBubbleInDark : m.mmsBubbleInLight;
         String offBar = ThemeFullPack.withAlphaHex(textMain, "1F");
         String divCol = ThemeFullPack.withAlphaHex(textMain, "14");
+        String filterBg = dark ? ThemeFullPack.withAlphaHex(textMain, "24") : cardBg;
+        String filterTabBg = ThemeFullPack.withAlphaHex(textMain, dark ? "24" : "0F");
         LinkedHashMap<String, String> c = new LinkedHashMap<>();
         c.put("miuix_appcompat_action_bar_title_text_color_light", textMain);
         c.put("miuix_preference_primary_text_color_light", textMain);
         c.put("conversation_date_color", textDim);
         c.put("miuix_preference_secondary_text_color_light", textDim);
         c.put("miuix_color_blue_light_primary_default", acc);
+        c.put("miuix_color_blue_light_secondary_default", ThemeFullPack.withAlphaHex(acc, "1A"));
+        c.put("miuix_color_blue_light_level1", acc);
+        c.put("miuix_default_color_surface_light", winBg);
+        c.put("miuix_default_color_surface_high_light", cardBg);
         c.put("miuix_appcompat_bottom_menu_bg_light", cardBg);
+        c.put("miuix_appcompat_suspend_menu_bg_light", cardBg);
+        c.put("miuix_appcompat_action_bar_floating_mask_color", winBg);
+        c.put("miuix_appcompat_split_action_bar_mask_color_light", winBg);
         c.put("miuix_appcompat_dialog_default_bg_color_light", cardBg);
         c.put("miuix_appcompat_edit_text_bg_color_light", editBg);
+        c.put("miuix_preference_card_group_background_color_light", cardBg);
+        c.put("miuix_recyclerview_card_group_background_light", cardBg);
         c.put("border_color", divCol);
+        c.put("new_border_color", divCol);
         c.put("new_card_body_bg", ThemeFullPack.withAlphaHex(cardBg, "E6"));
         c.put("miuix_appcompat_sliding_button_bar_off_normal_color_light", offBar);
+        c.put("miuix_appcompat_sliding_button_bar_on_light", acc);
         c.put("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m.qsIconActive);
+        c.put("miuix_navigator_background_color_light", cardBg);
+        c.put("miuix_navigator_item_color_normal_light", textDim);
+        c.put("miuix_navigator_item_color_pressed_light", textDim);
+        c.put("miuix_navigator_item_color_selected_light", acc);
+        c.put("miuix_navigator_overlay_select_light", ThemeFullPack.withAlphaHex(acc, dark ? "26" : "18"));
+        c.put("miuix_navigator_overlay_touch_select_light", ThemeFullPack.withAlphaHex(acc, dark ? "38" : "28"));
+        c.put("miuix_appcompat_filter_sort_view_bg_color_light", filterBg);
+        c.put("miuix_appcompat_filter_sort_tab_view_bg_color_light", filterTabBg);
+        c.put("miuix_appcompat_filter_sort_tab_view_text_normal_light", textMain);
+        c.put("miuix_appcompat_filter_sort_tab_view_text_selected_light", textMain);
+        c.put("fab_bg_color", acc);
+        c.put("message_bubble_in_bg_n", editBg);
+        c.put("verfication_card_bottom_button_bg", ThemeFullPack.withAlphaHex(acc, "1A"));
         c.put("mms_window_bg_color", winBg);
         c.put("message_bubble_out_text_color", m.mmsBubbleOutText);
         c.put("message_bubble_in_text_color", textMain);
@@ -1051,6 +1374,7 @@ final class ThemeFullXiaomi {
         c.put("conversation_snippet_color", textDim);
         c.put("verification_code_bg_color", ThemeFullPack.withAlphaHex(acc, "1A"));
         c.put("verification_code_text_color", acc);
+        c.put("recent_recipient_text_bg_color", cardBg);
         c.put("mms_input_bg_color", editBg);
         c.put("mms_send_btn_bg_color", acc);
         return c;
@@ -1526,7 +1850,7 @@ final class ThemeFullXiaomi {
                 ? "    <Text x=\"352\" y=\"#screen_height-354\" align=\"left\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n"
                 : "    <Text x=\"540\" y=\"#screen_height-354\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n";
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<Lockscreen version=\"2\" frameRate=\"30\" displayDesktop=\"false\" screenWidth=\"1080\">\n"
+                + "<Lockscreen version=\"2\" frameRate=\"60\" displayDesktop=\"false\" screenWidth=\"1080\">\n"
                 + "  <Var name=\"clock_mode\" expression=\"0\"/>\n"
                 + "  <Var name=\"drawer_open\" expression=\"0\"/>\n"
                 + "  <Var name=\"display_name\" expression=\"'" + ThemeFullPack.xmlEsc(m.displayName) + "'\" type=\"string\"/>\n"
@@ -1779,8 +2103,61 @@ final class ThemeFullXiaomi {
         putCardPair9p(pluginFiles, "qs_media_card_bg.9.png", 360, 160,
                 ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
                 strokeL, strokeD, huRad, variant, 2, 24, 18);
-        putBothImg(pluginFiles, r, "theme/qs_tile_on.png", "qs_background_enabled.png", 178, 178);
-        putDayNightImg(pluginFiles, r, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png", "qs_background_disabled.png", 178, 178);
+        String qsOnBorder = ThemeFullPack.withAlphaHex(m.accentSecondary, "44");
+        putCardPair9p(pluginFiles, "qs_card_background_enabled.9.png", 212, 212,
+                m.qsActiveBg, m.qsActiveBg, qsOnBorder, qsOnBorder, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "qs_card_background_disabled.9.png", 212, 212,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "qs_card_background_unavailable.9.png", 212, 212,
+                ThemeFullPack.withAlphaHex(m.qsInactiveBgLight, "55"),
+                ThemeFullPack.withAlphaHex(m.qsInactiveBgDark, "55"),
+                strokeL, strokeD, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "qs_mini_card_background_enabled.9.png", 212, 212,
+                m.qsActiveBg, m.qsActiveBg, qsOnBorder, qsOnBorder, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "qs_mini_card_background_disabled.9.png", 212, 212,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "qs_card_cell_background_enabled.9.png", 212, 212,
+                m.qsActiveBg, m.qsActiveBg, qsOnBorder, qsOnBorder, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "qs_card_cell_background_disabled.9.png", 212, 212,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "qs_card_cell_background_unavailable.9.png", 212, 212,
+                ThemeFullPack.withAlphaHex(m.qsInactiveBgLight, "55"),
+                ThemeFullPack.withAlphaHex(m.qsInactiveBgDark, "55"),
+                strokeL, strokeD, cardRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "external_entry_background.9.png", 352, 152,
+                ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
+                strokeL, strokeD, huRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "tf_panel_background.9.png", 152, 152,
+                ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
+                strokeL, strokeD, huRad, variant, 2, 20, 16);
+        putCardPair9p(pluginFiles, "tf_slider_background.9.png", 152, 152,
+                m.qsInactiveBgLight, m.qsInactiveBgDark, strokeL, strokeD, sliderRad, variant, 2, 20, 16);
+        int qsCircleRad = "voxel".equals(variant) ? 16 : 94;
+        byte[] qsRestrictPng = renderRoundedCardPng(
+                188, 188, ThemeFullPack.withAlphaHex(m.qsActiveBg, "80"),
+                ThemeFullPack.withAlphaHex(m.qsActiveBg, "99"), qsCircleRad, variant, 2);
+        pluginFiles.put(DAY_DIR + "qs_background_restricted.png", qsRestrictPng);
+        pluginFiles.put(NIGHT_DIR + "qs_background_restricted.png", qsRestrictPng);
+        pluginFiles.put(DAY_DIR + "qs_background_unavailable.png", renderRoundedCardPng(
+                188, 188, ThemeFullPack.withAlphaHex(m.qsInactiveBgLight, "55"),
+                ThemeFullPack.withAlphaHex(strokeL, "30"), qsCircleRad, variant, 2));
+        pluginFiles.put(NIGHT_DIR + "qs_background_unavailable.png", renderRoundedCardPng(
+                188, 188, ThemeFullPack.withAlphaHex(m.qsInactiveBgDark, "55"),
+                ThemeFullPack.withAlphaHex(strokeD, "30"), qsCircleRad, variant, 2));
+        pluginFiles.put(DAY_DIR + "ic_qs_tile_mark_add.png", renderQsMarkBadgePng(
+                81, m.accent, m.qsIconActive, true, variant));
+        pluginFiles.put(NIGHT_DIR + "ic_qs_tile_mark_add.png", renderQsMarkBadgePng(
+                81, m.accentDark, accentFg(m, true, m.accentDark), true, variant));
+        byte[] qsRmPng = renderQsMarkBadgePng(81, "#FFFA4138", "#FFFFFFFF", false, variant);
+        pluginFiles.put(DAY_DIR + "ic_qs_tile_mark_remove.png", qsRmPng);
+        pluginFiles.put(NIGHT_DIR + "ic_qs_tile_mark_remove.png", qsRmPng);
+        int custBtnRad = "voxel".equals(variant) ? 8 : 48;
+        pluginFiles.put(DAY_DIR + "qs_customize_button_background.png", renderRoundedCardPng(
+                168, 96, ThemeFullPack.withAlphaHex(cardL, "CC"), strokeL, custBtnRad, variant, 2));
+        pluginFiles.put(NIGHT_DIR + "qs_customize_button_background.png", renderRoundedCardPng(
+                168, 96, ThemeFullPack.withAlphaHex(cardD, "CC"), strokeD, custBtnRad, variant, 2));
+        putBothImg(pluginFiles, r, "theme/qs_tile_on.png", "qs_background_enabled.png", 188, 188);
+        putDayNightImg(pluginFiles, r, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png", "qs_background_disabled.png", 188, 188);
         for (String[] pair : MIUI_PLUGIN_VOL_ICONS) {
             putDayNightImg(pluginFiles, r,
                     "theme/vol/vol_" + pair[0] + "_light.png",
@@ -1804,12 +2181,32 @@ final class ThemeFullXiaomi {
         int progRad = "voxel".equals(variant) ? 2 : 12;
         int mprogRad = "voxel".equals(variant) ? 2 : 10;
         int bsliderRad = "voxel".equals(variant) ? 4 : 40;
+        LinkedHashMap<String, Boolean> sysuiBools = new LinkedHashMap<>();
+        sysuiBools.put("expanded_status_bar_darkmode", false);
+        sysuiBools.put("battery_meter_use_legacy_drawable", false);
+        sysuiBools.put("use_status_bar_tint", true);
         LinkedHashMap<String, byte[]> sysuiFiles = new LinkedHashMap<>();
-        sysuiFiles.put("theme_values.xml", miuiValuesXml(false, sysuiColors(m, false), null, pluginBools));
-        sysuiFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, sysuiColors(m, true), null, pluginBools));
+        sysuiFiles.put("theme_values.xml", miuiValuesXml(false, sysuiColors(m, false), null, sysuiBools));
+        sysuiFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, sysuiColors(m, true), null, sysuiBools));
         putCardPair9p(sysuiFiles, "notification_heads_up_transparent_bg.9.png", 302, 142,
                 ThemeFullPack.withAlphaHex(cardL, "F5"), ThemeFullPack.withAlphaHex(cardD, "F5"),
                 strokeL, strokeD, huRad, variant, 2, 24, 18);
+        putCardPair9p(sysuiFiles, "notification_heads_up_bg.9.png", 302, 142,
+                ThemeFullPack.withAlphaHex(cardL, "F5"), ThemeFullPack.withAlphaHex(cardD, "F5"),
+                strokeL, strokeD, huRad, variant, 2, 24, 18);
+        putCardPair9p(sysuiFiles, "notification_item_bg.9.png", 302, 142,
+                ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
+                strokeL, strokeD, huRad, variant, 2, 24, 18);
+        putCardPair9p(sysuiFiles, "modal_dialog_bg.9.png", 140, 140,
+                ThemeFullPack.withAlphaHex(cardL, "F5"), ThemeFullPack.withAlphaHex(cardD, "F5"),
+                strokeL, strokeD, cardRad, variant, 2, 20, 18);
+        int dismissRad = "voxel".equals(variant) ? 14 : 78;
+        byte[] dismissL = renderRoundedCardPng(156, 156, ThemeFullPack.withAlphaHex(cardL, "EE"), strokeL, dismissRad, variant, 2);
+        byte[] dismissD = renderRoundedCardPng(156, 156, ThemeFullPack.withAlphaHex(cardD, "EE"), strokeD, dismissRad, variant, 2);
+        sysuiFiles.put(DAY_DIR + "notification_dismiss_normal_bg.png", dismissL);
+        sysuiFiles.put(NIGHT_DIR + "notification_dismiss_normal_bg.png", dismissD);
+        sysuiFiles.put(DAY_DIR + "btn_clear_all.png", dismissL);
+        sysuiFiles.put(NIGHT_DIR + "btn_clear_all.png", dismissD);
         putCardPair9p(sysuiFiles, "notification_bg_normal.9.png", 302, 142,
                 ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
                 strokeL, strokeD, huRad, variant, 2, 24, 18);
@@ -1849,7 +2246,7 @@ final class ThemeFullXiaomi {
         putCardPair9p(sysuiFiles, "volume_panel_card_bg.9.png", 200, 360,
                 ThemeFullPack.withAlphaHex(cardL, "EE"), ThemeFullPack.withAlphaHex(cardD, "EE"),
                 strokeL, strokeD, huRad, variant, 2, 20, 20);
-        for (Map.Entry<String, byte[]> e : ThemeStatusBar.renderGenericStatusBarIcons(m).entrySet()) {
+        for (Map.Entry<String, byte[]> e : ThemeStatusBar.renderXiaomiStatusBarIcons(m).entrySet()) {
             sysuiFiles.put(DAY_DIR + e.getKey(), e.getValue());
             sysuiFiles.put(NIGHT_DIR + e.getKey(), e.getValue());
         }
@@ -1904,11 +2301,14 @@ final class ThemeFullXiaomi {
         homeFiles.put(NIGHT_DIR + "bg_search_bar_dark.9.png", sbD);
         homeFiles.put(DAY_DIR + "hotseat_background.9.png", hsL);
         homeFiles.put(NIGHT_DIR + "hotseat_background.9.png", hsD);
-        putDayNightImg(homeFiles, r, "theme/folder_bg.png", "theme/folder_bg_dark.png", "folder_background.png", 256, 256);
-        putBothImg(homeFiles, r, "theme/folder_icon_cover.png", "folder_icon_cover.png", 256, 256);
+        // Avoid raster folder_background.png / folder_icon_cover.png so HyperOS frosted-glass folders stay intact.
         putBothImg(homeFiles, r, "theme/dock_bar_bg.png", "hotseat_bg.png", 540, 120);
         putBothImg(homeFiles, r, "theme/indicator_active.png", "workspace_page_indicator_selected.png", 32, 32);
         putBothImg(homeFiles, r, "theme/indicator_inactive.png", "workspace_page_indicator_normal.png", 32, 32);
+        putBothImg(homeFiles, r, "theme/indicator_active.png", "workspace_seekpoint_highlight_7dp.png", 24, 24);
+        putBothImg(homeFiles, r, "theme/indicator_inactive.png", "workspace_seekpoint_normal_7dp.png", 24, 24);
+        putBothImg(homeFiles, r, "theme/indicator_active.png", "workspace_seekpoint_highlight_dark_7dp.png", 24, 24);
+        putBothImg(homeFiles, r, "theme/indicator_inactive.png", "workspace_seekpoint_normal_dark_7dp.png", 24, 24);
         putDayNightImg(homeFiles, r, "theme/launcher_icon_bg_frost.png", "theme/launcher_icon_folder_dark.png",
                 "icon_background_frost.png", 168, 168);
         ThemeFullPack.putNestedZip(outer, "com.miui.home", tempDir, homeFiles, cancelled);
@@ -1917,9 +2317,11 @@ final class ThemeFullXiaomi {
         // 4. com.android.settings
         LinkedHashMap<String, String> settingsDimens = new LinkedHashMap<>();
         settingsDimens.put("miuix_preference_high_light_radius", "18dp");
+        LinkedHashMap<String, Integer> settingsIntsL = miuiCommonIntegers(false, isDarkHex(m.settingsBgLight), false);
+        LinkedHashMap<String, Integer> settingsIntsD = miuiCommonIntegers(true, isDarkHex(m.settingsBgLight), false);
         LinkedHashMap<String, byte[]> settingsFiles = new LinkedHashMap<>();
-        settingsFiles.put("theme_values.xml", miuiValuesXml(false, settingsColors(m, false), settingsDimens, null));
-        settingsFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, settingsColors(m, true), settingsDimens, null));
+        settingsFiles.put("theme_values.xml", miuiValuesXml(false, settingsColors(m, false), settingsDimens, null, settingsIntsL));
+        settingsFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, settingsColors(m, true), settingsDimens, null, settingsIntsD));
         settingsFiles.put(DAY_DIR + "miuix_appcompat_settings_window_bg_light.9.png",
                 ThemeFullPack.renderSolidNinePatchPair(12, 22, m.settingsBgLight, null, null)[1]);
         settingsFiles.put(NIGHT_DIR + "miuix_appcompat_settings_window_bg_light.9.png",
@@ -1941,29 +2343,65 @@ final class ThemeFullXiaomi {
         modules++;
 
         // 5. com.android.contacts (flip default_theme=false only when all 12 dial_num_*.png exist for that mode)
+        LinkedHashMap<String, Integer> navIntsL = miuiCommonIntegers(false, isDarkHex(m.surfaceLight), true);
+        LinkedHashMap<String, Integer> navIntsD = miuiCommonIntegers(true, isDarkHex(m.surfaceLight), true);
+        LinkedHashMap<String, Integer> contactsIntsL = miuiCommonIntegers(false, isDarkHex(m.dialerBgLight), true);
+        LinkedHashMap<String, Integer> contactsIntsD = miuiCommonIntegers(true, isDarkHex(m.dialerBgLight), true);
+        LinkedHashMap<String, String> contactsDimens = new LinkedHashMap<>();
+        contactsDimens.put("double_call_btn_divider", "0.5dp");
         LinkedHashMap<String, Boolean> contactsBoolsL = new LinkedHashMap<>();
         contactsBoolsL.put("default_theme", !hasDialNumsLight);
         contactsBoolsL.put("status_bar_color_enable", false);
-        contactsBoolsL.put("status_bar_color_white", false);
+        contactsBoolsL.put("status_bar_color_white", isDarkHex(m.dialerBgLight));
         LinkedHashMap<String, Boolean> contactsBoolsD = new LinkedHashMap<>();
         contactsBoolsD.put("default_theme", !hasDialNumsDark);
         contactsBoolsD.put("status_bar_color_enable", false);
         contactsBoolsD.put("status_bar_color_white", true);
         int callRad = "voxel".equals(variant) ? 4 : 48;
+        String simBorder = ThemeFullPack.withAlphaHex(m.dialerCallBtn, "CC");
         byte[] simN = ThemeFullPack.renderCardNinePatchPair(
-                177, 138, m.dialerCallBtn, ThemeFullPack.withAlphaHex(m.dialerCallBtn, "CC"),
+                177, 138, m.dialerCallBtn, simBorder,
                 callRad, variant, 2, 20, 16)[1];
         byte[] simP = ThemeFullPack.renderCardNinePatchPair(
                 177, 138, ThemeFullPack.blendHex(m.dialerCallBtn, "#FF000000", 0.16),
                 ThemeFullPack.withAlphaHex(m.dialerCallBtn, "DD"), callRad, variant, 2, 20, 16)[1];
+        byte[] callBgPng = renderRoundedCardPng(
+                180, 180, m.dialerCallBtn, simBorder, "voxel".equals(variant) ? 16 : 90, variant, 2);
+        byte[] simTrans48 = ThemeFullPack.encodeTransparentPng(48, 48);
+        byte[] sim1BadgeL = renderSimBadgePng(51, 1, m.textSecondaryLight);
+        byte[] sim2BadgeL = renderSimBadgePng(51, 2, m.textSecondaryLight);
+        byte[] sim1BadgeD = renderSimBadgePng(51, 1, m.textSecondaryDark);
+        byte[] sim2BadgeD = renderSimBadgePng(51, 2, m.textSecondaryDark);
         int pressRad = "voxel".equals(variant) ? 4 : 20;
         LinkedHashMap<String, byte[]> contactsFiles = new LinkedHashMap<>();
-        contactsFiles.put("theme_values.xml", miuiValuesXml(false, contactsColors(m, false), null, contactsBoolsL));
-        contactsFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, contactsColors(m, true), null, contactsBoolsD));
+        contactsFiles.put("theme_values.xml", miuiValuesXml(false, contactsColors(m, false), contactsDimens, contactsBoolsL, contactsIntsL));
+        contactsFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, contactsColors(m, true), contactsDimens, contactsBoolsD, contactsIntsD));
         contactsFiles.put(DAY_DIR + "btn_call_sim1_normal.9.png", simN);
         contactsFiles.put(DAY_DIR + "btn_call_sim1_press.9.png", simP);
         contactsFiles.put(NIGHT_DIR + "btn_call_sim1_normal.9.png", simN);
         contactsFiles.put(NIGHT_DIR + "btn_call_sim1_press.9.png", simP);
+        contactsFiles.put(DAY_DIR + "btn_call_sim2_normal.9.png", simN);
+        contactsFiles.put(DAY_DIR + "btn_call_sim2_press.9.png", simP);
+        contactsFiles.put(NIGHT_DIR + "btn_call_sim2_normal.9.png", simN);
+        contactsFiles.put(NIGHT_DIR + "btn_call_sim2_press.9.png", simP);
+        contactsFiles.put(DAY_DIR + "dialer_btn_call_bg.png", callBgPng);
+        contactsFiles.put(NIGHT_DIR + "dialer_btn_call_bg.png", callBgPng);
+        contactsFiles.put(DAY_DIR + "sim_1.png", simTrans48);
+        contactsFiles.put(DAY_DIR + "sim_2.png", simTrans48);
+        contactsFiles.put(NIGHT_DIR + "sim_1.png", simTrans48);
+        contactsFiles.put(NIGHT_DIR + "sim_2.png", simTrans48);
+        contactsFiles.put(DAY_DIR + "sim1_new.png", sim1BadgeL);
+        contactsFiles.put(DAY_DIR + "sim2_new.png", sim2BadgeL);
+        contactsFiles.put(NIGHT_DIR + "sim1_new.png", sim1BadgeD);
+        contactsFiles.put(NIGHT_DIR + "sim2_new.png", sim2BadgeD);
+        putCardPair9p(contactsFiles, "dialer_btn_call_sim1_bg.9.png", 177, 150,
+                m.dialerCallBtn, m.dialerCallBtn, simBorder, simBorder, callRad, variant, 2, 20, 16);
+        putCardPair9p(contactsFiles, "dialer_btn_call_sim2_bg.9.png", 178, 150,
+                m.dialerCallBtn, m.dialerCallBtn, simBorder, simBorder, callRad, variant, 2, 20, 16);
+        putCardPair9p(contactsFiles, "dialerpad_background.9.png", 202, 222,
+                m.dialerBgLight, m.dialerBgDark, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+        putCardPair9p(contactsFiles, "dialer_background_new.9.png", 268, 268,
+                m.dialerBgLight, m.dialerBgDark, strokeL, strokeD, cardRad, variant, 2, 20, 16);
         putCardPair9p(contactsFiles, "dialer_button_pressed.9.png", 120, 96,
                 ThemeFullPack.withAlphaHex(m.accent, "28"), ThemeFullPack.withAlphaHex(m.accent, "38"),
                 ThemeFullPack.withAlphaHex(m.accent, "44"), ThemeFullPack.withAlphaHex(m.accent, "55"),
@@ -1971,6 +2409,8 @@ final class ThemeFullXiaomi {
         putBothImg(contactsFiles, r, "theme/dial_call.png", "dialer_btn_call_normal.png", 80, 80);
         putBothImg(contactsFiles, r, "theme/dial_call.png", "dialer_btn_call_pressed.png", 80, 80);
         putBothImg(contactsFiles, r, "theme/dial_del.png", "dialer_digits_clear_btn_normal.png", 80, 80);
+        putBothImg(contactsFiles, r, "theme/dial_del.png", "dialer_digits_clear_btn.png", 87, 84);
+        putBothImg(contactsFiles, r, "theme/dial_del.png", "dialer_digits_clear_btn_os3.png", 87, 84);
         putDayNightImg(contactsFiles, r, "theme/dial_btn.png", "theme/dial_btn_dark.png", "dialer_button_normal.png", 120, 120);
         putBothImg(contactsFiles, r, "theme/dial_call_fab.png", "dialer_call_fab.png", 144, 144);
         putBothImg(contactsFiles, r, "theme/dial_call_pill.png", "btn_call_pill_normal.png", 280, 102);
@@ -1987,12 +2427,16 @@ final class ThemeFullXiaomi {
             for (String dk : DIAL_NUM_KEYS) {
                 putImgIfPresent(contactsFiles, r, "theme/dial_num_" + dk + ".png",
                         DAY_DIR + "dial_num_" + dk + "_wht.png", 120, 120);
+                putImgIfPresent(contactsFiles, r, "theme/dial_num_" + dk + ".png",
+                        DAY_DIR + "dial_num_" + dk + ".png", 120, 120);
             }
         }
         if (hasDialNumsDark) {
             for (String dk : DIAL_NUM_KEYS) {
                 putImgIfPresent(contactsFiles, r, "theme/dial_num_dark_" + dk + ".png",
                         NIGHT_DIR + "dial_num_" + dk + "_wht.png", 120, 120);
+                putImgIfPresent(contactsFiles, r, "theme/dial_num_dark_" + dk + ".png",
+                        NIGHT_DIR + "dial_num_" + dk + ".png", 120, 120);
             }
         }
         ThemeFullPack.putNestedZip(outer, "com.android.contacts", tempDir, contactsFiles, cancelled);
@@ -2011,8 +2455,8 @@ final class ThemeFullXiaomi {
         byte[] bubInD = ThemeFullPack.renderCardNinePatchPair(
                 254, 170, m.mmsBubbleInDark, strokeD, bubRad, variant, 2, 28, 22)[1];
         LinkedHashMap<String, byte[]> mmsFiles = new LinkedHashMap<>();
-        mmsFiles.put("theme_values.xml", miuiValuesXml(false, mmsColors(m, false), null, null));
-        mmsFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, mmsColors(m, true), null, null));
+        mmsFiles.put("theme_values.xml", miuiValuesXml(false, mmsColors(m, false), null, null, navIntsL));
+        mmsFiles.put("nightmode/theme_values.xml", miuiValuesXml(true, mmsColors(m, true), null, null, navIntsD));
         mmsFiles.put(DAY_DIR + "message_bubble_out_bg_n.9.png", bubOut);
         mmsFiles.put(DAY_DIR + "message_bubble_out_last_bg.9.png", bubOut);
         mmsFiles.put(DAY_DIR + "mi_message_bubble_out_bg_n.9.png", bubOutMi);
@@ -2046,29 +2490,43 @@ final class ThemeFullXiaomi {
         });
         modules++;
 
-        // 8. framework-res (includes HyperOS 3 v17 Material You keys)
+        // 8. framework-res (includes HyperOS 3/4 v17 Material You keys)
         LinkedHashMap<String, String> fwL = new LinkedHashMap<>();
         fwL.put("system_neutral1_900", m.textPrimaryLight);
         fwL.put("system_neutral2_700", m.textSecondaryLight);
         fwL.put("system_neutral2_500", m.textSecondaryLight);
+        fwL.put("system_neutral1_50", m.surfaceCardLight);
         fwL.put("system_outline_light", m.textSecondaryLight);
         fwL.put("system_surface_container_light", m.surfaceCardLight);
+        fwL.put("system_surface_bright_light", m.surfaceLight);
+        fwL.put("system_on_surface_light", m.textPrimaryLight);
+        fwL.put("system_surface_container_high_light", ThemeFullPack.blendHex(m.surfaceCardLight, m.textPrimaryLight, 0.06));
         fwL.put("system_on_surface_variant_light", m.textSecondaryLight);
         fwL.put("system_surface_container_highest_light", ThemeFullPack.blendHex(m.surfaceCardLight, m.textPrimaryLight, 0.08));
         fwL.put("system_neutral1_200", ThemeFullPack.withAlphaHex(m.textPrimaryLight, "24"));
         fwL.put("system_accent1_600", m.accent);
+        fwL.put("primary_text_default_material_light", m.textPrimaryLight);
+        fwL.put("notification_default_color_light", m.textPrimaryLight);
+        fwL.put("materialColorPrimary", m.accent);
         fwL.put("materialColorOnSurface", m.textPrimaryLight);
         fwL.put("materialColorOnSurfaceVariant", m.textSecondaryLight);
         LinkedHashMap<String, String> fwD = new LinkedHashMap<>();
         fwD.put("system_neutral1_900", m.textPrimaryDark);
         fwD.put("system_neutral2_700", m.textSecondaryDark);
         fwD.put("system_neutral2_500", m.textSecondaryDark);
+        fwD.put("system_neutral1_50", m.surfaceCardDark);
         fwD.put("system_outline_light", m.textSecondaryDark);
         fwD.put("system_surface_container_light", m.surfaceCardDark);
+        fwD.put("system_surface_bright_light", m.surfaceDark);
+        fwD.put("system_on_surface_light", m.textPrimaryDark);
+        fwD.put("system_surface_container_high_light", ThemeFullPack.blendHex(m.surfaceCardDark, m.textPrimaryDark, 0.06));
         fwD.put("system_on_surface_variant_light", m.textSecondaryDark);
         fwD.put("system_surface_container_highest_light", ThemeFullPack.blendHex(m.surfaceCardDark, m.textPrimaryDark, 0.12));
         fwD.put("system_neutral1_200", ThemeFullPack.withAlphaHex(m.textPrimaryDark, "33"));
         fwD.put("system_accent1_600", m.accentDark);
+        fwD.put("primary_text_default_material_light", m.textPrimaryDark);
+        fwD.put("notification_default_color_light", m.textPrimaryDark);
+        fwD.put("materialColorPrimary", m.accentDark);
         fwD.put("materialColorOnSurface", m.textPrimaryDark);
         fwD.put("materialColorOnSurfaceVariant", m.textSecondaryDark);
         LinkedHashMap<String, byte[]> fwFiles = new LinkedHashMap<>();
@@ -2379,7 +2837,17 @@ final class ThemeFullXiaomi {
         });
         modules++;
 
-        // 29. aod (optional standalone AMOLED AOD module when theme/aod_emblem.png exists)
+        // 29. com.miui.fliphome (Xiaomi MIX Flip outer-screen launcher, official v15 & v17)
+        writeAppModule(outer, tempDir, cancelled, "com.miui.fliphome", m, ThemeFullXiaomi::fliphomeColors, null, files -> {
+            putCardPair9p(files, "fliphome_card_bg.9.png", 220, 140, cardL, cardD, strokeL, strokeD, cardRad, variant, 2, 20, 16);
+            putBothImg(files, r, "theme/indicator_active.png", "workspace_page_indicator_selected.png", 32, 32);
+            putBothImg(files, r, "theme/indicator_inactive.png", "workspace_page_indicator_normal.png", 32, 32);
+            putBothImg(files, r, "theme/indicator_active.png", "workspace_seekpoint_highlight_7dp.png", 24, 24);
+            putBothImg(files, r, "theme/indicator_inactive.png", "workspace_seekpoint_normal_7dp.png", 24, 24);
+        });
+        modules++;
+
+        // 30. aod (optional standalone AMOLED AOD module when theme/aod_emblem.png exists)
         if (hasAodEmblem) {
             LinkedHashMap<String, byte[]> aodFiles = new LinkedHashMap<>();
             aodFiles.put("advance/manifest.xml", xiaomiAodXml(m, hasFont).getBytes(StandardCharsets.UTF_8));

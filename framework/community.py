@@ -22,7 +22,7 @@ ASSET_BASE_URL = 'https://tusi.cc/community/'
 AUTHOR_ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{1,31}$')
 STYLE_KEY_RE = re.compile(r'^[a-z][a-z0-9_]*$')
 PKG_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$')
-MAX_ZIP_ENTRIES = 100
+MAX_ZIP_ENTRIES = 500
 MAX_ICON_BYTES = 5 * 1024 * 1024
 MAX_TOTAL_BYTES = 40 * 1024 * 1024
 
