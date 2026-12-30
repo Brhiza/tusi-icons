@@ -331,6 +331,10 @@ class RemoteCatalogRepository(
                 var adapted = 0
                 for (drawableId in resolvedDrawables) {
                     if (drawableId == null) continue
+                    if (drawableId == "toast_self") {
+                        adapted++
+                        continue
+                    }
                     val item = catalog.itemById[drawableId]
                         ?: catalog.itemById[mapping.resolveBaseDrawable(drawableId)]
                         ?: continue
@@ -485,7 +489,7 @@ class RemoteCatalogRepository(
                     for (info in list) {
                         val pkg = info.componentName.packageName
                         val cls = info.componentName.className
-                        if (pkg == selfPkg || pkg == customPkg || pkg.startsWith("$customPkg.")) continue
+                        if (pkg == customPkg || pkg.startsWith("$customPkg.")) continue
                         val key = "$pkg/$cls"
                         if (!map.containsKey(key)) {
                             val cat = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -514,7 +518,7 @@ class RemoteCatalogRepository(
                 val ai = ri.activityInfo ?: continue
                 val pkg = ai.packageName ?: continue
                 val cls = ai.name ?: continue
-                if (pkg == selfPkg || pkg == customPkg || pkg.startsWith("$customPkg.")) continue
+                if (pkg == customPkg || pkg.startsWith("$customPkg.")) continue
                 val key = "$pkg/$cls"
                 if (!map.containsKey(key)) {
                     val label = runCatching { ri.loadLabel(pm).toString().trim() }.getOrDefault(pkg)

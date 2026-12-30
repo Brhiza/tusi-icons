@@ -122,6 +122,18 @@ class RemoteCatalogRepositoryTest {
         assertEquals(66, coverage["toast"]?.percent)
         assertEquals(1, coverage["crystal"]?.adaptedCount)
         assertEquals(33, coverage["crystal"]?.percent)
+
+        assertEquals(
+            "toast_self",
+            mapping.resolveDrawable("com.alice.tusi/com.alice.tusi.MainActivity", "com.alice.tusi"),
+        )
+        val selfCoverage = RemoteCatalogRepository.computeCoverage(
+            installed + InstalledAppEntry("com.alice.tusi", "com.alice.tusi.MainActivity", "吐司图标"),
+            catalog,
+            mapping,
+        )
+        assertEquals(3, selfCoverage["toast"]?.adaptedCount)
+        assertEquals(2, selfCoverage["crystal"]?.adaptedCount)
     }
 
     @Test

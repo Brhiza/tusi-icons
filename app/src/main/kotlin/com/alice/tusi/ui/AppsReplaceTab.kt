@@ -677,6 +677,7 @@ internal fun AppIconReplaceSheet(
     val drawableId = mapping.resolveDrawable(app.flatComponent, app.packageName)
     val baseDrawableId = drawableId?.let { mapping.resolveBaseDrawable(it) }
     val item = drawableId?.let { catalog.itemById[it] ?: catalog.itemById[baseDrawableId] }
+    val isSelfDrawable = item == null && drawableId == "toast_self"
     val defaultOrigRef = remember(primaryStyle, drawableId, baseDrawableId, origLabel) {
         if (origLabel != null) OriginalsCatalogStore.resolveDefaultOriginalRef(primaryStyle, drawableId, baseDrawableId)
         else null
@@ -702,13 +703,13 @@ internal fun AppIconReplaceSheet(
         }
     }
 
-    val initialTab = remember(app.flatComponent, hub.pendingReplaceInitialTab, item != null) {
+    val initialTab = remember(app.flatComponent, hub.pendingReplaceInitialTab, item != null, isSelfDrawable) {
         when (hub.pendingReplaceInitialTab) {
             0 -> ReplaceSheetTab.CROSS_STYLE
             1 -> ReplaceSheetTab.LIBRARY
             2 -> ReplaceSheetTab.GENERIC
             3 -> ReplaceSheetTab.COMMUNITY
-            else -> if (item != null || defaultOrigRef != null) ReplaceSheetTab.CROSS_STYLE else ReplaceSheetTab.GENERIC
+            else -> if (item != null || defaultOrigRef != null || isSelfDrawable) ReplaceSheetTab.CROSS_STYLE else ReplaceSheetTab.GENERIC
         }
     }
     var selectedTab by remember(app.flatComponent, initialTab) { mutableStateOf(initialTab) }
@@ -847,7 +848,7 @@ internal fun AppIconReplaceSheet(
                             .verticalScroll(rememberScrollState())
                             .orangeOverScroll(),
                     ) {
-                        if (item == null && defaultOrigRef == null) {
+                        if (item == null && defaultOrigRef == null && !isSelfDrawable) {
                             OrangeText(
                                 text = "当前应用未收录，可在「图库」「通用」「社区」选择或上传图片",
                                 fontSize = 12.5.sp,
@@ -997,6 +998,54 @@ internal fun AppIconReplaceSheet(
                                                         )
                                                     }
                                                 }
+                                            }
+                                        }
+                                    }
+                                } else if (isSelfDrawable) {
+                                    orderedPacks.forEach { p ->
+                                        val isActive = currentSrc is ResolvedIconSource.RemoteAsset &&
+                                            currentSrc.key.styleId == p.id &&
+                                            currentSrc.key.kind == IconAssetKind.MAIN &&
+                                            currentSrc.key.iconId == "toast_self"
+                                        add {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(tileShape)
+                                                    .background(if (isActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
+                                                    .border(
+                                                        width = if (isActive) 1.5.dp else 0.dp,
+                                                        color = if (isActive) colors.primary else Color.Transparent,
+                                                        shape = tileShape,
+                                                    )
+                                                    .clickable {
+                                                        hub.setAppOverride(
+                                                            app.flatComponent,
+                                                            IconOverride.StyleIcon(p.id, "toast_self", useSeries = false),
+                                                        )
+                                                        hub.pendingCompareApp = null
+                                                    }
+                                                    .padding(horizontal = 3.dp, vertical = 5.dp),
+                                            ) {
+                                                HybridIconImage(
+                                                    assetStore = hub.assetStore,
+                                                    styleId = p.id,
+                                                    iconId = "toast_self",
+                                                    size = 46.dp,
+                                                    fallbackText = p.shortName,
+                                                    darkPlate = p.needsDarkBg,
+                                                )
+                                                OrangeText(
+                                                    text = p.shortName,
+                                                    fontSize = 10.5.sp,
+                                                    color = if (isActive) colors.primary else colors.textSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
                                             }
                                         }
                                     }

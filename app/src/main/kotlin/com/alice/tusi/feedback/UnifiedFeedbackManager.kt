@@ -83,6 +83,7 @@ class UnifiedFeedbackManager(
                 val rawDrawable = mapping.resolveDrawable(app.flatComponent, app.packageName)
                 val item = rawDrawable?.let { catalog.itemById[it] ?: catalog.itemById[mapping.resolveBaseDrawable(it)] }
                 val bucket = when {
+                    rawDrawable == "toast_self" -> AppAdaptBucket.ADAPTED
                     rawDrawable == null || item == null -> AppAdaptBucket.UNADAPTED_ALL
                     bitIdx >= 0 && !item.hasMainIn(bitIdx) -> AppAdaptBucket.MISSING_IN_CURRENT_STYLE
                     else -> AppAdaptBucket.ADAPTED
@@ -132,7 +133,7 @@ class UnifiedFeedbackManager(
                     ?: mapping.packageToDrawable[w.packageName]
                 val catItem = drawable?.let { catalog.itemById[it] ?: catalog.itemById[mapping.resolveBaseDrawable(it)] }
                 val targetBit = catalog.packBitIndex(normalizeStyleId(w.requestedStyleId))
-                val isArrived = catItem != null && (targetBit < 0 || catItem.hasMainIn(targetBit))
+                val isArrived = drawable == "toast_self" || (catItem != null && (targetBit < 0 || catItem.hasMainIn(targetBit)))
                 w.copy(arrived = isArrived)
             }
         }

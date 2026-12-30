@@ -123,7 +123,7 @@ data class MappingBundle(
     fun resolveDrawable(flatComponent: String, packageName: String): String? {
         val raw = componentToDrawable[flatComponent]
             ?: packageToDrawable[packageName]
-            ?: return null
+            ?: if (packageName == "com.alice.tusi") "toast_self" else return null
         return aliases[raw] ?: raw
     }
 
