@@ -684,6 +684,32 @@ _PX_GLYPHS: dict[str, tuple[str, ...]] = {
         "...........",
         "...........",
     ),
+    "location": (
+        "...........",
+        "...#####...",
+        "..#######..",
+        ".###...###.",
+        ".###...###.",
+        "..#######..",
+        "...#####...",
+        "....###....",
+        ".....#.....",
+        "...........",
+        "...........",
+    ),
+    "vowifi": (
+        "...........",
+        "...#####...",
+        ".##.....##.",
+        "....###....",
+        ".....#.....",
+        "...........",
+        ".#...#.###.",
+        ".#...#.#.#.",
+        "..#.#..#.#.",
+        "...#...###.",
+        "...........",
+    ),
 }
 
 
@@ -1504,6 +1530,21 @@ def render_companion(kind: str, style: str = "toast", dark: bool = False,
             _sd_segment(px, py, cx - 1.4, cy - 4.5, cx - 4.8, cy + 4.5) - sw * 0.82,
             abs(_sd_round_box(px, py, cx + 1.0, cy - 4.2, cx + 8.6, cy + 4.2, 3.6)) - sw * 0.78,
         ))
+    elif kind == "location":
+        pin_tri = ((cx - 6.6, cy + 0.4), (cx + 6.6, cy + 0.4), (cx, cy + 9.2))
+        draw(lambda px, py: min(
+            _sd_circle(px, py, cx, cy - 2.2, 6.8),
+            _sd_poly(px, py, pin_tri),
+        ))
+        cv.paint_fn(lambda px, py: _cov_aa(_sd_circle(px, py, cx, cy - 2.2, 2.7), 0.22), (0, 0, 0, 255), erase=True)
+    elif kind == "vowifi":
+        draw(lambda px, py: min(
+            _sd_ring_arc(px, py, cx, cy - 1.5, 6.8, sw * 0.78, 0.85),
+            _sd_ring_arc(px, py, cx, cy - 1.5, 3.6, sw * 0.78, 0.85),
+            _sd_segment(px, py, cx - 7.8, cy + 1.0, cx - 4.8, cy + 8.2) - sw * 0.78,
+            _sd_segment(px, py, cx - 1.8, cy + 1.0, cx - 4.8, cy + 8.2) - sw * 0.78,
+            abs(_sd_round_box(px, py, cx + 0.8, cy + 1.4, cx + 7.8, cy + 8.2, 3.2)) - sw * 0.75,
+        ))
     else:
         draw(lambda px, py: _sd_circle(px, py, cx, cy, 6.0))
     return cv.to_png()
@@ -1569,7 +1610,7 @@ def _overlay_sim_badge(base_png: bytes, glyph: str, style: str, w: int = 36, h: 
 # ---------------------------------------------------------------------------
 
 def render_vivo_statusbar_icons(m: dict) -> dict[str, bytes]:
-    """OriginOS 4–7 full status-bar suite: 320 battery + 14 Wi-Fi + 20 signal + 20 companion."""
+    """OriginOS 4–7 full status-bar suite: 320 battery + 23 Wi-Fi + 20 signal + 21 companion (384 PNGs)."""
     style = m.get("style", "toast")
     tpl = m.get("textPrimaryLight", "#FF261E18")
     acc = m.get("accent")
@@ -1593,11 +1634,17 @@ def render_vivo_statusbar_icons(m: dict) -> dict[str, bytes]:
             out[f"{prefix}{tag}_color.png"] = cols_png[lvl]
             out[f"{prefix}{tag}_white.png"] = whts_png[lvl]
 
-    # 14 Wi-Fi sprites
+    # 23 Wi-Fi sprites (incl. OriginOS 7 deputy / triple / unavailable Wi-Fi)
     for lvl in range(4):
-        out[f"vivo_wifi_signal_{lvl}.png"] = render_wifi(lvl, style, dark=False, double_wifi=False)
-        out[f"vivo_double_wifi_signal_{lvl}.png"] = render_wifi(lvl, style, dark=False, double_wifi=True)
-    out["vivo_wifi_unavailable.png"] = render_wifi(2, style, dark=False, unavailable=True)
+        wf_single = render_wifi(lvl, style, dark=False, double_wifi=False)
+        wf_double = render_wifi(lvl, style, dark=False, double_wifi=True)
+        out[f"vivo_wifi_signal_{lvl}.png"] = wf_single
+        out[f"vivo_double_wifi_signal_{lvl}.png"] = wf_double
+        out[f"vivo_deputy_wifi_signal_{lvl}.png"] = wf_single
+        out[f"vivo_triple_wifi_signal_{lvl}.png"] = wf_double
+    wf_unavail = render_wifi(2, style, dark=False, unavailable=True)
+    out["vivo_wifi_unavailable.png"] = wf_unavail
+    out["vivo_unavailable_wifi_signal.png"] = wf_unavail
     out["vivo_wifi_activity_in.png"] = render_wifi_activity("in", style, dark=False, w=42)
     out["vivo_wifi_activity_out.png"] = render_wifi_activity("out", style, dark=False, w=42)
     out["vivo_wifi_activity_inout.png"] = render_wifi_activity("inout", style, dark=False, w=42)
@@ -1646,11 +1693,12 @@ def render_vivo_statusbar_icons(m: dict) -> dict[str, bytes]:
     out["stat_sys_headset_mic.png"] = hsm_w
     out["vivo_hd_white.png"] = render_companion("hd", style, dark=False, w=30)
     out["vivo_volte.png"] = render_companion("volte", style, dark=False, w=30)
+    out["vivo_vowifi_white.png"] = render_companion("vowifi", style, dark=False, w=30)
     return out
 
 
 def render_honor_statusbar_icons(m: dict) -> dict[str, bytes]:
-    """Honor MagicOS 8–10 lightweight ``com.android.systemui.status`` drawable set (30 PNGs)."""
+    """Honor MagicOS 8–11 lightweight ``com.android.systemui.status`` drawable set (35 PNGs, incl. Wi-Fi 7)."""
     style = m.get("style", "toast")
     tpl = m.get("textPrimaryLight", "#FF261E18")
     acc = m.get("accent")
@@ -1660,6 +1708,7 @@ def render_honor_statusbar_icons(m: dict) -> dict[str, bytes]:
         wf = render_wifi(lvl, style, dark=False, double_wifi=False)
         out[f"{prefix}stat_sys_wifi_signal_{lvl}.png"] = wf
         out[f"{prefix}stat_sys_wifi6_signal_{lvl}.png"] = wf
+        out[f"{prefix}stat_sys_wifi7_signal_{lvl}.png"] = wf
     for lvl in range(6):
         out[f"{prefix}stat_sys_signal_five_{lvl}.png"] = render_signal(lvl, style, dark=False, total_bars=5)
     out[f"{prefix}ic_statusbar_battery.png"] = render_battery(14, True, "normal", style, tpl, acc)
@@ -1701,4 +1750,935 @@ def render_generic_statusbar_icons(m: dict) -> dict[str, bytes]:
     out["stat_sys_headset.png"] = render_companion("headset", style, dark=False, w=30)
     out["stat_sys_headset_mic.png"] = render_companion("headset_mic", style, dark=False, w=30)
     out["stat_sys_no_sim.png"] = render_companion("no_sim", style, dark=False, w=30)
+    out["stat_sys_location.png"] = render_companion("location", style, dark=False, w=30)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Xiaomi HyperOS 3–4 (v17) Status-Bar Renderer (60px icons, 105x75 batteries)
+# ---------------------------------------------------------------------------
+
+MI_SCALE = 2
+_MI_WHITE = (255, 255, 255)
+_MI_BLACK = (0, 0, 0)
+
+
+def _mi_box_sdf(fam: str, sub: str, px: float, py: float,
+                x0: float, y0: float, x1: float, y1: float, r: float) -> float:
+    if fam == "deco":
+        d = _sd_chamfer_box(px, py, x0, y0, x1, y1, r)
+    elif fam == "braun":
+        d = _sd_round_box(px, py, x0, y0, x1, y1, min(r, 4.5))
+    elif fam == "pixel":
+        d = _sd_round_box(px, py, x0, y0, x1, y1, min(r, 3.0))
+    elif fam == "soft":
+        max_r = min((x1 - x0) * 0.48, (y1 - y0) * 0.48)
+        d = _sd_round_box(px, py, x0, y0, x1, y1, min(r * 1.28, max_r))
+    else:
+        d = _sd_round_box(px, py, x0, y0, x1, y1, r)
+    if sub == "sketch":
+        d += _sketch_wobble(px, py, 0.4)
+    return d
+
+
+def _mi_sample_sdf(w: int, h: int, fn, fam: str, q: float = 3.0,
+                   bbox: tuple[float, float, float, float] | None = None) -> list[float]:
+    mask = [0.0] * (w * h)
+    if bbox is None:
+        x0, y0, x1, y1 = 0, 0, w, h
+    else:
+        x0 = max(0, int(math.floor(bbox[0])) - 1)
+        y0 = max(0, int(math.floor(bbox[1])) - 1)
+        x1 = min(w, int(math.ceil(bbox[2])) + 1)
+        y1 = min(h, int(math.ceil(bbox[3])) + 1)
+    is_px = fam == "pixel"
+    inv_s = 1.0 / MI_SCALE
+    inv_n = 1.0 / (MI_SCALE * MI_SCALE)
+    for y in range(y0, y1):
+        row = y * w
+        for x in range(x0, x1):
+            acc = 0.0
+            for dy in range(MI_SCALE):
+                py = y + (dy + 0.5) * inv_s
+                for dx in range(MI_SCALE):
+                    px = x + (dx + 0.5) * inv_s
+                    if is_px:
+                        qx = math.floor(px / q) * q + q * 0.5
+                        qy = math.floor(py / q) * q + q * 0.5
+                        acc += 1.0 if fn(qx, qy) <= 0.0 else 0.0
+                    else:
+                        acc += _cov_aa(fn(px, py), 0.40)
+            v = acc * inv_n
+            if v > 1e-5:
+                mask[row + x] = 1.0 if v >= 1.0 else v
+    return mask
+
+
+def _mi_mask_sub(base: list[float], cut: list[float]) -> list[float]:
+    return [b * (1.0 - c) for b, c in zip(base, cut)]
+
+
+def _mi_mask_union(a: list[float], b: list[float]) -> list[float]:
+    return [va + vb * (1.0 - va) for va, vb in zip(a, b)]
+
+
+def _mi_encode_mono(w: int, h: int, mask: list[float], rgb: tuple[int, int, int], max_a: int) -> bytes:
+    rr, gg, bb = rgb
+    raw = bytearray(h * (1 + w * 4))
+    fa = float(max_a)
+    for y in range(h):
+        out_row = y * (1 + w * 4) + 1
+        src_row = y * w
+        for x in range(w):
+            v = mask[src_row + x]
+            if v > 1e-5:
+                a = int(math.floor(v * fa + 0.5))
+                if a > 0:
+                    if a > 255:
+                        a = 255
+                    off = out_row + x * 4
+                    raw[off] = rr
+                    raw[off + 1] = gg
+                    raw[off + 2] = bb
+                    raw[off + 3] = a
+    return _encode_rgba_png(w, h, bytes(raw))
+
+
+def _mi_encode_two_tone(w: int, h: int, hi: list[float], lo: list[float],
+                        rgb: tuple[int, int, int], hi_a: int, lo_a: int) -> bytes:
+    rr, gg, bb = rgb
+    raw = bytearray(h * (1 + w * 4))
+    fhi = float(hi_a)
+    flo = float(lo_a)
+    for y in range(h):
+        out_row = y * (1 + w * 4) + 1
+        src_row = y * w
+        for x in range(w):
+            hv = hi[src_row + x]
+            lv = lo[src_row + x]
+            if hv > 1e-5 or lv > 1e-5:
+                eff = hv * fhi + lv * flo * (1.0 - hv)
+                a = int(math.floor(eff + 0.5))
+                if a > 0:
+                    if a > 255:
+                        a = 255
+                    off = out_row + x * 4
+                    raw[off] = rr
+                    raw[off + 1] = gg
+                    raw[off + 2] = bb
+                    raw[off + 3] = a
+    return _encode_rgba_png(w, h, bytes(raw))
+
+
+def _mi_put_tri_mono(out: dict[str, bytes], stem: str, w: int, h: int, mask: list[float],
+                     is_battery: bool = False,
+                     white_a: int | None = None, dark_a: int | None = None, tint_a: int | None = None) -> None:
+    if is_battery:
+        wa = 230 if white_a is None else white_a
+        da = 191 if dark_a is None else dark_a
+        ta = 255 if tint_a is None else tint_a
+        dark_suf = "_dark"
+    else:
+        wa = 255 if white_a is None else white_a
+        da = 153 if dark_a is None else dark_a
+        ta = 255 if tint_a is None else tint_a
+        dark_suf = "_darkmode"
+    out[f"{stem}.png"] = _mi_encode_mono(w, h, mask, _MI_WHITE, wa)
+    out[f"{stem}{dark_suf}.png"] = _mi_encode_mono(w, h, mask, _MI_BLACK, da)
+    out[f"{stem}_tint.png"] = _mi_encode_mono(w, h, mask, _MI_BLACK, ta)
+
+
+def _mi_put_tri_two(out: dict[str, bytes], stem: str, w: int, h: int,
+                    hi: list[float], lo: list[float]) -> None:
+    out[f"{stem}.png"] = _mi_encode_two_tone(w, h, hi, lo, _MI_WHITE, 255, 92)
+    out[f"{stem}_darkmode.png"] = _mi_encode_two_tone(w, h, hi, lo, _MI_BLACK, 153, 76)
+    out[f"{stem}_tint.png"] = _mi_encode_two_tone(w, h, hi, lo, _MI_BLACK, 255, 102)
+
+
+def _mi_bolt_single_sdf(px: float, py: float, cx: float, cy: float, sx: float, sy: float) -> float:
+    return _sd_poly(px, py, _bolt_poly(cx, cy, sx, sy))
+
+
+def _mi_bolt_double_sdf(px: float, py: float, cx: float, cy: float, sx: float, sy: float) -> float:
+    # Bold stepped double-charge bolt mirroring HyperOS v17 quick-charge silhouette
+    p1 = (
+        (cx + 2.6 * sx, cy - 10.2 * sy),
+        (cx - 5.4 * sx, cy - 0.6 * sy),
+        (cx - 0.6 * sx, cy - 0.6 * sy),
+        (cx - 2.6 * sx, cy + 4.0 * sy),
+        (cx + 4.4 * sx, cy - 4.4 * sy),
+        (cx + 0.0 * sx, cy - 4.4 * sy),
+    )
+    p2 = (
+        (cx + 2.6 * sx, cy - 4.0 * sy),
+        (cx - 4.4 * sx, cy + 4.4 * sy),
+        (cx + 0.0 * sx, cy + 4.4 * sy),
+        (cx - 2.6 * sx, cy + 10.2 * sy),
+        (cx + 5.4 * sx, cy + 0.6 * sy),
+        (cx + 0.6 * sx, cy + 0.6 * sy),
+    )
+    return min(_sd_poly(px, py, p1), _sd_poly(px, py, p2))
+
+
+def _mi_perf_chevrons_sdf(px: float, py: float, cx: float, cy: float, hw: float = 4.2, t: float = 1.65) -> float:
+    # Compact double upward chevron ("^^") at top-left performance notch
+    def chev(yc: float) -> float:
+        return min(
+            _sd_segment(px, py, cx - hw, yc + 2.8, cx, yc - 2.2) - t,
+            _sd_segment(px, py, cx, yc - 2.2, cx + hw, yc + 2.8) - t,
+        )
+    return min(chev(cy - 3.6), chev(cy + 3.6))
+
+
+def _mi_char_h(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    ym = (y0 + y1) * 0.5
+    return min(
+        _sd_segment(px, py, x0, y0, x0, y1) - ht,
+        _sd_segment(px, py, x1, y0, x1, y1) - ht,
+        _sd_segment(px, py, x0, ym, x1, ym) - ht,
+    )
+
+
+def _mi_char_d(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    ym = (y0 + y1) * 0.5
+    r = (y1 - y0) * 0.5
+    xc = max(x0, x1 - r)
+    d_arc = abs(math.hypot(px - xc, py - ym) - r) - ht if px >= xc else 1e9
+    return min(
+        _sd_segment(px, py, x0, y0, x0, y1) - ht,
+        _sd_segment(px, py, x0, y0, xc, y0) - ht,
+        _sd_segment(px, py, x0, y1, xc, y1) - ht,
+        d_arc,
+    )
+
+
+def _mi_char_v(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    xm = (x0 + x1) * 0.5
+    return min(
+        _sd_segment(px, py, x0, y0, xm, y1) - ht,
+        _sd_segment(px, py, x1, y0, xm, y1) - ht,
+    )
+
+
+def _mi_char_p(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    ym = y0 + (y1 - y0) * 0.54
+    r = (ym - y0) * 0.5
+    yc = (y0 + ym) * 0.5
+    xc = max(x0, x1 - r)
+    d_arc = abs(math.hypot(px - xc, py - yc) - r) - ht if px >= xc else 1e9
+    return min(
+        _sd_segment(px, py, x0, y0, x0, y1) - ht,
+        _sd_segment(px, py, x0, y0, xc, y0) - ht,
+        _sd_segment(px, py, x0, ym, xc, ym) - ht,
+        d_arc,
+    )
+
+
+def _mi_char_n(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    return min(
+        _sd_segment(px, py, x0, y0, x0, y1) - ht,
+        _sd_segment(px, py, x0, y0, x1, y1) - ht,
+        _sd_segment(px, py, x1, y0, x1, y1) - ht,
+    )
+
+
+def _mi_char_o(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    r = min((x1 - x0) * 0.45, (y1 - y0) * 0.45)
+    return abs(_sd_round_box(px, py, x0, y0, x1, y1, r)) - ht
+
+
+def _mi_char_5(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    ym = y0 + (y1 - y0) * 0.46
+    r = (y1 - ym) * 0.5
+    yc = (ym + y1) * 0.5
+    xc = max(x0, x1 - r)
+    d_arc = abs(math.hypot(px - xc, py - yc) - r) - ht if px >= xc else 1e9
+    return min(
+        _sd_segment(px, py, x0, y0, x1, y0) - ht,
+        _sd_segment(px, py, x0, y0, x0, ym) - ht,
+        _sd_segment(px, py, x0, ym, xc, ym) - ht,
+        _sd_segment(px, py, x0, y1, xc, y1) - ht,
+        d_arc,
+    )
+
+
+def _mi_char_g(px: float, py: float, x0: float, y0: float, x1: float, y1: float, ht: float) -> float:
+    xm = (x0 + x1) * 0.5
+    ym = (y0 + y1) * 0.5
+    r = min((x1 - x0) * 0.46, (y1 - y0) * 0.46)
+    d_ring = abs(_sd_round_box(px, py, x0, y0, x1, y1, r)) - ht
+    # Open right gap above midline
+    if px > xm + 0.4 and y0 + 2.2 < py < ym - 0.2:
+        d_ring = 1e9
+    return min(
+        d_ring,
+        _sd_segment(px, py, xm + 0.4, ym + 0.5, x1, ym + 0.5) - ht,
+        _sd_segment(px, py, x1, ym + 0.5, x1, y1 - 1.6) - ht,
+    )
+
+
+def _mi_char_plus(px: float, py: float, cx: float, cy: float, arm: float, ht: float) -> float:
+    return min(
+        _sd_segment(px, py, cx - arm, cy, cx + arm, cy) - ht,
+        _sd_segment(px, py, cx, cy - arm, cx, cy + arm) - ht,
+    )
+
+
+def _mi_battery_palette(sub: str) -> tuple[
+    tuple[int, int, int], tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]
+]:
+    # (charging_green, low_red, power_save_orange, performance_blue)
+    if sub == "braun":
+        return ((216, 98, 36), (220, 62, 46), (236, 152, 24), (54, 128, 232))
+    if sub == "blackgold":
+        return ((214, 180, 108), (242, 68, 56), (236, 160, 42), (76, 146, 244))
+    return ((29, 205, 58), (250, 56, 46), (255, 159, 4), (51, 130, 255))
+
+
+def _emit_xiaomi_batteries(out: dict[str, bytes], fam: str, sub: str) -> None:
+    """Emit complete v17 HyperOS 3–4 battery suite: 22 hollow + 33 classic (55 PNGs total)."""
+    bw, bh = 105, 75
+    col_chg, col_low, col_save, col_perf = _mi_battery_palette(sub)
+    body_r = 11.5 if fam != "braun" else 4.5
+    prog_r = 5.5 if fam != "braun" else 2.0
+    sw = 4.8 if fam == "soft" else (3.8 if sub == "line" else 4.3)
+    nub_r = 2.6 if fam not in ("braun", "deco", "pixel") else 1.2
+    bat_bb = (2.0, 8.0, 98.0, 64.0)
+
+    # --- A. HyperOS 3–4 Hollow Battery (digits inside, 105x75 + 30x75 bolts) ---
+    hollow_rad_mask = _mi_sample_sdf(
+        bw, bh,
+        lambda px, py: _mi_box_sdf(fam, sub, px, py, 9.0, 14.5, 95.5, 60.5, body_r),
+        fam, q=3.0, bbox=bat_bb,
+    )
+    out["hollow_battery_meter_radius.png"] = _mi_encode_mono(bw, bh, hollow_rad_mask, _MI_WHITE, 255)
+
+    def hollow_shape_sdf(px: float, py: float) -> float:
+        d_body = _mi_box_sdf(fam, sub, px, py, 9.0, 14.5, 87.5, 60.5, body_r)
+        d_nub = _mi_box_sdf(fam, sub, px, py, 89.8, 29.5, 95.5, 45.5, nub_r)
+        return min(d_body, d_nub)
+
+    hollow_norm_mask = _mi_sample_sdf(bw, bh, hollow_shape_sdf, fam, q=3.0, bbox=bat_bb)
+
+    # Performance hollow mask: carve clean top-left notch + double upward chevron
+    hollow_notch_cut = _mi_sample_sdf(
+        bw, bh,
+        lambda px, py: _sd_round_box(px, py, 6.0, 10.0, 26.5, 31.0, 6.0),
+        fam, q=3.0, bbox=(5.0, 9.0, 28.0, 33.0),
+    )
+    hollow_perf_chev = _mi_sample_sdf(
+        bw, bh,
+        lambda px, py: _mi_perf_chevrons_sdf(px, py, 16.5, 21.5, hw=4.4, t=1.65),
+        fam, q=3.0, bbox=(9.0, 12.0, 25.0, 31.0),
+    )
+    hollow_perf_mask = _mi_mask_union(_mi_mask_sub(hollow_norm_mask, hollow_notch_cut), hollow_perf_chev)
+
+    # Hollow backgrounds (low alpha trough: white 92, dark 76, tint 102)
+    _mi_put_tri_mono(out, "hollow_battery_meter_normal", bw, bh, hollow_norm_mask,
+                     is_battery=True, white_a=92, dark_a=76, tint_a=102)
+    _mi_put_tri_mono(out, "hollow_battery_meter_performance", bw, bh, hollow_perf_mask,
+                     is_battery=True, white_a=92, dark_a=76, tint_a=102)
+
+    # Hollow progress fills
+    _mi_put_tri_mono(out, "hollow_battery_meter_progress_normal", bw, bh, hollow_norm_mask,
+                     is_battery=True, white_a=230, dark_a=191, tint_a=255)
+    out["hollow_battery_meter_progress_charging.png"] = _mi_encode_mono(bw, bh, hollow_norm_mask, col_chg, 255)
+    out["hollow_battery_meter_progress_low.png"] = _mi_encode_mono(bw, bh, hollow_norm_mask, col_low, 255)
+    out["hollow_battery_meter_progress_power_save.png"] = _mi_encode_mono(bw, bh, hollow_norm_mask, col_save, 255)
+    out["hollow_battery_meter_progress_performance.png"] = _mi_encode_mono(bw, bh, hollow_perf_mask, col_perf, 255)
+    out["hollow_battery_meter_progress_performance_tint.png"] = _mi_encode_mono(bw, bh, hollow_perf_mask, _MI_BLACK, 255)
+    out["hollow_battery_meter_progress_performance_charging.png"] = _mi_encode_mono(bw, bh, hollow_perf_mask, col_chg, 255)
+
+    # Hollow standalone charging / quick-charging bolts (30x75)
+    hchg_mask = _mi_sample_sdf(
+        30, bh,
+        lambda px, py: _mi_bolt_single_sdf(px, py, 13.0, 37.5, 2.35, 2.40),
+        fam, q=2.0, bbox=(0.0, 14.0, 28.0, 61.0),
+    )
+    hqchg_mask = _mi_sample_sdf(
+        30, bh,
+        lambda px, py: _mi_bolt_double_sdf(px, py, 12.5, 37.5, 2.10, 2.05),
+        fam, q=2.0, bbox=(0.0, 14.0, 28.0, 61.0),
+    )
+    _mi_put_tri_mono(out, "hollow_battery_meter_charging", 30, bh, hchg_mask, is_battery=True)
+    _mi_put_tri_mono(out, "hollow_battery_meter_quick_charging", 30, bh, hqchg_mask, is_battery=True)
+
+    # --- B. Classic Battery (digits outside / graphical, 105x75) ---
+    in_r = max(2.0, body_r - sw)
+
+    def classic_frame_sdf(px: float, py: float) -> float:
+        d_out = _mi_box_sdf(fam, sub, px, py, 9.5, 15.5, 88.5, 59.5, body_r)
+        d_in = _mi_box_sdf(fam, sub, px, py, 9.5 + sw, 15.5 + sw, 88.5 - sw, 59.5 - sw, in_r)
+        d_ring = max(d_out, -d_in)
+        d_nub = _mi_box_sdf(fam, sub, px, py, 90.2, 29.5, 95.5, 45.5, nub_r)
+        return min(d_ring, d_nub)
+
+    bg_norm = _mi_sample_sdf(bw, bh, classic_frame_sdf, fam, q=3.0, bbox=bat_bb)
+
+    # Center bolts & cutouts for classic charge / quick_charge
+    bolt_bb = (30.0, 10.0, 68.0, 65.0)
+    c_bolt1 = _mi_sample_sdf(
+        bw, bh, lambda px, py: _mi_bolt_single_sdf(px, py, 49.0, 37.5, 2.35, 2.45),
+        fam, q=2.0, bbox=bolt_bb,
+    )
+    c_bolt1_cut = _mi_sample_sdf(
+        bw, bh, lambda px, py: _mi_bolt_single_sdf(px, py, 49.0, 37.5, 2.35, 2.45) - 3.6,
+        fam, q=2.0, bbox=bolt_bb,
+    )
+    c_bolt2 = _mi_sample_sdf(
+        bw, bh, lambda px, py: _mi_bolt_double_sdf(px, py, 49.0, 37.5, 2.15, 2.15),
+        fam, q=2.0, bbox=bolt_bb,
+    )
+    c_bolt2_cut = _mi_sample_sdf(
+        bw, bh, lambda px, py: _mi_bolt_double_sdf(px, py, 49.0, 37.5, 2.15, 2.15) - 3.6,
+        fam, q=2.0, bbox=bolt_bb,
+    )
+
+    bg_chg = _mi_mask_union(_mi_mask_sub(bg_norm, c_bolt1_cut), c_bolt1)
+    bg_qchg = _mi_mask_union(_mi_mask_sub(bg_norm, c_bolt2_cut), c_bolt2)
+
+    # Performance classic frame (top-left notch + chevrons at (12.5, 19.5))
+    perf_cut = _mi_sample_sdf(
+        bw, bh, lambda px, py: _sd_round_box(px, py, 2.0, 7.0, 24.5, 29.5, 5.0),
+        fam, q=3.0, bbox=(2.0, 7.0, 26.0, 31.0),
+    )
+    perf_chev = _mi_sample_sdf(
+        bw, bh, lambda px, py: _mi_perf_chevrons_sdf(px, py, 13.0, 19.5, hw=4.8, t=1.75),
+        fam, q=3.0, bbox=(3.0, 8.0, 23.0, 30.0),
+    )
+    bg_perf = _mi_mask_union(_mi_mask_sub(bg_norm, perf_cut), perf_chev)
+    bg_perf_chg = _mi_mask_union(_mi_mask_sub(bg_perf, c_bolt1_cut), c_bolt1)
+    bg_perf_qchg = _mi_mask_union(_mi_mask_sub(bg_perf, c_bolt2_cut), c_bolt2)
+
+    _mi_put_tri_mono(out, "battery_meter_bg", bw, bh, bg_norm, is_battery=True)
+    _mi_put_tri_mono(out, "battery_meter_bg_charge", bw, bh, bg_chg, is_battery=True)
+    _mi_put_tri_mono(out, "battery_meter_bg_quick_charge", bw, bh, bg_qchg, is_battery=True)
+    _mi_put_tri_mono(out, "battery_meter_bg_performance", bw, bh, bg_perf, is_battery=True)
+    _mi_put_tri_mono(out, "battery_meter_bg_performance_charge", bw, bh, bg_perf_chg, is_battery=True)
+    _mi_put_tri_mono(out, "battery_meter_bg_performance_quick_charge", bw, bh, bg_perf_qchg, is_battery=True)
+
+    # Classic inner progress fills (bbox 18..81, 24..51)
+    prog_bb = (16.0, 22.0, 83.0, 53.0)
+    prog_full = _mi_sample_sdf(
+        bw, bh,
+        lambda px, py: _mi_box_sdf(fam, sub, px, py, 18.0, 24.0, 80.5, 51.0, prog_r),
+        fam, q=3.0, bbox=prog_bb,
+    )
+    prog_chg = _mi_mask_sub(prog_full, c_bolt1_cut)
+    prog_qchg = _mi_mask_sub(prog_full, c_bolt2_cut)
+
+    out["battery_meter_progress_radius.png"] = _mi_encode_mono(bw, bh, prog_full, _MI_WHITE, 255)
+    out["battery_meter_progress_normal.png"] = _mi_encode_mono(bw, bh, prog_full, _MI_WHITE, 230)
+    out["battery_meter_progress_normal_dark.png"] = _mi_encode_mono(bw, bh, prog_full, _MI_BLACK, 191)
+    out["battery_meter_progress_low.png"] = _mi_encode_mono(bw, bh, prog_full, col_low, 255)
+    out["battery_meter_progress_power_save.png"] = _mi_encode_mono(bw, bh, prog_full, col_save, 255)
+
+    out["battery_meter_progress_charging.png"] = _mi_encode_mono(bw, bh, prog_chg, col_chg, 255)
+    out["battery_meter_progress_charging_tint.png"] = _mi_encode_mono(bw, bh, prog_chg, _MI_BLACK, 255)
+    out["battery_meter_progress_quick_charging.png"] = _mi_encode_mono(bw, bh, prog_qchg, col_chg, 255)
+    out["battery_meter_progress_quick_charging_tint.png"] = _mi_encode_mono(bw, bh, prog_qchg, _MI_BLACK, 255)
+
+    out["battery_meter_progress_performance.png"] = _mi_encode_mono(bw, bh, prog_full, col_perf, 255)
+    out["battery_meter_progress_performance_tint.png"] = _mi_encode_mono(bw, bh, prog_full, _MI_BLACK, 255)
+    out["battery_meter_progress_performance_charging.png"] = _mi_encode_mono(bw, bh, prog_chg, col_chg, 255)
+    out["battery_meter_progress_performance_charging_tint.png"] = _mi_encode_mono(bw, bh, prog_chg, _MI_BLACK, 255)
+    out["battery_meter_progress_performance_quick_charging.png"] = _mi_encode_mono(bw, bh, prog_qchg, col_chg, 255)
+    out["battery_meter_progress_performance_quick_charging_tint.png"] = _mi_encode_mono(bw, bh, prog_qchg, _MI_BLACK, 255)
+
+
+def _emit_xiaomi_wifi(out: dict[str, bytes], fam: str, sub: str) -> None:
+    """Emit Xiaomi v17 Wi-Fi levels 0..3, unavailable 0..3, hotspot AP, and traffic arrows (36 PNGs)."""
+    w, h = 60, 60
+    cx, cy = 30.0, 44.5
+    if fam == "soft":
+        thick, dot_r, half_ang, butt = 3.0, 4.7, 0.74, False
+    elif fam == "braun":
+        thick, dot_r, half_ang, butt = 2.35, 3.9, 0.78, True
+    elif fam == "deco":
+        thick = 2.05 if sub == "line" else 2.45
+        dot_r, half_ang, butt = 3.8, 0.76, (sub in ("origami", "blackgold"))
+    else:
+        thick, dot_r, half_ang, butt = 2.55, 4.1, 0.76, False
+    radii = (11.5, 20.2, 29.0)
+
+    def make_arc(r_arc: float) -> list[float]:
+        def fn(px: float, py: float) -> float:
+            if sub == "origami":
+                if cy - py < -1.0:
+                    return 1e9
+                d = min(
+                    _sd_segment_butt(px, py, cx, cy - r_arc, cx - r_arc * 0.66, cy - r_arc * 0.46, thick * 0.96),
+                    _sd_segment_butt(px, py, cx, cy - r_arc, cx + r_arc * 0.66, cy - r_arc * 0.46, thick * 0.96),
+                )
+            else:
+                d = _sd_ring_arc(px, py, cx, cy, r_arc, thick, half_ang, butt=butt)
+            if sub == "sketch":
+                d += _sketch_wobble(px, py, r_arc)
+            return d
+        return _mi_sample_sdf(w, h, fn, fam, q=3.0, bbox=(3.0, 10.0, 57.0, 50.0))
+
+    def dot_fn(px: float, py: float) -> float:
+        if fam == "braun":
+            return _sd_round_box(px, py, cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r, 1.0)
+        if fam == "deco" and sub in ("origami", "blackgold"):
+            return _sd_chamfer_box(px, py, cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r, 2.4)
+        return _sd_circle(px, py, cx, cy, dot_r)
+
+    dot_m = _mi_sample_sdf(w, h, dot_fn, fam, q=3.0, bbox=(22.0, 36.0, 38.0, 52.0))
+    arc_ms = [make_arc(r) for r in radii]
+    all_parts = [dot_m, arc_ms[0], arc_ms[1], arc_ms[2]]
+    empty_m = [0.0] * (w * h)
+
+    # Bottom-right unavailable X cutout + glyph
+    xcx, xcy, xr = 46.0, 41.5, 5.6
+    x_cut = _mi_sample_sdf(
+        w, h,
+        lambda px, py: min(
+            _sd_segment(px, py, xcx - xr, xcy - xr, xcx + xr, xcy + xr) - 4.4,
+            _sd_segment(px, py, xcx - xr, xcy + xr, xcx + xr, xcy - xr) - 4.4,
+        ),
+        fam, q=2.0, bbox=(35.0, 30.0, 58.0, 53.0),
+    )
+    x_glyph = _mi_sample_sdf(
+        w, h,
+        lambda px, py: min(
+            _sd_segment(px, py, xcx - xr, xcy - xr, xcx + xr, xcy + xr) - 2.1,
+            _sd_segment(px, py, xcx - xr, xcy + xr, xcx + xr, xcy - xr) - 2.1,
+        ),
+        fam, q=2.0, bbox=(37.0, 32.0, 56.0, 51.0),
+    )
+
+    for lvl in range(4):
+        hi = empty_m[:]
+        lo = empty_m[:]
+        # level 0: all dim; level k (1..3): dot + first k arcs active
+        active_cnt = 0 if lvl == 0 else (lvl + 1)
+        for idx, part in enumerate(all_parts):
+            if idx < active_cnt:
+                hi = _mi_mask_union(hi, part)
+            else:
+                lo = _mi_mask_union(lo, part)
+        _mi_put_tri_two(out, f"stat_sys_wifi_signal_{lvl}", w, h, hi, lo)
+
+        u_hi = _mi_mask_union(_mi_mask_sub(hi, x_cut), x_glyph)
+        u_lo = _mi_mask_sub(lo, x_cut)
+        _mi_put_tri_two(out, f"stat_sys_wifi_signal_unavailable_{lvl}", w, h, u_hi, u_lo)
+
+    # Personal hotspot (57x60): twin interlocking links mirroring official stat_sys_wifi_ap_on
+    ap_w = 57
+    r_ring = 10.6
+    ht_ring = 2.15 if fam != "soft" else 2.55
+    ring1 = _mi_sample_sdf(
+        ap_w, h,
+        lambda px, py: abs(_sd_circle(px, py, 21.0, 34.5, r_ring)) - ht_ring,
+        fam, q=3.0, bbox=(6.0, 19.0, 36.0, 49.0),
+    )
+    ring2 = _mi_sample_sdf(
+        ap_w, h,
+        lambda px, py: abs(_sd_circle(px, py, 36.0, 25.5, r_ring)) - ht_ring,
+        fam, q=3.0, bbox=(21.0, 10.0, 51.0, 40.0),
+    )
+    # Clean interlocking gap at upper-right crossing (ring2 passes over ring1)
+    cut1 = _mi_sample_sdf(
+        ap_w, h,
+        lambda px, py: _sd_circle(px, py, 25.8, 25.0, 3.6),
+        fam, q=3.0, bbox=(20.0, 19.0, 32.0, 31.0),
+    )
+    cut2 = _mi_sample_sdf(
+        ap_w, h,
+        lambda px, py: _sd_circle(px, py, 31.2, 35.0, 3.6),
+        fam, q=3.0, bbox=(25.0, 29.0, 37.0, 41.0),
+    )
+    ap_mask = _mi_mask_union(_mi_mask_sub(ring1, cut1), _mi_mask_sub(ring2, cut2))
+    _mi_put_tri_mono(out, "stat_sys_wifi_ap_on", ap_w, h, ap_mask)
+
+    # Wi-Fi traffic arrows (18x60): up (out) and down (in) triangles
+    aw = 18
+    up_pts = ((9.0, 33.2), (14.2, 39.2), (3.8, 39.2))
+    dn_pts = ((9.0, 48.8), (14.2, 42.8), (3.8, 42.8))
+    tr_r = 0.65 if fam == "soft" else (0.30 if fam == "sleek" else 0.0)
+    up_m = _mi_sample_sdf(aw, h, lambda px, py: _sd_poly(px, py, up_pts) - tr_r, fam, q=2.0, bbox=(2.0, 32.0, 16.0, 41.0))
+    dn_m = _mi_sample_sdf(aw, h, lambda px, py: _sd_poly(px, py, dn_pts) - tr_r, fam, q=2.0, bbox=(2.0, 41.0, 16.0, 50.0))
+    _mi_put_tri_two(out, "stat_sys_wifi_in", aw, h, dn_m, up_m)
+    _mi_put_tri_two(out, "stat_sys_wifi_out", aw, h, up_m, dn_m)
+    _mi_put_tri_two(out, "stat_sys_wifi_inout", aw, h, _mi_mask_union(up_m, dn_m), [0.0] * (aw * h))
+
+
+def _emit_xiaomi_signal_and_comm(out: dict[str, bytes], fam: str, sub: str) -> None:
+    """Emit Xiaomi v17 cellular signal, satellite, VoNR/HD+, flight, no-SIM, VPN (45 PNGs)."""
+    h = 60
+    sw_bar = 61
+    if fam == "soft":
+        bar_w, gap, heights = 8.4, 4.0, (14.0, 22.0, 30.0, 38.0)
+    elif fam == "braun":
+        bar_w, gap, heights = 7.4, 4.8, (12.0, 20.5, 29.0, 37.5)
+    else:
+        bar_w, gap, heights = 7.8, 4.6, (13.0, 21.0, 29.5, 37.5)
+    total_w = 4 * bar_w + 3 * gap
+    x_start = (sw_bar - total_w) * 0.5
+    y_bot = 48.5
+
+    bar_ms: list[list[float]] = []
+    for idx, bh in enumerate(heights):
+        bx0 = x_start + idx * (bar_w + gap)
+        bx1 = bx0 + bar_w
+        by0 = y_bot - bh
+        r_bar = bar_w * (0.48 if fam == "soft" else 0.44)
+
+        def bar_fn(px: float, py: float, x0=bx0, y0=by0, x1=bx1, rb=r_bar, bi=idx) -> float:
+            if fam == "deco" and sub == "line":
+                d = max(
+                    _sd_round_box(px, py, x0, y0, x1, y_bot, 2.8),
+                    -_sd_round_box(px, py, x0 + 2.0, y0 + 2.0, x1 - 2.0, y_bot - 2.0, 1.0),
+                )
+            elif fam == "deco" and sub == "origami":
+                d = _sd_chamfer_box(px, py, x0, y0, x1, y_bot, 2.8)
+            else:
+                d = _mi_box_sdf(fam, sub, px, py, x0, y0, x1, y_bot, rb)
+            if sub == "sketch":
+                d += _sketch_wobble(px, py, bi * 1.1)
+            return d
+
+        bar_ms.append(_mi_sample_sdf(sw_bar, h, bar_fn, fam, q=3.0, bbox=(bx0 - 2.0, by0 - 2.0, bx1 + 2.0, y_bot + 2.0)))
+
+    empty_sig = [0.0] * (sw_bar * h)
+    all_bars = empty_sig[:]
+    for bm in bar_ms:
+        all_bars = _mi_mask_union(all_bars, bm)
+
+    for lvl in range(5):
+        hi = empty_sig[:]
+        lo = empty_sig[:]
+        for idx, bm in enumerate(bar_ms):
+            if idx < lvl:
+                hi = _mi_mask_union(hi, bm)
+            else:
+                lo = _mi_mask_union(lo, bm)
+        _mi_put_tri_two(out, f"stat_sys_signal_{lvl}", sw_bar, h, hi, lo)
+
+    # stat_sys_signal_null: 4 dim bars + top-left X
+    nx, ny, nr = 16.5, 16.0, 6.2
+    null_x = _mi_sample_sdf(
+        sw_bar, h,
+        lambda px, py: min(
+            _sd_segment(px, py, nx - nr, ny - nr, nx + nr, ny + nr) - 2.15,
+            _sd_segment(px, py, nx - nr, ny + nr, nx + nr, ny - nr) - 2.15,
+        ),
+        fam, q=2.0, bbox=(6.0, 6.0, 27.0, 27.0),
+    )
+    _mi_put_tri_two(out, "stat_sys_signal_null", sw_bar, h, null_x, all_bars)
+
+    # stat_sys_signal_satellite_null (HyperOS 3–4 new): 4 dim bars + bottom-right cutout X
+    sx, sy, sr = 43.0, 39.5, 6.2
+    sat_cut = _mi_sample_sdf(
+        sw_bar, h,
+        lambda px, py: min(
+            _sd_segment(px, py, sx - sr, sy - sr, sx + sr, sy + sr) - 4.4,
+            _sd_segment(px, py, sx - sr, sy + sr, sx + sr, sy - sr) - 4.4,
+        ),
+        fam, q=2.0, bbox=(31.0, 28.0, 56.0, 51.0),
+    )
+    sat_x = _mi_sample_sdf(
+        sw_bar, h,
+        lambda px, py: min(
+            _sd_segment(px, py, sx - sr, sy - sr, sx + sr, sy + sr) - 2.15,
+            _sd_segment(px, py, sx - sr, sy + sr, sx + sr, sy - sr) - 2.15,
+        ),
+        fam, q=2.0, bbox=(33.0, 30.0, 54.0, 49.0),
+    )
+    _mi_put_tri_two(out, "stat_sys_signal_satellite_null", sw_bar, h, sat_x, _mi_mask_sub(all_bars, sat_cut))
+
+    # stat_sys_satellite_connected / disconnected (70x60, upper-left satellite glyph)
+    sat_w = 70
+
+    def sat_glyph_sdf(px: float, py: float) -> float:
+        # 45-degree rotated satellite body + solar panels centered around (21, 18)
+        u = (px - 21.0) * 0.7071067811865476 + (py - 18.0) * 0.7071067811865476
+        v = -(px - 21.0) * 0.7071067811865476 + (py - 18.0) * 0.7071067811865476
+        body = _sd_round_box(u, v, -3.4, -5.2, 3.4, 5.2, 2.2)
+        wing_l = _sd_round_box(u, v, -14.2, -3.4, -5.4, 3.4, 1.4)
+        wing_r = _sd_round_box(u, v, 5.4, -3.4, 14.2, 3.4, 1.4)
+        bar = _sd_segment(u, v, -5.6, 0.0, 5.6, 0.0) - 1.3
+        dish = _sd_circle(u, v, 0.0, 7.6, 2.2)
+        return min(body, wing_l, wing_r, bar, dish)
+
+    sat_m = _mi_sample_sdf(sat_w, h, sat_glyph_sdf, fam, q=2.0, bbox=(4.0, 2.0, 40.0, 34.0))
+    _mi_put_tri_mono(out, "stat_sys_satellite_connected", sat_w, h, sat_m)
+    _mi_put_tri_mono(out, "stat_sys_satellite_disconnected", sat_w, h, sat_m, white_a=92, dark_a=76, tint_a=102)
+
+    # stat_sys_signal_vonr_vo5g (54x60, HyperOS 3–4 new): rounded square badge with cutout "Vo / 5G"
+    vo_w = 54
+    vo_badge = _mi_sample_sdf(
+        vo_w, h, lambda px, py: _mi_box_sdf(fam, sub, px, py, 7.0, 10.0, 47.0, 50.0, 8.5),
+        fam, q=3.0, bbox=(5.0, 8.0, 49.0, 52.0),
+    )
+    vo_txt = _mi_sample_sdf(
+        vo_w, h,
+        lambda px, py: min(
+            _mi_char_v(px, py, 14.0, 15.0, 24.5, 27.5, 1.75),
+            _mi_char_o(px, py, 28.5, 18.0, 39.0, 27.5, 1.75),
+            _mi_char_5(px, py, 14.5, 32.0, 24.5, 44.5, 1.75),
+            _mi_char_g(px, py, 28.0, 32.0, 39.5, 44.5, 1.75),
+        ),
+        fam, q=2.0, bbox=(11.0, 12.0, 43.0, 48.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_signal_vonr_vo5g", vo_w, h, _mi_mask_sub(vo_badge, vo_txt))
+
+    # stat_sys_signal_vonr_hd_plus (75x60, HyperOS 3–4 new): capsule badge with cutout "HD+"
+    hdp_w = 75
+    hdp_badge = _mi_sample_sdf(
+        hdp_w, h, lambda px, py: _mi_box_sdf(fam, sub, px, py, 7.0, 11.5, 68.0, 48.5, 10.0),
+        fam, q=3.0, bbox=(5.0, 9.0, 70.0, 51.0),
+    )
+    hdp_txt = _mi_sample_sdf(
+        hdp_w, h,
+        lambda px, py: min(
+            _mi_char_h(px, py, 15.5, 21.0, 27.5, 39.0, 2.05),
+            _mi_char_d(px, py, 33.0, 21.0, 45.5, 39.0, 2.05),
+            _mi_char_plus(px, py, 56.5, 30.0, 6.2, 2.05),
+        ),
+        fam, q=2.0, bbox=(12.0, 18.0, 65.0, 42.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_signal_vonr_hd_plus", hdp_w, h, _mi_mask_sub(hdp_badge, hdp_txt))
+
+    # stat_sys_speech_hd (57x60): handset arch above crisp "HD"
+    shd_w = 57
+    shd_m = _mi_sample_sdf(
+        shd_w, h,
+        lambda px, py: min(
+            _sd_ring_arc(px, py, 28.5, 28.0, 15.0, 2.6, 1.08, butt=False),
+            _mi_char_h(px, py, 11.5, 31.0, 24.5, 48.0, 2.2),
+            _mi_char_d(px, py, 31.0, 31.0, 44.5, 48.0, 2.2),
+        ),
+        fam, q=2.0, bbox=(7.0, 9.0, 50.0, 51.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_speech_hd", shd_w, h, shd_m)
+
+    # stat_sys_vpn (75x60): capsule badge with cutout "VPN"
+    vpn_w = 75
+    vpn_badge = _mi_sample_sdf(
+        vpn_w, h, lambda px, py: _mi_box_sdf(fam, sub, px, py, 7.0, 12.0, 68.0, 48.0, 10.0),
+        fam, q=3.0, bbox=(5.0, 10.0, 70.0, 50.0),
+    )
+    vpn_txt = _mi_sample_sdf(
+        vpn_w, h,
+        lambda px, py: min(
+            _mi_char_v(px, py, 14.5, 21.5, 26.5, 38.5, 1.95),
+            _mi_char_p(px, py, 32.0, 21.5, 43.0, 38.5, 1.95),
+            _mi_char_n(px, py, 48.5, 21.5, 59.5, 38.5, 1.95),
+        ),
+        fam, q=2.0, bbox=(11.0, 18.0, 64.0, 42.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_vpn", vpn_w, h, _mi_mask_sub(vpn_badge, vpn_txt))
+
+    # stat_sys_signal_flightmode (63x60): crisp centered airplane
+    air_w = 63
+    acx, acy = 31.5, 30.0
+    plane = (
+        (acx, acy - 18.5), (acx + 4.0, acy - 13.5), (acx + 4.0, acy - 4.0), (acx + 18.5, acy + 4.5),
+        (acx + 18.5, acy + 8.5), (acx + 4.0, acy + 4.0), (acx + 4.0, acy + 12.2), (acx + 9.2, acy + 15.8),
+        (acx + 9.2, acy + 18.6), (acx, acy + 16.2), (acx - 9.2, acy + 18.6), (acx - 9.2, acy + 15.8),
+        (acx - 4.0, acy + 12.2), (acx - 4.0, acy + 4.0), (acx - 18.5, acy + 8.5), (acx - 18.5, acy + 4.5),
+        (acx - 4.0, acy - 4.0), (acx - 4.0, acy - 13.5),
+    )
+    air_m = _mi_sample_sdf(air_w, h, lambda px, py: _sd_poly(px, py, plane), fam, q=3.0, bbox=(9.0, 9.0, 54.0, 51.0))
+    _mi_put_tri_mono(out, "stat_sys_signal_flightmode", air_w, h, air_m)
+
+    # stat_sys_no_sim (61x60): solid chamfered SIM card with cutout X
+    ns_w = 61
+    sim_poly = ((13.0, 11.5), (38.0, 11.5), (49.0, 22.5), (49.0, 48.5), (13.0, 48.5))
+    sim_body = _mi_sample_sdf(
+        ns_w, h, lambda px, py: _sd_poly(px, py, sim_poly) - 2.2,
+        fam, q=3.0, bbox=(9.0, 9.0, 53.0, 52.0),
+    )
+    sim_x = _mi_sample_sdf(
+        ns_w, h,
+        lambda px, py: min(
+            _sd_segment(px, py, 23.0, 24.0, 38.0, 39.0) - 2.2,
+            _sd_segment(px, py, 23.0, 39.0, 38.0, 24.0) - 2.2,
+        ),
+        fam, q=2.0, bbox=(19.0, 20.0, 42.0, 43.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_no_sim", ns_w, h, _mi_mask_sub(sim_body, sim_x))
+
+
+def _emit_xiaomi_companions(out: dict[str, bytes], fam: str, sub: str) -> None:
+    """Emit Xiaomi v17 Bluetooth, DND, alarm, silent, vibrate, GPS, headsets (30 PNGs)."""
+    h = 60
+    sw = 2.45 if fam == "soft" else (1.85 if sub == "line" else 2.15)
+
+    # Bluetooth (45x60) & Connected (48x60)
+    def bt_sdf(px: float, py: float, cx: float) -> float:
+        cy = 30.0
+        bw = 10.5
+        d = min(
+            _sd_segment(px, py, cx - 1.0, cy - 18.0, cx - 1.0, cy + 18.0) - sw,
+            _sd_segment(px, py, cx - 1.0, cy - 18.0, cx + bw, cy - 8.4) - sw,
+            _sd_segment(px, py, cx + bw, cy - 8.4, cx - bw + 1.0, cy + 8.6) - sw,
+            _sd_segment(px, py, cx - 1.0, cy + 18.0, cx + bw, cy + 8.4) - sw,
+            _sd_segment(px, py, cx + bw, cy + 8.4, cx - bw + 1.0, cy - 8.6) - sw,
+        )
+        return d + (_sketch_wobble(px, py, 0.7) if sub == "sketch" else 0.0)
+
+    bt_m = _mi_sample_sdf(45, h, lambda px, py: bt_sdf(px, py, 22.5), fam, q=3.0, bbox=(6.0, 8.0, 39.0, 52.0))
+    _mi_put_tri_mono(out, "stat_sys_data_bluetooth", 45, h, bt_m)
+    btc_m = _mi_sample_sdf(
+        48, h,
+        lambda px, py: min(
+            bt_sdf(px, py, 24.0),
+            _sd_circle(px, py, 7.5, 30.0, 3.0),
+            _sd_circle(px, py, 40.5, 30.0, 3.0),
+        ),
+        fam, q=3.0, bbox=(3.0, 8.0, 45.0, 52.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_data_bluetooth_connected", 48, h, btc_m)
+
+    # Quiet mode / DND (48x60): crisp crescent moon matching HyperOS v17
+    moon_m = _mi_sample_sdf(
+        48, h,
+        lambda px, py: max(_sd_circle(px, py, 24.5, 30.5, 17.5), -_sd_circle(px, py, 33.0, 22.0, 14.8)),
+        fam, q=3.0, bbox=(5.0, 10.0, 44.0, 50.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_quiet_mode", 48, h, moon_m)
+
+    # Alarm (54x60)
+    acx, acy = 27.0, 31.5
+
+    def alarm_sdf(px: float, py: float) -> float:
+        if sub in ("origami", "blackgold"):
+            ring = abs(_sd_chamfer_box(px, py, acx - 15.0, acy - 15.0, acx + 15.0, acy + 15.0, 7.5)) - sw
+        else:
+            ring = abs(_sd_circle(px, py, acx, acy, 15.0)) - sw
+        return min(
+            ring,
+            _sd_segment(px, py, acx, acy, acx, acy - 8.0) - sw * 0.9,
+            _sd_segment(px, py, acx, acy, acx + 6.5, acy + 3.5) - sw * 0.9,
+            _sd_segment(px, py, acx - 15.5, acy - 11.0, acx - 9.0, acy - 16.5) - sw,
+            _sd_segment(px, py, acx + 15.5, acy - 11.0, acx + 9.0, acy - 16.5) - sw,
+            _sd_segment(px, py, acx - 11.0, acy + 14.0, acx - 14.0, acy + 17.5) - sw * 0.9,
+            _sd_segment(px, py, acx + 11.0, acy + 14.0, acx + 14.0, acy + 17.5) - sw * 0.9,
+        )
+
+    _mi_put_tri_mono(out, "stat_sys_alarm", 54, h,
+                     _mi_sample_sdf(54, h, alarm_sdf, fam, q=3.0, bbox=(6.0, 8.0, 48.0, 52.0)))
+
+    # Ringer silent (51x60): crossed bell
+    scx, scy = 25.5, 30.0
+    bell_poly = (
+        (scx, scy - 15.5), (scx + 10.2, scy - 7.0), (scx + 12.6, scy + 8.5), (scx + 15.5, scy + 11.5),
+        (scx - 15.5, scy + 11.5), (scx - 12.6, scy + 8.5), (scx - 10.2, scy - 7.0),
+    )
+    bell_m = _mi_sample_sdf(
+        51, h,
+        lambda px, py: min(
+            _sd_poly(px, py, bell_poly) if sub == "origami" else abs(_sd_poly(px, py, bell_poly)) - sw,
+            _sd_circle(px, py, scx, scy + 14.8, 3.8),
+        ),
+        fam, q=3.0, bbox=(6.0, 8.0, 45.0, 52.0),
+    )
+    slash_cut = _mi_sample_sdf(
+        51, h,
+        lambda px, py: _sd_segment(px, py, scx - 16.5, scy - 15.5, scx + 16.5, scy + 15.5) - (sw + 2.6),
+        fam, q=3.0, bbox=(5.0, 8.0, 46.0, 52.0),
+    )
+    slash_m = _mi_sample_sdf(
+        51, h,
+        lambda px, py: _sd_segment(px, py, scx - 16.0, scy - 15.0, scx + 16.0, scy + 15.0) - sw,
+        fam, q=3.0, bbox=(5.0, 8.0, 46.0, 52.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_ringer_silent", 51, h, _mi_mask_union(_mi_mask_sub(bell_m, slash_cut), slash_m))
+
+    # Ringer vibrate (63x60): phone + vibration waves
+    vcx, vcy = 31.5, 30.0
+    vib_m = _mi_sample_sdf(
+        63, h,
+        lambda px, py: min(
+            max(_mi_box_sdf(fam, sub, px, py, vcx - 9.5, vcy - 16.0, vcx + 9.5, vcy + 16.0, 3.6),
+                -_mi_box_sdf(fam, sub, px, py, vcx - 5.5, vcy - 12.0, vcx + 5.5, vcy + 12.0, 1.5)),
+            _sd_segment(px, py, vcx - 15.5, vcy - 8.5, vcx - 18.5, vcy - 2.8) - sw * 0.9,
+            _sd_segment(px, py, vcx - 18.5, vcy - 2.8, vcx - 15.5, vcy + 2.8) - sw * 0.9,
+            _sd_segment(px, py, vcx - 15.5, vcy + 2.8, vcx - 18.5, vcy + 8.5) - sw * 0.9,
+            _sd_segment(px, py, vcx + 15.5, vcy - 8.5, vcx + 18.5, vcy - 2.8) - sw * 0.9,
+            _sd_segment(px, py, vcx + 18.5, vcy - 2.8, vcx + 15.5, vcy + 2.8) - sw * 0.9,
+            _sd_segment(px, py, vcx + 15.5, vcy + 2.8, vcx + 18.5, vcy + 8.5) - sw * 0.9,
+        ),
+        fam, q=3.0, bbox=(8.0, 9.0, 55.0, 51.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_ringer_vibrate", 63, h, vib_m)
+
+    # GPS pin (48x60): teardrop pin with center cutout circle
+    pin_tri = ((10.5, 29.0), (37.5, 29.0), (24.0, 50.5))
+    gps_body = _mi_sample_sdf(
+        48, h,
+        lambda px, py: min(_sd_circle(px, py, 24.0, 23.5, 14.2), _sd_poly(px, py, pin_tri)),
+        fam, q=3.0, bbox=(7.0, 7.0, 41.0, 53.0),
+    )
+    gps_hole = _mi_sample_sdf(
+        48, h, lambda px, py: _sd_circle(px, py, 24.0, 23.5, 5.6),
+        fam, q=3.0, bbox=(16.0, 15.0, 32.0, 32.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_gps_on", 48, h, _mi_mask_sub(gps_body, gps_hole))
+
+    # Wired headset (without mic & with mic, 54x60)
+    hcx, hcy = 27.0, 29.0
+    hs_base = _mi_sample_sdf(
+        54, h,
+        lambda px, py: min(
+            _sd_ring_arc(px, py, hcx, hcy, 15.2, sw, 1.57, butt=False),
+            _mi_box_sdf(fam, sub, px, py, hcx - 18.2, hcy - 0.5, hcx - 10.6, hcy + 13.5, 3.6),
+            _mi_box_sdf(fam, sub, px, py, hcx + 10.6, hcy - 0.5, hcx + 18.2, hcy + 13.5, 3.6),
+        ),
+        fam, q=3.0, bbox=(6.0, 9.0, 48.0, 48.0),
+    )
+    hs_mic = _mi_sample_sdf(
+        54, h,
+        lambda px, py: min(
+            _sd_segment(px, py, hcx + 14.4, hcy + 12.5, hcx + 8.0, hcy + 19.5) - sw * 0.85,
+            _sd_segment(px, py, hcx + 8.0, hcy + 19.5, hcx - 1.0, hcy + 19.5) - sw * 0.85,
+            _sd_circle(px, py, hcx - 2.2, hcy + 19.5, 3.0),
+        ),
+        fam, q=3.0, bbox=(18.0, 36.0, 46.0, 54.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_headset_without_mic", 54, h, hs_base)
+    _mi_put_tri_mono(out, "stat_sys_headset", 54, h, _mi_mask_union(hs_base, hs_mic))
+
+    # Wireless TWS earbuds pair (63x60)
+    tws_m = _mi_sample_sdf(
+        63, h,
+        lambda px, py: min(
+            _sd_circle(px, py, 19.0, 22.0, 8.8),
+            _mi_box_sdf(fam, sub, px, py, 21.5, 22.0, 28.0, 48.0, 3.2),
+            _sd_circle(px, py, 44.0, 22.0, 8.8),
+            _mi_box_sdf(fam, sub, px, py, 35.0, 22.0, 41.5, 48.0, 3.2),
+        ),
+        fam, q=3.0, bbox=(7.0, 10.0, 56.0, 51.0),
+    )
+    tws_cut = _mi_sample_sdf(
+        63, h,
+        lambda px, py: min(
+            _sd_circle(px, py, 16.0, 22.0, 2.8),
+            _sd_circle(px, py, 47.0, 22.0, 2.8),
+        ),
+        fam, q=3.0, bbox=(10.0, 16.0, 53.0, 28.0),
+    )
+    _mi_put_tri_mono(out, "stat_sys_wireless_headset", 63, h, _mi_mask_sub(tws_m, tws_cut))
+
+
+def render_xiaomi_statusbar_icons(m: dict) -> dict[str, bytes]:
+    """Xiaomi HyperOS 3–4 (v17) full status-bar suite (166 PNGs, bare filenames).
+
+    Returns ``{filename: png_bytes}`` without directory prefix; callers place the same
+    map into both ``res/drawable-xxhdpi/`` and ``nightmode/res/drawable-xxhdpi/``
+    because HyperOS switches light/dark/tinted status-bar states via filename suffixes
+    (``""`` / ``_darkmode`` / ``_tint`` for ``stat_sys_*``, ``""`` / ``_dark`` / ``_tint``
+    for battery drawables).
+    """
+    style = (m.get("style") if isinstance(m, dict) else None) or "toast"
+    fam = style_family(style)
+    sub = _sub_style(style)
+    out: dict[str, bytes] = {}
+    _emit_xiaomi_batteries(out, fam, sub)
+    _emit_xiaomi_wifi(out, fam, sub)
+    _emit_xiaomi_signal_and_comm(out, fam, sub)
+    _emit_xiaomi_companions(out, fam, sub)
     return out

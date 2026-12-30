@@ -26,11 +26,31 @@ from theme_full import (
     render_theme_image,
 )
 
+try:
+    from theme_vendors import DEFAULT_COLOR_EDITOR_VERSION
+except ImportError:
+    from .theme_vendors import DEFAULT_COLOR_EDITOR_VERSION
+
 _COLOROS_ERROR_HEX = "#FFE32E27"
 _COLOROS_MASK_HEX = "#66000000"
 
 _DIAL_NUM_KEYS = (
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound",
+)
+
+_DIAL_OFFICIAL_KEY_NAMES = (
+    ("0", "zero"),
+    ("1", "one"),
+    ("2", "two"),
+    ("3", "three"),
+    ("4", "four"),
+    ("5", "five"),
+    ("6", "six"),
+    ("7", "seven"),
+    ("8", "eight"),
+    ("9", "nine"),
+    ("star", "star"),
+    ("pound", "pound"),
 )
 
 _SETTINGS_ICON_MAP = (
@@ -84,16 +104,19 @@ def _put_img_if_present(
         dst[dst_path] = render_theme_image(apk, src_rel, w, h, True)
 
 
-def _horizontal_battery_integers() -> list[tuple[str, int]]:
-    # Value 1 selects system horizontal battery rendering when no custom battery PNGs are bundled.
-    return [
-        ("oplus_battery_theme_version", 15),
-        ("oplus_stat_horizontal_battery_frame_mode", 1),
-        ("oplus_stat_horizontal_battery_theme_mode", 1),
-        ("oplus_stat_horizontal_battery_out_progress_mode", 1),
-        ("oplus_stat_horizontal_battery_out_bg_mode", 1),
-        ("oplus_stat_horizontal_battery_out_charge_bg_mode", 0),
-    ]
+def _systemui_battery_integers(editor_ver: int) -> list[tuple[str, int]]:
+    # Verified in HeyTapThemeEditor 6.3.5 (mergeData): mode=1 enables custom theme battery PNGs,
+    # while mode=0 preserves crisp native ColorOS battery rendering when no custom battery PNGs are bundled.
+    # oplus_stat_horizontal_battery_out_bg_mode & oplus_battery_theme_version are removed when absent.
+    rows: list[tuple[str, int]] = [("stat_battery_theme_mode", 0)]
+    if editor_ver >= 15000:
+        rows.extend([
+            ("oplus_stat_horizontal_battery_frame_mode", 0),
+            ("oplus_stat_horizontal_battery_theme_mode", 0),
+            ("oplus_stat_horizontal_battery_out_progress_mode", 0),
+            ("oplus_stat_horizontal_battery_out_charge_bg_mode", 0),
+        ])
+    return rows
 
 
 def _search_colors(m: dict) -> dict[str, str]:
@@ -267,6 +290,7 @@ def _all_semantic_colors(m: dict) -> dict[str, str]:
         **_search_colors(m),
         "coui_navigation_default_bg": card,
         "coui_navigation_divider_color": _with_alpha_hex(txt, "1A"),
+        "coui_panel_layout_tint": card,
         "coui_status_bar_color": bg,
         # 6 verified oplus_* color keys (paired with 6 horizontal battery integer keys)
         "oplus_toolbar_bg": card,
@@ -344,14 +368,14 @@ def _coloros_lockscreen_xml(
         else ""
     )
     charge_icon = (
-        '    <Image x="312" y="#screen_height-506" w="44" h="44" align="center" alignV="center" alpha="205+50*sin(#time/450)" src="lock_charge_icon.png"/>\n'
+        '    <Image x="312" y="#screen_height-654" w="44" h="44" align="center" alignV="center" alpha="205+50*sin(#time/450)" src="lock_charge_icon.png"/>\n'
         if has_charge
         else ""
     )
     charge_text = (
-        f'    <Text x="352" y="#screen_height-506" align="left" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
+        f'    <Text x="352" y="#screen_height-654" align="left" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
         if has_charge
-        else f'    <Text x="540" y="#screen_height-506" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
+        else f'    <Text x="540" y="#screen_height-654" align="center" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
     )
     fp_ring_node = (
         '  <Image x="540" y="#screen_height-362" w="126" h="126" align="center" alignV="center" alpha="180+60*sin(#time/700)" src="fp_ring.png" visibility="1"/>\n'
@@ -364,7 +388,7 @@ def _coloros_lockscreen_xml(
         else ""
     )
     unlock_ind_node = (
-        '  <Image x="540" y="#screen_height-268" w="120" h="36" align="center" alignV="center" src="lock_unlock_indicator_white.png"/>\n'
+        '  <Image x="540" y="#screen_height-172" w="120" h="36" align="center" alignV="center" src="lock_unlock_indicator_white.png"/>\n'
         if has_unlock_ind
         else ""
     )
@@ -402,17 +426,17 @@ def _coloros_lockscreen_xml(
         '  </Button>\n'
         f"{badge_block}"
         '  <Group visibility="eq(#battery_state,1)+eq(#battery_state,3)">\n'
-        f'    <Rectangle x="540" y="#screen_height-492" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
-        f'    <Rectangle x="540" y="#screen_height-544" w="220" h="4" cornerRadius="2,2" align="center" alignV="center" alpha="175+80*sin(#time/450)" fillColor="{m["accent"]}"/>\n'
+        f'    <Rectangle x="540" y="#screen_height-640" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
+        f'    <Rectangle x="540" y="#screen_height-692" w="220" h="4" cornerRadius="2,2" align="center" alignV="center" alpha="175+80*sin(#time/450)" fillColor="{m["accent"]}"/>\n'
         f"{charge_icon}"
         f"{charge_text}"
-        f'    <Rectangle x="300" y="#screen_height-464" w="480" h="10" cornerRadius="5,5" fillColor="{track_col}"/>\n'
-        f'    <Rectangle x="300" y="#screen_height-464" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}"/>\n'
+        f'    <Rectangle x="300" y="#screen_height-612" w="480" h="10" cornerRadius="5,5" fillColor="{track_col}"/>\n'
+        f'    <Rectangle x="300" y="#screen_height-612" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}"/>\n'
         '  </Group>\n'
         f"{fp_ring_node}"
         f"{fp_icon_node}"
         f"{unlock_ind_node}"
-        f'  <Text x="540" y="#screen_height-220" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_xml_esc(m["unlockHint"])}"/>\n'
+        f'  <Text x="540" y="#screen_height-124" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_xml_esc(m["unlockHint"])}"/>\n'
         "</Lockscreen>\n"
     ).encode("utf-8")
 
@@ -423,16 +447,17 @@ def _require_outer_bytes(outer, path: str, data: bytes, deflate: bool = False) -
 
 
 def _parse_editor_version(raw: str | None) -> int:
+    fallback = int(DEFAULT_COLOR_EDITOR_VERSION)
     if not raw:
-        return 16000
+        return fallback
     try:
         return int(str(raw).strip())
     except ValueError:
-        return 16000
+        return fallback
 
 
 def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_dir: Path, zip_cls,
-                       color_editor_version: str = "16000") -> int:
+                       color_editor_version: str = DEFAULT_COLOR_EDITOR_VERSION) -> int:
     """Write ColorOS 14-17 wallpaper, previews, and 22 official/system child modules (returns 23)."""
     modules = 0
     editor_ver = _parse_editor_version(color_editor_version)
@@ -453,8 +478,8 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     vol_sfx = "dark" if dark_surface else "light"
     close_src = "theme/dialog_close_dark.png" if dark_surface else "theme/dialog_close_light.png"
     dial_key_src = "theme/dial_btn_dark.png" if dark_surface else "theme/dial_btn.png"
-    # HeyTap HORIZONTAL_BATTERY_MIN_OS_VERSION = 15000.
-    batt_ints = _horizontal_battery_integers() if editor_ver >= 15000 else ()
+    # HeyTapThemeEditor 6.3.5: battery mode flags belong in com.android.systemui/assets/colors.xml.
+    batt_ints = _systemui_battery_integers(editor_ver)
     solid_window_9 = _render_solid_nine_patch_pair(64, 96, bg, _with_alpha_hex(txt, "14"), None)[1]
     dialog_card_9 = _render_card_nine_patch_pair(
         120, 96, card, border_hex, card_r, variant, 2, 20, 16
@@ -510,8 +535,11 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     # 2. assets (official HeyTap rule: assets module puts colors.xml at ZIP root, not assets/colors.xml)
     assets_files: dict[str, bytes] = {
         "colors.xml": _resources_xml(
-            bools=_immersive_bools(dark_surface),
-            integers=batt_ints,
+            bools=[
+                *_immersive_bools(dark_surface),
+                ("coui_blur_enable", True),
+                ("coui_switch_theme_enable", False),
+            ],
             colors=_all_semantic_colors(m),
         ),
         "res/drawable-xxhdpi/color_tool_tips_background.9.png": tooltip_card_9,
@@ -525,7 +553,9 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         "res/drawable-xxhdpi/coui_card_background.9.png": card_9,
         "res/drawable-xxhdpi/coui_list_item_background.9.png": list_item_9,
         "res/drawable-xxhdpi/coui_popup_list_background.9.png": tooltip_card_9,
+        "res/drawable-xxhdpi/coui_popup_list_window_bg.9.png": tooltip_card_9,
         "res/drawable-xxhdpi/coui_search_view_bg.9.png": search_pill_9,
+        "res/drawable-xxhdpi/coui_searchview_corner_rect_bg.9.png": search_pill_9,
         "res/drawable-night-xxhdpi/color_tool_tips_background.9.png": d_tooltip_card_9,
         "res/drawable-night-xxhdpi/coui_window_background.9.png": _render_image_compiled_nine_patch(
             apk, UI_BG_DARK, 720, 1600, d_bg
@@ -537,7 +567,9 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         "res/drawable-night-xxhdpi/coui_card_background.9.png": d_card_9,
         "res/drawable-night-xxhdpi/coui_list_item_background.9.png": d_list_item_9,
         "res/drawable-night-xxhdpi/coui_popup_list_background.9.png": d_tooltip_card_9,
+        "res/drawable-night-xxhdpi/coui_popup_list_window_bg.9.png": d_tooltip_card_9,
         "res/drawable-night-xxhdpi/coui_search_view_bg.9.png": d_search_pill_9,
+        "res/drawable-night-xxhdpi/coui_searchview_corner_rect_bg.9.png": d_search_pill_9,
     }
     _put_img_if_present(assets_files, apk, "theme/switch_track_on.png", "res/drawable-xxhdpi/coui_switch_track_on.png", 150, 90)
     _put_img_if_present(assets_files, apk, "theme/switch_track_off.png", "res/drawable-xxhdpi/coui_switch_track_off.png", 150, 90)
@@ -555,19 +587,21 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_nested_zip(outer, "assets", work_dir, zip_cls, assets_files)
     modules += 1
 
-    # 3. com.android.systemui (no QS vector switch icon overrides per v9.0)
+    # 3. com.android.systemui (no QS vector switch icon overrides or scrim mask overrides per OS17 Fluid Design)
     has_aod = _has_asset(apk, "theme/aod_emblem.png")
     has_fp_icon = _has_asset(apk, "theme/fp_icon.png")
     has_fp_ring = _has_asset(apk, "theme/fp_ring.png")
-    has_fp = has_fp_icon or has_fp_ring
     sysui_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=[
                 *_immersive_bools(),
                 ("status_bar_qs_icon_bg_drawable_global_theme", False),
-                ("aod_clock_global_theme", has_aod),
-                ("keyguard_clock_global_theme_enable", True),
-                ("keyguard_fp_global_theme_enable", has_fp),
+                ("status_bar_qs_icon_tint_color", True),
+                ("volume_from_theme", True),
+                # Verified HeyTap 6.3.5: AOD/Keyguard clock flags stay false without complete 0-9 digit/dial sets,
+                # and keyguard_fp_global_theme_enable is omitted when no fingerprint animation frame sequence exists.
+                ("aod_clock_global_theme", False),
+                ("keyguard_clock_global_theme_enable", False),
             ],
             integers=batt_ints,
             colors=_coui_app_colors(
@@ -578,13 +612,21 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
                     "status_bar_qs_tile_bg_color_inactive": m["qsInactiveBgLight"],
                     "status_bar_qs_tile_icon_color_active": m["qsIconActive"],
                     "status_bar_qs_tile_icon_color_inactive": m["qsIconInactiveLight"],
+                    "status_bar_qs_tile_icon_color_unavailable": _with_alpha_hex(m["qsIconInactiveLight"], "66"),
                     "status_bar_qs_tile_label_color": txt,
+                    "status_bar_qs_tile_label_color_unavailable": _with_alpha_hex(txt2, "66"),
+                    "status_bar_qs_highlight_tile_label_color_active": m["qsIconActive"],
+                    "status_bar_qs_highlight_tile_label_color": txt,
                     "status_bar_qs_customizer_item_color": accent,
                     "status_bar_qs_brightness_slider_bg_color": m["qsInactiveBgLight"],
                     "status_bar_qs_brightness_slider_progress_color": m["qsActiveBg"],
                     "status_bar_qs_page_indicator_color": m["indicatorActive"],
+                    "quicksettings_indicator_bg_color": _with_alpha_hex(txt, "24"),
+                    "status_bar_qs_footer_clock": txt,
+                    "status_bar_qs_footer_date": txt2,
                     "status_bar_qs_footer_text_color": txt2,
                     "light_mode_qs_icon_color_single_tone": m["qsIconInactiveLight"],
+                    "battery_charge_icon_color": m["dialerCallBtn"],
                     "oplus_volume_bar_progress_background": accent,
                     "oplus_volume_coui_background": card,
                     "oplus_volume_plane_text_color": txt,
@@ -628,6 +670,14 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_img_if_present(sysui_files, apk, "theme/vol/vol_ring_dark.png", "res/drawable-night-xxhdpi/ic_volume_ringer.png", 84, 84)
     _put_img_if_present(sysui_files, apk, "theme/vol/vol_clock_dark.png", "res/drawable-night-xxhdpi/ic_volume_alarm.png", 84, 84)
     _put_img_if_present(sysui_files, apk, "theme/vol/vol_noti_dark.png", "res/drawable-night-xxhdpi/ic_volume_notification.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, f"theme/vol/vol_media_{vol_sfx}.png", "res/drawable-xxhdpi/systemui_icon_volume_media.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, f"theme/vol/vol_ring_{vol_sfx}.png", "res/drawable-xxhdpi/systemui_icon_volume_ringer_multi_app.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, f"theme/vol/vol_noti_{vol_sfx}.png", "res/drawable-xxhdpi/systemui_icon_volume_notification_multi_app.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, f"theme/vol/vol_clock_{vol_sfx}.png", "res/drawable-xxhdpi/systemui_icon_volume_alarm.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_media_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_media.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_ring_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_ringer_multi_app.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_noti_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_notification_multi_app.png", 84, 84)
+    _put_img_if_present(sysui_files, apk, "theme/vol/vol_clock_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_alarm.png", 84, 84)
     _put_img_if_present(sysui_files, apk, "theme/media_player_bg.png", "res/drawable-xxhdpi/systemui_media_player_bg.png", 540, 240)
     _put_img_if_present(sysui_files, apk, "theme/volume_panel_bg.png", "res/drawable-xxhdpi/systemui_volume_panel_bg.png", 200, 420)
     _put_img_if_present(sysui_files, apk, "theme/seek_thumb.png", "res/drawable-xxhdpi/systemui_seekbar_thumb.png", 72, 72)
@@ -649,15 +699,23 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     # 4. com.android.launcher (official rule_version > 8000 launcher package)
     launcher_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
-            bools=[*_immersive_bools(), ("is_navigation_night", dark_surface)],
+            bools=[
+                *_immersive_bools(),
+                ("is_navigation_night", dark_surface),
+                ("coui_blur_enable", True),
+            ],
             colors=_coui_app_colors(
                 m,
                 extra={
                     "launcher_popup_shortcut_container_bg_color": card,
                     "oplus_launcher_mainmenu_default_text_color": txt,
                     "launcher_deep_shortcut_bg_color": card,
+                    "light_weight_os_launcher_deep_shortcut_bg_color": card,
                     "launcher_deep_shortcut_item_text_color": txt,
                     "launcher_delete_app_panel_content_text_color": txt,
+                    "coui_panel_layout_tint": card,
+                    "usb_dialog_text_color": txt,
+                    "usb_dialog_item_bg_color": _with_alpha_hex(txt, "0A"),
                     **_popup_colors(card, txt),
                     **_dialog_colors(card, txt, txt2),
                 },
@@ -669,10 +727,16 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     folder_src = "theme/folder_bg_dark.png" if dark_surface else "theme/folder_bg.png"
     _put_img_if_present(launcher_files, apk, folder_src, "res/drawable-xxhdpi/launcher_folder_bg.png", 256, 256)
     _put_img_if_present(launcher_files, apk, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/launcher_folder_bg.png", 256, 256)
+    _put_img_if_present(launcher_files, apk, folder_src, "res/drawable-xxhdpi/big_folder_bg.png", 256, 256)
+    _put_img_if_present(launcher_files, apk, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/big_folder_bg.png", 256, 256)
+    _put_img_if_present(launcher_files, apk, folder_src, "res/drawable-xxhdpi/ic_launcher_folder.png", 256, 256)
+    _put_img_if_present(launcher_files, apk, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/ic_launcher_folder.png", 256, 256)
     _put_img_if_present(launcher_files, apk, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/launcher_folder_icon_cover.png", 204, 204)
     _put_img_if_present(launcher_files, apk, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/launcher_hotseat_bg.png", 540, 120)
     _put_img_if_present(launcher_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 32, 32)
     _put_img_if_present(launcher_files, apk, "theme/indicator_inactive.png", "res/drawable-xxhdpi/page_indicator_inactive.png", 32, 32)
+    _put_img_if_present(launcher_files, apk, "theme/indicator_active.png", "res/drawable-xxhdpi/ic_launcher_page_point_focused.png", 32, 32)
+    _put_img_if_present(launcher_files, apk, "theme/indicator_inactive.png", "res/drawable-xxhdpi/ic_launcher_page_point_normal.png", 32, 32)
     _put_nested_zip(outer, "com.android.launcher", work_dir, zip_cls, launcher_files)
     modules += 1
 
@@ -707,9 +771,12 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     # 6. com.android.contacts
     dial_bg = m["dialerBgLight"]
     dial_key = m["dialerKeyBgLight"]
+    # OPPO ColorOS 17 Global Theme Spec requires contact_theme_version=0 for OS17 dialpad styling.
+    contacts_ints: list[tuple[str, int]] = [("contact_theme_version", 0)] if editor_ver >= 17000 else []
     contacts_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(),
+            integers=contacts_ints,
             colors=_coui_app_colors(
                 m,
                 bg=dial_bg,
@@ -737,15 +804,23 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_img_if_present(contacts_files, apk, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/pb_dialpad_key_bg.png", 168, 168)
     _put_img_if_present(contacts_files, apk, "theme/dial_key_sel.png", "res/drawable-xxhdpi/pb_dialpad_key_pressed.png", 240, 102)
     _put_img_if_present(contacts_files, apk, "theme/dial_call_fab.png", "res/drawable-xxhdpi/pb_dialpad_call_btn.png", 192, 192)
+    _put_img_if_present(contacts_files, apk, "theme/dial_call_fab.png", "res/drawable-xxhdpi/pb_ic_dial_call.png", 192, 192)
     _put_img_if_present(contacts_files, apk, "theme/dial_del.png", "res/drawable-xxhdpi/pb_dialpad_delete.png", 96, 96)
+    _put_img_if_present(contacts_files, apk, "theme/dial_del.png", "res/drawable-xxhdpi/pb_dr_dial_delete_normal.png", 96, 96)
     if all(_has_asset(apk, f"theme/dial_num_{k}.png") for k in _DIAL_NUM_KEYS):
-        for k in _DIAL_NUM_KEYS:
+        for k, word in _DIAL_OFFICIAL_KEY_NAMES:
             _put_img_if_present(contacts_files, apk, f"theme/dial_num_{k}.png", f"res/drawable-xxhdpi/pb_dialpad_num_{k}.png", 120, 120)
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_{k}.png", f"res/drawable-xxhdpi/pb_ic_dial_key_{word}.png", 120, 120)
     if all(_has_asset(apk, f"theme/dial_num_dark_{k}.png") for k in _DIAL_NUM_KEYS):
-        for k in _DIAL_NUM_KEYS:
+        for k, word in _DIAL_OFFICIAL_KEY_NAMES:
             _put_img_if_present(contacts_files, apk, f"theme/dial_num_dark_{k}.png", f"res/drawable-night-xxhdpi/pb_dialpad_num_{k}.png", 120, 120)
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_dark_{k}.png", f"res/drawable-night-xxhdpi/pb_ic_dial_key_{word}.png", 120, 120)
     for tab in ("collect_nor", "collect_sel", "contact_nor", "contact_sel", "dialer_nor", "dialer_sel"):
         _put_img_if_present(contacts_files, apk, f"theme/dial_tab_{tab}.png", f"res/drawable-xxhdpi/pb_tab_{tab}.png", 72, 72)
+    _put_img_if_present(contacts_files, apk, "theme/dial_tab_dialer_nor.png", "res/drawable-xxhdpi/pb_dr_dialer_normal.png", 72, 72)
+    _put_img_if_present(contacts_files, apk, "theme/dial_tab_dialer_sel.png", "res/drawable-xxhdpi/pb_dr_dialer_selected.png", 72, 72)
+    _put_img_if_present(contacts_files, apk, "theme/dial_tab_contact_nor.png", "res/drawable-xxhdpi/pb_dr_contacts_normal.png", 72, 72)
+    _put_img_if_present(contacts_files, apk, "theme/dial_tab_contact_sel.png", "res/drawable-xxhdpi/pb_dr_contacts_selected.png", 72, 72)
     _put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, contacts_files)
     modules += 1
 
@@ -771,8 +846,12 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_img_if_present(incall_files, apk, "theme/incall_avatar_bg.png", "res/drawable-night-xxhdpi/incall_avatar_bg.png", 240, 240)
     _put_img_if_present(incall_files, apk, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_answer_btn.png", 144, 144)
     _put_img_if_present(incall_files, apk, "theme/incall_answer.png", "res/drawable-night-xxhdpi/incall_answer_btn.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_btn_voice_answer.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_answer.png", "res/drawable-night-xxhdpi/incall_btn_voice_answer.png", 144, 144)
     _put_img_if_present(incall_files, apk, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_decline_btn.png", 144, 144)
     _put_img_if_present(incall_files, apk, "theme/incall_decline.png", "res/drawable-night-xxhdpi/incall_decline_btn.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_btn_reject.png", 144, 144)
+    _put_img_if_present(incall_files, apk, "theme/incall_decline.png", "res/drawable-night-xxhdpi/incall_btn_reject.png", 144, 144)
     _put_img_if_present(incall_files, apk, dial_key_src, "res/drawable-xxhdpi/incall_dialpad_key_bg.png", 168, 168)
     _put_img_if_present(incall_files, apk, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/incall_dialpad_key_bg.png", 168, 168)
     _put_img_if_present(incall_files, apk, "theme/dial_del.png", "res/drawable-xxhdpi/incall_dialpad_delete.png", 96, 96)
@@ -841,10 +920,10 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     _put_nested_zip(outer, "com.android.mms", work_dir, zip_cls, mms_files)
     modules += 1
 
-    # 9. com.coloros.alarmclock
+    # 9. com.coloros.alarmclock (HeyTap 6.3.5: configure_clock_widget_overall_theme_enabled=false without ic_clock_widget_num_0..9)
     alarm_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
-            bools=[("configure_clock_widget_overall_theme_enabled", True), *_immersive_bools()],
+            bools=[("configure_clock_widget_overall_theme_enabled", False), *_immersive_bools()],
             colors=_coui_app_colors(m, extra=_segment_colors(card, txt)),
         ),
         "res/drawable-xxhdpi/coui_window_background.9.png": solid_window_9,
@@ -878,8 +957,12 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     )
     has_charge = _has_asset(apk, "theme/lock_charge_icon.png")
     has_unlock_ind = _has_asset(apk, "theme/lock_unlock_indicator_white.png")
+    # OS15-17 devices with ultrasonic in-display fingerprint sensors draw their own hardware indicator;
+    # suppress hardcoded static fp overlay at >=15000 to prevent double-fingerprint ghosting.
+    show_lock_fp_icon = has_fp_icon and editor_ver < 15000
+    show_lock_fp_ring = has_fp_ring and editor_ver < 15000
     lock_files: dict[str, bytes] = {
-        "advance/manifest.xml": _coloros_lockscreen_xml(m, 2340, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring),
+        "advance/manifest.xml": _coloros_lockscreen_xml(m, 2340, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, show_lock_fp_icon, show_lock_fp_ring),
         "advance/default_lock_wallpaper.png": render_theme_image(apk, WALL_LOCK, 1080, 2400, True),
     }
     # Official HeyTap lockstyle.zip ratios (including foldable unfolded/flex screens); weather provider URI deferred until lockstyle renders weather text.
@@ -888,7 +971,7 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         ("13x6", 2340), ("67x30", 2412), ("301x135", 2408), ("403x180", 2418), ("693x310", 2414),
     ):
         lock_files[f"advance/{ratio_name}/manifest.xml"] = _coloros_lockscreen_xml(
-            m, ratio_h, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, has_fp_icon, has_fp_ring
+            m, ratio_h, has_frame, has_badge, has_dial, has_charge, has_unlock_ind, show_lock_fp_icon, show_lock_fp_ring
         )
     if has_frame:
         lock_files["advance/lock_clock_frame.png"] = render_theme_image(apk, "theme/lock_clock_frame.png", 640, 260, True)
@@ -901,9 +984,9 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
         lock_files["advance/clock_hand_second.png"] = render_theme_image(apk, "theme/clock_hand_second.png", 420, 420, True)
     if has_charge:
         lock_files["advance/lock_charge_icon.png"] = render_theme_image(apk, "theme/lock_charge_icon.png", 64, 64, True)
-    if has_fp_icon:
+    if show_lock_fp_icon:
         lock_files["advance/fp_icon.png"] = render_theme_image(apk, "theme/fp_icon.png", 144, 144, True)
-    if has_fp_ring:
+    if show_lock_fp_ring:
         lock_files["advance/fp_ring.png"] = render_theme_image(apk, "theme/fp_ring.png", 216, 216, True)
     if has_unlock_ind:
         lock_files["advance/lock_unlock_indicator_white.png"] = render_theme_image(apk, "theme/lock_unlock_indicator_white.png", 160, 48, True)
@@ -1080,7 +1163,6 @@ def write_coloros_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_
     batt_files: dict[str, bytes] = {
         "assets/colors.xml": _resources_xml(
             bools=_immersive_bools(dark_surface),
-            integers=batt_ints,
             colors=_coui_app_colors(
                 m,
                 extra={

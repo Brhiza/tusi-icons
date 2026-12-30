@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'framework'))
 import templates
 from cache import ImageCache
-from icon_resources import pack, verify, PREFIX
+from icon_resources import pack, verify, clean_alpha, resolve_encoder, PREFIX
 from product import Product
 
 
@@ -429,3 +429,100 @@ class BuildTests(unittest.TestCase):
             v1_idx = calls[0][0].index('--v1-signing-enabled')
             self.assertEqual(calls[0][0][v1_idx + 1], 'false')
             self.assertEqual(calls[0][1]['input'], b'secret-from-env\n')
+
+    def test_clean_alpha_behavior(self):
+        img = Image.new('RGBA', (4, 1), (0, 0, 0, 0))
+        img.putpixel((0, 0), (200, 100, 50, 2))
+        img.putpixel((1, 0), (20, 40, 60, 128))
+        img.putpixel((2, 0), (11, 22, 33, 250))
+        img.putpixel((3, 0), (255, 0, 128, 253))
+        cleaned = clean_alpha(img)
+        self.assertEqual(cleaned.getpixel((0, 0)), (0, 0, 0, 0))
+        self.assertEqual(cleaned.getpixel((1, 0)), (20, 40, 60, 128))
+        self.assertEqual(cleaned.getpixel((2, 0)), (11, 22, 33, 255))
+        self.assertEqual(cleaned.getpixel((3, 0)), (255, 0, 128, 255))
+
+    def test_alpha_quality_and_encoder_cache_isolation(self):
+        import os
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {'TOAST_WEBP_ENCODER': 'pillow'}):
+            c_p70 = ImageCache(self.index, 'test.enc', alpha_quality=70)
+            out_p70 = self.root / 'enc_p70'
+            try:
+                self.assertEqual(pack(self.source, out_p70, c_p70, alpha_quality=70), 0)
+            finally:
+                c_p70.close()
+            with ZipFile(self.apk, 'w') as archive:
+                for icon in out_p70.iterdir():
+                    archive.write(icon, PREFIX + icon.name)
+            verify(self.apk, self.source)
+            c_p70.publish(self.apk, self.root / 'temp_enc.json')
+
+            c_p70_hit = ImageCache(self.index, 'test.enc', alpha_quality=70)
+            try:
+                self.assertEqual(pack(self.source, self.root / 'enc_p70_hit', c_p70_hit, alpha_quality=70), 2)
+            finally:
+                c_p70_hit.close()
+
+            c_p75_miss = ImageCache(self.index, 'test.enc', alpha_quality=75)
+            try:
+                self.assertEqual(pack(self.source, self.root / 'enc_p75', c_p75_miss, alpha_quality=75), 0)
+            finally:
+                c_p75_miss.close()
+
+            c_other_enc = ImageCache(self.index, 'test.enc', alpha_quality=70, encoder='cwebp:fake')
+            self.assertEqual(c_other_enc.previous, {})
+
+        with mock.patch.dict(os.environ, {'TOAST_WEBP_ENCODER': 'invalid'}):
+            with self.assertRaises(ValueError):
+                resolve_encoder()
+
+        with mock.patch.dict(os.environ, {'TOAST_WEBP_ENCODER': 'auto'}):
+            enc_kind, _, _ = resolve_encoder()
+        if enc_kind == 'cwebp':
+            with mock.patch.dict(os.environ, {'TOAST_WEBP_ENCODER': 'cwebp'}):
+                c_cw = ImageCache(self.index, 'test.enc', alpha_quality=70)
+                out_cw = self.root / 'enc_cw'
+                try:
+                    self.assertEqual(pack(self.source, out_cw, c_cw, alpha_quality=70), 0)
+                finally:
+                    c_cw.close()
+                with ZipFile(self.apk, 'w') as archive:
+                    for icon in out_cw.iterdir():
+                        archive.write(icon, PREFIX + icon.name)
+                verify(self.apk, self.source)
+
+    def test_product_webp_defaults_and_overrides(self):
+        path = self.root / 'pack.json'
+        for style, expected_aq in [
+            ('toast', 70),
+            ('fangwu', 70),
+            ('glass', 75),
+            ('liuli', 75),
+            ('clearvoxel', 75),
+            ('spatial', 75),
+        ]:
+            pkg_s = 'com.alice.toast' if style == 'toast' else 'com.alice.toast.' + style
+            prov_s = ''.join(f'<provider android:authorities="{pkg_s}.{s}"/>' for s in ('updates', 'feedback', 'icons'))
+            (self.root / 'AndroidManifest.xml').write_text(
+                f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg_s}" '
+                f'android:versionCode="1" android:versionName="1.0.0">'
+                f'<application android:label="吐司测试图标包">{prov_s}</application></manifest>'
+            )
+            path.write_text(json.dumps(dict(style=style, updates='toast-' + style, grade=False)))
+            prod = Product(self.root)
+            self.assertEqual(prod.webp_quality, 80)
+            self.assertEqual(prod.webp_alpha_quality, expected_aq)
+
+        path.write_text(json.dumps(dict(style='spatial', updates='toast-spatial', grade=False,
+                                        webp_quality=85, webp_alpha_quality=82)))
+        prod = Product(self.root)
+        self.assertEqual(prod.webp_quality, 85)
+        self.assertEqual(prod.webp_alpha_quality, 82)
+
+        for bad_aq in (49, 101, '75', True):
+            path.write_text(json.dumps(dict(style='spatial', updates='toast-spatial', grade=False,
+                                            webp_alpha_quality=bad_aq)))
+            with self.assertRaises(ValueError):
+                Product(self.root)

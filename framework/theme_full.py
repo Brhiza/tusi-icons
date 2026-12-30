@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from io import BytesIO
 import json
+import math
 from pathlib import Path
 import struct
 from zipfile import ZipFile
@@ -43,6 +44,16 @@ VIVO_BACKDROP_SLOTS = (
     "launcher/icon_border_two.png",
     "launcher/icon_cover.png",
 )
+
+# Empirically verified OriginOS 4–7 zero-clip app-clone badge canvases (prevents fallback to
+# misaligned legacy red "2nd" artwork when iconsize.xml sets <originostheme>1</originostheme>).
+VIVO_CLONE_FLAG_SPECS = (
+    ("launcher/clone_flag_normal.png", "theme/clone_flag_normal.png", 256, 256, 158, 158, 44),
+    ("launcher/clone_flag_normal_1_2_b_s0_1x2.png", "theme/clone_flag_normal_1_2_b_s0_1x2.png", 320, 752, 198, 582, 50),
+    ("launcher/clone_flag_normal_2_1_b_s0_2x1.png", "theme/clone_flag_normal_2_1_b_s0_2x1.png", 752, 320, 577, 205, 50),
+    ("launcher/clone_flag_normal_2_2_b_s0_2x2.png", "theme/clone_flag_normal_2_2_b_s0_2x2.png", 752, 752, 578, 610, 50),
+)
+_VIVO_CLONE_FLAG_CACHE: dict[str, bytes] | None = None
 
 
 def _norm_color(raw: str | None, fallback: str) -> str:
@@ -1030,10 +1041,15 @@ def _vivo_lockscreen_xml(m: dict, has_fp_icon: bool = False, has_fp_ring: bool =
     mode_dots = _maml_mode_dots(dot_y, m["accent"], m["hintColor"])
     pill_rad = max(0, min(44, int(m["pillRadius"])))
     track_col = _with_alpha_hex(m["hintColor"], "40")
+    fp_y = "#screen_height-min(398,#screen_height*0.20)"
+    charge_y = "#screen_height-min(552,#screen_height*0.30)"
+    charge_row_y = "#screen_height-min(566,#screen_height*0.30+14)"
+    charge_bar_y = "#screen_height-min(524,#screen_height*0.30-28)"
+    hint_y = "#screen_height-min(280,#screen_height*0.12)"
     fp_block = ""
     if has_fp_ring:
         fp_block += (
-            '  <Image x="540" y="2002" w="112" h="112" align="center" alignV="center" src="fp_ring.png">\n'
+            f'  <Image x="540" y="{fp_y}" w="112" h="112" align="center" alignV="center" src="fp_ring.png">\n'
             '    <AlphaAnimation>\n'
             '      <Alpha a="84" time="0"/>\n'
             '      <Alpha a="184" time="1600"/>\n'
@@ -1042,7 +1058,7 @@ def _vivo_lockscreen_xml(m: dict, has_fp_icon: bool = False, has_fp_ring: bool =
             '  </Image>\n'
         )
     if has_fp_icon:
-        fp_block += '  <Image x="540" y="2002" w="76" h="76" align="center" alignV="center" alpha="210" src="fp_icon.png"/>\n'
+        fp_block += f'  <Image x="540" y="{fp_y}" w="76" h="76" align="center" alignV="center" alpha="210" src="fp_icon.png"/>\n'
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<Lockscreen version="1" frameRate="60" screenWidth="1080" vibrate="false">\n'
@@ -1084,30 +1100,30 @@ def _vivo_lockscreen_xml(m: dict, has_fp_icon: bool = False, has_fp_ring: bool =
         '  </Group>\n'
         f'  <Var name="displayName" expression="\'{_xml_esc(m["displayName"])}\'" type="string"/>\n'
         '  <Group visibility="eq(#battery_state,1)+eq(#battery_state,3)">\n'
-        f'    <Rectangle x="540" y="1848" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
-        f'    <Rectangle x="540" y="1848" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="#00000000" strokeColor="{m["accent"]}" weight="3">\n'
+        f'    <Rectangle x="540" y="{charge_y}" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="{m["pillFill"]}" strokeColor="{m["pillBorder"]}" weight="2"/>\n'
+        f'    <Rectangle x="540" y="{charge_y}" w="560" h="108" cornerRadius="{pill_rad},{pill_rad}" align="center" alignV="center" fillColor="#00000000" strokeColor="{m["accent"]}" weight="3">\n'
         '      <AlphaAnimation>\n'
         '        <Alpha a="56" time="0"/>\n'
         '        <Alpha a="190" time="1400"/>\n'
         '        <Alpha a="56" time="2800"/>\n'
         '      </AlphaAnimation>\n'
         '    </Rectangle>\n'
-        '    <Image x="312" y="1834" w="44" h="44" align="center" alignV="center" src="lock_charge_icon.png">\n'
+        f'    <Image x="312" y="{charge_row_y}" w="44" h="44" align="center" alignV="center" src="lock_charge_icon.png">\n'
         '      <AlphaAnimation>\n'
         '        <Alpha a="168" time="0"/>\n'
         '        <Alpha a="255" time="1400"/>\n'
         '        <Alpha a="168" time="2800"/>\n'
         '      </AlphaAnimation>\n'
         '    </Image>\n'
-        f'    <Text x="352" y="1834" align="left" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
-        f'    <Rectangle x="300" y="1876" w="480" h="10" cornerRadius="5,5" fillColor="{track_col}"/>\n'
-        f'    <Rectangle x="300" y="1876" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}"/>\n'
+        f'    <Text x="352" y="{charge_row_y}" align="left" alignV="center" size="28" color="{m["clockColor"]}" format="正在充电  %d%%" paras="#battery_level"/>\n'
+        f'    <Rectangle x="300" y="{charge_bar_y}" w="480" h="10" cornerRadius="5,5" fillColor="{track_col}"/>\n'
+        f'    <Rectangle x="300" y="{charge_bar_y}" w="min(max(#battery_level,0),100)*4.8" h="10" cornerRadius="5,5" fillColor="{m["accent"]}"/>\n'
         '  </Group>\n'
         f"{fp_block}"
-        f'  <Text x="540" y="2120" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_xml_esc(m["unlockHint"])}"/>\n'
+        f'  <Text x="540" y="{hint_y}" align="center" alignV="center" size="28" color="{m["hintColor"]}" text="{_xml_esc(m["unlockHint"])}"/>\n'
         '  <Unlocker name="unlocker" bounceInitSpeed="2000">\n'
-        '    <StartPoint x="140" y="1960" w="800" h="340"/>\n'
-        '    <EndPoint x="140" y="1520" w="800" h="240"/>\n'
+        '    <StartPoint x="140" y="#screen_height-min(440,#screen_height*0.30)" w="800" h="min(340,#screen_height*0.28)"/>\n'
+        '    <EndPoint x="140" y="#screen_height-min(880,#screen_height*0.62)" w="800" h="min(240,#screen_height*0.24)"/>\n'
         '  </Unlocker>\n'
         "</Lockscreen>\n"
     ).encode("utf-8")
@@ -1168,6 +1184,91 @@ def _encode_mask_168() -> bytes:
     buf = BytesIO()
     im.save(buf, "PNG", compress_level=6)
     return buf.getvalue()
+
+
+def _render_official_clone_badge_patch(size: int) -> bytearray:
+    """4x4 supersampled official OriginOS 4–7 app-clone disc + overlapping double-circle motif."""
+    out = bytearray(size * size * 4)
+    cx = size / 2.0
+    cy = size / 2.0
+    outer_r = size / 2.0 - 0.5
+    right_cx = size * 35.5 / 58.0
+    left_cx = size * 21.5 / 58.0
+    inner_cy = size * 29.0 / 58.0
+    inner_r = size * 11.0 / 58.0
+    bg_a = 204.0 / 255.0
+    inv_sub = 0.25
+    inv_tot = 1.0 / 16.0
+    for y in range(size):
+        for x in range(size):
+            acc_r = acc_g = acc_b = acc_a = 0.0
+            for sy in range(4):
+                py = y + (sy + 0.5) * inv_sub
+                for sx in range(4):
+                    px = x + (sx + 0.5) * inv_sub
+                    if math.hypot(px - cx, py - cy) > outer_r:
+                        continue
+                    pr = pg = pb = 0.0
+                    pa = bg_a
+                    if math.hypot(px - right_cx, py - inner_cy) <= inner_r:
+                        ra = 0.5
+                        pr = ra + pr * (1.0 - ra)
+                        pg = ra + pg * (1.0 - ra)
+                        pb = ra + pb * (1.0 - ra)
+                        pa = ra + pa * (1.0 - ra)
+                    if math.hypot(px - left_cx, py - inner_cy) <= inner_r:
+                        pr = pg = pb = pa = 1.0
+                    acc_r += pr
+                    acc_g += pg
+                    acc_b += pb
+                    acc_a += pa
+            alpha = min(1.0, max(0.0, acc_a * inv_tot))
+            if alpha <= 0.0:
+                continue
+            norm = 1.0 / acc_a
+            idx = (y * size + x) * 4
+            out[idx] = min(255, max(0, int(math.floor(acc_r * norm * 255.0 + 0.5))))
+            out[idx + 1] = min(255, max(0, int(math.floor(acc_g * norm * 255.0 + 0.5))))
+            out[idx + 2] = min(255, max(0, int(math.floor(acc_b * norm * 255.0 + 0.5))))
+            out[idx + 3] = min(255, max(0, int(math.floor(alpha * 255.0 + 0.5))))
+    return out
+
+
+def _default_vivo_clone_flags() -> dict[str, bytes]:
+    global _VIVO_CLONE_FLAG_CACHE
+    if _VIVO_CLONE_FLAG_CACHE is not None:
+        return _VIVO_CLONE_FLAG_CACHE
+    patches: dict[int, bytearray] = {}
+    out: dict[str, bytes] = {}
+    for entry_path, _src_rel, w, h, bx, by, bsz in VIVO_CLONE_FLAG_SPECS:
+        patch = patches.get(bsz)
+        if patch is None:
+            patch = _render_official_clone_badge_patch(bsz)
+            patches[bsz] = patch
+        canvas = bytearray(w * h * 4)
+        for py in range(bsz):
+            dy = by + py
+            if dy < 0 or dy >= h:
+                continue
+            src_row = py * bsz * 4
+            dst_row = (dy * w + bx) * 4
+            canvas[dst_row : dst_row + bsz * 4] = patch[src_row : src_row + bsz * 4]
+        im = Image.frombytes("RGBA", (w, h), bytes(canvas))
+        buf = BytesIO()
+        im.save(buf, "PNG", compress_level=6)
+        out[entry_path] = buf.getvalue()
+    _VIVO_CLONE_FLAG_CACHE = out
+    return out
+
+
+def vivo_clone_flag_files(apk: ZipFile | None = None) -> dict[str, bytes]:
+    """Return the 4 OriginOS 4–7 zero-clip launcher/clone_flag_*.png entries."""
+    defaults = _default_vivo_clone_flags()
+    out: dict[str, bytes] = {}
+    for entry_path, src_rel, _w, _h, _bx, _by, _bsz in VIVO_CLONE_FLAG_SPECS:
+        raw = _read_raw_if_present(apk, src_rel) if apk is not None else None
+        out[entry_path] = raw if raw is not None else defaults[entry_path]
+    return out
 
 
 def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
@@ -1253,6 +1354,8 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             outer.put_bytes("launcher/icon_folder_light.png", raw_bg_frost)
         if raw_folder_dark is not None:
             outer.put_bytes("launcher/icon_folder.png", raw_folder_dark)
+        for cf_path, cf_bytes in vivo_clone_flag_files(apk).items():
+            outer.put_bytes(cf_path, cf_bytes)
         if _has_asset(apk, "theme/folder_bg.png"):
             fbg_256 = render_theme_image(apk, "theme/folder_bg.png", 256, 256, True)
             outer.put_bytes("launcher/folder_bg.png", fbg_256)
@@ -1546,7 +1649,9 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                     ("vivo_qs_brightness_slide_mirror_bg", _with_alpha_hex(m["qsInactiveBgLight"], "99")),
                     ("vivo_volume_row_slide_background", _with_alpha_hex(m["qsInactiveBgLight"], "CC")),
                     ("vivo_volume_dialog_color_normal", m["surfaceCardLight"]),
+                    ("vivo_volume_dialog_color_night_mode", m["surfaceCardDark"]),
                     ("vivo_volume_dialog_icon_frame_color_normal", m["surfaceCardLight"]),
+                    ("vivo_volume_dialog_icon_frame_color_night_mode", m["surfaceCardDark"]),
                     ("vivo_panel_floor_cover_color", _with_alpha_hex(m["surfaceLight"], "66")),
                     ("vivo_panel_floor_cover_color_for_static_bg", _with_alpha_hex(m["surfaceLight"], "85")),
                     ("vivo_panel_floor_cover_color_panel", _with_alpha_hex(m["surfaceLight"], "66")),
@@ -1677,20 +1782,24 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                     ("originui_vspinner_tick_color_rom13_0", m["accent"]),
                     ("originui_vtablayout_item_indicator_color_rom13_0", m["accent"]),
                     ("originui_vtoolbar_button_text_normal_light_rom13_5", m["accent"]),
+                    ("originui_vtoolbar_button_text_normal_dark_rom13_5", m["accentDark"]),
                     ("originui_vsearchview_text_cursor_color_rom13_0", m["accent"]),
                     ("originui_dialog_background", m["surfaceCardLight"]),
                     ("originui_vtablayout_icon_bg_color_rom13_0", m["surfaceCardLight"]),
                     ("originui_vsearchview_result_background_light_rom13_0", m["surfaceCardLight"]),
+                    ("originui_vsearchview_result_background_dark_rom13_0", m["surfaceCardDark"]),
                     ("originui_divider_default_rom13_0", m["indicatorInactive"]),
                     ("originui_divider_dialog_rom13_0", m["indicatorInactive"]),
                     ("originui_vtoolbar_divider_color_rom13_5", m["indicatorInactive"]),
                     ("originui_vtoolbar_horizontal_line_color_light_rom13_5", m["indicatorInactive"]),
+                    ("originui_vtoolbar_horizontal_line_color_dark_rom13_5", m["qsInactiveBgDark"]),
                     ("originui_vsearchview_search_content_line_rom13_0", m["indicatorInactive"]),
                     ("originui_dialog_title_color", m["textPrimaryLight"]),
                     ("originui_dialog_message_text_color", m["textPrimaryLight"]),
                     ("originui_vlistitem_content_title_color_rom13_0", m["textPrimaryLight"]),
                     ("originui_vlistitem_content_title_color_rom14_0", m["textPrimaryLight"]),
                     ("originui_vlistpopupwindow_item_normal_text_color_light_rom13_0", m["textPrimaryLight"]),
+                    ("originui_vlistpopupwindow_item_normal_text_color_dark_rom13_0", m["textPrimaryDark"]),
                     ("originui_vtablayout_item_select_color_rom13_0", m["textPrimaryLight"]),
                     ("originui_vtoolbar_title_text_color_rom13_5", m["textPrimaryLight"]),
                     ("originui_vtoolbar_menu_text_color_rom13_5", m["textPrimaryLight"]),
@@ -1722,10 +1831,14 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
         _put_vivo_pair("vigour_window_bg_dark.9.png", (win_d_1600, win_d_1600_c))
         vivo_files["res/drawable-19x5-9/vigour_window_bg_light.9.png"] = win_l_19x5
         vivo_files["res/drawable-20x5-9/vigour_window_bg_light.9.png"] = win_l_20x5
+        vivo_files["res/drawable-19x5-9/vigour_window_bg_dark.9.png"] = win_d_1600
+        vivo_files["res/drawable-20x5-9/vigour_window_bg_dark.9.png"] = win_d_1600
         _put_vivo_pair("vigour_window_settting_background_light.9.png", (win_l_1600, win_l_1600_c))
         _put_vivo_pair("vigour_window_settting_background_dark.9.png", (win_d_1600, win_d_1600_c))
         vivo_files["res/drawable-19x5-9/vigour_window_settting_background_light.9.png"] = win_l_19x5
         vivo_files["res/drawable-20x5-9/vigour_window_settting_background_light.9.png"] = win_l_20x5
+        vivo_files["res/drawable-19x5-9/vigour_window_settting_background_dark.9.png"] = win_d_1600
+        vivo_files["res/drawable-20x5-9/vigour_window_settting_background_dark.9.png"] = win_d_1600
 
         title_l_pair = _render_clean_bar_pair(176, 138, m["surfaceLight"])
         title_d_pair = _render_clean_bar_pair(176, 138, m["surfaceDark"])
@@ -1839,6 +1952,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
             "originui_dialog_background_rom13_5.9.png": dlg_l_src9,
             "originui_sheet_bg_rom14_0.9.png": dlg_l_src9,
             "vigour_dialog_full_light.9.png": dlg_l_src9,
+            "vigour_dialog_full_dark.9.png": dlg_d_src9,
             "launcher_vigour_popup_background.9.png": dlg_l_pair[0],
             "launcher_vigour_popup_background_night.9.png": dlg_d_pair[0],
         }
@@ -1855,8 +1969,10 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("origin_settings_bg_rom13", "#00000000"),
                 ("origin_settings_bg_rom15", "#00000000"),
                 ("origin_settings_bg_rom16", "#00000000"),
+                ("origin_settings_bg_rom17", "#00000000"),
                 ("preference_card_background_rom15_0", warm_card),
                 ("preference_card_background_rom16_0", warm_card),
+                ("preference_card_background_rom17_0", warm_card),
                 ("originui_vtoolbar_aiosbg_color_light", m["surfaceLight"]),
                 ("originui_vtoolbar_aiosbg_color_dark", m["surfaceDark"]),
                 ("dashboard_summary_color", m["textSecondaryLight"]),
@@ -1865,6 +1981,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("dashboard_background_color", m["surfaceLight"]),
                 ("vivo_recommend_bg_color", m["surfaceLight"]),
                 ("cardview_light_background", m["surfaceCardLight"]),
+                ("cardview_dark_background", m["surfaceCardDark"]),
                 ("pad_user_card_bg_color", m["surfaceCardLight"]),
                 ("settings_dashboard_preference_background", warm_card),
                 ("search_panel_background", warm_card),
@@ -1872,6 +1989,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("origin_split_line", m["indicatorInactive"]),
                 ("origin_settings_title_deliver", m["indicatorInactive"]),
                 ("vigour_preference_category_divider_color_light", m["indicatorInactive"]),
+                ("vigour_preference_category_divider_color_dark", m["qsInactiveBgDark"]),
                 ("privacy_chart_divider_color", m["indicatorInactive"]),
                 ("wifi_divider", m["indicatorInactive"]),
                 ("vedittext_divider_color", m["indicatorInactive"]),
@@ -1889,6 +2007,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("category_title_color", m["textSecondaryLight"]),
                 ("origin_settings_title", m["textSecondaryLight"]),
                 ("vigour_preference_category_text_color_light", m["textSecondaryLight"]),
+                ("vigour_preference_category_text_color_dark", m["textSecondaryDark"]),
                 ("vigour_preference_subtitle_text_color", m["textSecondaryLight"]),
                 ("vigour_preference_summary_text_color", m["textSecondaryLight"]),
                 ("preference_summary_color", m["textSecondaryLight"]),
@@ -1963,6 +2082,7 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                     settings_files[f"{nm}.png"] = ab_png
             else:
                 settings_files["about_phone_origin_os_rom16.png"] = ab_png
+                settings_files["about_phone_origin_os_rom17.png"] = ab_png
         if _has_asset(apk, "theme/about_banner_glow.png") and legacy_sw360_nptc:
             ag_png = _raw_or_render_png(apk, "theme/about_banner_glow.png", 1440, 995)
             for nm in ("about_phone_origin_os_rom14_land", "about_phone_origin_os_rom15_land",
@@ -2584,7 +2704,9 @@ def write_full_shell(apk: ZipFile, outer, fmt: str, samples: list[bytes],
                 ("vigour_color_btn_hightlight_text", m["accent"]),
                 ("ic_card_set_text_color", m["accent"]),
                 ("vivo_side_slide_app_bar_bg_color_light", m["surfaceLight"]),
+                ("vivo_side_slide_app_bar_bg_color_dark", m["surfaceDark"]),
                 ("cardview_light_background", m["surfaceCardLight"]),
+                ("cardview_dark_background", m["surfaceCardDark"]),
                 ("vigour_color_btn_normal_text", m["textPrimaryLight"]),
             ])
             _put_nested_zip(outer, "com.vivo.card", work_dir, zip_cls, card_files)

@@ -27,11 +27,18 @@ ANDROID_PKG_KEYS = frozenset({
     "system_neutral2_700",
     "system_neutral2_500",
     "system_neutral1_200",
+    "system_neutral1_50",
     "system_accent1_600",
     "system_outline_light",
     "system_surface_container_light",
+    "system_surface_bright_light",
+    "system_on_surface_light",
+    "system_surface_container_high_light",
     "system_surface_container_highest_light",
     "system_on_surface_variant_light",
+    "primary_text_default_material_light",
+    "notification_default_color_light",
+    "materialColorPrimary",
     "materialColorOnSurface",
     "materialColorOnSurfaceVariant",
     "notification_time_color",
@@ -97,6 +104,12 @@ MIUI_SETTINGS_ICONS = (
     ("theme/settings/security.png", "ic_vpn.png", 104),
     ("theme/settings/accounts.png", "wallet_icon.png", 104),
     ("theme/settings/jovi.png", "xiaoai.png", 104),
+    # MIX Flip outer-screen settings icons (v17, 84x84)
+    ("theme/settings/display.png", "flip_application_icon_new.png", 84),
+    ("theme/settings/aod.png", "flip_close_lid_icon_new.png", 84),
+    ("theme/settings/sound.png", "flip_dial_icon_new.png", 84),
+    ("theme/settings/wifi.png", "flip_quick_switch_icon_new.png", 84),
+    ("theme/settings/display.png", "flip_wallpaper_icon_new.png", 84),
 )
 
 MIUI_FM_ICONS = (
@@ -155,6 +168,7 @@ def _miui_values_xml(
     colors: list[tuple[str, str]],
     dimens: list[tuple[str, str]] = (),
     bools: list[tuple[str, bool]] = (),
+    integers: list[tuple[str, int]] = (),
 ) -> bytes:
     tpl = "DarkTemplate" if dark else "LightTemplate"
     lines = ['<?xml version="1.0" encoding="utf-8"?>', f'<MIUI_Theme_Values template="{tpl}">']
@@ -165,6 +179,8 @@ def _miui_values_xml(
         lines.append(f'  <dimen name="{k}">{v}</dimen>')
     for k, v in bools:
         lines.append(f'  <bool name="{k}">{"true" if v else "false"}</bool>')
+    for k, v in integers:
+        lines.append(f'  <integer name="{k}">{v}</integer>')
     lines.append("</MIUI_Theme_Values>")
     return ("\n".join(lines) + "\n").encode("utf-8")
 
@@ -489,6 +505,100 @@ def _render_notes_paper_dark_png(w: int, h: int, bg_hex: str, line_hex: str) -> 
     return _encode_rgba_png(w, h, bytes(raw))
 
 
+def _render_qs_mark_badge_png(size: int, fill_hex: str, glyph_hex: str, is_plus: bool, variant: str) -> bytes:
+    fill = _parse_argb_hex(fill_hex)
+    glyph = _parse_argb_hex(glyph_hex)
+    cx = size * 0.5
+    cy = size * 0.5
+    rad = size * 0.44
+    arm = size * 0.24
+    half_t = max(3.0, size * 0.055)
+    is_voxel = variant == "voxel"
+    pad = max(4, size // 12)
+    step = max(3, size // 18)
+    raw = bytearray(size * (1 + size * 4))
+    for y in range(size):
+        row = y * (1 + size * 4) + 1
+        py = y + 0.5
+        for x in range(size):
+            px = x + 0.5
+            if is_voxel:
+                inside = (
+                    pad <= x < size - pad and pad <= y < size - pad
+                    and not ((x < pad + step or x >= size - pad - step) and (y < pad + step or y >= size - pad - step))
+                )
+            else:
+                dx = px - cx
+                dy = py - cy
+                inside = (dx * dx + dy * dy <= rad * rad)
+            if not inside:
+                continue
+            in_h = abs(py - cy) <= half_t and abs(px - cx) <= arm
+            in_v = is_plus and abs(px - cx) <= half_t and abs(py - cy) <= arm
+            col = glyph if (in_h or in_v) else fill
+            off = row + x * 4
+            raw[off] = col[0]
+            raw[off + 1] = col[1]
+            raw[off + 2] = col[2]
+            raw[off + 3] = col[3]
+    return _encode_rgba_png(size, size, bytes(raw))
+
+
+_SIM_DIGIT_1 = ("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", "#####")
+_SIM_DIGIT_2 = (".###.", "#...#", "....#", "..##.", ".#...", "#....", "#####")
+
+
+def _render_sim_badge_png(size: int, digit: int, fg_hex: str) -> bytes:
+    fg = _parse_argb_hex(fg_hex)
+    x0 = 8
+    x1 = size - 8
+    y0 = 5
+    y1 = size - 5
+    cut = 10
+    bw = 3
+    cell = 3
+    gx0 = (size - 5 * cell) // 2
+    gy0 = (size - 7 * cell) // 2 + 2
+    bitmap = _SIM_DIGIT_1 if digit == 1 else _SIM_DIGIT_2
+    raw = bytearray(size * (1 + size * 4))
+    for y in range(size):
+        row = y * (1 + size * 4) + 1
+        for x in range(size):
+            diag = (x - (x1 - cut)) + (y0 + cut - y)
+            inside = x0 <= x < x1 and y0 <= y < y1 and diag <= cut
+            if not inside:
+                continue
+            inner = x0 + bw <= x < x1 - bw and y0 + bw <= y < y1 - bw and diag <= cut - bw - 1
+            paint = not inner
+            if not paint:
+                rx = x - gx0
+                ry = y - gy0
+                if 0 <= rx < 5 * cell and 0 <= ry < 7 * cell:
+                    if bitmap[ry // cell][rx // cell] == "#":
+                        paint = True
+            if paint:
+                off = row + x * 4
+                raw[off] = fg[0]
+                raw[off + 1] = fg[1]
+                raw[off + 2] = fg[2]
+                raw[off + 3] = fg[3]
+    return _encode_rgba_png(size, size, bytes(raw))
+
+
+def _miui_common_integers(dark: bool, light_bg_is_dark: bool, include_nav: bool = False) -> list[tuple[str, int]]:
+    mode = 2 if (dark or light_bg_is_dark) else 1
+    out: list[tuple[str, int]] = [("window_translucent_status", mode)]
+    if include_nav:
+        out.append(("miuix_navigator_default_color_mode", mode))
+    out.extend([
+        ("checkwidget_background_disable_alpha_light", 15),
+        ("checkwidget_background_normal_alpha_light", 15),
+        ("checkwidget_stroke_disable_alpha_light", 50),
+        ("checkwidget_stroke_normal_alpha_light", 50),
+    ])
+    return out
+
+
 def _put_surface_day_night_img(
     dst: dict[str, bytes],
     apk: ZipFile,
@@ -597,21 +707,30 @@ def _miuix_shared_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     edit_bg = m["surfaceDark"] if dark else _tf._blend_hex(m["surfaceLight"], m["accentSecondary"], 0.08)
     off_bar = _tf._with_alpha_hex(text_main, "24")
     div_col = _tf._with_alpha_hex(text_main, "14")
+    slider_off_thumb = m["qsIconActive"] if _is_dark_hex(m["surfaceCardLight"]) else m["surfaceCardLight"]
     return [
         ("miuix_color_blue_light_primary_default", acc),
         ("miuix_color_blue_light_primary_hover", acc_p),
         ("miuix_color_blue_light_primary_pressed", acc_p),
         ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(acc, "1A")),
+        ("miuix_color_blue_light_level1", acc),
+        ("miuix_default_color_surface_light", win_bg),
+        ("miuix_default_color_on_surface_light", text_main),
+        ("miuix_default_color_surface_high_light", card_bg),
         ("miuix_appcompat_action_bar_title_text_color_light", text_main),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
+        ("miuix_appcompat_suspend_menu_bg_light", card_bg),
         ("miuix_appcompat_edit_text_bg_color_light", edit_bg),
         ("miuix_preference_primary_text_color_light", text_main),
         ("miuix_preference_secondary_text_color_light", text_dim),
         ("miuix_preference_category_text_color_light", text_dim),
+        ("miuix_preference_card_group_background_color_light", card_bg),
+        ("miuix_recyclerview_card_group_background_light", card_bg),
         ("miuix_appcompat_sliding_button_bar_off_normal_color_light", off_bar),
+        ("miuix_appcompat_sliding_button_bar_on_light", acc),
         ("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m["qsIconActive"]),
-        ("miuix_appcompat_sliding_btn_slider_off_normal_color_light", m["surfaceCardLight"]),
+        ("miuix_appcompat_sliding_btn_slider_off_normal_color_light", slider_off_thumb),
         ("miuix_appcompat_button_bg_color_normal_light", off_bar),
         ("miuix_preference_first_last_divider_line_light", div_col),
         ("card_view_background_color", card_bg),
@@ -700,6 +819,59 @@ def _plugin_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("qs_media_seek_progress_color", acc),
         ("qs_media_seek_track_color", card_off),
         ("miui_keyguard_pin_key_bg_color", card_off),
+        # HyperOS 3/4 v17 Control Center, MiPlay & Volume official tokens
+        ("qs_restrict_color", _tf._with_alpha_hex(m["qsActiveBg"], "80")),
+        ("qs_icon_restrict_color", icon_on),
+        ("qs_text_disabled_color", text_main),
+        ("qs_detail_enabled_color", acc),
+        ("qs_detail_disabled_color", card_off),
+        ("qs_miui_cellular_icon_enabled_color", icon_on),
+        ("qs_miui_flashlight_icon_enabled_color", icon_on),
+        ("qs_power_safer_icon_enabled_color", icon_on),
+        ("qs_auto_brightness_icon_enabled_color", icon_on),
+        ("qs_paper_mode_icon_enabled_color", icon_on),
+        ("qs_mute_icon_enabled_color", icon_on),
+        ("qs_quiet_mode_icon_enabled_color", icon_on),
+        ("toggle_slider_brightness_icon_color", icon_on),
+        ("toggle_slider_volume_icon_color", icon_on),
+        ("toggle_slider_detail_progress_color", acc),
+        ("toggle_slider_detail_progress_background_color", card_off),
+        ("header_qs_message_text_color", text_main),
+        ("header_customize_title_text_color", text_main),
+        ("header_customize_international_title_text_color", text_main),
+        ("header_customize_subtitle_text_color", text_dim),
+        ("customize_panel_not_added_text_color", text_main),
+        ("customize_divider_color", _tf._with_alpha_hex(text_main, "1A")),
+        ("external_entry_background_color", card_off),
+        ("external_entry_primary_text_color", text_main),
+        ("secondary_panel_background_color", panel_bg),
+        ("qs_customize_entry_button_background_color", btn_bg),
+        ("qs_customize_entry_button_text_color", text_main),
+        ("media_player_title_text_color", text_main),
+        ("media_player_artist_text_color", text_dim),
+        ("media_player_empty_state_text_color", text_dim),
+        ("miplay_detail_header_title_text_color", text_main),
+        ("miplay_detail_header_subtitle_text_color", text_dim),
+        ("miplay_detail_header_no_play_text_color", text_dim),
+        ("miplay_detail_header_hint_text_color", text_dim),
+        ("miplay_detail_header_action", text_main),
+        ("miplay_detail_header_action_disabled", text_unavail),
+        ("miplay_detail_item_primary_text_color", text_main),
+        ("miplay_detail_item_selected_color", acc),
+        ("miplay_detail_item_unselected_background_color", btn_bg),
+        ("miplay_media_progress_bar_foreground_primary_color", acc),
+        ("miplay_media_progress_bar_background_primary_color", card_off),
+        ("miplay_volume_bar_primary_color", acc),
+        ("miplay_volume_bar_bg_color", card_off),
+        ("miplay_detail_volume_icon_color", icon_off),
+        ("miui_volume_bg_color_collapse", panel_bg),
+        ("miui_volume_expand_background_cc", panel_bg),
+        ("miui_volume_seekbar_bg_color_cc", card_off),
+        ("miui_volume_disabled_color", text_unavail),
+        ("miui_volume_disabled_color_cc", text_unavail),
+        ("miui_volume_expand_button_color_cc", text_dim),
+        ("miui_volume_tint_light_alpha", text_dim),
+        ("miui_volume_color_btn_seleted", acc),
     ]
 
 
@@ -714,6 +886,8 @@ def _sysui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     track_bg = m["qsInactiveBgDark"] if dark else m["qsInactiveBgLight"]
     stroke_col = _tf._with_alpha_hex(m["textPrimaryDark"] if dark else m["accentSecondary"], "30")
     sb_tint = m["statusBarTintDark"] if dark else m["statusBarTintLight"]
+    surface_card = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
+    surface_win = m["surfaceDark"] if dark else m["surfaceLight"]
     return [
         ("system_neutral1_900", text_main),
         ("system_neutral2_700", text_dim),
@@ -762,6 +936,44 @@ def _sysui_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("volume_panel_bg_color", card_bg),
         ("keyguard_pin_key_text_color", text_main),
         ("keyguard_pin_dot_color", acc),
+        # HyperOS 3/4 v17 status bar single-tone, modal dialog & native notification tokens
+        ("dark_mode_icon_color_single_tone", m["statusBarTintLight"]),
+        ("light_mode_icon_color_single_tone", m["statusBarTintDark"]),
+        ("notification_primary_text_color_current", text_main),
+        ("fold_notif_entrance_text_color", text_main),
+        ("modal_dialog_bg_color", card_bg),
+        ("modal_dialog_title", text_main),
+        ("modal_dialog_message", text_main),
+        ("modal_dialog_icon", text_main),
+        ("miuix_default_color_on_surface_light", text_main),
+        ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
+        ("miuix_appcompat_dialog_default_title_text_color_light", text_main),
+        ("miuix_appcompat_dialog_default_message_text_color_light", text_main),
+        ("miuix_appcompat_dialog_default_button_text_color_light", text_main),
+        ("miuix_appcompat_dialog_default_button_bg_primary_color_normal_light", acc),
+        ("miuix_appcompat_dialog_default_button_text_color_guide_normal_light", acc_fg),
+        ("miuix_appcompat_button_bg_color_normal_light", btn_bg),
+        ("notification_modal_ok_btn_blend_color", acc),
+        ("miui_notification_modal_menu_text_color", text_main),
+        ("control_center_detail_item_selectable_background_color_n", btn_bg),
+        ("control_center_detail_button_background_color_p", acc_p),
+        ("control_center_detail_item_title_text_color_n", text_main),
+        ("control_center_detail_item_summary_text_color_n", text_dim),
+        ("control_center_detail_item_title_text_color_s", acc_fg),
+        ("control_center_detail_item_summary_text_color_s", _tf._with_alpha_hex(acc_fg, "CC")),
+        ("notification_group_collapsed_header", text_main),
+        ("system_surface_container_light", surface_card),
+        ("system_surface_bright_light", surface_win),
+        ("system_on_surface_light", text_main),
+        ("system_surface_container_high_light", _tf._blend_hex(surface_card, text_main, 0.06)),
+        ("system_surface_container_highest_light", _tf._blend_hex(surface_card, text_main, 0.10)),
+        ("system_neutral1_200", _tf._with_alpha_hex(text_main, "33" if dark else "24")),
+        ("system_accent1_600", acc),
+        ("system_on_surface_variant_light", text_dim),
+        ("system_outline_light", text_dim),
+        ("primary_text_default_material_light", text_main),
+        ("notification_default_color_light", text_main),
+        ("materialColorPrimary", acc),
     ]
 
 
@@ -786,7 +998,7 @@ def _home_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("search_bar_stroke_color_dark", _tf._with_alpha_hex(m["textPrimaryDark"], "2A")),
         ("recent_tv_small_window_background_color", _tf._with_alpha_hex(menu_bg, "52")),
         ("recents_tv_small_window_text_color", m["textPrimaryDark"]),
-        ("task_manager_no_recents_text", _tf._with_alpha_hex(text_main, "80")),
+        ("task_manager_no_recents_text", _tf._with_alpha_hex(m["textPrimaryDark"], "99")),
         ("recent_menu_bg_color", menu_bg),
         ("recent_tick_anim_color", m["dialerCallBtn"]),
         ("task_manager_text", m["textPrimaryDark"]),
@@ -809,11 +1021,38 @@ def _home_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("edit_mode_bottom_bar_bg_color", menu_bg),
         ("recent_clear_button_bg_color", acc),
         ("recent_clear_button_tint_color", acc_fg),
-        # HyperOS 3 v17 launcher tokens
-        ("grid_cell_activate", _tf._with_alpha_hex(text_main, "1A" if dark else "0F")),
+        # HyperOS 3/4 v17 launcher tokens
+        ("grid_cell_activate", _tf._with_alpha_hex(m["textPrimaryDark"], "99")),
+        ("miuix_color_blue_light_level1", acc),
+        ("miuix_color_white_level1", "#FFFFFFFF"),
         ("miuix_appcompat_dialog_default_checkbox_btn_on_background_color_light", acc),
         ("miuix_appcompat_dialog_default_checkbox_btn_on_foreground_color_light", m["qsIconActive"]),
     ]
+
+
+def _fliphome_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
+    acc, _ = _dark_accent_pair(m, dark)
+    text_main = m["textPrimaryDark"] if dark else m["textPrimaryLight"]
+    text_dim = m["textSecondaryDark"] if dark else m["textSecondaryLight"]
+    card_bg = m["surfaceCardDark"] if dark else m["surfaceCardLight"]
+    win_bg = m["surfaceDark"] if dark else m["surfaceLight"]
+    return _app_colors(m, dark, [
+        ("icon_title_text_light", m["folderTextDark"]),
+        ("icon_title_text_dark", m["folderTextLight"]),
+        ("icon_notification_message_bg_color", acc),
+        ("icon_message_text", m["qsIconActive"]),
+        ("fliphome_window_bg_color", win_bg),
+        ("fliphome_card_bg_color", card_bg),
+        ("fliphome_primary_text_color", text_main),
+        ("fliphome_secondary_text_color", text_dim),
+        ("fliphome_accent_color", acc),
+        ("fliphome_indicator_active_color", m["indicatorActive"]),
+        ("fliphome_indicator_inactive_color", m["indicatorInactive"]),
+        ("recent_menu_bg_color", card_bg),
+        ("recent_tick_anim_color", m["dialerCallBtn"]),
+        ("task_manager_text", m["textPrimaryDark"]),
+        ("txt_memory_info_color", m["textPrimaryDark"]),
+    ])
 
 
 def _settings_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
@@ -825,6 +1064,7 @@ def _settings_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     edit_bg = m["surfaceDark"] if dark else _tf._blend_hex(m["settingsBgLight"], m["accentSecondary"], 0.08)
     off_bar = _tf._with_alpha_hex(text_main, "24")
     div_col = _tf._with_alpha_hex(text_main, "14")
+    slider_off_thumb = m["qsIconActive"] if _is_dark_hex(m["surfaceCardLight"]) else m["surfaceCardLight"]
     return [
         ("miuix_preference_primary_text_color_light", text_main),
         ("miuix_preference_secondary_text_color_light", text_dim),
@@ -834,19 +1074,37 @@ def _settings_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("miuix_color_blue_light_primary_hover", acc_p),
         ("miuix_color_blue_light_primary_pressed", acc_p),
         ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(acc, "1A")),
+        ("miuix_color_blue_light_level1", acc),
+        ("miuix_default_color_surface_light", win_bg),
+        ("miuix_default_color_surface_high_light", card_bg),
+        ("miuix_preference_card_group_background_color_light", card_bg),
+        ("miuix_recyclerview_card_group_background_light", card_bg),
+        ("miuix_bottom_sheet_default_bg_color_light", card_bg),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
+        ("miuix_appcompat_dialog_default_title_text_color_light", text_main),
+        ("miuix_appcompat_dialog_default_button_bg_primary_color_normal_light", acc),
+        ("miuix_appcompat_dialog_default_checkbox_btn_on_background_color_light", acc),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
+        ("miuix_appcompat_suspend_menu_bg_light", card_bg),
+        ("miuix_appcompat_action_bar_floating_mask_color", win_bg),
+        ("miuix_appcompat_split_action_bar_mask_color_light", win_bg),
         ("miuix_appcompat_edit_text_bg_color_light", edit_bg),
+        ("miuix_appcompat_list_text_color_normal_light", text_main),
+        ("miuix_preference_right_text_color_normal_light", text_dim),
+        ("my_device_info_item_summary_color", text_dim),
         ("card_view_background_color", card_bg),
+        ("card_view_title_color", text_main),
         ("card_view_checked_color", acc),
         ("card_view_value_color", text_main),
         ("miuix_appcompat_sliding_button_bar_off_normal_color_light", off_bar),
         ("miuix_appcompat_sliding_button_bar_on_light", acc),
         ("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m["qsIconActive"]),
-        ("miuix_appcompat_sliding_btn_slider_off_normal_color_light", m["surfaceCardLight"]),
+        ("miuix_appcompat_sliding_btn_slider_off_normal_color_light", slider_off_thumb),
         ("miuix_appcompat_button_bg_color_normal_light", off_bar),
         ("miuix_preference_first_last_divider_line_light", div_col),
         ("miuix_preference_highlight_bg_color", _tf._with_alpha_hex(acc, "18")),
+        ("navigation_bar_color", card_bg),
+        ("main_page_background", win_bg),
         ("settings_window_bg_color", win_bg),
         ("device_info_banner_bg_color", card_bg),
         ("device_info_title_text_color", text_main),
@@ -864,6 +1122,9 @@ def _contacts_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     dial_bg = m["dialerBgDark"] if dark else m["dialerBgLight"]
     off_bar = _tf._with_alpha_hex(text_main, "1F")
     div_col = _tf._with_alpha_hex(text_main, "14")
+    slider_off_thumb = m["qsIconActive"] if _is_dark_hex(m["surfaceCardLight"]) else m["surfaceCardLight"]
+    filter_bg = _tf._with_alpha_hex(text_main, "24") if dark else card_bg
+    filter_tab_bg = _tf._with_alpha_hex(text_main, "24" if dark else "0F")
     return [
         ("contacts_accent_color", acc),
         ("dialer_title_text_color", text_main),
@@ -872,14 +1133,36 @@ def _contacts_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("dialer_digits_location_text_color", text_dim),
         ("dialer_menu_item_bg_color_fixed", off_bar),
         ("miuix_color_blue_light_primary_default", acc),
+        ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(acc, "33" if dark else "1A")),
+        ("miuix_color_blue_light_level1", acc),
+        ("miuix_default_color_surface_light", dial_bg),
+        ("miuix_default_color_on_surface_light", text_main),
+        ("miuix_default_color_action_icon_tint_light", text_main),
         ("miuix_appcompat_action_bar_title_text_color_light", text_main),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
+        ("miuix_appcompat_suspend_menu_bg_light", card_bg),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
         ("miuix_appcompat_edit_text_bg_color_light", dial_bg),
         ("miuix_appcompat_sliding_button_bar_off_normal_color_light", off_bar),
+        ("miuix_appcompat_sliding_button_bar_on_light", acc),
         ("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m["qsIconActive"]),
+        ("miuix_appcompat_sliding_btn_slider_off_normal_color_light", slider_off_thumb),
         ("miuix_preference_primary_text_color_light", text_main),
         ("miuix_preference_secondary_text_color_light", text_dim),
+        ("miuix_preference_card_group_background_color_light", card_bg),
+        ("miuix_recyclerview_card_group_background_light", card_bg),
+        ("miuix_appcompat_list_text_color_normal_light", text_main),
+        ("miuix_appcompat_list_secondary_text_color_normal_light", text_dim),
+        ("contact_title_color", text_main),
+        ("contact_detail_list_item_firstly_text_color", text_main),
+        ("color_log_item_title_tv", text_main),
+        ("miuix_navigator_bottom_tab_light", text_main),
+        ("miuix_navigator_bottom_tab_unchecked_light", _tf._with_alpha_hex(text_main, "80" if dark else "66")),
+        ("fab_white_background", card_bg),
+        ("miuix_appcompat_filter_sort_view_bg_color_light", filter_bg),
+        ("miuix_appcompat_filter_sort_tab_view_bg_color_light", filter_tab_bg),
+        ("miuix_appcompat_filter_sort_tab_view_text_normal_light", text_main),
+        ("miuix_appcompat_filter_sort_tab_view_text_selected_light", text_main),
         ("contacts_window_bg_color", dial_bg),
         ("dialer_bg_color", dial_bg),
         ("dialer_key_bg_color", card_bg),
@@ -901,19 +1184,45 @@ def _mms_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
     edit_bg = m["mmsBubbleInDark"] if dark else m["mmsBubbleInLight"]
     off_bar = _tf._with_alpha_hex(text_main, "1F")
     div_col = _tf._with_alpha_hex(text_main, "14")
+    filter_bg = _tf._with_alpha_hex(text_main, "24") if dark else card_bg
+    filter_tab_bg = _tf._with_alpha_hex(text_main, "24" if dark else "0F")
     return [
         ("miuix_appcompat_action_bar_title_text_color_light", text_main),
         ("miuix_preference_primary_text_color_light", text_main),
         ("conversation_date_color", text_dim),
         ("miuix_preference_secondary_text_color_light", text_dim),
         ("miuix_color_blue_light_primary_default", acc),
+        ("miuix_color_blue_light_secondary_default", _tf._with_alpha_hex(acc, "1A")),
+        ("miuix_color_blue_light_level1", acc),
+        ("miuix_default_color_surface_light", win_bg),
+        ("miuix_default_color_surface_high_light", card_bg),
         ("miuix_appcompat_bottom_menu_bg_light", card_bg),
+        ("miuix_appcompat_suspend_menu_bg_light", card_bg),
+        ("miuix_appcompat_action_bar_floating_mask_color", win_bg),
+        ("miuix_appcompat_split_action_bar_mask_color_light", win_bg),
         ("miuix_appcompat_dialog_default_bg_color_light", card_bg),
         ("miuix_appcompat_edit_text_bg_color_light", edit_bg),
+        ("miuix_preference_card_group_background_color_light", card_bg),
+        ("miuix_recyclerview_card_group_background_light", card_bg),
         ("border_color", div_col),
+        ("new_border_color", div_col),
         ("new_card_body_bg", _tf._with_alpha_hex(card_bg, "E6")),
         ("miuix_appcompat_sliding_button_bar_off_normal_color_light", off_bar),
+        ("miuix_appcompat_sliding_button_bar_on_light", acc),
         ("miuix_appcompat_sliding_btn_slider_on_normal_color_light", m["qsIconActive"]),
+        ("miuix_navigator_background_color_light", card_bg),
+        ("miuix_navigator_item_color_normal_light", text_dim),
+        ("miuix_navigator_item_color_pressed_light", text_dim),
+        ("miuix_navigator_item_color_selected_light", acc),
+        ("miuix_navigator_overlay_select_light", _tf._with_alpha_hex(acc, "26" if dark else "18")),
+        ("miuix_navigator_overlay_touch_select_light", _tf._with_alpha_hex(acc, "38" if dark else "28")),
+        ("miuix_appcompat_filter_sort_view_bg_color_light", filter_bg),
+        ("miuix_appcompat_filter_sort_tab_view_bg_color_light", filter_tab_bg),
+        ("miuix_appcompat_filter_sort_tab_view_text_normal_light", text_main),
+        ("miuix_appcompat_filter_sort_tab_view_text_selected_light", text_main),
+        ("fab_bg_color", acc),
+        ("message_bubble_in_bg_n", edit_bg),
+        ("verfication_card_bottom_button_bg", _tf._with_alpha_hex(acc, "1A")),
         ("mms_window_bg_color", win_bg),
         ("message_bubble_out_text_color", m["mmsBubbleOutText"]),
         ("message_bubble_in_text_color", text_main),
@@ -921,6 +1230,7 @@ def _mms_colors(m: dict, dark: bool) -> list[tuple[str, str]]:
         ("conversation_snippet_color", text_dim),
         ("verification_code_bg_color", _tf._with_alpha_hex(acc, "1A")),
         ("verification_code_text_color", acc),
+        ("recent_recipient_text_bg_color", card_bg),
         ("mms_input_bg_color", edit_bg),
         ("mms_send_btn_bg_color", acc),
     ]
@@ -1432,7 +1742,7 @@ def _xiaomi_lockscreen_xml(
     )
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<Lockscreen version="2" frameRate="30" displayDesktop="false" screenWidth="1080">\n'
+        '<Lockscreen version="2" frameRate="60" displayDesktop="false" screenWidth="1080">\n'
         '  <Var name="clock_mode" expression="0"/>\n'
         '  <Var name="drawer_open" expression="0"/>\n'
         f'  <Var name="display_name" expression="\'{_tf._xml_esc(m["displayName"])}\'" type="string"/>\n'
@@ -1733,8 +2043,88 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"),
         stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
     )
-    _put_both_img(plugin_files, apk, "theme/qs_tile_on.png", "qs_background_enabled.png", 178, 178)
-    _put_day_night_img(plugin_files, apk, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png", "qs_background_disabled.png", 178, 178)
+    qs_on_border = _tf._with_alpha_hex(m["accentSecondary"], "44")
+    _put_card_pair_9p(
+        plugin_files, "qs_card_background_enabled.9.png", 212, 212,
+        m["qsActiveBg"], m["qsActiveBg"], qs_on_border, qs_on_border, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_card_background_disabled.9.png", 212, 212,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_card_background_unavailable.9.png", 212, 212,
+        _tf._with_alpha_hex(m["qsInactiveBgLight"], "55"), _tf._with_alpha_hex(m["qsInactiveBgDark"], "55"),
+        stroke_l, stroke_d, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_mini_card_background_enabled.9.png", 212, 212,
+        m["qsActiveBg"], m["qsActiveBg"], qs_on_border, qs_on_border, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_mini_card_background_disabled.9.png", 212, 212,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_card_cell_background_enabled.9.png", 212, 212,
+        m["qsActiveBg"], m["qsActiveBg"], qs_on_border, qs_on_border, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_card_cell_background_disabled.9.png", 212, 212,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "qs_card_cell_background_unavailable.9.png", 212, 212,
+        _tf._with_alpha_hex(m["qsInactiveBgLight"], "55"), _tf._with_alpha_hex(m["qsInactiveBgDark"], "55"),
+        stroke_l, stroke_d, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "external_entry_background.9.png", 352, 152,
+        _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"),
+        stroke_l, stroke_d, hu_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "tf_panel_background.9.png", 152, 152,
+        _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"),
+        stroke_l, stroke_d, hu_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        plugin_files, "tf_slider_background.9.png", 152, 152,
+        m["qsInactiveBgLight"], m["qsInactiveBgDark"], stroke_l, stroke_d, slider_rad, variant, 2, 20, 16,
+    )
+    qs_circle_rad = 16 if variant == "voxel" else 94
+    qs_restrict_png = _render_rounded_card_png(
+        188, 188, _tf._with_alpha_hex(m["qsActiveBg"], "80"),
+        _tf._with_alpha_hex(m["qsActiveBg"], "99"), qs_circle_rad, variant, 2,
+    )
+    plugin_files[_DAY_DIR + "qs_background_restricted.png"] = qs_restrict_png
+    plugin_files[_NIGHT_DIR + "qs_background_restricted.png"] = qs_restrict_png
+    plugin_files[_DAY_DIR + "qs_background_unavailable.png"] = _render_rounded_card_png(
+        188, 188, _tf._with_alpha_hex(m["qsInactiveBgLight"], "55"),
+        _tf._with_alpha_hex(stroke_l, "30"), qs_circle_rad, variant, 2,
+    )
+    plugin_files[_NIGHT_DIR + "qs_background_unavailable.png"] = _render_rounded_card_png(
+        188, 188, _tf._with_alpha_hex(m["qsInactiveBgDark"], "55"),
+        _tf._with_alpha_hex(stroke_d, "30"), qs_circle_rad, variant, 2,
+    )
+    plugin_files[_DAY_DIR + "ic_qs_tile_mark_add.png"] = _render_qs_mark_badge_png(
+        81, m["accent"], m["qsIconActive"], True, variant,
+    )
+    plugin_files[_NIGHT_DIR + "ic_qs_tile_mark_add.png"] = _render_qs_mark_badge_png(
+        81, m["accentDark"], _accent_fg(m, True, m["accentDark"]), True, variant,
+    )
+    qs_rm_png = _render_qs_mark_badge_png(81, "#FFFA4138", "#FFFFFFFF", False, variant)
+    plugin_files[_DAY_DIR + "ic_qs_tile_mark_remove.png"] = qs_rm_png
+    plugin_files[_NIGHT_DIR + "ic_qs_tile_mark_remove.png"] = qs_rm_png
+    cust_btn_rad = 8 if variant == "voxel" else 48
+    plugin_files[_DAY_DIR + "qs_customize_button_background.png"] = _render_rounded_card_png(
+        168, 96, _tf._with_alpha_hex(card_l, "CC"), stroke_l, cust_btn_rad, variant, 2,
+    )
+    plugin_files[_NIGHT_DIR + "qs_customize_button_background.png"] = _render_rounded_card_png(
+        168, 96, _tf._with_alpha_hex(card_d, "CC"), stroke_d, cust_btn_rad, variant, 2,
+    )
+    _put_both_img(plugin_files, apk, "theme/qs_tile_on.png", "qs_background_enabled.png", 188, 188)
+    _put_day_night_img(plugin_files, apk, "theme/qs_tile_off.png", "theme/qs_tile_off_dark.png", "qs_background_disabled.png", 188, 188)
     for v_kind, dst_name in MIUI_PLUGIN_VOL_ICONS:
         _put_day_night_img(
             plugin_files, apk, f"theme/vol/vol_{v_kind}_light.png", f"theme/vol/vol_{v_kind}_dark.png", dst_name, 68, 68,
@@ -1762,14 +2152,38 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     prog_rad = 2 if variant == "voxel" else 12
     mprog_rad = 2 if variant == "voxel" else 10
     bslider_rad = 4 if variant == "voxel" else 40
+    sysui_bools = [
+        ("expanded_status_bar_darkmode", False),
+        ("battery_meter_use_legacy_drawable", False),
+        ("use_status_bar_tint", True),
+    ]
     sysui_files: dict[str, bytes] = {
-        "theme_values.xml": _miui_values_xml(False, _sysui_colors(m, False), (), plugin_bools),
-        "nightmode/theme_values.xml": _miui_values_xml(True, _sysui_colors(m, True), (), plugin_bools),
+        "theme_values.xml": _miui_values_xml(False, _sysui_colors(m, False), (), sysui_bools),
+        "nightmode/theme_values.xml": _miui_values_xml(True, _sysui_colors(m, True), (), sysui_bools),
     }
     _put_card_pair_9p(
         sysui_files, "notification_heads_up_transparent_bg.9.png", 302, 142,
         _tf._with_alpha_hex(card_l, "F5"), _tf._with_alpha_hex(card_d, "F5"), stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
     )
+    _put_card_pair_9p(
+        sysui_files, "notification_heads_up_bg.9.png", 302, 142,
+        _tf._with_alpha_hex(card_l, "F5"), _tf._with_alpha_hex(card_d, "F5"), stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
+    )
+    _put_card_pair_9p(
+        sysui_files, "notification_item_bg.9.png", 302, 142,
+        _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"), stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
+    )
+    _put_card_pair_9p(
+        sysui_files, "modal_dialog_bg.9.png", 140, 140,
+        _tf._with_alpha_hex(card_l, "F5"), _tf._with_alpha_hex(card_d, "F5"), stroke_l, stroke_d, card_rad, variant, 2, 20, 18,
+    )
+    dismiss_rad = 14 if variant == "voxel" else 78
+    dismiss_l = _render_rounded_card_png(156, 156, _tf._with_alpha_hex(card_l, "EE"), stroke_l, dismiss_rad, variant, 2)
+    dismiss_d = _render_rounded_card_png(156, 156, _tf._with_alpha_hex(card_d, "EE"), stroke_d, dismiss_rad, variant, 2)
+    sysui_files[_DAY_DIR + "notification_dismiss_normal_bg.png"] = dismiss_l
+    sysui_files[_NIGHT_DIR + "notification_dismiss_normal_bg.png"] = dismiss_d
+    sysui_files[_DAY_DIR + "btn_clear_all.png"] = dismiss_l
+    sysui_files[_NIGHT_DIR + "btn_clear_all.png"] = dismiss_d
     _put_card_pair_9p(
         sysui_files, "notification_bg_normal.9.png", 302, 142,
         _tf._with_alpha_hex(card_l, "EE"), _tf._with_alpha_hex(card_d, "EE"), stroke_l, stroke_d, hu_rad, variant, 2, 24, 18,
@@ -1829,7 +2243,7 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         import theme_statusbar as _tsb
     except ImportError:
         from . import theme_statusbar as _tsb
-    for st_name, st_bytes in _tsb.render_generic_statusbar_icons(m).items():
+    for st_name, st_bytes in _tsb.render_xiaomi_statusbar_icons(m).items():
         sysui_files[_DAY_DIR + st_name] = st_bytes
         sysui_files[_NIGHT_DIR + st_name] = st_bytes
     for v_kind, dst_name in MIUI_SYSUI_VOL_ICONS:
@@ -1894,24 +2308,29 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         _DAY_DIR + "hotseat_background.9.png": hs_l,
         _NIGHT_DIR + "hotseat_background.9.png": hs_d,
     }
-    _put_day_night_img(home_files, apk, "theme/folder_bg.png", "theme/folder_bg_dark.png", "folder_background.png", 256, 256)
-    _put_both_img(home_files, apk, "theme/folder_icon_cover.png", "folder_icon_cover.png", 256, 256)
+    # Avoid raster folder_background.png / folder_icon_cover.png so HyperOS frosted-glass folders stay intact.
     _put_both_img(home_files, apk, "theme/dock_bar_bg.png", "hotseat_bg.png", 540, 120)
     _put_both_img(home_files, apk, "theme/indicator_active.png", "workspace_page_indicator_selected.png", 32, 32)
     _put_both_img(home_files, apk, "theme/indicator_inactive.png", "workspace_page_indicator_normal.png", 32, 32)
+    _put_both_img(home_files, apk, "theme/indicator_active.png", "workspace_seekpoint_highlight_7dp.png", 24, 24)
+    _put_both_img(home_files, apk, "theme/indicator_inactive.png", "workspace_seekpoint_normal_7dp.png", 24, 24)
+    _put_both_img(home_files, apk, "theme/indicator_active.png", "workspace_seekpoint_highlight_dark_7dp.png", 24, 24)
+    _put_both_img(home_files, apk, "theme/indicator_inactive.png", "workspace_seekpoint_normal_dark_7dp.png", 24, 24)
     _put_day_night_img(
         home_files, apk, "theme/launcher_icon_bg_frost.png", "theme/launcher_icon_folder_dark.png", "icon_background_frost.png", 168, 168,
     )
     _tf._put_nested_zip(outer, "com.miui.home", work_dir, zip_cls, home_files)
     modules += 1
 
-    # 4. com.android.settings (miuix colors + 14 group icons + about banner + controls)
+    # 4. com.android.settings (miuix colors + group/flip icons + about banner + controls)
     settings_dimens = [("miuix_preference_high_light_radius", "18dp")]
+    settings_ints_l = _miui_common_integers(False, _is_dark_hex(m["settingsBgLight"]), False)
+    settings_ints_d = _miui_common_integers(True, _is_dark_hex(m["settingsBgLight"]), False)
     win_l = _tf._render_solid_nine_patch_pair(12, 22, m["settingsBgLight"])[1]
     win_d = _tf._render_solid_nine_patch_pair(12, 22, m["settingsBgDark"])[1]
     settings_files: dict[str, bytes] = {
-        "theme_values.xml": _miui_values_xml(False, _settings_colors(m, False), settings_dimens),
-        "nightmode/theme_values.xml": _miui_values_xml(True, _settings_colors(m, True), settings_dimens),
+        "theme_values.xml": _miui_values_xml(False, _settings_colors(m, False), settings_dimens, (), settings_ints_l),
+        "nightmode/theme_values.xml": _miui_values_xml(True, _settings_colors(m, True), settings_dimens, (), settings_ints_d),
         _DAY_DIR + "miuix_appcompat_settings_window_bg_light.9.png": win_l,
         _NIGHT_DIR + "miuix_appcompat_settings_window_bg_light.9.png": win_d,
     }
@@ -1932,10 +2351,15 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     modules += 1
 
     # 5. com.android.contacts (flip default_theme=false only when all 12 dial_num_*.png exist for that mode)
+    nav_ints_l = _miui_common_integers(False, _is_dark_hex(m["surfaceLight"]), True)
+    nav_ints_d = _miui_common_integers(True, _is_dark_hex(m["surfaceLight"]), True)
+    contacts_ints_l = _miui_common_integers(False, _is_dark_hex(m["dialerBgLight"]), True)
+    contacts_ints_d = _miui_common_integers(True, _is_dark_hex(m["dialerBgLight"]), True)
+    contacts_dimens = [("double_call_btn_divider", "0.5dp")]
     contacts_bools_l = [
         ("default_theme", not has_dial_nums_light),
         ("status_bar_color_enable", False),
-        ("status_bar_color_white", False),
+        ("status_bar_color_white", _is_dark_hex(m["dialerBgLight"])),
     ]
     contacts_bools_d = [
         ("default_theme", not has_dial_nums_dark),
@@ -1943,22 +2367,62 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         ("status_bar_color_white", True),
     ]
     call_rad = 4 if variant == "voxel" else 48
+    sim_border = _tf._with_alpha_hex(m["dialerCallBtn"], "CC")
     sim_n = _tf._render_card_nine_patch_pair(
-        177, 138, m["dialerCallBtn"], _tf._with_alpha_hex(m["dialerCallBtn"], "CC"), call_rad, variant, 2, 20, 16,
+        177, 138, m["dialerCallBtn"], sim_border, call_rad, variant, 2, 20, 16,
     )[1]
     sim_p = _tf._render_card_nine_patch_pair(
         177, 138, _tf._blend_hex(m["dialerCallBtn"], "#FF000000", 0.16),
         _tf._with_alpha_hex(m["dialerCallBtn"], "DD"), call_rad, variant, 2, 20, 16,
     )[1]
+    call_bg_png = _render_rounded_card_png(
+        180, 180, m["dialerCallBtn"], sim_border, 16 if variant == "voxel" else 90, variant, 2,
+    )
+    sim_trans_48 = _tf._encode_transparent_png(48, 48)
+    sim1_badge_l = _render_sim_badge_png(51, 1, m["textSecondaryLight"])
+    sim2_badge_l = _render_sim_badge_png(51, 2, m["textSecondaryLight"])
+    sim1_badge_d = _render_sim_badge_png(51, 1, m["textSecondaryDark"])
+    sim2_badge_d = _render_sim_badge_png(51, 2, m["textSecondaryDark"])
     press_rad = 4 if variant == "voxel" else 20
     contacts_files: dict[str, bytes] = {
-        "theme_values.xml": _miui_values_xml(False, _contacts_colors(m, False), (), contacts_bools_l),
-        "nightmode/theme_values.xml": _miui_values_xml(True, _contacts_colors(m, True), (), contacts_bools_d),
+        "theme_values.xml": _miui_values_xml(False, _contacts_colors(m, False), contacts_dimens, contacts_bools_l, contacts_ints_l),
+        "nightmode/theme_values.xml": _miui_values_xml(True, _contacts_colors(m, True), contacts_dimens, contacts_bools_d, contacts_ints_d),
         _DAY_DIR + "btn_call_sim1_normal.9.png": sim_n,
         _DAY_DIR + "btn_call_sim1_press.9.png": sim_p,
         _NIGHT_DIR + "btn_call_sim1_normal.9.png": sim_n,
         _NIGHT_DIR + "btn_call_sim1_press.9.png": sim_p,
+        _DAY_DIR + "btn_call_sim2_normal.9.png": sim_n,
+        _DAY_DIR + "btn_call_sim2_press.9.png": sim_p,
+        _NIGHT_DIR + "btn_call_sim2_normal.9.png": sim_n,
+        _NIGHT_DIR + "btn_call_sim2_press.9.png": sim_p,
+        _DAY_DIR + "dialer_btn_call_bg.png": call_bg_png,
+        _NIGHT_DIR + "dialer_btn_call_bg.png": call_bg_png,
+        # Official v17 OS4 note: sim_1/sim_2 must stay transparent to avoid OS3 dialer overlap.
+        _DAY_DIR + "sim_1.png": sim_trans_48,
+        _DAY_DIR + "sim_2.png": sim_trans_48,
+        _NIGHT_DIR + "sim_1.png": sim_trans_48,
+        _NIGHT_DIR + "sim_2.png": sim_trans_48,
+        _DAY_DIR + "sim1_new.png": sim1_badge_l,
+        _DAY_DIR + "sim2_new.png": sim2_badge_l,
+        _NIGHT_DIR + "sim1_new.png": sim1_badge_d,
+        _NIGHT_DIR + "sim2_new.png": sim2_badge_d,
     }
+    _put_card_pair_9p(
+        contacts_files, "dialer_btn_call_sim1_bg.9.png", 177, 150,
+        m["dialerCallBtn"], m["dialerCallBtn"], sim_border, sim_border, call_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        contacts_files, "dialer_btn_call_sim2_bg.9.png", 178, 150,
+        m["dialerCallBtn"], m["dialerCallBtn"], sim_border, sim_border, call_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        contacts_files, "dialerpad_background.9.png", 202, 222,
+        m["dialerBgLight"], m["dialerBgDark"], stroke_l, stroke_d, card_rad, variant, 2, 20, 16,
+    )
+    _put_card_pair_9p(
+        contacts_files, "dialer_background_new.9.png", 268, 268,
+        m["dialerBgLight"], m["dialerBgDark"], stroke_l, stroke_d, card_rad, variant, 2, 20, 16,
+    )
     _put_card_pair_9p(
         contacts_files, "dialer_button_pressed.9.png", 120, 96,
         _tf._with_alpha_hex(m["accent"], "28"), _tf._with_alpha_hex(m["accent"], "38"),
@@ -1968,6 +2432,8 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     _put_both_img(contacts_files, apk, "theme/dial_call.png", "dialer_btn_call_normal.png", 80, 80)
     _put_both_img(contacts_files, apk, "theme/dial_call.png", "dialer_btn_call_pressed.png", 80, 80)
     _put_both_img(contacts_files, apk, "theme/dial_del.png", "dialer_digits_clear_btn_normal.png", 80, 80)
+    _put_both_img(contacts_files, apk, "theme/dial_del.png", "dialer_digits_clear_btn.png", 87, 84)
+    _put_both_img(contacts_files, apk, "theme/dial_del.png", "dialer_digits_clear_btn_os3.png", 87, 84)
     _put_day_night_img(contacts_files, apk, "theme/dial_btn.png", "theme/dial_btn_dark.png", "dialer_button_normal.png", 120, 120)
     _put_both_img(contacts_files, apk, "theme/dial_call_fab.png", "dialer_call_fab.png", 144, 144)
     _put_both_img(contacts_files, apk, "theme/dial_call_pill.png", "btn_call_pill_normal.png", 280, 102)
@@ -1983,9 +2449,11 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     if has_dial_nums_light:
         for dk in DIAL_NUM_KEYS:
             _put_img_if_present(contacts_files, apk, f"theme/dial_num_{dk}.png", f"{_DAY_DIR}dial_num_{dk}_wht.png", 120, 120)
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_{dk}.png", f"{_DAY_DIR}dial_num_{dk}.png", 120, 120)
     if has_dial_nums_dark:
         for dk in DIAL_NUM_KEYS:
             _put_img_if_present(contacts_files, apk, f"theme/dial_num_dark_{dk}.png", f"{_NIGHT_DIR}dial_num_{dk}_wht.png", 120, 120)
+            _put_img_if_present(contacts_files, apk, f"theme/dial_num_dark_{dk}.png", f"{_NIGHT_DIR}dial_num_{dk}.png", 120, 120)
     _tf._put_nested_zip(outer, "com.android.contacts", work_dir, zip_cls, contacts_files)
     modules += 1
 
@@ -2005,8 +2473,8 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
         254, 170, m["mmsBubbleInDark"], stroke_d, bub_rad, variant, 2, 28, 22,
     )[1]
     mms_files: dict[str, bytes] = {
-        "theme_values.xml": _miui_values_xml(False, _mms_colors(m, False)),
-        "nightmode/theme_values.xml": _miui_values_xml(True, _mms_colors(m, True)),
+        "theme_values.xml": _miui_values_xml(False, _mms_colors(m, False), (), (), nav_ints_l),
+        "nightmode/theme_values.xml": _miui_values_xml(True, _mms_colors(m, True), (), (), nav_ints_d),
         _DAY_DIR + "message_bubble_out_bg_n.9.png": bub_out,
         _DAY_DIR + "message_bubble_out_last_bg.9.png": bub_out,
         _DAY_DIR + "mi_message_bubble_out_bg_n.9.png": bub_out_mi,
@@ -2042,18 +2510,25 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     _new_app_module(outer, work_dir, zip_cls, "com.miui.securitycenter", m, _security_colors, (), _sec_extras)
     modules += 1
 
-    # 8. framework-res (system_neutral* and HyperOS 3 v17 Material You keys with package="android")
+    # 8. framework-res (system_neutral* and HyperOS 3/4 v17 Material You keys with package="android")
     _tf._put_nested_zip(outer, "framework-res", work_dir, zip_cls, {
         "theme_values.xml": _miui_values_xml(False, [
             ("system_neutral1_900", m["textPrimaryLight"]),
             ("system_neutral2_700", m["textSecondaryLight"]),
             ("system_neutral2_500", m["textSecondaryLight"]),
+            ("system_neutral1_50", m["surfaceCardLight"]),
             ("system_outline_light", m["textSecondaryLight"]),
             ("system_surface_container_light", m["surfaceCardLight"]),
+            ("system_surface_bright_light", m["surfaceLight"]),
+            ("system_on_surface_light", m["textPrimaryLight"]),
+            ("system_surface_container_high_light", _tf._blend_hex(m["surfaceCardLight"], m["textPrimaryLight"], 0.06)),
             ("system_on_surface_variant_light", m["textSecondaryLight"]),
             ("system_surface_container_highest_light", _tf._blend_hex(m["surfaceCardLight"], m["textPrimaryLight"], 0.08)),
             ("system_neutral1_200", _tf._with_alpha_hex(m["textPrimaryLight"], "24")),
             ("system_accent1_600", m["accent"]),
+            ("primary_text_default_material_light", m["textPrimaryLight"]),
+            ("notification_default_color_light", m["textPrimaryLight"]),
+            ("materialColorPrimary", m["accent"]),
             ("materialColorOnSurface", m["textPrimaryLight"]),
             ("materialColorOnSurfaceVariant", m["textSecondaryLight"]),
         ]),
@@ -2061,12 +2536,19 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
             ("system_neutral1_900", m["textPrimaryDark"]),
             ("system_neutral2_700", m["textSecondaryDark"]),
             ("system_neutral2_500", m["textSecondaryDark"]),
+            ("system_neutral1_50", m["surfaceCardDark"]),
             ("system_outline_light", m["textSecondaryDark"]),
             ("system_surface_container_light", m["surfaceCardDark"]),
+            ("system_surface_bright_light", m["surfaceDark"]),
+            ("system_on_surface_light", m["textPrimaryDark"]),
+            ("system_surface_container_high_light", _tf._blend_hex(m["surfaceCardDark"], m["textPrimaryDark"], 0.06)),
             ("system_on_surface_variant_light", m["textSecondaryDark"]),
             ("system_surface_container_highest_light", _tf._blend_hex(m["surfaceCardDark"], m["textPrimaryDark"], 0.12)),
             ("system_neutral1_200", _tf._with_alpha_hex(m["textPrimaryDark"], "33")),
             ("system_accent1_600", m["accentDark"]),
+            ("primary_text_default_material_light", m["textPrimaryDark"]),
+            ("notification_default_color_light", m["textPrimaryDark"]),
+            ("materialColorPrimary", m["accentDark"]),
             ("materialColorOnSurface", m["textPrimaryDark"]),
             ("materialColorOnSurfaceVariant", m["textSecondaryDark"]),
         ]),
@@ -2417,7 +2899,17 @@ def write_xiaomi_full(apk: ZipFile, outer, m: dict, samples: list[bytes], work_d
     _new_app_module(outer, work_dir, zip_cls, "com.miui.packageinstaller", m, _installer_colors, (), _installer_extras)
     modules += 1
 
-    # 29. aod (optional standalone AMOLED AOD module when theme/aod_emblem.png exists)
+    # 29. com.miui.fliphome (Xiaomi MIX Flip outer-screen launcher, official v15 & v17)
+    def _fliphome_extras(files: dict[str, bytes]) -> None:
+        _put_card_pair_9p(files, "fliphome_card_bg.9.png", 220, 140, card_l, card_d, stroke_l, stroke_d, card_rad, variant)
+        _put_both_img(files, apk, "theme/indicator_active.png", "workspace_page_indicator_selected.png", 32, 32)
+        _put_both_img(files, apk, "theme/indicator_inactive.png", "workspace_page_indicator_normal.png", 32, 32)
+        _put_both_img(files, apk, "theme/indicator_active.png", "workspace_seekpoint_highlight_7dp.png", 24, 24)
+        _put_both_img(files, apk, "theme/indicator_inactive.png", "workspace_seekpoint_normal_7dp.png", 24, 24)
+    _new_app_module(outer, work_dir, zip_cls, "com.miui.fliphome", m, _fliphome_colors, (), _fliphome_extras)
+    modules += 1
+
+    # 30. aod (optional standalone AMOLED AOD module when theme/aod_emblem.png exists)
     if has_aod_emblem:
         aod_files: dict[str, bytes] = {
             "advance/manifest.xml": _xiaomi_aod_xml(m, has_font),

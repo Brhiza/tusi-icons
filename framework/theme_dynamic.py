@@ -182,6 +182,11 @@ def _read_float(text: str, key: str, fallback: float) -> float:
         return fallback
 
 
+def _read_string(text: str, key: str, fallback: str) -> str:
+    m = re.search(rf'"{re.escape(key)}"\s*:\s*"([^"\\]*)"', text)
+    return m.group(1) if m else fallback
+
+
 def _fmt_float(v: float) -> str:
     if abs(v - round(v)) < 0.001:
         return str(int(round(v)))
@@ -213,6 +218,11 @@ def _parse_meta_text(text: str) -> dict:
         "calendarDateShadowColor": _read_color(text, "calendarDateShadowColor", "#00000000"),
         "calendarDateShadowDy": _read_float(text, "calendarDateShadowDy", 0.0),
         "calendarAntiAlias": _read_bool(text, "calendarAntiAlias", True),
+        "calendarWeekdayShow": _read_bool(text, "calendarWeekdayShow", False),
+        "calendarWeekdayText": _read_string(text, "calendarWeekdayText", ""),
+        "calendarWeekdayY": _read_float(text, "calendarWeekdayY", 0.24),
+        "calendarWeekdaySize": _read_float(text, "calendarWeekdaySize", 0.14),
+        "calendarWeekdayBold": _read_bool(text, "calendarWeekdayBold", False),
         "weatherTextSize": _read_float(text, "weatherTextSize", 0.14),
         "weatherPillY": _read_float(text, "weatherPillY", 0.815),
         "weatherPillFill": _read_color(text, "weatherPillFill", ""),
@@ -547,6 +557,30 @@ def _render_styled_calendar_bytes(raw_bg: bytes, font_bytes: bytes, day: int, si
         txt_layer = txt_layer.rotate(rot, resample=(Image.Resampling.BICUBIC if aa else Image.Resampling.NEAREST),
                                      center=(cx, cy))
     canvas.alpha_composite(txt_layer)
+
+    wk_text = str(meta.get("calendarWeekdayText") or "").strip()
+    if bool(meta.get("calendarWeekdayShow", False)) and wk_text:
+        wk_px = max(6, int(round(side * float(meta.get("calendarWeekdaySize", 0.14)))))
+        wk_font = ImageFont.truetype(BytesIO(font_bytes), wk_px)
+        wk_fill = _parse_argb_rgba(meta["calendarWeekdayColor"])
+        wk_stroke_w = 1 if bool(meta.get("calendarWeekdayBold", False)) else 0
+        wk_cx = inset + side * float(meta["calendarDateX"])
+        wk_cy = inset + side * float(meta.get("calendarWeekdayY", 0.24))
+        wbb = tmp_draw.textbbox((0, 0), wk_text, font=wk_font, stroke_width=wk_stroke_w)
+        wk_layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        wd = ImageDraw.Draw(wk_layer)
+        if not aa:
+            wd.fontmode = "1"
+        wd.text(
+            (wk_cx - (wbb[0] + wbb[2]) / 2.0, wk_cy - (wbb[1] + wbb[3]) / 2.0),
+            wk_text,
+            font=wk_font,
+            fill=wk_fill,
+            stroke_width=wk_stroke_w,
+            stroke_fill=wk_fill,
+        )
+        canvas.alpha_composite(wk_layer)
+
     buf = BytesIO()
     canvas.save(buf, "PNG", compress_level=6)
     return buf.getvalue()
@@ -606,11 +640,12 @@ def _calendar_sprite_manifest(size: int, include_miui_extra: bool, is_color_os: 
     extra = f" {MIUI_EXTRA_RES}" if include_miui_extra else ""
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        f'<Icon version="1" frameRate="0" width="{size}" height="{size}" '
-        f'useVariableUpdater="DateTime.Day" resDensity="480"{extra}>\n'
+        f'<Icon version="2" frameRate="0" width="{size}" height="{size}" '
+        f'screenWidth="1080" useVariableUpdater="DateTime.Day" resDensity="480"{extra}>\n'
         "  <VariableBinders>\n"
         '    <BroadcastBinder action="android.intent.action.TIME_SET"/>\n'
         '    <BroadcastBinder action="android.intent.action.DATE_CHANGED"/>\n'
+        '    <BroadcastBinder action="android.intent.action.TIMEZONE_CHANGED"/>\n'
         "  </VariableBinders>\n"
         f'  <Image x="{half}" y="{half}" align="center" alignV="center" src="calendar_d.png" srcid="#date"/>\n'
         "</Icon>\n"
@@ -642,11 +677,12 @@ def _calendar_bg_manifest(size: int, include_miui_extra: bool, has_digits: bool,
     extra = f" {MIUI_EXTRA_RES}" if include_miui_extra else ""
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        f'<Icon version="1" frameRate="0" width="{size}" height="{size}" '
-        f'useVariableUpdater="DateTime.Day" resDensity="480"{extra}>\n'
+        f'<Icon version="2" frameRate="0" width="{size}" height="{size}" '
+        f'screenWidth="1080" useVariableUpdater="DateTime.Day" resDensity="480"{extra}>\n'
         "  <VariableBinders>\n"
         '    <BroadcastBinder action="android.intent.action.TIME_SET"/>\n'
         '    <BroadcastBinder action="android.intent.action.DATE_CHANGED"/>\n'
+        '    <BroadcastBinder action="android.intent.action.TIMEZONE_CHANGED"/>\n'
         "  </VariableBinders>\n"
         f'  <Image x="{half}" y="{half}" align="center" alignV="center" src="icon_bg.png"/>\n'
         f"{num_node}"
@@ -664,7 +700,11 @@ def _clock_manifest(size: int, include_miui_extra: bool, has_bg: bool, has_secon
     min_expr = "#minute*6+#second/10" if has_second else "#minute*6"
     lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
-        f'<Icon version="1" frameRate="{frame_rate}" width="{size}" height="{size}" resDensity="480"{extra} useVariableUpdater="{updater}">',
+        f'<Icon version="2" frameRate="{frame_rate}" width="{size}" height="{size}" screenWidth="1080" resDensity="480"{extra} useVariableUpdater="{updater}">',
+        "  <VariableBinders>",
+        '    <BroadcastBinder action="android.intent.action.TIME_SET"/>',
+        '    <BroadcastBinder action="android.intent.action.TIMEZONE_CHANGED"/>',
+        "  </VariableBinders>",
         '  <Var name="hour_angle_raw" expression="#hour12*30+#minute/2"/>',
         f'  <Var name="minute_angle_raw" expression="{min_expr}"/>',
     ]
@@ -735,8 +775,8 @@ def _weather_manifest(meta: dict, has_font: bool = False, font_bytes: bytes | No
         )
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        f'<Icon version="1" frameRate="0" width="{MIUI_SIZE}" height="{MIUI_SIZE}" '
-        f'resDensity="480" {MIUI_EXTRA_RES} useVariableUpdater="DateTime.Minute">\n'
+        f'<Icon version="2" frameRate="0" width="{MIUI_SIZE}" height="{MIUI_SIZE}" '
+        f'screenWidth="1080" resDensity="480" {MIUI_EXTRA_RES} useVariableUpdater="DateTime.Minute">\n'
         "  <ExternalCommands>\n"
         '    <Trigger action="init,resume">\n'
         '      <BinderCommand name="weather_local" command="refresh"/>\n'

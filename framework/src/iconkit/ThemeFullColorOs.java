@@ -37,6 +37,21 @@ final class ThemeFullColorOs {
             "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound",
     };
 
+    private static final String[][] DIAL_OFFICIAL_KEY_NAMES = new String[][]{
+            {"0", "zero"},
+            {"1", "one"},
+            {"2", "two"},
+            {"3", "three"},
+            {"4", "four"},
+            {"5", "five"},
+            {"6", "six"},
+            {"7", "seven"},
+            {"8", "eight"},
+            {"9", "nine"},
+            {"star", "star"},
+            {"pound", "pound"},
+    };
+
     private ThemeFullColorOs() {}
 
     private static boolean isDarkSurface(String argbHex) {
@@ -98,15 +113,18 @@ final class ThemeFullColorOs {
         return out;
     }
 
-    private static LinkedHashMap<String, Integer> horizontalBatteryIntegers() {
-        // Value 1 selects system horizontal battery rendering when no custom battery PNGs are bundled.
+    private static LinkedHashMap<String, Integer> systemUiBatteryIntegers(int editorVer) {
+        // Verified in HeyTapThemeEditor 6.3.5 (mergeData): mode=1 enables custom theme battery PNGs,
+        // while mode=0 preserves crisp native ColorOS battery rendering when no custom battery PNGs are bundled.
+        // oplus_stat_horizontal_battery_out_bg_mode & oplus_battery_theme_version are removed when absent.
         LinkedHashMap<String, Integer> out = new LinkedHashMap<>();
-        out.put("oplus_battery_theme_version", 15);
-        out.put("oplus_stat_horizontal_battery_frame_mode", 1);
-        out.put("oplus_stat_horizontal_battery_theme_mode", 1);
-        out.put("oplus_stat_horizontal_battery_out_progress_mode", 1);
-        out.put("oplus_stat_horizontal_battery_out_bg_mode", 1);
-        out.put("oplus_stat_horizontal_battery_out_charge_bg_mode", 0);
+        out.put("stat_battery_theme_mode", 0);
+        if (editorVer >= 15000) {
+            out.put("oplus_stat_horizontal_battery_frame_mode", 0);
+            out.put("oplus_stat_horizontal_battery_theme_mode", 0);
+            out.put("oplus_stat_horizontal_battery_out_progress_mode", 0);
+            out.put("oplus_stat_horizontal_battery_out_charge_bg_mode", 0);
+        }
         return out;
     }
 
@@ -261,6 +279,7 @@ final class ThemeFullColorOs {
         putSearchColors(c, m);
         c.put("coui_navigation_default_bg", card);
         c.put("coui_navigation_divider_color", ThemeFullPack.withAlphaHex(txt, "1A"));
+        c.put("coui_panel_layout_tint", card);
         c.put("coui_status_bar_color", bg);
         // 6 verified oplus_* color keys (paired with 6 horizontal battery integer keys)
         c.put("oplus_toolbar_bg", card);
@@ -321,11 +340,11 @@ final class ThemeFullColorOs {
                   + "  </Group>\n"
                 : "";
         String chargeIcon = hasCharge
-                ? "    <Image x=\"312\" y=\"#screen_height-506\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" alpha=\"205+50*sin(#time/450)\" src=\"lock_charge_icon.png\"/>\n"
+                ? "    <Image x=\"312\" y=\"#screen_height-654\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" alpha=\"205+50*sin(#time/450)\" src=\"lock_charge_icon.png\"/>\n"
                 : "";
         String chargeText = hasCharge
-                ? "    <Text x=\"352\" y=\"#screen_height-506\" align=\"left\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n"
-                : "    <Text x=\"540\" y=\"#screen_height-506\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n";
+                ? "    <Text x=\"352\" y=\"#screen_height-654\" align=\"left\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n"
+                : "    <Text x=\"540\" y=\"#screen_height-654\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n";
         String fpRingNode = hasFpRing
                 ? "  <Image x=\"540\" y=\"#screen_height-362\" w=\"126\" h=\"126\" align=\"center\" alignV=\"center\" alpha=\"180+60*sin(#time/700)\" src=\"fp_ring.png\" visibility=\"1\"/>\n"
                 : "";
@@ -333,7 +352,7 @@ final class ThemeFullColorOs {
                 ? "  <Image x=\"540\" y=\"#screen_height-362\" w=\"84\" h=\"84\" align=\"center\" alignV=\"center\" src=\"fp_icon.png\" visibility=\"1\"/>\n"
                 : "";
         String unlockIndNode = hasUnlockInd
-                ? "  <Image x=\"540\" y=\"#screen_height-268\" w=\"120\" h=\"36\" align=\"center\" alignV=\"center\" src=\"lock_unlock_indicator_white.png\"/>\n"
+                ? "  <Image x=\"540\" y=\"#screen_height-172\" w=\"120\" h=\"36\" align=\"center\" alignV=\"center\" src=\"lock_unlock_indicator_white.png\"/>\n"
                 : "";
         String xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Lockscreen version=\"1\" frameRate=\"60\" vibrate=\"false\" displayDesktop=\"true\" screenWidth=\"1080\">\n"
@@ -368,17 +387,17 @@ final class ThemeFullColorOs {
                 + "  </Button>\n"
                 + badgeBlock
                 + "  <Group visibility=\"eq(#battery_state,1)+eq(#battery_state,3)\">\n"
-                + "    <Rectangle x=\"540\" y=\"#screen_height-492\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
-                + "    <Rectangle x=\"540\" y=\"#screen_height-544\" w=\"220\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" alpha=\"175+80*sin(#time/450)\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"#screen_height-640\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"#screen_height-692\" w=\"220\" h=\"4\" cornerRadius=\"2,2\" align=\"center\" alignV=\"center\" alpha=\"175+80*sin(#time/450)\" fillColor=\"" + m.accent + "\"/>\n"
                 + chargeIcon
                 + chargeText
-                + "    <Rectangle x=\"300\" y=\"#screen_height-464\" w=\"480\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + trackCol + "\"/>\n"
-                + "    <Rectangle x=\"300\" y=\"#screen_height-464\" w=\"min(max(#battery_level,0),100)*4.8\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Rectangle x=\"300\" y=\"#screen_height-612\" w=\"480\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + trackCol + "\"/>\n"
+                + "    <Rectangle x=\"300\" y=\"#screen_height-612\" w=\"min(max(#battery_level,0),100)*4.8\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + m.accent + "\"/>\n"
                 + "  </Group>\n"
                 + fpRingNode
                 + fpIconNode
                 + unlockIndNode
-                + "  <Text x=\"540\" y=\"#screen_height-220\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.hintColor + "\" text=\"" + ThemeFullPack.xmlEsc(m.unlockHint) + "\"/>\n"
+                + "  <Text x=\"540\" y=\"#screen_height-124\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.hintColor + "\" text=\"" + ThemeFullPack.xmlEsc(m.unlockHint) + "\"/>\n"
                 + "</Lockscreen>\n";
         return xml.getBytes(StandardCharsets.UTF_8);
     }
@@ -397,13 +416,14 @@ final class ThemeFullColorOs {
     }
 
     private static int parseEditorVersion(String raw) {
-        if (raw == null) return 16000;
+        int fallback = Integer.parseInt(ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION);
+        if (raw == null) return fallback;
         String s = raw.trim();
-        if (s.isEmpty()) return 16000;
+        if (s.isEmpty()) return fallback;
         try {
             return Integer.parseInt(s);
         } catch (NumberFormatException ignored) {
-            return 16000;
+            return fallback;
         }
     }
 
@@ -434,8 +454,8 @@ final class ThemeFullColorOs {
         String volSfx = darkSurface ? "dark" : "light";
         String closeSrc = darkSurface ? "theme/dialog_close_dark.png" : "theme/dialog_close_light.png";
         String dialKeySrc = darkSurface ? "theme/dial_btn_dark.png" : "theme/dial_btn.png";
-        // HeyTap HORIZONTAL_BATTERY_MIN_OS_VERSION = 15000.
-        LinkedHashMap<String, Integer> battInts = editorVer >= 15000 ? horizontalBatteryIntegers() : null;
+        // HeyTapThemeEditor 6.3.5: battery mode flags belong in com.android.systemui/assets/colors.xml.
+        LinkedHashMap<String, Integer> battInts = systemUiBatteryIntegers(editorVer);
         byte[] solidWindow9 = ThemeFullPack.renderSolidNinePatchPair(64, 96, bg, ThemeFullPack.withAlphaHex(txt, "14"), null)[1];
         byte[] dialogCard9 = ThemeFullPack.renderCardNinePatchPair(120, 96, card, borderHex, cardR, variant, 2, 20, 16)[1];
         byte[] tooltipCard9 = ThemeFullPack.renderCardNinePatchPair(96, 72, card, borderHex, Math.min(cardR, 18), variant, 2, 16, 12)[1];
@@ -476,8 +496,11 @@ final class ThemeFullColorOs {
                 ThemeFullPack.renderFullPreviewBytes(r, "home", 540, 720, true), false);
 
         // 2. assets (official HeyTap rule: assets module puts colors.xml at ZIP root, not assets/colors.xml)
+        LinkedHashMap<String, Boolean> assetsBools = immersiveBools(darkSurface);
+        assetsBools.put("coui_blur_enable", Boolean.TRUE);
+        assetsBools.put("coui_switch_theme_enable", Boolean.FALSE);
         LinkedHashMap<String, byte[]> assetsMod = new LinkedHashMap<>();
-        assetsMod.put("colors.xml", resourcesXml(immersiveBools(darkSurface), battInts, allSemanticColors(m)));
+        assetsMod.put("colors.xml", resourcesXml(assetsBools, null, allSemanticColors(m)));
         assetsMod.put("res/drawable-xxhdpi/color_tool_tips_background.9.png", tooltipCard9);
         assetsMod.put("res/drawable-xxhdpi/coui_window_background.9.png",
                 ThemeFullPack.renderImageCompiledNinePatch(r, ThemeFullPack.UI_BG_LIGHT, 720, 1600, bg));
@@ -487,7 +510,9 @@ final class ThemeFullColorOs {
         assetsMod.put("res/drawable-xxhdpi/coui_card_background.9.png", card9);
         assetsMod.put("res/drawable-xxhdpi/coui_list_item_background.9.png", listItem9);
         assetsMod.put("res/drawable-xxhdpi/coui_popup_list_background.9.png", tooltipCard9);
+        assetsMod.put("res/drawable-xxhdpi/coui_popup_list_window_bg.9.png", tooltipCard9);
         assetsMod.put("res/drawable-xxhdpi/coui_search_view_bg.9.png", searchPill9);
+        assetsMod.put("res/drawable-xxhdpi/coui_searchview_corner_rect_bg.9.png", searchPill9);
         assetsMod.put("res/drawable-night-xxhdpi/color_tool_tips_background.9.png", dTooltipCard9);
         assetsMod.put("res/drawable-night-xxhdpi/coui_window_background.9.png",
                 ThemeFullPack.renderImageCompiledNinePatch(r, ThemeFullPack.UI_BG_DARK, 720, 1600, dBg));
@@ -497,7 +522,9 @@ final class ThemeFullColorOs {
         assetsMod.put("res/drawable-night-xxhdpi/coui_card_background.9.png", dCard9);
         assetsMod.put("res/drawable-night-xxhdpi/coui_list_item_background.9.png", dListItem9);
         assetsMod.put("res/drawable-night-xxhdpi/coui_popup_list_background.9.png", dTooltipCard9);
+        assetsMod.put("res/drawable-night-xxhdpi/coui_popup_list_window_bg.9.png", dTooltipCard9);
         assetsMod.put("res/drawable-night-xxhdpi/coui_search_view_bg.9.png", dSearchPill9);
+        assetsMod.put("res/drawable-night-xxhdpi/coui_searchview_corner_rect_bg.9.png", dSearchPill9);
         putImgIfPresent(assetsMod, r, "theme/switch_track_on.png", "res/drawable-xxhdpi/coui_switch_track_on.png", 150, 90);
         putImgIfPresent(assetsMod, r, "theme/switch_track_off.png", "res/drawable-xxhdpi/coui_switch_track_off.png", 150, 90);
         putImgIfPresent(assetsMod, r, "theme/switch_thumb_normal.png", "res/drawable-xxhdpi/coui_switch_thumb_normal.png", 60, 60);
@@ -514,28 +541,38 @@ final class ThemeFullColorOs {
         ThemeFullPack.putNestedZip(outer, "assets", tempDir, assetsMod, cancelled);
         modules++;
 
-        // 3. com.android.systemui (no QS vector switch icon overrides per v9.0)
+        // 3. com.android.systemui (no QS vector switch icon overrides or scrim mask overrides per OS17 Fluid Design)
         boolean hasAod = ThemeFullPack.hasAsset(r, "theme/aod_emblem.png");
         boolean hasFpIcon = ThemeFullPack.hasAsset(r, "theme/fp_icon.png");
         boolean hasFpRing = ThemeFullPack.hasAsset(r, "theme/fp_ring.png");
-        boolean hasFp = hasFpIcon || hasFpRing;
         LinkedHashMap<String, Boolean> sysuiBools = immersiveBools(null);
         sysuiBools.put("status_bar_qs_icon_bg_drawable_global_theme", Boolean.FALSE);
-        sysuiBools.put("aod_clock_global_theme", Boolean.valueOf(hasAod));
-        sysuiBools.put("keyguard_clock_global_theme_enable", Boolean.TRUE);
-        sysuiBools.put("keyguard_fp_global_theme_enable", Boolean.valueOf(hasFp));
+        sysuiBools.put("status_bar_qs_icon_tint_color", Boolean.TRUE);
+        sysuiBools.put("volume_from_theme", Boolean.TRUE);
+        // Verified HeyTap 6.3.5: AOD/Keyguard clock flags stay false without complete 0-9 digit/dial sets,
+        // and keyguard_fp_global_theme_enable is omitted when no fingerprint animation frame sequence exists.
+        sysuiBools.put("aod_clock_global_theme", Boolean.FALSE);
+        sysuiBools.put("keyguard_clock_global_theme_enable", Boolean.FALSE);
         LinkedHashMap<String, String> sysuiColors = couiAppColors(m, null, null, null, m.qsIconActive);
         sysuiColors.put("status_bar_qs_tile_bg_color_active", m.qsActiveBg);
         sysuiColors.put("status_bar_qs_tile_bg_color_inactive", m.qsInactiveBgLight);
         sysuiColors.put("status_bar_qs_tile_icon_color_active", m.qsIconActive);
         sysuiColors.put("status_bar_qs_tile_icon_color_inactive", m.qsIconInactiveLight);
+        sysuiColors.put("status_bar_qs_tile_icon_color_unavailable", ThemeFullPack.withAlphaHex(m.qsIconInactiveLight, "66"));
         sysuiColors.put("status_bar_qs_tile_label_color", txt);
+        sysuiColors.put("status_bar_qs_tile_label_color_unavailable", ThemeFullPack.withAlphaHex(txt2, "66"));
+        sysuiColors.put("status_bar_qs_highlight_tile_label_color_active", m.qsIconActive);
+        sysuiColors.put("status_bar_qs_highlight_tile_label_color", txt);
         sysuiColors.put("status_bar_qs_customizer_item_color", accent);
         sysuiColors.put("status_bar_qs_brightness_slider_bg_color", m.qsInactiveBgLight);
         sysuiColors.put("status_bar_qs_brightness_slider_progress_color", m.qsActiveBg);
         sysuiColors.put("status_bar_qs_page_indicator_color", m.indicatorActive);
+        sysuiColors.put("quicksettings_indicator_bg_color", ThemeFullPack.withAlphaHex(txt, "24"));
+        sysuiColors.put("status_bar_qs_footer_clock", txt);
+        sysuiColors.put("status_bar_qs_footer_date", txt2);
         sysuiColors.put("status_bar_qs_footer_text_color", txt2);
         sysuiColors.put("light_mode_qs_icon_color_single_tone", m.qsIconInactiveLight);
+        sysuiColors.put("battery_charge_icon_color", m.dialerCallBtn);
         sysuiColors.put("oplus_volume_bar_progress_background", accent);
         sysuiColors.put("oplus_volume_coui_background", card);
         sysuiColors.put("oplus_volume_plane_text_color", txt);
@@ -570,6 +607,14 @@ final class ThemeFullColorOs {
         putImgIfPresent(sysui, r, "theme/vol/vol_ring_dark.png", "res/drawable-night-xxhdpi/ic_volume_ringer.png", 84, 84);
         putImgIfPresent(sysui, r, "theme/vol/vol_clock_dark.png", "res/drawable-night-xxhdpi/ic_volume_alarm.png", 84, 84);
         putImgIfPresent(sysui, r, "theme/vol/vol_noti_dark.png", "res/drawable-night-xxhdpi/ic_volume_notification.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_media_" + volSfx + ".png", "res/drawable-xxhdpi/systemui_icon_volume_media.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_ring_" + volSfx + ".png", "res/drawable-xxhdpi/systemui_icon_volume_ringer_multi_app.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_noti_" + volSfx + ".png", "res/drawable-xxhdpi/systemui_icon_volume_notification_multi_app.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_clock_" + volSfx + ".png", "res/drawable-xxhdpi/systemui_icon_volume_alarm.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_media_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_media.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_ring_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_ringer_multi_app.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_noti_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_notification_multi_app.png", 84, 84);
+        putImgIfPresent(sysui, r, "theme/vol/vol_clock_dark.png", "res/drawable-night-xxhdpi/systemui_icon_volume_alarm.png", 84, 84);
         putImgIfPresent(sysui, r, "theme/media_player_bg.png", "res/drawable-xxhdpi/systemui_media_player_bg.png", 540, 240);
         putImgIfPresent(sysui, r, "theme/volume_panel_bg.png", "res/drawable-xxhdpi/systemui_volume_panel_bg.png", 200, 420);
         putImgIfPresent(sysui, r, "theme/seek_thumb.png", "res/drawable-xxhdpi/systemui_seekbar_thumb.png", 72, 72);
@@ -594,25 +639,36 @@ final class ThemeFullColorOs {
         // 4. com.android.launcher (official rule_version > 8000 launcher package)
         LinkedHashMap<String, Boolean> launcherBools = immersiveBools(null);
         launcherBools.put("is_navigation_night", darkSurface);
+        launcherBools.put("coui_blur_enable", Boolean.TRUE);
         LinkedHashMap<String, String> launcherColors = couiAppColors(m, null, null, null, null);
         launcherColors.put("launcher_popup_shortcut_container_bg_color", card);
         launcherColors.put("oplus_launcher_mainmenu_default_text_color", txt);
         launcherColors.put("launcher_deep_shortcut_bg_color", card);
+        launcherColors.put("light_weight_os_launcher_deep_shortcut_bg_color", card);
         launcherColors.put("launcher_deep_shortcut_item_text_color", txt);
         launcherColors.put("launcher_delete_app_panel_content_text_color", txt);
+        launcherColors.put("coui_panel_layout_tint", card);
+        launcherColors.put("usb_dialog_text_color", txt);
+        launcherColors.put("usb_dialog_item_bg_color", ThemeFullPack.withAlphaHex(txt, "0A"));
         putPopupColors(launcherColors, card, txt);
         putDialogColors(launcherColors, card, txt, txt2);
         LinkedHashMap<String, byte[]> launcher = new LinkedHashMap<>();
         launcher.put("assets/colors.xml", resourcesXml(launcherBools, null, launcherColors));
         launcher.put("res/drawable-xxhdpi/popup_container_background.9.png", dialogCard9);
         launcher.put("res/drawable-night-xxhdpi/popup_container_background.9.png", dDialogCard9);
-        putImgIfPresent(launcher, r, darkSurface ? "theme/folder_bg_dark.png" : "theme/folder_bg.png",
-                "res/drawable-xxhdpi/launcher_folder_bg.png", 256, 256);
+        String folderSrc = darkSurface ? "theme/folder_bg_dark.png" : "theme/folder_bg.png";
+        putImgIfPresent(launcher, r, folderSrc, "res/drawable-xxhdpi/launcher_folder_bg.png", 256, 256);
         putImgIfPresent(launcher, r, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/launcher_folder_bg.png", 256, 256);
+        putImgIfPresent(launcher, r, folderSrc, "res/drawable-xxhdpi/big_folder_bg.png", 256, 256);
+        putImgIfPresent(launcher, r, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/big_folder_bg.png", 256, 256);
+        putImgIfPresent(launcher, r, folderSrc, "res/drawable-xxhdpi/ic_launcher_folder.png", 256, 256);
+        putImgIfPresent(launcher, r, "theme/folder_bg_dark.png", "res/drawable-night-xxhdpi/ic_launcher_folder.png", 256, 256);
         putImgIfPresent(launcher, r, "theme/folder_icon_cover.png", "res/drawable-xxhdpi/launcher_folder_icon_cover.png", 204, 204);
         putImgIfPresent(launcher, r, "theme/dock_bar_bg.png", "res/drawable-xxhdpi/launcher_hotseat_bg.png", 540, 120);
         putImgIfPresent(launcher, r, "theme/indicator_active.png", "res/drawable-xxhdpi/page_indicator_active.png", 32, 32);
         putImgIfPresent(launcher, r, "theme/indicator_inactive.png", "res/drawable-xxhdpi/page_indicator_inactive.png", 32, 32);
+        putImgIfPresent(launcher, r, "theme/indicator_active.png", "res/drawable-xxhdpi/ic_launcher_page_point_focused.png", 32, 32);
+        putImgIfPresent(launcher, r, "theme/indicator_inactive.png", "res/drawable-xxhdpi/ic_launcher_page_point_normal.png", 32, 32);
         ThemeFullPack.putNestedZip(outer, "com.android.launcher", tempDir, launcher, cancelled);
         modules++;
 
@@ -639,6 +695,12 @@ final class ThemeFullColorOs {
         // 6. com.android.contacts
         String dialBg = m.dialerBgLight;
         String dialKey = m.dialerKeyBgLight;
+        // OPPO ColorOS 17 Global Theme Spec requires contact_theme_version=0 for OS17 dialpad styling.
+        LinkedHashMap<String, Integer> contactsInts = null;
+        if (editorVer >= 17000) {
+            contactsInts = new LinkedHashMap<>();
+            contactsInts.put("contact_theme_version", 0);
+        }
         LinkedHashMap<String, String> contactsColors = couiAppColors(m, dialBg, dialKey, null, null);
         contactsColors.put("pb_color_dial_input_number", txt);
         contactsColors.put("pb_color_dialpad_number", txt);
@@ -647,7 +709,7 @@ final class ThemeFullColorOs {
         putSearchColors(contactsColors, m);
         putPopupColors(contactsColors, dialKey, txt);
         LinkedHashMap<String, byte[]> contacts = new LinkedHashMap<>();
-        contacts.put("assets/colors.xml", resourcesXml(immersiveBools(null), null, contactsColors));
+        contacts.put("assets/colors.xml", resourcesXml(immersiveBools(null), contactsInts, contactsColors));
         contacts.put("res/drawable-xxhdpi/pb_bg_dialer.9.png",
                 ThemeFullPack.renderSolidNinePatchPair(64, 96, dialBg, ThemeFullPack.withAlphaHex(txt, "14"), null)[1]);
         contacts.put("res/drawable-xxhdpi/coui_card_background.9.png", card9);
@@ -658,21 +720,29 @@ final class ThemeFullColorOs {
         putImgIfPresent(contacts, r, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/pb_dialpad_key_bg.png", 168, 168);
         putImgIfPresent(contacts, r, "theme/dial_key_sel.png", "res/drawable-xxhdpi/pb_dialpad_key_pressed.png", 240, 102);
         putImgIfPresent(contacts, r, "theme/dial_call_fab.png", "res/drawable-xxhdpi/pb_dialpad_call_btn.png", 192, 192);
+        putImgIfPresent(contacts, r, "theme/dial_call_fab.png", "res/drawable-xxhdpi/pb_ic_dial_call.png", 192, 192);
         putImgIfPresent(contacts, r, "theme/dial_del.png", "res/drawable-xxhdpi/pb_dialpad_delete.png", 96, 96);
+        putImgIfPresent(contacts, r, "theme/dial_del.png", "res/drawable-xxhdpi/pb_dr_dial_delete_normal.png", 96, 96);
         if (hasAllDialNums(r, "theme/dial_num_")) {
-            for (String k : DIAL_NUM_KEYS) {
-                putImgIfPresent(contacts, r, "theme/dial_num_" + k + ".png", "res/drawable-xxhdpi/pb_dialpad_num_" + k + ".png", 120, 120);
+            for (String[] pair : DIAL_OFFICIAL_KEY_NAMES) {
+                putImgIfPresent(contacts, r, "theme/dial_num_" + pair[0] + ".png", "res/drawable-xxhdpi/pb_dialpad_num_" + pair[0] + ".png", 120, 120);
+                putImgIfPresent(contacts, r, "theme/dial_num_" + pair[0] + ".png", "res/drawable-xxhdpi/pb_ic_dial_key_" + pair[1] + ".png", 120, 120);
             }
         }
         if (hasAllDialNums(r, "theme/dial_num_dark_")) {
-            for (String k : DIAL_NUM_KEYS) {
-                putImgIfPresent(contacts, r, "theme/dial_num_dark_" + k + ".png", "res/drawable-night-xxhdpi/pb_dialpad_num_" + k + ".png", 120, 120);
+            for (String[] pair : DIAL_OFFICIAL_KEY_NAMES) {
+                putImgIfPresent(contacts, r, "theme/dial_num_dark_" + pair[0] + ".png", "res/drawable-night-xxhdpi/pb_dialpad_num_" + pair[0] + ".png", 120, 120);
+                putImgIfPresent(contacts, r, "theme/dial_num_dark_" + pair[0] + ".png", "res/drawable-night-xxhdpi/pb_ic_dial_key_" + pair[1] + ".png", 120, 120);
             }
         }
         String[] tabs = {"collect_nor", "collect_sel", "contact_nor", "contact_sel", "dialer_nor", "dialer_sel"};
         for (String tab : tabs) {
             putImgIfPresent(contacts, r, "theme/dial_tab_" + tab + ".png", "res/drawable-xxhdpi/pb_tab_" + tab + ".png", 72, 72);
         }
+        putImgIfPresent(contacts, r, "theme/dial_tab_dialer_nor.png", "res/drawable-xxhdpi/pb_dr_dialer_normal.png", 72, 72);
+        putImgIfPresent(contacts, r, "theme/dial_tab_dialer_sel.png", "res/drawable-xxhdpi/pb_dr_dialer_selected.png", 72, 72);
+        putImgIfPresent(contacts, r, "theme/dial_tab_contact_nor.png", "res/drawable-xxhdpi/pb_dr_contacts_normal.png", 72, 72);
+        putImgIfPresent(contacts, r, "theme/dial_tab_contact_sel.png", "res/drawable-xxhdpi/pb_dr_contacts_selected.png", 72, 72);
         ThemeFullPack.putNestedZip(outer, "com.android.contacts", tempDir, contacts, cancelled);
         modules++;
 
@@ -691,8 +761,12 @@ final class ThemeFullColorOs {
         putImgIfPresent(incall, r, "theme/incall_avatar_bg.png", "res/drawable-night-xxhdpi/incall_avatar_bg.png", 240, 240);
         putImgIfPresent(incall, r, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_answer_btn.png", 144, 144);
         putImgIfPresent(incall, r, "theme/incall_answer.png", "res/drawable-night-xxhdpi/incall_answer_btn.png", 144, 144);
+        putImgIfPresent(incall, r, "theme/incall_answer.png", "res/drawable-xxhdpi/incall_btn_voice_answer.png", 144, 144);
+        putImgIfPresent(incall, r, "theme/incall_answer.png", "res/drawable-night-xxhdpi/incall_btn_voice_answer.png", 144, 144);
         putImgIfPresent(incall, r, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_decline_btn.png", 144, 144);
         putImgIfPresent(incall, r, "theme/incall_decline.png", "res/drawable-night-xxhdpi/incall_decline_btn.png", 144, 144);
+        putImgIfPresent(incall, r, "theme/incall_decline.png", "res/drawable-xxhdpi/incall_btn_reject.png", 144, 144);
+        putImgIfPresent(incall, r, "theme/incall_decline.png", "res/drawable-night-xxhdpi/incall_btn_reject.png", 144, 144);
         putImgIfPresent(incall, r, dialKeySrc, "res/drawable-xxhdpi/incall_dialpad_key_bg.png", 168, 168);
         putImgIfPresent(incall, r, "theme/dial_btn_dark.png", "res/drawable-night-xxhdpi/incall_dialpad_key_bg.png", 168, 168);
         putImgIfPresent(incall, r, "theme/dial_del.png", "res/drawable-xxhdpi/incall_dialpad_delete.png", 96, 96);
@@ -742,9 +816,9 @@ final class ThemeFullColorOs {
         ThemeFullPack.putNestedZip(outer, "com.android.mms", tempDir, mms, cancelled);
         modules++;
 
-        // 9. com.coloros.alarmclock
+        // 9. com.coloros.alarmclock (HeyTap 6.3.5: configure_clock_widget_overall_theme_enabled=false without ic_clock_widget_num_0..9)
         LinkedHashMap<String, Boolean> alarmBools = new LinkedHashMap<>();
-        alarmBools.put("configure_clock_widget_overall_theme_enabled", Boolean.TRUE);
+        alarmBools.put("configure_clock_widget_overall_theme_enabled", Boolean.FALSE);
         alarmBools.putAll(immersiveBools(null));
         LinkedHashMap<String, String> alarmColors = couiAppColors(m, null, null, null, null);
         putSegmentColors(alarmColors, card, txt);
@@ -780,14 +854,18 @@ final class ThemeFullColorOs {
                 && ThemeFullPack.hasAsset(r, "theme/clock_hand_second.png");
         boolean hasCharge = ThemeFullPack.hasAsset(r, "theme/lock_charge_icon.png");
         boolean hasUnlockInd = ThemeFullPack.hasAsset(r, "theme/lock_unlock_indicator_white.png");
+        // OS15-17 devices with ultrasonic in-display fingerprint sensors draw their own hardware indicator;
+        // suppress hardcoded static fp overlay at >=15000 to prevent double-fingerprint ghosting.
+        boolean showLockFpIcon = hasFpIcon && editorVer < 15000;
+        boolean showLockFpRing = hasFpRing && editorVer < 15000;
         LinkedHashMap<String, byte[]> lock = new LinkedHashMap<>();
-        lock.put("advance/manifest.xml", colorOsLockscreenXml(m, 2340, hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, hasFpIcon, hasFpRing));
+        lock.put("advance/manifest.xml", colorOsLockscreenXml(m, 2340, hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, showLockFpIcon, showLockFpRing));
         // Official HeyTap lockstyle.zip ratios (including foldable unfolded/flex screens); weather provider URI deferred until lockstyle renders weather text.
         String[] ratioNames = {"19x9", "20x9", "11x5", "2x1", "7x3", "13x6", "67x30", "301x135", "403x180", "693x310"};
         int[] ratioHeights = {2280, 2400, 2480, 2160, 2520, 2340, 2412, 2408, 2418, 2414};
         for (int i = 0; i < ratioNames.length; i++) {
             lock.put("advance/" + ratioNames[i] + "/manifest.xml",
-                    colorOsLockscreenXml(m, ratioHeights[i], hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, hasFpIcon, hasFpRing));
+                    colorOsLockscreenXml(m, ratioHeights[i], hasFrame, hasBadge, hasDial, hasCharge, hasUnlockInd, showLockFpIcon, showLockFpRing));
         }
         lock.put("advance/default_lock_wallpaper.png",
                 ThemeFullPack.renderAsset(r, ThemeFullPack.WALL_LOCK, 1080, 2400, true));
@@ -813,11 +891,11 @@ final class ThemeFullColorOs {
             lock.put("advance/lock_charge_icon.png",
                     ThemeFullPack.renderAsset(r, "theme/lock_charge_icon.png", 64, 64, true));
         }
-        if (hasFpIcon) {
+        if (showLockFpIcon) {
             lock.put("advance/fp_icon.png",
                     ThemeFullPack.renderAsset(r, "theme/fp_icon.png", 144, 144, true));
         }
-        if (hasFpRing) {
+        if (showLockFpRing) {
             lock.put("advance/fp_ring.png",
                     ThemeFullPack.renderAsset(r, "theme/fp_ring.png", 216, 216, true));
         }
@@ -958,7 +1036,7 @@ final class ThemeFullColorOs {
         battColors.put("coui_color_label_theme_green", m.dialerCallBtn);
         battColors.put("coui_color_container_theme_green", ThemeFullPack.withAlphaHex(m.dialerCallBtn, "24"));
         LinkedHashMap<String, byte[]> batt = new LinkedHashMap<>();
-        batt.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), battInts, battColors));
+        batt.put("assets/colors.xml", resourcesXml(immersiveBools(darkSurface), null, battColors));
         putImgIfPresent(batt, r, "theme/settings/battery.png", "res/drawable-xxhdpi/ic_oplus_battery.png", 96, 96);
         putImgIfPresent(batt, r, "theme/lock_charge_icon.png", "res/drawable-xxhdpi/ic_oplus_charge.png", 64, 64);
         ThemeFullPack.putNestedZip(outer, "com.oplus.battery", tempDir, batt, cancelled);
