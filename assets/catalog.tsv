@@ -9,7 +9,7 @@ icon098c3945	淘宝闪购商家版	购物	me.ele.napos
 icona992a3d6	手机淘宝	购物	com.taobao.taobao	s_dd78b6595534b4846940488b968ea8e4
 icon1d00e1bf	京东	购物	com.jingdong.app.mall	s_7d67fe8672aeebc4b083feda56d28edd
 icon3bc1d6f1	拼多多	购物	com.xunmeng.pinduoduo	s_c63ef707bc4a4529accec8af176bd03e
-icon9748b760	微博	社交	com.sina.weibo com.sina.weibolite	s_d741f81ede8e1a19d614fe6914cce8d7
+icon9748b760	微博	社交	com.sina.weibo com.sina.weibolite com.web.weibo	s_d741f81ede8e1a19d614fe6914cce8d7
 icona348903a	网易云音乐	娱乐	com.netease.cloudmusic com.hihonor.cloudmusic	s_db644dc4149fdc347aaa5e0f6b289ae3
 icon23c27238	QQ音乐	娱乐	com.tencent.qqmusic	s_c4b60b01a71a5deed69d1fbe8b1add2e
 icon7e584c12	百度	工具	com.baidu.searchbox com.baidu.searchbox_AndroidM com.baidu.searchbox_samsung com.baidu.searchbox_htc com.baidu.searchbox_huawei	s_ad5baee759b81b5ce773e328b447d3d8
@@ -261,7 +261,7 @@ icon41be5077	Smartisan OS	个性化	com.temoce.smartisanicons
 icon6fcd2fba	阿里巴巴	购物	com.alibaba.wireless	s_2bb8e8353e79413a64d472ae48dc72fe
 iconac4bae23	M浏览器	工具	cn.nr19.mbrowser	
 iconda0e7ec1	秒账	金融	com.miaozhang.mobile	
-icond11cee4c	酷狗	娱乐	com.kugou.android	s_b354a1639dd9c09c1115b106cbc587e1
+icond11cee4c	酷狗	娱乐	com.kugou.android com.kugou.playerHD	s_b354a1639dd9c09c1115b106cbc587e1
 icon06863d0a	懂车帝	出行	com.ss.android.auto	s_abb8b8c726a1ec05e0c7a03213b87aff
 icon1fefd8fa	懂球帝	运动健康	com.dongqiudi.news	s_6df1486b2eec8e4d6be26187070befbb
 icon4ffb4038	虎扑	运动健康	com.hupu.games	s_d0a850a1780b4f127ee68887982e2df5
@@ -404,7 +404,7 @@ icon73f72060	金铲铲之战	游戏	com.tencent.jkchess
 iconbd5a1f19	穿越火线	游戏	com.tencent.tmgp.cf	
 iconb7660746	掌上穿越火线	游戏	com.tencent.qt.sns	s_9f2d928bdec83f1794b268507a4d198a
 icon3a7570e7	植物大战僵尸	游戏	com.popcap.pvz com.ea.game.pvzfree_row	
-icon997d8ccb	植物大战僵尸2	游戏	com.popcap.pvz2cthdbk com.popcap.pvz2cthdwdj com.popcap.pvz2cthdxm com.tencent.tmgp.pvz2hdtxyyb com.ea.game.pvz2_row com.ea.game.pvz2_na com.popcap.pvz2cthdbmsq	s_782be9f22c3f55b69450e3f6c42a90ff
+icon997d8ccb	植物大战僵尸2	游戏	com.popcap.pvz2cthdbk com.popcap.pvz2cthdwdj com.popcap.pvz2cthdxm com.tencent.tmgp.pvz2hdtxyyb com.ea.game.pvz2_row com.ea.game.pvz2_na com.popcap.pvz2cthdbmsq com.popcap.pvz2cthdop	s_782be9f22c3f55b69450e3f6c42a90ff
 iconc711b2ad	英雄联盟手游	游戏	com.tencent.lolm com.riotgames.league.wildrift com.riotgames.smg.league.wildrift com.riotgames.league.wildriftvn com.riotgames.league.wildrifttw	
 icon2e208b42	掌上英雄联盟	游戏	com.tencent.qt.qtl	s_f8a39c0a0cdf53f2085c6e9076eb7197
 iconad0ea55d	火影忍者	游戏	com.tencent.KiHan	
@@ -634,7 +634,7 @@ icon686d7b9d	GitHub	办公	com.github.android org.chromium.webapk.aee9cddd200472
 icona7fadcea	Outlook	办公	com.microsoft.office.outlook	
 iconf873cc45	pixiv	社交	jp.pxv.android	
 icon05171274	爱彼迎	出行	com.airbnb.android	s_e51ac62bf4fb39e4380e06a1014dd6ab
-icon217138ee	一个	新闻阅读	one.hh.oneclient com.hihanhan.one.rt45 com.g9983f54b8.b6ac905363.r10ffc6e4020261223.rt45 com.hf21a4d081.cc69c82153.f770adcff420261117.rt45	s_96ea6ca12f83b57fd1ea88de896d9412
+icon217138ee	一个	新闻阅读	one.hh.oneclient com.hihanhan.one.rt45 com.g9983f54b8.b6ac905363.r10ffc6e4020261223.rt45 com.hf21a4d081.cc69c82153.f770adcff420261117.rt45 com.k238fc5e5b.n42797cacf.m6a354566020261227.rt45	s_96ea6ca12f83b57fd1ea88de896d9412
 icon64b23567	flomo笔记	办公	com.flomo.app	
 icon97a44d6d	医鹿	生活服务	com.citic21.user	s_96f0b41ef3aec4cdbf5ea65f9339ef33
 icon7bd02b8f	OPPO 社区	社交	com.oppo.community com.oppo.community.global com.coloros.bbs	
@@ -1110,7 +1110,7 @@ icon197e131a	猿辅导	教育	com.yuantiku.tutor	s_c70f677b6cc4dc0a743c373374ce2
 icon3d41fc61	CSDN	社交	net.csdn.csdnplus	
 icon1273366c	Facebook	社交	com.facebook.katana com.facebook.lite	
 iconddc5a827	Twitch	娱乐	tv.twitch.android.app	
-icon19679acb	Speedtest	工具	org.zwanoo.android.speedtest	
+icon19679acb	Speedtest	工具	org.zwanoo.android.speedtest org.zwanoo.android.speedtest.china	
 icon292155bc	ADM	工具	com.dv.adm	
 icon57daa948	Netflix	娱乐	com.netflix.mediaclient	
 icon0943983b	海贝音乐	娱乐	com.hiby.music	
@@ -1790,7 +1790,7 @@ rank_2f8849a30c	测距测量仪Ruler	工具	com.xinmang.camera.measure.altimeter
 rank_b540180314	火影忍者：忍者新世代	游戏	com.tencent.hyrzol	
 rank_ff5bb4e9ac	屠夫躲猫猫	游戏	com.casual.butcher.mi	
 rank_dd3825f7e4	IKEA宜家家居	购物	com.ingka.ikea.app.cn.prod	
-rank_6441987eb3	想不想修真	游戏	com.lywl.xbxxz.mi	
+rank_6441987eb3	想不想修真	游戏	com.lywl.xbxxz.mi com.lywl.xbxxz.huawei	
 rank_50fbc78018	格力+	智能设备	com.gree.greesmarthome	
 rank_657af5b353	数字华容道	游戏	com.wedobest.szhrd.mi	
 rank_121c8fb5af	Word文档	办公	cn.sousui.word	
@@ -1963,7 +1963,7 @@ os_microg	microG 服务	生活服务	app.revanced.android.gms app.morphe.android
 os_mingyu	命语	生活服务	cc.aov.mingyu org.chromium.webapk.a2168c79f50a0061c_v2	
 os_moldiv	MOLDIV	摄影	com.jellybus.Moldiv	
 os_muse	Messenger（Muse）	社交	com.facebook.aura	
-os_nagram	Nagram X	社交	nu.gpu.nagram	
+os_nagram	Nagram X	社交	nu.gpu.nagram nu.gpu.nagramx	
 os_nfc	NFC交通卡	出行	com.vivo.ese.widget	
 os_npatch	NPatch	玩机工具	top.nkbe.npatch org.lsposed.npatch	
 os_oldroll	OldRoll	摄影	com.accordion.analogcam com.accordion.analogcam.cn	
@@ -2717,7 +2717,7 @@ toast_bilimiao	bilimiao	娱乐	com.a10miaomiao.bilimiao
 toast_kazumi	Kazumi	娱乐	com.predidit.kazumi	
 toast_oneanime	oneAnime	娱乐	com.predidit.oneanime	
 toast_anx_reader	Anx Reader	新闻阅读	com.anxcye.anx_reader	
-toast_venera	Venera	新闻阅读	com.github.wgh136.venera	
+toast_venera	Venera	新闻阅读	com.github.wgh136.venera io.github.haukuen.venera	
 toast_openlist	OpenList	工具	com.openlist.mobile com.github.jing332.openlistflutter	
 toast_flclash	FlClash	工具	com.follow.clash com.fclash.app com.go.class com.follow.clash.rs	
 toast_binaryeye	Binary Eye	工具	de.markusfisch.android.binaryeye	
@@ -3124,7 +3124,7 @@ toast_mail_7466ed3b0c	3733游戏盒	游戏	com.a3733.gameboxwww
 toast_mail_a325f49909	7881游戏交易	购物	w2a.app7881.com	
 toast_mail_7016c25717	爱唱	音乐	cn.banshenggua.aichang	
 toast_mail_20dea88f5f	安芯看看	智能设备	com.cloudbirds.aisee	
-toast_mail_4150cb3594	保卫萝卜4	游戏	com.feiyu.luobo4.vivo com.feiyu.luobo4.nearme.gamecenter com.feiyu.luobo4.mi	
+toast_mail_4150cb3594	保卫萝卜4	游戏	com.feiyu.luobo4.vivo com.feiyu.luobo4.nearme.gamecenter com.feiyu.luobo4.mi com.feiyu.luobo4	
 toast_mail_05e2d7fbfd	币安	金融	com.binance.dev	
 toast_mail_bb3dc26de3	采招网	办公	com.bidcenter.mm	
 toast_mail_3ff8b8cad3	超级直播	娱乐	com.hd.zhibo	
@@ -3277,7 +3277,7 @@ toast_mail_4bd3001a80	购物	购物	com.fanli.android.fans
 toast_mail_f54f345834	WearOS 工具箱	玩机工具	com.flyfishstudio.wearosbox	
 toast_mail_5e39d53060	光影Flyme	个性化	com.flyme.guangying	
 toast_mail_9270616fa7	H·TTS Server	工具	com.github.jing332.tts_server_android.hev	
-toast_mail_e38de9eb6a	知乎++	新闻阅读	com.github.zly2006.zhplus.lite	
+toast_mail_e38de9eb6a	知乎++	新闻阅读	com.github.zly2006.zhplus.lite com.github.zly2006.zhplus	
 toast_mail_c1d130314e	长城汽车	出行	com.gwm.fusion	
 toast_mail_304c009bc4	mpvRx	娱乐	com.gyrolet.mpvrx	
 toast_mail_574f4b65d6	瓜子音乐	音乐	com.gzmusic.app	
@@ -3550,7 +3550,7 @@ toast_mail_36bd41a2f2	系统管家	系统	com.hihonor.devicemanager
 toast_mail_2b18067efe	软件更新	系统	com.hihonor.ouc com.huawei.android.hwouc	
 toast_mail_3f4448802c	未成年人模式	系统	com.hihonor.parentcontrol	
 toast_mail_9ae00a9324	远程协助	系统	com.hihonor.remoteassist	
-toast_mail_fc8c4b7d15	好好看	娱乐	com.hkanD8108260713.t203546 com.hkanC300000V260705.T155858 com.hkanC300000V261007.T120653 com.hhk.hh2 chyu.ciyu.bizi com.hkanC300000V261207.T060029 com.hkanD1789261114.t153438 com.hkanD12982261127.t150302 com.hkanD4128260720.t154818 com.hhk.hh10 com.hkanC300000V261116.T090042 com.hkanC300000V260429.T180212	
+toast_mail_fc8c4b7d15	好好看	娱乐	com.hkanD8108260713.t203546 com.hkanC300000V260705.T155858 com.hkanC300000V261007.T120653 com.hhk.hh2 chyu.ciyu.bizi com.hkanC300000V261207.T060029 com.hkanD1789261114.t153438 com.hkanD12982261127.t150302 com.hkanD4128260720.t154818 com.hhk.hh10 com.hkanC300000V261116.T090042 com.hkanC300000V260429.T180212 com.hkanC300000V261113.T090051	
 toast_mail_af14f6e772	光刻印记	摄影	com.hmphoto.mask	
 toast_mail_64d3ee62a3	异环	游戏	com.hottagames.nte com.hottagames.yh.laohu	
 toast_mail_19181aa65c	翎信	办公	com.htkx.wxwork	
@@ -3584,7 +3584,7 @@ toast_mail_8c104efb48	公式 Free	教育	com.nsc.mathformulas.lite
 toast_mail_364c26121f	胖哒主题工具	个性化	com.panpandada.icontools	
 toast_mail_139b6f8901	泡泡输入法	工具	com.paopaoime.aikeyboard	
 toast_mail_d7223da8ed	PD2324 一键SukiSU	玩机工具	com.pd2324.sukisu	
-toast_mail_6bad59b479	PicACG	新闻阅读	com.picacg.picacomic com.picacomic.fregata	
+toast_mail_6bad59b479	PicACG	新闻阅读	com.picacg.picacomic com.picacomic.fregata com.shizq.bika	
 toast_mail_c2118a24be	PICOOC	运动健康	com.picooc	
 toast_mail_fa248d0c0c	谜题发烧友	游戏	com.puzzlegame.puzzledom	
 toast_mail_1ca6e75807	云·异环	游戏	com.pwrd.cloud.yh.laohu	
@@ -4228,7 +4228,7 @@ app_minigame_relax	Mini Games: Calm & Relax	游戏	com.uc.minigame.relax
 app_v20262972_uch	工控技术平台	工具	com.v20262972.uch	
 app_v2cross_proxy	Shadowrocket	工具	com.v2cross.proxy	
 app_vaipnvpn	VaiPN	AI助手	com.vaipnvpn	
-app_vakarux_instadownloa	InstaDownload	工具	com.vakarux.instadownload	
+app_vakarux_instadownloa	InstaDownload	工具	com.vakarux.instadownload com.oranges.instadownload	
 app_webviewtv_v2	WebView 电视	影音	com.vasthread.webviewtv.v2	
 app_vivo_familycare	孩子守护	工具	com.vivo.familycare	
 app_secure_vpnify	vpnify	玩机工具	com.vpn.free.hotspot.secure.vpnify	
@@ -4530,7 +4530,7 @@ app_zfs_mqttdebugging	MQTT调试器	玩机工具	cn.zfs.mqttdebugging
 app_ghostkey	GhostKey	工具	com.GhostKey.app	
 app_prism	Prism	个性化	com.Prism.app	
 app_yymusic_apm	新音悦播放器	音乐	com.YYmusic.apm	
-app_agc_gcam	相机	摄影	com.agc.gcam88 com.agc.gcam92	
+app_agc_gcam	相机	摄影	com.agc.gcam88 com.agc.gcam92 com.agc.gcam84Anita4	
 app_alensw_picfolder	图库	摄影	com.alensw.PicFolder	
 app_toast_liuli	吐司琉璃	个性化	com.alice.toast.liuli	
 app_wuying_jvs	JVS Claw	AI助手	com.aliyun.wuying.jvs	
@@ -4847,7 +4847,7 @@ app_lerist_andvm_4358b9	AndVM	工具	com.lerist.andvm
 app_magicmagnet_f5eff4	神奇磁力	工具	com.magicmagnet	
 app_mehood_79a507	迷住Me²hood	工具	com.mehood	
 app_onepuppy_time7_1904a4	时七	社交	com.onepuppy.time7	
-app_op1us_keyboard_8a09b5	小布输入法	系统	com.op1us.keyboard com.opIus.keyboard	
+app_op1us_keyboard_8a09b5	小布输入法	系统	com.op1us.keyboard com.opIus.keyboard com.oplus.keyboard	
 app_parallel_network_a0ac84	平行网.com	工具	com.parallel.network	
 app_photokit_gifmaker_63c892	GIF制作星	摄影	com.photokit.gifmaker	
 app_qima_kdt_4c71dd	有赞微商城	购物	com.qima.kdt	
@@ -4957,7 +4957,7 @@ app_example01_myiconpack_6d9703	OneUI立体	个性化	com.example01.myiconpack01
 app_example1_myiconpack_77a9bf	Bloom	个性化	com.example1.myiconpack	
 app_example1_myiconpack1_3754d2	拟圆	个性化	com.example1.myiconpack1	
 app_example301_myiconpac_053075	HyperOS3	个性化	com.example301.myiconpack	
-app_examplefx_myiconpack_d74280	方寻	个性化	com.examplefx.myiconpack	
+app_examplefx_myiconpack_d74280	方寻	个性化	com.examplefx.myiconpack com.iconpack.fangxun	
 app_f6car_1e07c3	F6智慧门店	购物	com.f6car.mobile	
 app_fenbi_kyzz_6da3cb	粉笔考研	教育	com.fenbi.android.kyzz	
 app_fengwo_reading_d4c398	有书	新闻阅读	com.fengwo.reading	
@@ -5906,7 +5906,7 @@ app_refii_ddlc_0163a1	DDLC	工具	com.refii.ddlc
 app_renrenliqingbu_app_cec37b	人人礼	工具	com.renrenliqingbu.app	
 app_restaurant_hckfd_ed9a79	回村开饭店	工具	com.restaurant.hckfd	
 app_rise_automatic_autocli_f5343c	点击助手	出行	com.rise.automatic.autoclicker.clicker	
-app_rjkapp_ddfxk10_150949	蛋蛋分享库	工具	com.rjkapp.ddfxk10 com.rjkapp.ddfxk9	
+app_rjkapp_ddfxk10_150949	蛋蛋分享库	工具	com.rjkapp.ddfxk10 com.rjkapp.ddfxk9 com.rjkapp.ddfxk	
 app_rjkd_ruanku1210_d2a058	软件口袋	工具	com.rjkd.ruanku1210	
 app_rjnlclknpqhywt_ec4e8e	Game	游戏	com.rjnlclknpqhywt	
 app_rocket_beiyong_1e3846	影猫	工具	com.rocket.beiyong	
@@ -7060,7 +7060,7 @@ app_yfvod_cb5d7e	爱壹帆国际	影音	com.yfvod.app
 app_yuexiuproperty_yxh_863800	悦秀会	生活	com.yuexiuproperty.yxh	
 app_oid_prod_yuexiuprope_a75082	悦客宝	办公	oid.prod.cn.yuexiuproperty.sales	
 app_tech_echoing_kuril_6eb22d	千岛	购物	tech.echoing.kuril	
-app_wl_smartled_rgb_6dc437	幻彩宝莲灯	工具	wl.smartled.rgb	
+app_wl_smartled_rgb_6dc437	幻彩宝莲灯	工具	wl.smartled.rgb wl.smartled	
 app_xiaoluo_spy_46cda1	界面分析	工具	Xiaoluo.spy	
 app_air_gamebrain_hocus_0c55b0	hocus	游戏	air.com.gamebrain.hocus	
 app_blueseadawn_ret_23e5ce	Ret	工具	blueseadawn.ret	
@@ -8625,3 +8625,244 @@ app_toast_push	吐司漫绘	个性化	com.alice.toast.push
 app_toast_spatial	吐司圆瓷	个性化	com.alice.toast.spatial	
 app_toast_stainedglass	吐司彩窗	个性化	com.alice.toast.stainedglass	
 app_toast_win95	吐司卡带	个性化	com.alice.toast.win95	
+app_qinglan_calendar_34e11a	日历	工具	app.qinglan.calendar	
+app_anyiht_mertool_ab4743	度小满商家助手	金融	com.anyiht.mertool	
+app_jiangnan_taptap_308400	江南百景图	游戏	com.cis.jiangnan.taptap	
+app_liluna_player_a9a302	Liluna	娱乐	com.liluna.player	
+app_tencent_start_659a2c	腾讯START云游戏	游戏	com.tencent.start	
+app_dev_wanlab_69a8fd	WanLab	工具	dev.wanlab.app	
+app_ink_9de0f3	Monaria	娱乐	ink.music	
+app_github_qingyo0115_0f6ab9	元宝自动日常	玩机工具	io.github.QingYo0115	
+app_qiaomu_subcast_2d1cfb	SubCast	教育	ai.qiaomu.subcast.mobile	
+app_sync_upgrade_129d23	双修	工具	air.svran.app.sync.upgrade	
+app_coda_1b543f	Coda	娱乐	app.coda.android	
+app_yuyue_b4c4e3	语阅	新闻阅读	app.yuyue	
+app_bal6tro_pokermon_44ef72	扑可梦	游戏	bal6tro.Pokermon.android	
+app_cat_ut_89d079	Cat Music	娱乐	cat.music.ut	
+app_astriafr_acobattery_5ad9df	ACol电池	玩机工具	cn.astriafr.acobattery	
+app_cntvhd_702769	央视影音HD	娱乐	cn.cntvhd	
+app_omnimind_bot_18601b	小万	工具	cn.com.omnimind.bot	
+app_juniexd_nexttodo_ac7eb4	NextTodo	办公	cn.juniexd.nexttodo	
+app_lcsw_rider_40cd2e	靠谱骑兵	生活服务	cn.lcsw.rider	
+app_okaydoo_prototype_e79ab9	OkayDoo	办公	cn.okaydoo.android.prototype	
+app_ios26_mbl_3769ce	IOS26-毛玻璃	个性化	cn.ommiao.iconpack.ios26.mbl	
+app_pocketdev_cd1a34	金龙-ai	工具	cn.pocketdev	
+app_sekey_silk_69cb80	智慧云联	工具	cn.sekey.silk	
+app_shouqilai_c947aa	收起来	生活服务	cn.shouqilai	
+app_youlai_jijiu_b5acbb	有来急救百科	运动健康	cn.youlai.jijiu	
+app_andtmios_hf_301993	AndmiOS	玩机工具	com.AndtmiOS.Hf	
+app_hotel_ebooking_6da518	携程eBooking	办公	com.Hotel.EBooking	
+app_nevkythera_colorossp_fe60c6	COS遮罩进化	玩机工具	com.Nevkythera.ColorOSSplashScreenEvolution	
+app_aegis_mcs_9c8399	Aegis MCS	工具	com.aegis.mcs	
+app_aiverse_681ec8	AiVerse	工具	com.aiverse	
+app_aomei_anyviewer_021ba4	远程看看	工具	com.aomei.anyviewer	
+app_artemchep_keyguard_a13a25	Keyguard	工具	com.artemchep.keyguard	
+app_ayan_xiaodegarden_09a7b2	小德猪手	工具	com.ayan.xiaodegarden	
+app_baidu_miaodaapp_4a16d1	秒哒	工具	com.baidu.miaodaapp	
+app_bajiaostar_findjob_46eabd	找零工	生活服务	com.bajiaostar.findjob	
+app_bangdao_xzjk_d1689d	徐州出行	出行	com.bangdao.app.xzjk	
+app_bifu_2074ef	Bifu	新闻阅读	com.bifu.app	
+app_newapphorizons_fakeg_3a8240	Fake GPS	工具	com.blogspot.newapphorizons.fakegps	
+app_bluestar_gachaanalyz_fc43d2	蓝色星原小助手	工具	com.bluestar.gachaanalyzer	
+app_bobalife_638c1e	喝喝	生活服务	com.bobalife.app	
+app_boohee_food_8cbed4	薄荷营养师	运动健康	com.boohee.food	
+app_games_paid_9ef026	Brotato:Premium	游戏	com.brotato.shooting.survivors.games.paid.android	
+app_msx_ccb_13b413	长春E出行	出行	com.bwton.msx.ccb	
+app_chengtou_parking_a53267	长春泊车	出行	com.chengtou.parking	
+app_chisheng_walkman_d45aca	旅途随身听	出行	com.chisheng.walkman	
+app_chonghe_szhang_f6a29a	冲和手账	生活服务	com.chonghe.szhang	
+app_chuanyi_hooker_5d1a74	Chuanyi Hooker	玩机工具	com.chuanyi.hooker	
+app_cloudnote_72564c	拨叶笔记	办公	com.cloudnote.app	
+app_cxy61_openkidsmath_4e1de1	OKmath全科启蒙	教育	com.cxy61.openkidsmath	
+app_dakaola_alpa_98e060	光轴 Optaxis	摄影	com.dakaola.alpa	
+app_darko3_iconpack_f5ca3a	Darko 3	个性化	com.darko3.iconpack	
+app_davidzhu_wantnote_696532	想记	办公	com.davidzhu.wantnote	
+app_klotski_riddle_f49d8f	Numpuz	游戏	com.dopuz.klotski.riddle	
+app_dsh_noactivemonitor_d420f0	墓碑监视器	玩机工具	com.dsh.noactivemonitor	
+app_gp_pvzheroes_d3198f	PvZ Heroes	游戏	com.ea.gp.pvzheroes	
+app_elsa_config_af2231	OFreezer设置	玩机工具	com.elsa.config	
+app_endel_endel_26dedf	Endel	运动健康	com.endel.endel	
+app_example_musicaggrega_241a78	音乐聚合卡	娱乐	com.example.musicaggregate	
+app_example_pullit_b00975	谱提 Pullit	生活服务	com.example.pullit	
+app_fankes_tsbattery_824da7	TSBattery	玩机工具	com.fankes.tsbattery	
+app_fengiiley_frlegends_275a40	FR Legends	游戏	com.fengiiley.frlegends	
+app_finchina_edr_0939f3	企业预警通	金融	com.finchina.edr	
+app_shudu_vivo_2fae19	全民数独	游戏	com.flytalk.shudu.vivo	
+app_galasports_operableb_8105a9	美职篮巅峰对决	游戏	com.galasports.operablebasketball	
+app_geekholt_snapnote_00ffe6	闪念笔记	工具	com.geekholt.snapnote	
+app_ultrapod_internaltes_529492	UltraPod	娱乐	com.gigass.ultrapod.internaltest	
+app_rove24_darq_dd04bc	DarQ	玩机工具	com.github.rove24.darq	
+app_hackfun_magnetstatio_4a4a5b	Magnet Station	工具	com.hackfun.magnet_station	
+app_hauswirt_oven_67b2d1	海氏烘焙	生活服务	com.hauswirt.oven	
+app_hefengbao_jingmo_805902	京墨文库	教育	com.hefengbao.jingmo	
+app_heweather_weatherapp_3c8c08	和风天气	生活服务	com.heweather.weatherapp	
+app_hgdj_mod_46292a	白果助手	玩机工具	com.hgdj.mod	
+app_hichip_campro_1bd5e0	CamHipro	工具	com.hichip.campro	
+app_himegiku_otype_bf1be0	OTYPE	工具	com.himegiku.otype	
+app_hongguo_remote_87be6a	红果遥控器	工具	com.hongguo.remote	
+app_hujiayucc_notask_30c4c1	NoTask	玩机工具	com.hujiayucc.notask	
+app_hzins_c5ed88	慧择保险网	金融	com.hzins.mobile	
+app_itos_sysopt_820e1a	系统优化	玩机工具	com.itos.sysopt	
+app_ivangavrilov_calckit_d55d28	CalcKit	工具	com.ivanGavrilov.CalcKit	
+app_jb_receivesms_729093	Receive SMS	工具	com.jb.receivesms	
+app_jdee_gwork_db3ecb	京办	办公	com.jdee.gwork	
+app_jinjiang_proxima_a9984e	比邻星	办公	com.jinjiang.proxima	
+app_jinjiang_vgppplus_e8ba30	GPP采购平台	办公	com.jinjiang.vgpp_plus	
+app_jinliu_wpt_e67223	微拼图	摄影	com.jinliu.wpt	
+app_jiyuanqiaoyu_moji_bf46db	墨集	办公	com.jiyuanqiaoyu.moji	
+app_jlmobile_493e17	吉林银行	金融	com.jlmobile	
+app_jnzc_shipudaquan_c7ac30	食谱大全	生活服务	com.jnzc.shipudaquan	
+app_gov_cn2_1d436a	吉事办	生活服务	com.jsb.gov.cn2	
+app_jtsee_superwords_b9b4c3	超级单词表	教育	com.jtsee.superwords	
+app_justtoday_diary_b63cc8	一叶日记	办公	com.justtoday.diary	
+app_justtoday_panda_da2b0a	熊猫书简	办公	com.justtoday.panda	
+app_soundseeder_player_14730e	SoundSeeder	娱乐	com.kattwinkel.android.soundseeder.player	
+app_kekenet_baby_05e29f	可可学堂	教育	com.kekenet.baby	
+app_kirakuapp_neatify_8537cc	Mindbox	办公	com.kirakuapp.neatify	
+app_kirakuapp_time_d0a6bf	时刻日记	生活服务	com.kirakuapp.time	
+app_klb_3f004c	昆仑银行	金融	com.klb.bank	
+app_koudai_weishop_59bb68	微店店长版	购物	com.koudai.weishop	
+app_trailsense_dev_2d681b	Trail Sense	工具	com.kylecorry.trail_sense.dev	
+app_huolala_eclient_627f77	货拉拉企业版	出行	com.lalamove.huolala.eclient	
+app_lelovelife_bookbox_1dee07	乐记	生活服务	com.lelovelife.android.bookbox	
+app_lerp_monitor_7b6d3a	监控相机	工具	com.lerp.monitor	
+app_lockin_loock_52a15c	鹿客管家	生活服务	com.lockin.loock	
+app_lqlc_mortgagecalcula_55317e	房贷计算器	金融	com.lqlc.mortgagecalculator	
+app_magpie_8483d7	Magpie	工具	com.magpie.android	
+app_meitian_meitianys_655dcb	每天YS	娱乐	com.meitian.meitianys	
+app_microdeer_physicsfor_519196	物理公式手册	教育	com.microdeer.physicsformulas	
+app_miralume_olareader_23e0cd	欧拉阅读	新闻阅读	com.miralume.olareader	
+app_mojawa_27c005	MOJAWAFit	运动健康	com.mojawa.cn	
+app_momsmart_lamp_974c84	MOMAX Smart	生活服务	com.momsmart.lamp	
+app_mrlaughing_moyuan_4ba1f2	墨园	生活服务	com.mrlaughing.moyuan	
+app_mtz_iconfilter_2990f1	MTZ图标过滤	玩机工具	com.mtz.iconfilter	
+app_mugua_keyfill_c9764f	KeyFill	玩机工具	com.mugua.keyfill	
+app_mxchip_project352_dceaa3	352Life	生活服务	com.mxchip.project352	
+app_namcobandaigames_pac_03851a	PAC-MAN	游戏	com.namcobandaigames.pacmantournaments	
+app_narutotimer_1bae0b	替身计时器	工具	com.narutotimer	
+app_nbgh_society_295a87	甬工惠	生活服务	com.nbgh.society	
+app_necta_wifimouse_fa7cf1	WiFi Mouse Pro	工具	com.necta.wifimouse	
+app_netease_g104_618906	漫威超级战争	游戏	com.netease.g104.cn	
+app_noolingo_42069f	Noolingo	教育	com.noolingo.app	
+app_nothing_camera2magic_83bc5d	Camera2 Magic	玩机工具	com.nothing.camera2magic	
+app_openminis_29bff6	Minis	工具	com.openminis.app	
+app_oplus_studycenter_9cf845	学习空间	教育	com.oplus.studycenter	
+app_moss_phone_174fa3	心力球	工具	com.oplusai.moss.phone	
+app_panda_gout_faef2c	痛风快好	运动健康	com.panda.gout	
+app_panpandada_coloros15_8a084d	C15图标包	个性化	com.panpandada.coloros15	
+app_penghaoxiong_cityexp_e93244	城探	出行	com.penghaoxiong.android.cityexploration	
+app_pinrule_jy_0c0298	金庸群侠小传	游戏	com.pinrule.jy	
+app_pluto_xianzhe_41a196	com.pluto.xianzhe	工具	com.pluto.xianzhe	
+app_privatrans_fd52a8	PrivaTrans	工具	com.privatrans	
+app_prophenote_d67159	PropheNote	办公	com.prophenote.app	
+app_purequark_92a1d9	PureQuark	玩机工具	com.purequark.app	
+app_quark_bypass_1029f3	Quark Bypass	玩机工具	com.quark.bypass	
+app_questionsearch_0cd2a3	题库搜题	教育	com.questionsearch	
+app_quxianzhuan_wap_d62769	趣闲赚	生活服务	com.quxianzhuan.wap	
+app_rdever_areader_41d278	山丘阅读	新闻阅读	com.rdever.areader	
+app_risediary_ee176f	起飞日记	生活服务	com.risediary.app	
+app_rong862_fqywx_faf0db	企微小打手	玩机工具	com.rong862.fqywx	
+app_magpie_tile_54284f	Magpie 磁贴	玩机工具	com.ruin.magpie.tile	
+app_screen_remote_0b8650	Screen Remote	工具	com.screen.remote.android	
+app_seazon_feedme_512087	FeedMe	新闻阅读	com.seazon.feedme	
+app_security_sxexam_54c33d	SXExam	教育	com.security.sxexam	
+app_segasvd_weaponfields_f42402	Weapon Field Strip	游戏	com.segasvd.WeaponFieldStrip	
+app_senqisi_jotmo_d5ff43	即我	办公	com.senqisi.jotmo	
+app_shanks_atomd_18e720	atomd	工具	com.shanks.atomd	
+app_shanks_ducko_f0868f	Ducko	工具	com.shanks.ducko	
+app_pos_collectmoney_77cbff	连尚赚钱吧	金融	com.shengpay.pos.collectmoney	
+app_silkreader_test_cae0bb	Jerrybook	新闻阅读	com.silkreader.app.test	
+app_sipeter_clonetts_022eef	CloneTTS	工具	com.sipeter.clonetts	
+app_slideindex_c623ba	X手势	玩机工具	com.slideindex.app	
+app_sofarsogood_incredib_dc3c19	Incredibox	游戏	com.sofarsogood.incredibox	
+app_softcharm_trace_61e44e	trace	工具	com.softcharm.trace	
+app_lark_sajj966_513c57	锦鲲	办公	com.ss.android.lark.sajj966	
+app_suunto_china_7d2a86	Suunto	运动健康	com.stt.android.suunto.china	
+app_studyapp_bailinglear_7fb671	呱唧英语	教育	com.studyapp.bailinglearn	
+app_supor_aiot_f615d6	苏泊尔	生活服务	com.supor.aiot	
+app_szlanyou_iov_2e7ab6	启辰	出行	com.szlanyou.iov	
+app_szmx_album_e4786e	小拾记	摄影	com.szmx.album	
+app_talicai_talicaiclien_61101f	小她	金融	com.talicai.talicaiclient	
+app_tamer_bili_5ecdc4	BiliTamer	玩机工具	com.tamer.bili	
+app_trip_merchant_3b091a	飞猪酒店商家	办公	com.taobao.trip.merchant	
+app_tencent_alice_498353	天天风之旅	游戏	com.tencent.Alice	
+app_tencent_nba2kol_5d41dc	NBA2K助手	游戏	com.tencent.nba2kol	
+app_timeline_bfab30	模板记	工具	com.timeline	
+app_theastro_wear_3a7555	流宇	运动健康	com.tytech.theastro.wear	
+app_very_splittranslate_612b96	分句阅读	教育	com.very.app.split_translate	
+app_verysync_verysyncand_1c29b0	微力同步	工具	com.verysync.verysyncandroid	
+app_viewer_comicscreen_8b3a16	Comic Screen	新闻阅读	com.viewer.comicscreen	
+app_wallpaperscraft_styl_2d4ca4	issa	个性化	com.wallpaperscraft.stylecraft	
+app_wangshaojie_libretv_1f11ca	静观 TV	娱乐	com.wangshaojie.libretv	
+app_watch_assistant_da9b2b	腕连手表助手	工具	com.watch.assistant	
+app_wb_api_7c141b	wb2api	工具	com.wb.api	
+app_wbzhutudesign_dengqi_f7cb43	微商截图设计	工具	com.wbzhutudesign.dengqing	
+app_webtoapk_builder_d49083	游龙网页转应用	工具	com.webtoapk.builder	
+app_wechat_go_348237	WeChat Go	出行	com.wechat.go	
+app_weilan_audioedit_79526d	音频转换提取器	工具	com.weilan.audioedit	
+app_wenzflow_368a28	WenzFlow	办公	com.wenzflow.app	
+app_wifi_router_fd6436	小鹿由	工具	com.wifi.router	
+app_woodleaves_read_129193	常读免费小说	新闻阅读	com.woodleaves.read	
+app_workbuddy_fivegswitc_9b2549	5G 开关	玩机工具	com.workbuddy.fivegswitch	
+app_xbtfwr6w_b537b0	小助手	工具	com.xbtfwr6w	
+app_xianyoumi_xltbdc_650cf8	乐学同步英语	教育	com.xianyoumi.xltbdc.app	
+app_xiaohuangyu_idlefish_9f54c9	小黄鱼	购物	com.xiaohuangyu.idlefish	
+app_ximalayaos_sport_9d9363	喜马拉雅穿戴	娱乐	com.ximalayaos.app.sport	
+app_xteink_xtplushpaper_d00061	阅星曈	工具	com.xteink.xtplushpaper	
+app_xueersi_aitutor_85c114	数学天天练	教育	com.xueersi.aitutor	
+app_y_om_2bd33e	OpenManager	工具	com.y.om	
+app_yagay_listcleaner_613ab9	列表清理	玩机工具	com.yagay.ListCleaner	
+app_yangli_timeledger_f437af	知时	工具	com.yangli.timeledger	
+app_ddremote_controller_057922	DD远程控制	工具	com.ybblab.ddremote.controller	
+app_ymx_ymxh_56a8e4	云喵星盒	工具	com.ymx.ymxh	
+app_youjumpijump_a3e79d	你跳我也跳	工具	com.youjumpijump	
+app_almanac_abroad_2d72f2	萬年曆黃曆	生活服务	com.youloft.almanac.abroad	
+app_yutingou_yingzhongyi_8485e6	影中影	摄影	com.yutingou.yingzhongying	
+app_phoenix_custom_fd3fcf	享学堂	教育	com.yxt.phoenix.custom	
+app_zeptolab_ctrorigins_b60f8e	割绳子：起源	游戏	com.zeptolab.ctrorigins	
+app_zero_952d56	ZERO	出行	com.zero.car	
+app_zhengnan_dbtype_0aa6ab	DbType	玩机工具	com.zhengnan.dbtype	
+app_zhixun_numberpuz_ee7524	Number Puzzle	游戏	com.zhixun.numberpuz	
+app_nearme_gamecenter_fdbb79	指尖四川麻将	游戏	com.zjgdmj.net.nearme.gamecenter	
+app_zjkj_zsread_5ebcaf	枕上读书	新闻阅读	com.zjkj.zsread	
+app_zmyjust_suilugo_d62831	Dinox	办公	com.zmyjust.suilugo	
+app_zoundindustries_mars_351c4d	Marshall Bluetooth	工具	com.zoundindustries.marshallbt	
+app_zunzhi_esim_9744a0	ESim电工仿真	工具	com.zunzhi.esim	
+app_zz_douyin_496cfc	抖仙人	玩机工具	com.zz.douyin	
+app_bookisle_bookisle_624313	z-lib	新闻阅读	dev.bookisle.bookisle	
+app_carmode_carplusprobe_e19172	CarMode	出行	dev.carmode.carplusprobe	
+app_mapleai_code_a845e8	Maple Code	工具	dev.mapleai.code	
+app_dev_zerotermux_a7167e	ZeroTermux	工具	dev.zerotermux	
+app_szkingdom_phone_90921a	掌证宝	金融	dongzheng.szkingdom.android.phone	
+app_linksheet_nightly_f23ef9	LinkSheet Nightly	工具	fe.linksheet.nightly	
+app_flar2_homebutton_ddcf7b	Button Mapper	玩机工具	flar2.homebutton	
+app_xym_marknow_88db01	MarkNow	生活服务	im.xym.marknow	
+app_diandd_douimehook_48a8ea	DoubaoType 美化	玩机工具	io.github.diandd.douimehook	
+app_dorumrr_de1984_274187	De1984	玩机工具	io.github.dorumrr.de1984	
+app_guimc233_oplusprivac_ddf399	OplusPrivacyGuard	玩机工具	io.github.guimc233.oplusprivacyguard	
+app_github_lspilot_ace135	LSPilot-Next	玩机工具	io.github.lspilot	
+app_toki_subtitle_99487d	Toki 字幕版	玩机工具	io.github.meiyongai.toki.subtitle	
+app_nicochanyo_c17fpover_50676a	C17锁屏流体云优化	玩机工具	io.github.nicochanyo.c17fpoverlap	
+app_oosl_lime_a61eb6	Lime	玩机工具	io.github.oosl.lime	
+app_github_qauxv_573e28	QAuxiliary	玩机工具	io.github.qauxv	
+app_vhukze_viewtrim_80ffb8	界律	玩机工具	io.github.vhukze.viewtrim	
+app_whitemoon319_yinli_81657f	音璃	玩机工具	io.github.whitemoon319.yinli	
+app_zealler9560_googlere_5bcd36	谷歌区域伪装	玩机工具	io.github.zealler9560.googleregion	
+app_safepal_wallet_91a920	SafePal	金融	io.safepal.wallet	
+app_yxhapp_gx_15a227	药品移动监管	办公	io.yxhapp.gx	
+app_eldavo_ylih_996333	ylih	工具	it.eldavo.ylih	
+app_yusukey_getsauce_1e54f8	Get Sauce	工具	jp.yusukey.getsauce	
+app_me_simplehook_c1b020	SimpleHookR	玩机工具	me.simpleHook	
+app_moxun_fit_d7d107	魔训	运动健康	moxun.fit	
+app_unitepower_zhitong_e462ca	智通直聘	生活服务	net.unitepower.zhitong	
+app_handmadeideas_floccu_398535	Floccus	工具	org.handmadeideas.floccus	
+app_nsh07_wikireader_5fafa4	WikiReader	新闻阅读	org.nsh07.wikireader	
+app_sojex_finance_f9db8f	口袋贵金属	金融	org.sojex.finance	
+app_idreams_skyforcehd_70e05b	Sky Force	游戏	pl.idreams.skyforcehd	
+app_plus_h583259bc_e2ec69	中兴微IMEI修改移除远控	玩机工具	plus.H583259BC	
+app_plus_h5925efe7_b7f7db	中兴微管理后台	工具	plus.H5925EFE7	
+app_onekey_wallet_ec523a	OneKey	金融	so.onekey.app.wallet	
+app_chuyb_fakescreen_dc7140	fakeScreen	玩机工具	top.chuyb.fakeScreen	
+app_webcat_app223806_49f800	WebCat 223806	工具	top.webcat.app223806	
+app_wkbin_taixu_e58fc0	太墟	玩机工具	top.wkbin.taixu	
+app_uni_uni874de3d_a82398	随身WiFi	工具	uni.UNI874DE3D	
