@@ -123,6 +123,7 @@ class DynamicIconStyle private constructor() {
                 IconTone.FG_ACCENT_REMAP,
                 IconTone.FG_MINIMAL_IOS18,
                 IconTone.FG_SDF_RELIGHT,
+                IconTone.FG_LIQUID_GLASS,
                 IconTone.FG_CEL_GOUACHE,
                 IconTone.FG_GRADIENT_MAP -> {
                     if (isDarkPlate) IconTone.FG_MONO_WHITE
@@ -135,35 +136,12 @@ class DynamicIconStyle private constructor() {
 
         @JvmStatic
         fun clampScaledSide(targetSize: Int, baseSide: Float, fill: Float, userScale: Float): Float {
-            if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale)
-            val desired = baseSide * userScale
-            val canvasSafe = Math.max(1f, targetSize - 4f)
-            val maxNoClip = canvasSafe / Math.max(0.1f, fill)
-            return Math.min(desired, Math.max(baseSide, maxNoClip))
+            return IconTone.clampScaledSide(targetSize, baseSide, fill, userScale)
         }
 
         @JvmStatic
         fun measureOpaqueFill(raw: Bitmap?): Float {
-            if (raw == null || raw.isRecycled()) return 1f
-            val w = raw.getWidth()
-            val h = raw.getHeight()
-            val step = Math.max(1, Math.min(w, h) / 72)
-            var minX = w
-            var minY = h
-            var maxX = -1
-            var maxY = -1
-            for (y in (0 until h) step step) {
-                for (x in (0 until w) step step) {
-                    if (((raw.getPixel(x, y) ushr 24) and 0xFF) > 12) {
-                        if (x < minX) minX = x
-                        if (x > maxX) maxX = x
-                        if (y < minY) minY = y
-                        if (y > maxY) maxY = y
-                    }
-                }
-            }
-            if (maxX < minX || maxY < minY) return 1f
-            return Math.max((maxX - minX + 1f) / w, (maxY - minY + 1f) / h)
+            return IconTone.measureCenteredOpaqueFill(raw)
         }
 
         @JvmStatic
@@ -599,6 +577,16 @@ class DynamicIconStyle private constructor() {
                 if (tone.fgStyle == IconTone.FG_DOT_MATRIX && tone.hasFgCustomColor) {
                     return tone.fgCustomColor
                 }
+                if (tone.fgStyle == IconTone.FG_LIQUID_GLASS) {
+                    if (tone.colorHarmony == IconTone.HARMONY_WALLPAPER &&
+                            pureLuminance(tone.fgCustomColor) > 0.72) {
+                        return 0xFF1E293B.toInt()
+                    }
+                    if (bg != null && bg.hasPlate()) {
+                        return if (isDarkPlateSafe(bg, tone)) 0xFFFFFFFF.toInt() else 0xFF1E293B.toInt()
+                    }
+                    return 0xFFFFFFFF.toInt()
+                }
                 if (tone.fgStyle == IconTone.FG_MINIMAL_IOS18 || tone.fgStyle == IconTone.FG_RISOGRAPH ||
                         tone.fgStyle == IconTone.FG_HALFTONE_DITHER || tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
                         tone.fgStyle == IconTone.FG_CEL_GOUACHE) {
@@ -649,6 +637,7 @@ class DynamicIconStyle private constructor() {
                     weatherTone.fgStyle == IconTone.FG_ACCENT_REMAP ||
                     weatherTone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
                     weatherTone.fgStyle == IconTone.FG_SDF_RELIGHT ||
+                    weatherTone.fgStyle == IconTone.FG_LIQUID_GLASS ||
                     weatherTone.fgStyle == IconTone.FG_CEL_GOUACHE ||
                     weatherTone.fgStyle == IconTone.FG_RISOGRAPH ||
                     weatherTone.fgStyle == IconTone.FG_HALFTONE_DITHER ||
