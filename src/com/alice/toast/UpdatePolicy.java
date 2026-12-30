@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-final class UpdatePolicy {
-    static final class Source {
+public final class UpdatePolicy {
+    public static final class Source {
         final String name;
         final String url;
         final boolean allowRedirect;

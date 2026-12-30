@@ -61,6 +61,18 @@ class ThemeParityTest(unittest.TestCase):
             self.assertEqual(_parse_java_string_array(java_text, f"{const}_EXACT"), vdata["systemExact"])
             self.assertEqual(_parse_java_pairs(java_text, f"{const}_ALIASES"), vdata["aliases"])
             self.assertEqual(_parse_java_fallbacks(java_text, f"{const}_FALLBACKS"), vdata["fallbacks"])
+            # Single-pass topological closure: every source key must reach its full alias closure in 1 pass.
+            aliases = vdata["aliases"]
+            for src in sorted({s for s, _ in aliases}):
+                m1 = {src: "v"}
+                for s, t in aliases:
+                    if s in m1 and t not in m1:
+                        m1[t] = m1[s]
+                m2 = dict(m1)
+                for s, t in aliases:
+                    if s in m2 and t not in m2:
+                        m2[t] = m2[s]
+                self.assertEqual(m1, m2, f"{vkey} alias not single-pass closed for {src}: missing {sorted(set(m2) - set(m1))}")
 
         self.assertEqual(export_themes.ENGINE_VERSION, data["engineVersion"])
         self.assertEqual(export_themes.DEFAULT_COLOR_EDITOR_VERSION, data["defaultColorEditorVersion"])
@@ -164,7 +176,7 @@ public class JavaExportParity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "ToastTest", "ToastTest", "Brhiza", "1.0.0", "16000", exp, renderer, outDir);
+                ThemeArchive.write(os, fmt, "ToastTest", "ToastTest", "Brhiza", "1.0.0", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir);
             }
         }
     }
@@ -390,7 +402,7 @@ public class JavaDynParity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "ToastDyn", "ToastDyn", "Brhiza", "1.0.0", "16000", exp, renderer, outDir, null, true);
+                ThemeArchive.write(os, fmt, "ToastDyn", "ToastDyn", "Brhiza", "1.0.0", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir, null, true);
             }
         }
     }
@@ -566,7 +578,7 @@ public class JavaStyledParity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "StyledDyn", "StyledDyn", "Brhiza", "1.0.0", "16000", exp, renderer, outDir, null, true);
+                ThemeArchive.write(os, fmt, "StyledDyn", "StyledDyn", "Brhiza", "1.0.0", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir, null, true);
             }
         }
     }
@@ -737,7 +749,7 @@ public class JavaFullParity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "FullParity", "FullParity", "Brhiza", "1.0.0", "16000", exp, renderer, outDir, null, false, true);
+                ThemeArchive.write(os, fmt, "FullParity", "FullParity", "Brhiza", "1.0.0", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir, null, false, true);
             }
         }
     }
@@ -930,7 +942,7 @@ public class JavaV81Parity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "V81Parity", "V81Parity", "Brhiza", "1.0.0", "16000", exp, renderer, outDir, null, false, true);
+                ThemeArchive.write(os, fmt, "V81Parity", "V81Parity", "Brhiza", "1.0.0", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir, null, false, true);
             }
         }
     }
@@ -975,8 +987,9 @@ public class JavaV81Parity {
                                     not fn.endswith(".9.png")
                                     and not fn.startswith((
                                         "vivo_battery_", "vivo_save_mode_battery_",
-                                        "vivo_wifi_", "vivo_double_wifi_", "vivo_signal_",
-                                        "vivo_stat_sys_", "vivo_alarm_", "vivo_bluetooth_",
+                                        "vivo_wifi_", "vivo_double_wifi_", "vivo_deputy_wifi_",
+                                        "vivo_triple_wifi_", "vivo_unavailable_wifi_", "vivo_vowifi_",
+                                        "vivo_signal_", "vivo_stat_sys_", "vivo_alarm_", "vivo_bluetooth_",
                                         "vivo_vpn_", "vivo_headset_", "vivo_hd_", "vivo_volte",
                                         "stat_sys_",
                                     ))
@@ -1074,7 +1087,7 @@ public class JavaMac84Parity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "Mac84", "Mac84", "Brhiza", "1.0.0", "16000", exp, renderer, outDir, null, false, true);
+                ThemeArchive.write(os, fmt, "Mac84", "Mac84", "Brhiza", "1.0.0", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir, null, false, true);
             }
         }
     }
@@ -1381,7 +1394,7 @@ public class JavaV125Parity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "V125Parity", "V125Parity", "Brhiza", "1.12.5", "16000", exp, renderer, outDir, null, false, true);
+                ThemeArchive.write(os, fmt, "V125Parity", "V125Parity", "Brhiza", "1.12.5", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir, null, false, true);
             }
         }
     }
@@ -1427,7 +1440,7 @@ public class JavaV125Parity {
                                     self.assertEqual(pm.read(xml_name), jm.read(xml_name), f"xml mismatch {py_fmt}:{mod}/{xml_name}")
                     if py_fmt == "hnt":
                         with ZipFile(BytesIO(pz.read("com.android.systemui.status"))) as sz:
-                            self.assertEqual(sum(1 for n in sz.namelist() if not n.endswith("/")), 32)
+                            self.assertEqual(sum(1 for n in sz.namelist() if not n.endswith("/")), 37)
                     elif py_fmt == "mtz":
                         with ZipFile(BytesIO(pz.read("com.android.contacts"))) as cz:
                             self.assertIn(b'name="default_theme">true<', cz.read("theme_values.xml"))
@@ -1565,7 +1578,7 @@ public class JavaV126Parity {
                 }
             };
             try (OutputStream os = new FileOutputStream(out)) {
-                ThemeArchive.write(os, fmt, "V126Parity", "V126Parity", "Brhiza", "1.12.6", "16000", exp, renderer, outDir, null, false, true);
+                ThemeArchive.write(os, fmt, "V126Parity", "V126Parity", "Brhiza", "1.12.6", ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, exp, renderer, outDir, null, false, true);
             }
         }
     }
@@ -1650,14 +1663,319 @@ public class JavaV126Parity {
                                     self.assertTrue(all(i.compress_type == ZIP_STORED for i in bz.infolist()))
                         elif py_fmt == "hnt":
                             with ZipFile(BytesIO(pz.read("com.android.systemui.status"))) as sz:
-                                self.assertEqual(sum(1 for n in sz.namelist() if not n.endswith("/")), 32)
+                                self.assertEqual(sum(1 for n in sz.namelist() if not n.endswith("/")), 37)
                         elif py_fmt == "theme":
                             with ZipFile(BytesIO(pz.read("com.android.systemui"))) as sz:
                                 cxml = sz.read("assets/colors.xml")
                                 self.assertIn(b'name="status_bar_qs_icon_bg_drawable_global_theme">false<', cxml)
-                                want_aod = b"false" if variant == "partial" else b"true"
-                                self.assertIn(b'name="aod_clock_global_theme">' + want_aod + b"<", cxml)
-                                self.assertIn(b'name="keyguard_fp_global_theme_enable">true<', cxml)
+                                self.assertIn(b'name="status_bar_qs_icon_tint_color">true<', cxml)
+                                self.assertIn(b'name="aod_clock_global_theme">false<', cxml)
+                                self.assertIn(b'name="keyguard_clock_global_theme_enable">false<', cxml)
+                                self.assertNotIn(b"keyguard_fp_global_theme_enable", cxml)
+
+    def test_xiaomi_v17_statusbar_fulltheme_and_magisk_parity(self):
+        """Ensure Xiaomi HyperOS 3-4 (v17) 166-icon statusbar, full-theme modules & Magisk scripts are 1:1 Python <-> Java."""
+        sys.path.insert(0, str(ROOT / "framework"))
+        import theme_statusbar as tsb
+
+        styles = ("toast", "sugar", "dotmatrix", "braun", "blackgold")
+        theme_meta = (
+            '{"schemaVersion":1,"style":"toast","displayName":"吐司拟物主题",'
+            '"palette":{"accent":"#C86432","qsActiveBg":"#C86432","folderBgLight":"#CCFAF3E8",'
+            '"surfaceCardLight":"#FFF8F0","surfaceCardDark":"#26211D"},'
+            '"lockscreen":{"clockColor":"#FFF8EE","dateColor":"#E8D9C5","unlockHint":"上滑解锁","styleVariant":"skeuo"},'
+            '"launcher":{"folderCornerRadius":22,"indicatorActive":"#C86432"}}'
+        ).encode("utf-8")
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (242, 232, 218)).save(wall_buf, "WEBP", quality=80)
+        wall_webp = wall_buf.getvalue()
+        land_buf = BytesIO()
+        Image.new("RGB", (640, 400), (238, 226, 210)).save(land_buf, "WEBP", quality=80)
+        land_webp = land_buf.getvalue()
+
+        def solid(w: int, h: int, col=(200, 100, 50, 220)) -> bytes:
+            buf = BytesIO()
+            Image.new("RGBA", (w, h), col).save(buf, "PNG")
+            return buf.getvalue()
+
+        fallback_ids = sorted({
+            fb["drawable"]
+            for vdata in theme_vendors.VENDORS.values()
+            for fb in vdata["fallbacks"]
+        })
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_path = Path(td)
+            classes_dir = tmp_path / "classes"
+            classes_dir.mkdir()
+            apk_path = tmp_path / "xiaomi_v17.apk"
+            with ZipFile(apk_path, "w") as z:
+                z.writestr("assets/appfilter.xml", b'<resources><item component="ComponentInfo{com.demo.app/com.demo.app.Main}" drawable="toast_self"/></resources>')
+                z.writestr("assets/aliases.tsv", b"")
+                icon_png = solid(96, 96)
+                for key in set(fallback_ids) | {"toast_self"}:
+                    z.writestr(f"res/drawable-nodpi-v4/{key}.png", icon_png)
+                z.writestr("assets/theme/theme.json", theme_meta)
+                for wn in ("wallpaper_home_light.webp", "wallpaper_home_dark.webp", "wallpaper_lock.webp"):
+                    z.writestr(f"assets/theme/{wn}", wall_webp)
+                z.writestr("assets/theme/wallpaper_land.webp", land_webp)
+                z.writestr("assets/theme/indicator_active.png", solid(32, 32))
+                z.writestr("assets/theme/indicator_inactive.png", solid(32, 32, (160, 150, 140, 180)))
+                z.writestr("assets/theme/aod_emblem.png", solid(240, 240))
+                for k in ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound"):
+                    z.writestr(f"assets/theme/dial_num_{k}.png", solid(120, 120))
+                    z.writestr(f"assets/theme/dial_num_dark_{k}.png", solid(120, 120, (240, 230, 220, 255)))
+
+            driver = tmp_path / "JavaXiaomiV17Parity.java"
+            driver.write_text(
+                '''package iconkit;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.*;
+import javax.imageio.ImageIO;
+
+public class JavaXiaomiV17Parity {
+    public static void main(String[] args) throws Exception {
+        File apkFile = new File(args[0]);
+        Path outDir = Path.of(args[1]);
+        // 1. Dump Xiaomi 166 statusbar icons for each requested style
+        for (int i = 2; i < args.length; i++) {
+            String st = args[i];
+            ThemeArchive.FullThemeMeta meta = ThemeArchive.FullThemeMeta.parse(
+                ("{\\\"style\\\":\\\"" + st + "\\\",\\\"palette\\\":{\\\"accent\\\":\\\"#C86432\\\"}}").getBytes());
+            LinkedHashMap<String, byte[]> sb = ThemeStatusBar.renderXiaomiStatusBarIcons(meta);
+            Path sd = outDir.resolve("sb_" + st);
+            Files.createDirectories(sd);
+            for (Map.Entry<String, byte[]> e : sb.entrySet()) {
+                Files.write(sd.resolve(e.getKey()), e.getValue());
+            }
+        }
+        // 2. Export uiVersion=17 full-theme MTZ and Magisk zip
+        Map<String, String> base = new LinkedHashMap<>();
+        base.put("com.demo.app", "toast_self");
+        try (ZipFile z = new ZipFile(apkFile)) {
+            Set<String> avail = new HashSet<>();
+            Enumeration<? extends ZipEntry> en = z.entries();
+            while (en.hasMoreElements()) {
+                String n = en.nextElement().getName();
+                if (n.startsWith("res/drawable-nodpi-v4/") && n.endsWith(".png")) {
+                    avail.add(n.substring("res/drawable-nodpi-v4/".length(), n.length() - 4));
+                }
+            }
+            ThemeArchive.Renderer renderer = new ThemeArchive.Renderer() {
+                @Override public void icon(String key, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(224, 224, BufferedImage.TYPE_INT_ARGB), "png", os);
+                }
+                @Override public void preview(int off, int cols, int rows, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public boolean hasFullThemeAsset(String relPath) { return z.getEntry("assets/" + relPath) != null; }
+                @Override public byte[] readFullThemeMeta() throws IOException {
+                    try (InputStream is = z.getInputStream(z.getEntry("assets/theme/theme.json"))) { return is.readAllBytes(); }
+                }
+                @Override public byte[] readFullThemeAssetBytes(String relPath) throws IOException {
+                    ZipEntry e = z.getEntry("assets/" + relPath);
+                    if (e == null) return null;
+                    try (InputStream is = z.getInputStream(e)) { return is.readAllBytes(); }
+                }
+                @Override public void themeImage(String relPath, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+                @Override public void renderFullPreview(String kind, int w, int h, boolean png, OutputStream os) throws IOException {
+                    ImageIO.write(new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB), png ? "png" : "jpg", os);
+                }
+            };
+            LinkedHashMap<String, String> mtzExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.MTZ,
+                ThemeArchive.supplementSystemSlots(ThemeArchive.Format.MTZ, base, id -> avail.contains(id) ? id : null, null));
+            try (OutputStream os = new FileOutputStream(outDir.resolve("java_h4.mtz").toFile())) {
+                ThemeArchive.write(os, ThemeArchive.Format.MTZ, "H4Parity", "H4Parity", "Brhiza", "1.17.0",
+                    "16000", mtzExp, renderer, outDir.toFile(), null, false, true, false, false, true, 17);
+            }
+            LinkedHashMap<String, String> magExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.MAGISK,
+                ThemeArchive.supplementSystemSlots(ThemeArchive.Format.MAGISK, base, id -> avail.contains(id) ? id : null, null));
+            try (OutputStream os = new FileOutputStream(outDir.resolve("java_h4_magisk.zip").toFile())) {
+                ThemeArchive.write(os, ThemeArchive.Format.MAGISK, "HyperParity", "HyperParity", "Brhiza", "1.17.0",
+                    "16000", magExp, renderer, outDir.toFile(), null, false, false, false, false, true, 17);
+            }
+        }
+    }
+}
+''',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["javac", "--release", "11", "-encoding", "UTF-8", "-d", classes_dir,
+                 *(ROOT / "framework/src/iconkit").glob("*.java"), driver],
+                check=True,
+            )
+            subprocess.run(
+                ["java", "-ea", "-cp", str(classes_dir), "iconkit.JavaXiaomiV17Parity",
+                 str(apk_path), str(tmp_path), *styles],
+                check=True,
+            )
+
+            # 1. Verify pixel-exact parity of all 166 Xiaomi statusbar PNGs across 5 styles (830 PNGs)
+            for st in styles:
+                py_sb = tsb.render_xiaomi_statusbar_icons({"style": st, "palette": {"accent": "#C86432"}})
+                j_dir = tmp_path / f"sb_{st}"
+                j_names = sorted(p.name for p in j_dir.glob("*.png"))
+                self.assertEqual(len(py_sb), 166)
+                self.assertEqual(j_names, sorted(py_sb.keys()), f"xiaomi sb keys mismatch for {st}")
+                for fn, py_png in py_sb.items():
+                    with Image.open(BytesIO(py_png)) as pi, Image.open(j_dir / fn) as ji:
+                        self.assertEqual(pi.size, ji.size, f"sb size mismatch {st}/{fn}")
+                        self.assertEqual(pi.convert("RGBA").tobytes(), ji.convert("RGBA").tobytes(), f"sb pixel mismatch {st}/{fn}")
+
+            # 2. Export Python uiVersion=17 full-theme MTZ & Magisk zip, compare against Java
+            py_mtz = tmp_path / "py_h4.mtz"
+            py_mag = tmp_path / "py_h4_magisk.zip"
+            subprocess.run(
+                [sys.executable, str(ROOT / "framework/export_themes.py"),
+                 str(apk_path), str(py_mtz),
+                 "--title", "H4Parity", "--version", "1.17.0", "--author", "Brhiza",
+                 "--ui", "17", "--full-theme"],
+                check=True, capture_output=True,
+            )
+            subprocess.run(
+                [sys.executable, str(ROOT / "framework/export_themes.py"),
+                 str(apk_path), str(py_mag),
+                 "--title", "HyperParity", "--version", "1.17.0", "--author", "Brhiza",
+                 "--magisk", "--ui", "17"],
+                check=True, capture_output=True,
+            )
+            java_mtz = tmp_path / "java_h4.mtz"
+            java_mag = tmp_path / "java_h4_magisk.zip"
+            for label, p, fmt in (("py_mtz", py_mtz, "mtz"), ("java_mtz", java_mtz, "mtz"),
+                                  ("py_mag", py_mag, "magisk"), ("java_mag", java_mag, "magisk")):
+                rep = audit_themes.audit_theme(p, fmt=fmt)
+                self.assertTrue(rep["ok"], f"{label} errors: {rep['errors']}")
+                self.assertEqual(rep["warnings"], [], f"{label} warnings: {rep['warnings']}")
+
+            with ZipFile(py_mtz) as pz, ZipFile(java_mtz) as jz:
+                self.assertEqual(set(pz.namelist()), set(jz.namelist()))
+                py_desc = [(e.tag, (e.text or "").strip()) for e in ET.fromstring(pz.read("description.xml"))]
+                ja_desc = [(e.tag, (e.text or "").strip()) for e in ET.fromstring(jz.read("description.xml"))]
+                self.assertEqual(py_desc, ja_desc)
+                desc_map = dict(py_desc)
+                self.assertEqual(desc_map.get("uiVersion"), "17")
+                self.assertEqual(desc_map.get("miuiAdapterVersion"), "3.3")
+                self.assertEqual(desc_map.get("resourceType"), "theme")
+                for mod in ("com.miui.fliphome", "com.android.contacts", "miui.systemui.plugin",
+                            "com.android.systemui", "com.miui.home", "com.android.mms",
+                            "com.android.settings", "framework-res", "framework-miui-res", "lockscreen", "aod"):
+                    with ZipFile(BytesIO(pz.read(mod))) as pm, ZipFile(BytesIO(jz.read(mod))) as jm:
+                        self.assertEqual(set(pm.namelist()), set(jm.namelist()), f"file set mismatch in {mod}")
+                        for fn in pm.namelist():
+                            if fn.endswith(".xml"):
+                                self.assertEqual(pm.read(fn), jm.read(fn), f"xml mismatch in {mod}/{fn}")
+                # Procedural PNG pixel parity spot-checks on newly added v17 assets
+                for mod, fn in (
+                    ("com.miui.fliphome", "res/drawable-xxhdpi/fliphome_card_bg.9.png"),
+                    ("com.android.contacts", "res/drawable-xxhdpi/dialer_btn_call_bg.png"),
+                    ("com.android.contacts", "res/drawable-xxhdpi/sim1_new.png"),
+                    ("com.android.contacts", "nightmode/res/drawable-xxhdpi/sim2_new.png"),
+                    ("miui.systemui.plugin", "res/drawable-xxhdpi/qs_background_restricted.png"),
+                    ("miui.systemui.plugin", "res/drawable-xxhdpi/ic_qs_tile_mark_add.png"),
+                    ("com.android.systemui", "res/drawable-xxhdpi/notification_dismiss_normal_bg.png"),
+                    ("com.android.systemui", "res/drawable-xxhdpi/hollow_battery_meter_normal_tint.png"),
+                ):
+                    with ZipFile(BytesIO(pz.read(mod))) as pm, ZipFile(BytesIO(jz.read(mod))) as jm:
+                        with Image.open(BytesIO(pm.read(fn))) as pi, Image.open(BytesIO(jm.read(fn))) as ji:
+                            self.assertEqual(pi.size, ji.size, f"size mismatch {mod}/{fn}")
+                            self.assertEqual(pi.convert("RGBA").tobytes(), ji.convert("RGBA").tobytes(), f"pixel mismatch {mod}/{fn}")
+
+            with ZipFile(py_mag) as pz, ZipFile(java_mag) as jz:
+                for script in ("customize.sh", "post-fs-data.sh", "service.sh", "uninstall.sh"):
+                    self.assertEqual(pz.read(script), jz.read(script), f"Magisk script mismatch: {script}")
+
+    def test_round2_all_vendors_statusbar_and_fulltheme_parity(self):
+        """Ensure Round 2 ColorOS 17 / HarmonyOS 5-6 / MagicOS 10-11 / OriginOS 7 statusbar & clone flags are 1:1 Python <-> Java."""
+        sys.path.insert(0, str(ROOT / "framework"))
+        import theme_statusbar as tsb
+        import theme_full as tf
+
+        styles = ("toast", "sugar", "dotmatrix", "braun", "blackgold")
+        with tempfile.TemporaryDirectory() as td:
+            tmp_path = Path(td)
+            classes_dir = tmp_path / "classes"
+            classes_dir.mkdir()
+            driver = tmp_path / "JavaRound2Parity.java"
+            driver.write_text(
+                '''package iconkit;
+import java.nio.file.*;
+import java.util.*;
+
+public class JavaRound2Parity {
+    public static void main(String[] args) throws Exception {
+        Path out = Path.of(args[0]);
+        Map<String, byte[]> flags = ThemeFullPack.vivoCloneFlagFiles(null);
+        for (Map.Entry<String, byte[]> e : flags.entrySet()) {
+            Path p = out.resolve("clone").resolve(e.getKey());
+            Files.createDirectories(p.getParent());
+            Files.write(p, e.getValue());
+        }
+        for (int i = 1; i < args.length; i++) {
+            String st = args[i];
+            ThemeArchive.FullThemeMeta meta = ThemeArchive.FullThemeMeta.parse(
+                ("{\\\"style\\\":\\\"" + st + "\\\",\\\"palette\\\":{\\\"accent\\\":\\\"#C86432\\\"}}").getBytes());
+            Path sd = out.resolve(st);
+            Files.createDirectories(sd);
+            LinkedHashMap<String, byte[]> gen = ThemeStatusBar.renderGenericStatusBarIcons(meta);
+            Files.write(sd.resolve("gen_loc.png"), gen.get("stat_sys_location.png"));
+            LinkedHashMap<String, byte[]> hn = ThemeStatusBar.renderHonorStatusBarIcons(meta);
+            for (int w = 0; w <= 4; w++) {
+                Files.write(sd.resolve("hn_wifi7_" + w + ".png"), hn.get("res/drawable-xxhdpi/stat_sys_wifi7_signal_" + w + ".png"));
+            }
+            LinkedHashMap<String, byte[]> vivo = ThemeStatusBar.renderVivoStatusBarIcons(meta);
+            for (String k : new String[]{"vivo_deputy_wifi_signal_3.png", "vivo_triple_wifi_signal_3.png",
+                    "vivo_unavailable_wifi_signal.png", "vivo_vowifi_white.png"}) {
+                Files.write(sd.resolve(k), vivo.get(k));
+            }
+        }
+    }
+}
+''',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["javac", "--release", "11", "-encoding", "UTF-8", "-d", classes_dir,
+                 *(ROOT / "framework/src/iconkit").glob("*.java"), driver],
+                check=True,
+            )
+            subprocess.run(
+                ["java", "-ea", "-cp", str(classes_dir), "iconkit.JavaRound2Parity", str(tmp_path), *styles],
+                check=True,
+            )
+            # 1. vivo 4-canvas clone flags pixel parity
+            py_flags = tf.vivo_clone_flag_files(None)
+            self.assertEqual(len(py_flags), 4)
+            for rel, py_b in py_flags.items():
+                j_b = (tmp_path / "clone" / rel).read_bytes()
+                with Image.open(BytesIO(py_b)) as pi, Image.open(BytesIO(j_b)) as ji:
+                    self.assertEqual(pi.size, ji.size, f"clone size mismatch {rel}")
+                    self.assertEqual(pi.convert("RGBA").tobytes(), ji.convert("RGBA").tobytes(), f"clone pixel mismatch {rel}")
+
+            # 2. ColorOS location + Honor Wi-Fi 7 + vivo OS7 Wi-Fi/VoWiFi pixel parity across 5 styles
+            for st in styles:
+                meta = {"style": st, "palette": {"accent": "#C86432"}}
+                sd = tmp_path / st
+                py_gen = tsb.render_generic_statusbar_icons(meta)
+                py_hn = tsb.render_honor_statusbar_icons(meta)
+                py_vivo = tsb.render_vivo_statusbar_icons(meta)
+                pairs = [
+                    ("gen_loc.png", py_gen["stat_sys_location.png"]),
+                    *[(f"hn_wifi7_{w}.png", py_hn[f"res/drawable-xxhdpi/stat_sys_wifi7_signal_{w}.png"]) for w in range(5)],
+                    *[(k, py_vivo[k]) for k in ("vivo_deputy_wifi_signal_3.png", "vivo_triple_wifi_signal_3.png",
+                                                "vivo_unavailable_wifi_signal.png", "vivo_vowifi_white.png")],
+                ]
+                for fn, py_b in pairs:
+                    with Image.open(BytesIO(py_b)) as pi, Image.open(sd / fn) as ji:
+                        self.assertEqual(pi.size, ji.size, f"r2 sb size mismatch {st}/{fn}")
+                        self.assertEqual(pi.convert("RGBA").tobytes(), ji.convert("RGBA").tobytes(), f"r2 sb pixel mismatch {st}/{fn}")
 
 
 if __name__ == "__main__":

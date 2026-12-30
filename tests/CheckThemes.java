@@ -313,11 +313,14 @@ class CheckThemes {
         hyperSrc.put("com.android.calendar", "cal");
         hyperSrc.put("com.miui.supermarket", "explicit_market");
         LinkedHashMap<String, String> mtzExpanded = ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, hyperSrc);
-        check(mtzExpanded.size() == 37, "HyperOS 应补齐 21 个缺失别名（含 com.xiaomi.calendar）并保留显式映射，实际 " + mtzExpanded.size());
+        check(mtzExpanded.size() == 40, "HyperOS 应补齐 24 个缺失别名（含 com.xiaomi.calendar 与 OS4 v17 别名）并保留显式映射，实际 " + mtzExpanded.size());
         check("explicit_market".equals(mtzExpanded.get("com.miui.supermarket")), "已有显式别名不应被覆盖");
         check("weather".equals(mtzExpanded.get("com.miui.weather"))
                 && "sec".equals(mtzExpanded.get("com.miui.securitycenter"))
                 && "sec".equals(mtzExpanded.get("com.miui.securitycenter.Main"))
+                && "sec".equals(mtzExpanded.get("com.miui.securitycenter.MainActivity"))
+                && "theme".equals(mtzExpanded.get("com.miui.thememanagerstore.ThemeResourceTabActivity"))
+                && "settings".equals(mtzExpanded.get("com.android.settings.wifi.WifiProvider"))
                 && "dial".equals(mtzExpanded.get("com.android.phone"))
                 && "dial".equals(mtzExpanded.get("com.android.providers.contacts.CallLogProvider"))
                 && "contacts".equals(mtzExpanded.get("com.android.providers.contacts"))
@@ -331,7 +334,7 @@ class CheckThemes {
                 ThemeArchive.Format.MTZ, Map.of("com.android.thememanager", "theme_fb"));
         check("theme_fb".equals(themeRev.get("com.miui.themestore")), "com.android.thememanager 应反向补齐 com.miui.themestore");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, mtzExpanded).equals(mtzExpanded), "HyperOS 别名扩展须幂等");
-        check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK, hyperSrc).size() == 37, "MAGISK 应扩展 HyperOS 别名");
+        check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK, hyperSrc).size() == 40, "MAGISK 应扩展 HyperOS 别名");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK_VIVO, hyperSrc).size() == hyperSrc.size(),
                 "MAGISK_VIVO 不应扩展 HyperOS 别名");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.ZIP, hyperSrc).size() == hyperSrc.size(),
@@ -576,7 +579,7 @@ class CheckThemes {
             if (f == ThemeArchive.Format.COLOR) {
                 Element root = parseXml(outer.get("themeInfo.xml")).getDocumentElement();
                 check("OplusSmartPhoneThemeInfo".equals(root.getTagName()), "COLOR 根节点异常");
-                check("16000".equals(tagText(root, "EditorVersion")), "COLOR 默认 EditorVersion 异常: " + tagText(root, "EditorVersion"));
+                check("17000".equals(tagText(root, "EditorVersion")), "COLOR 默认 EditorVersion 异常: " + tagText(root, "EditorVersion"));
                 check(root.getElementsByTagName("packageInfo").getLength() == 1, "COLOR 缺少 packageInfo");
                 NodeList pkgNodes = ((Element) root.getElementsByTagName("packageInfo").item(0)).getElementsByTagName("package");
                 Set<String> declared = new HashSet<>();
@@ -719,7 +722,7 @@ class CheckThemes {
         ByteArrayOutputStream badEdBytes = new ByteArrayOutputStream();
         ThemeArchive.write(badEdBytes, ThemeArchive.Format.COLOR, "BadEd", "BadEd", "Brhiza", "1.0", "bad", sampleIcons, renderer, null);
         Element badEdRoot = parseXml(entries(badEdBytes.toByteArray(), "COLOR-BAD").get("themeInfo.xml")).getDocumentElement();
-        check("16000".equals(tagText(badEdRoot, "EditorVersion")), "COLOR 非法 EditorVersion 应回退 16000");
+        check("17000".equals(tagText(badEdRoot, "EditorVersion")), "COLOR 非法 EditorVersion 应回退 17000");
 
         // Verify ITZ 2000-icon hard cap protection.
         Map<String, String> many = new LinkedHashMap<>();
@@ -1381,8 +1384,9 @@ class CheckThemes {
                 long stFileCount = stMap.keySet().stream().filter(k -> !k.endsWith("/")).count();
                 check(stMap.containsKey("theme.xml") && stMap.containsKey("night/theme.xml")
                         && stMap.containsKey("res/drawable-xxhdpi/stat_sys_wifi_signal_4.png")
+                        && stMap.containsKey("res/drawable-xxhdpi/stat_sys_wifi7_signal_4.png")
                         && stMap.containsKey("res/drawable-xxhdpi/ic_statusbar_battery_supercharge.png")
-                        && stFileCount == 32,
+                        && stFileCount == 37,
                         "HNT com.android.systemui.status 文件数异常: " + stFileCount);
                 check("HnTheme".equals(parseXml(outerMap.get("unlock/theme.xml")).getDocumentElement().getTagName())
                         && !outerMap.containsKey("unlock/lock_clock_frame.png"),
@@ -1939,7 +1943,7 @@ class CheckThemes {
         check("2.0".equals(ThemeArchive.miuiAdapterVersion(14))
                 && "3.1".equals(ThemeArchive.miuiAdapterVersion(15))
                 && "3.1".equals(ThemeArchive.miuiAdapterVersion(16))
-                && "3.2".equals(ThemeArchive.miuiAdapterVersion(17)),
+                && "3.3".equals(ThemeArchive.miuiAdapterVersion(17)),
                 "miuiAdapterVersion 映射异常");
         check(!ThemeArchive.expandAliases(ThemeArchive.Format.COLOR,
                 Map.of("com.google.android.apps.messaging", "sms", "a.b", "ab"))
@@ -1956,6 +1960,9 @@ class CheckThemes {
         String color14Colors = new String(entries(color14Outer.get("assets"), "COLOR-14:assets").get("colors.xml"), StandardCharsets.UTF_8);
         check(!color14Colors.contains("oplus_battery_theme_version"),
                 "ColorOS 14 不应写入 OS15+ oplus_battery_theme_version");
+        String color14Sysui = new String(entries(color14Outer.get("com.android.systemui"), "COLOR-14:sysui").get("assets/colors.xml"), StandardCharsets.UTF_8);
+        check(!color14Sysui.contains("oplus_stat_horizontal_battery_frame_mode"),
+                "ColorOS 14 不应写入 OS15+ 横向电池键");
         ByteArrayOutputStream color16Out = new ByteArrayOutputStream();
         ThemeArchive.write(color16Out, ThemeArchive.Format.COLOR, "C16", "C16", "Brhiza", "1.0",
                 "16000", sampleIcons, fullThemeRenderer, null, null, false, true);
@@ -1964,8 +1971,12 @@ class CheckThemes {
         check(color16Info.contains("name=\"com.android.mms\" version=\"007\""),
                 "ColorOS 16 packageInfo mms 版本须为 007: " + color16Info);
         String color16Colors = new String(entries(color16Outer.get("assets"), "COLOR-16:assets").get("colors.xml"), StandardCharsets.UTF_8);
-        check(color16Colors.contains("oplus_battery_theme_version"),
-                "ColorOS 16 须写入 oplus_battery_theme_version");
+        check(!color16Colors.contains("oplus_battery_theme_version"),
+                "ColorOS 16 无自定义电池图时不应写入 oplus_battery_theme_version");
+        String color16Sysui = new String(entries(color16Outer.get("com.android.systemui"), "COLOR-16:sysui").get("assets/colors.xml"), StandardCharsets.UTF_8);
+        check(color16Sysui.contains("name=\"oplus_stat_horizontal_battery_frame_mode\">0<")
+                && !color16Sysui.contains("oplus_stat_horizontal_battery_out_bg_mode"),
+                "ColorOS 16 systemui 须写入横向电池模式=0 且省略已废弃 out_bg_mode");
 
         ByteArrayOutputStream mtzV17Out = new ByteArrayOutputStream();
         ThemeArchive.write(mtzV17Out, ThemeArchive.Format.MTZ, "X17", "X17", "Brhiza", "1.0",
@@ -2035,14 +2046,32 @@ class CheckThemes {
         check(!ThemeArchive.detectVivoLegacy1x1ClockHands("", "", true, 37), "Vivo SDK 37 兜底应返回 legacy=false");
         check(ThemeArchive.detectVivoLegacy1x1ClockHands("", "", false, 37), "非 Vivo 默认应返回 legacy=true");
 
+        check(ThemeArchive.detectMiuiUiVersion("OS4.0.5.0", "4", "V816", "15", 37) == 17, "HyperOS 4 应返回 uiVersion=17");
+        check(ThemeArchive.detectMiuiMajorOs("OS4.0.5.0", "4", "V816", "15", 37) == 4, "HyperOS 4 majorOs 应为 4");
+        check(ThemeArchive.detectMiuiUiVersion("HyperOS 4.0", "", "", "", 37) == 17, "HyperOS 4.0 应返回 uiVersion=17");
+        check(ThemeArchive.detectMiuiMajorOs("HyperOS 4.0", "", "", "", 37) == 4, "HyperOS 4.0 majorOs 应为 4");
+        check(ThemeArchive.detectMiuiUiVersion("", "", "V816", "15", 37) == 17, "V816 + SDK 37 应返回 uiVersion=17");
+        check(ThemeArchive.detectMiuiMajorOs("", "", "V816", "15", 37) == 4, "V816 + SDK 37 majorOs 应为 4");
         check(ThemeArchive.detectMiuiUiVersion("OS3.0.1.0", "3", "V816", "15", 36) == 17, "HyperOS 3 应返回 uiVersion=17");
+        check(ThemeArchive.detectMiuiMajorOs("OS3.0.1.0", "3", "V816", "15", 36) == 3, "HyperOS 3 majorOs 应为 3");
         check(ThemeArchive.detectMiuiUiVersion("HyperOS 3.1", "", "", "", 36) == 17, "HyperOS 3.1 应返回 uiVersion=17");
         check(ThemeArchive.detectMiuiUiVersion("OS2.0.10.0", "2", "V816", "15", 35) == 15, "HyperOS 2 应返回 uiVersion=15");
+        check(ThemeArchive.detectMiuiMajorOs("OS2.0.10.0", "2", "V816", "15", 35) == 15, "HyperOS 2 majorOs 应为 15");
         check(ThemeArchive.detectMiuiUiVersion("OS1.0.3.0", "1", "V816", "15", 34) == 15, "HyperOS 1 应返回 uiVersion=15");
         check(ThemeArchive.detectMiuiUiVersion("", "", "V15.0", "", 34) == 15, "V15 应返回 uiVersion=15");
         check(ThemeArchive.detectMiuiUiVersion("", "", "V14.0.8", "14", 33) == 14, "MIUI 14 应返回 uiVersion=14");
+        check(ThemeArchive.detectMiuiMajorOs("", "", "V14.0.8", "14", 33) == 14, "MIUI 14 majorOs 应为 14");
         check(ThemeArchive.detectMiuiUiVersion("", "", "V12.5", "11", 31) == 14, "MIUI 12.5 应返回 uiVersion=14");
         check(ThemeArchive.detectMiuiUiVersion("", "", "", "", 35) == 15, "空属性应默认返回 uiVersion=15");
+        Map<String, String> h4AliasMap = ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, Map.of(
+                "com.miui.themestore", "ts",
+                "com.android.camera", "cam",
+                "com.miui.securitycenter", "sec"
+        ));
+        check("ts".equals(h4AliasMap.get("com.miui.thememanagerstore.ThemeResourceTabActivity"))
+                && "cam".equals(h4AliasMap.get("com.mlab.cam"))
+                && "sec".equals(h4AliasMap.get("com.miui.securitycenter.MainActivity")),
+                "HyperOS 4 v17 系统别名应正确展开: " + h4AliasMap);
 
         check("15000".equals(ThemeArchive.detectColorOsEditorVersion("15000", "V14.0.0", "", true, 34)), "ColorOS themeVer 优先");
         check("15000".equals(ThemeArchive.detectColorOsEditorVersion("", "V15.0.0", "", true, 34)), "ColorOS oplusRom V15");
@@ -2051,14 +2080,14 @@ class CheckThemes {
         check("15000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", true, 35)), "ColorOS SDK 35 -> 15000");
         check("16000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", true, 36)), "ColorOS SDK 36 -> 16000");
         check("17000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", true, 37)), "ColorOS SDK 37 -> 17000");
-        check("16000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", false, 34)), "非 Oplus 默认 16000");
+        check("17000".equals(ThemeArchive.detectColorOsEditorVersion("", "", "", false, 34)), "非 Oplus 默认 17000");
 
         ByteArrayOutputStream mtzExplicit17Out = new ByteArrayOutputStream();
         ThemeArchive.write(mtzExplicit17Out, ThemeArchive.Format.MTZ, "H3", "H3", "Brhiza", "1.0",
                 "16000", sampleIcons, renderer, null, null, false, false, false, false, true, 17);
         Element h3Desc = parseXml(entries(mtzExplicit17Out.toByteArray(), "MTZ-H3").get("description.xml")).getDocumentElement();
-        check("17".equals(tagText(h3Desc, "uiVersion")) && "3.2".equals(tagText(h3Desc, "miuiAdapterVersion")),
-                "显式 miuiUiVersion=17 应输出 uiVersion=17 与 miuiAdapterVersion=3.2");
+        check("17".equals(tagText(h3Desc, "uiVersion")) && "3.3".equals(tagText(h3Desc, "miuiAdapterVersion")),
+                "显式 miuiUiVersion=17 应输出 uiVersion=17 与 miuiAdapterVersion=3.3");
         ByteArrayOutputStream mtzExplicit14Out = new ByteArrayOutputStream();
         ThemeArchive.write(mtzExplicit14Out, ThemeArchive.Format.MTZ, "M14", "M14", "Brhiza", "1.0",
                 "16000", sampleIcons, renderer, null, null, false, false, false, false, true, 14);
@@ -2113,6 +2142,252 @@ class CheckThemes {
                 && Arrays.equals(miOuter.get("launcher/icon_bg_default.png"), dummyMask)
                 && Arrays.equals(miOuter.get("launcher/icon_cover.png"), dummyMask),
                 "开启遮罩时 ITZ 应写入 launcher/icon_mask、icon_bg_default、icon_cover");
+
+        // Xiaomi HyperOS 3-4 (v17) deep audit regressions: resourceType, icon_pattern, v17 aliases/fallbacks,
+        // v2 fancy_icons, Magisk hardening, com.miui.fliphome, v17 contacts/plugin/systemui/mms/home/lockscreen, statusbar.
+        check("theme".equals(tagText(h3Desc, "resourceType"))
+                && "theme".equals(tagText(m14Desc, "resourceType")),
+                "MTZ description.xml 应写入 <resourceType>theme</resourceType>");
+        check(mmInner.containsKey("res/drawable-xxhdpi/icon_pattern.png"),
+                "开启遮罩时 MTZ 应同步写入官方背板 res/drawable-xxhdpi/icon_pattern.png");
+
+        Map<String, String> v17AliasSrc = new LinkedHashMap<>();
+        v17AliasSrc.put("com.miui.minors", "minors");
+        v17AliasSrc.put("com.hipu.yidian", "yidian");
+        v17AliasSrc.put("com.miui.findmy", "findmy");
+        LinkedHashMap<String, String> v17AliasExp = ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, v17AliasSrc);
+        check("minors".equals(v17AliasExp.get("com.miui.minors.feature.presentation.ui.guide.GuideHomePageActivity"))
+                && "yidian".equals(v17AliasExp.get("com.yidian.xiaomi"))
+                && "findmy".equals(v17AliasExp.get("com.xiaomi.tag"))
+                && ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, v17AliasExp).equals(v17AliasExp),
+                "HyperOS v17 新增系统别名展开及幂等性异常: " + v17AliasExp);
+
+        LinkedHashMap<String, String> v17DeviceSlots = ThemeArchive.supplementSystemSlots(
+                ThemeArchive.Format.MTZ, Map.of(), id -> "res_" + id, Set.of("android", "com.android.bluetooth", "com.miui.hybrid", "com.xiaomi.tag", "com.yidian.xiaomi"));
+        for (String toggle : new String[]{
+                "status_bar_toggle_lock", "status_bar_toggle_lock_on",
+                "status_bar_toggle_torch_off", "status_bar_toggle_torch_on",
+                "status_bar_toggle_flight_mode_off", "status_bar_toggle_flight_mode_on",
+                "status_bar_toggle_wifi_off", "status_bar_toggle_wifi_on",
+                "status_bar_toggle_wifi_ap_off", "status_bar_toggle_wifi_ap_on",
+                "status_bar_toggle_data_off", "status_bar_toggle_data_on",
+                "status_bar_toggle_bluetooth_off", "status_bar_toggle_bluetooth_on"}) {
+            check(v17DeviceSlots.containsKey(toggle), "MTZ 仅本机模式应必补桌面开关: " + toggle);
+        }
+        for (String sysPkg : new String[]{"android", "com.android.bluetooth", "com.miui.hybrid", "com.xiaomi.tag", "com.yidian.xiaomi"}) {
+            check(v17DeviceSlots.containsKey(sysPkg), "MTZ 应支持 v17 系统包兜底: " + sysPkg);
+        }
+
+        // v2 fancy_icons manifests (calendar / clock / weather + alias packages)
+        for (String calPkg : new String[]{"com.android.calendar", "com.xiaomi.calendar"}) {
+            String calMan = new String(mtzFullInner.get("fancy_icons/" + calPkg + "/manifest.xml"), StandardCharsets.UTF_8);
+            check(calMan.contains("version=\"2\"") && calMan.contains("screenWidth=\"1080\"")
+                    && calMan.contains("resDensity=\"480\"")
+                    && calMan.contains("android.intent.action.TIMEZONE_CHANGED"),
+                    "MTZ 动态日历 manifest 须升级 v2 并绑定 TIMEZONE_CHANGED: " + calPkg);
+        }
+        for (String clkPkg : new String[]{"com.android.deskclock", "com.miui.deskclock"}) {
+            String clkMan = new String(mtzFullInner.get("fancy_icons/" + clkPkg + "/manifest.xml"), StandardCharsets.UTF_8);
+            check(clkMan.contains("version=\"2\"") && clkMan.contains("screenWidth=\"1080\"")
+                    && clkMan.contains("android.intent.action.TIME_SET")
+                    && clkMan.contains("android.intent.action.TIMEZONE_CHANGED"),
+                    "MTZ 动态时钟 manifest 须升级 v2 并绑定 TIME_SET/TIMEZONE_CHANGED: " + clkPkg);
+        }
+        for (String wPkg : new String[]{"com.miui.weather2", "com.miui.weather"}) {
+            String wMan = new String(mtzFullInner.get("fancy_icons/" + wPkg + "/manifest.xml"), StandardCharsets.UTF_8);
+            check(wMan.contains("version=\"2\"") && wMan.contains("screenWidth=\"1080\"") && wMan.contains("resDensity=\"480\""),
+                    "MTZ 动态天气 manifest 须升级 v2: " + wPkg);
+        }
+
+        // Magisk HyperOS 3-4 hardening script checks
+        Map<String, byte[]> magiskOuter = entries(legacyMagiskOut.toByteArray(), "MAGISK-H4");
+        String mCust = new String(magiskOuter.get("customize.sh"), StandardCharsets.UTF_8);
+        String mPost = new String(magiskOuter.get("post-fs-data.sh"), StandardCharsets.UTF_8);
+        String mSvc = new String(magiskOuter.get("service.sh"), StandardCharsets.UTF_8);
+        String mUninst = new String(magiskOuter.get("uninstall.sh"), StandardCharsets.UTF_8);
+        check(mCust.contains("ro.mi.os.version.code") && mCust.contains("/system_ext/media/theme/default")
+                && mCust.contains("/odm/media/theme/default") && mCust.contains(".skip_seed")
+                && mCust.contains("customized_icons_dark") && mCust.contains("com.miui.home/cache/icons")
+                && mCust.contains("chcon -R u:object_r:system_file:s0"),
+                "Magisk customize.sh 缺少 HyperOS 3-4 加固逻辑");
+        check(mPost.contains(".skip_seed") && mPost.contains("fix_secontext") && !mPost.contains("/data/user/0"),
+                "Magisk post-fs-data.sh 须含 .skip_seed/fix_secontext 且不访问 /data/user/0");
+        check(mSvc.contains(".cache_cleared") && mSvc.contains("com.xiaomi.market") && mSvc.contains("-lt 90"),
+                "Magisk service.sh 缺少云图标/首次缓存清理或 180s 等待上限");
+        check(mUninst.contains("customized_icons_dark") && mUninst.contains("com.miui.home/cache/icons"),
+                "Magisk uninstall.sh 缺少 HyperOS 3-4 图标缓存清理");
+
+        // Xiaomi dedicated statusbar renderer (166 PNGs, null-safe) + full-theme v17 module assertions
+        LinkedHashMap<String, byte[]> xiSbNull = ThemeStatusBar.renderXiaomiStatusBarIcons(null);
+        check(xiSbNull.size() == 166, "小米专用状态栏图标数量须为 166，实际 " + xiSbNull.size());
+        check(mtzV17Outer.containsKey("com.miui.fliphome"), "MTZ 完整主题缺少 com.miui.fliphome 模块");
+        Map<String, byte[]> flipV17 = entries(mtzV17Outer.get("com.miui.fliphome"), "MTZ-V17:fliphome");
+        check(flipV17.containsKey("theme_values.xml") && flipV17.containsKey("nightmode/theme_values.xml")
+                && flipV17.containsKey("res/drawable-xxhdpi/fliphome_card_bg.9.png")
+                && flipV17.containsKey("nightmode/res/drawable-xxhdpi/fliphome_card_bg.9.png"),
+                "MTZ com.miui.fliphome 缺少必备 XML 或卡片 9-patch");
+
+        Map<String, byte[]> sysuiV17 = entries(mtzV17Outer.get("com.android.systemui"), "MTZ-V17:systemui");
+        String sysuiDayXml = new String(sysuiV17.get("theme_values.xml"), StandardCharsets.UTF_8);
+        check(sysuiDayXml.contains("name=\"use_status_bar_tint\">true<")
+                && !sysuiDayXml.contains("notification_element_blend")
+                && !sysuiDayXml.contains("clear_all_notifications_button_color"),
+                "MTZ com.android.systemui 须声明 use_status_bar_tint=true 且不覆盖高级混色键");
+        for (String reqSb : new String[]{
+                "hollow_battery_meter_radius.png", "hollow_battery_meter_normal_dark.png",
+                "hollow_battery_meter_normal_tint.png", "hollow_battery_meter_charging.png",
+                "stat_sys_signal_vonr_vo5g_darkmode.png", "stat_sys_signal_vonr_hd_plus_tint.png",
+                "stat_sys_satellite_connected.png", "notification_dismiss_normal_bg.png", "btn_clear_all.png"}) {
+            check(sysuiV17.containsKey("res/drawable-xxhdpi/" + reqSb)
+                    && sysuiV17.containsKey("nightmode/res/drawable-xxhdpi/" + reqSb),
+                    "MTZ com.android.systemui 缺少 v17 状态栏/通知资源: " + reqSb);
+        }
+
+        Map<String, byte[]> pluginV17 = entries(mtzV17Outer.get("miui.systemui.plugin"), "MTZ-V17:plugin");
+        for (String reqPlg : new String[]{
+                "qs_background_restricted.png", "qs_background_unavailable.png",
+                "ic_qs_tile_mark_add.png", "ic_qs_tile_mark_remove.png",
+                "qs_customize_button_background.png", "qs_card_cell_background_enabled.9.png"}) {
+            check(pluginV17.containsKey("res/drawable-xxhdpi/" + reqPlg)
+                    && pluginV17.containsKey("nightmode/res/drawable-xxhdpi/" + reqPlg),
+                    "MTZ miui.systemui.plugin 缺少 v17 控制中心资源: " + reqPlg);
+        }
+
+        Map<String, byte[]> contactsV17 = entries(mtzV17Outer.get("com.android.contacts"), "MTZ-V17:contacts");
+        String contactsDayXml = new String(contactsV17.get("theme_values.xml"), StandardCharsets.UTF_8);
+        check(contactsDayXml.contains("miuix_navigator_default_color_mode"),
+                "MTZ com.android.contacts 缺少 miuix_navigator_default_color_mode");
+        for (String reqCt : new String[]{
+                "dialer_btn_call_bg.png", "dialerpad_background.9.png", "dialer_background_new.9.png",
+                "btn_call_sim2_normal.9.png", "sim_1.png", "sim_2.png", "sim1_new.png", "sim2_new.png"}) {
+            check(contactsV17.containsKey("res/drawable-xxhdpi/" + reqCt)
+                    && contactsV17.containsKey("nightmode/res/drawable-xxhdpi/" + reqCt),
+                    "MTZ com.android.contacts 缺少 v17 拨号资源: " + reqCt);
+        }
+
+        Map<String, byte[]> homeV17Map = entries(mtzV17Outer.get("com.miui.home"), "MTZ-V17:home");
+        check(!homeV17Map.containsKey("res/drawable-xxhdpi/folder_background.png")
+                && !homeV17Map.containsKey("res/drawable-xxhdpi/folder_icon_cover.png"),
+                "MTZ com.miui.home 不应覆盖毛玻璃文件夹位图");
+
+        Map<String, byte[]> mmsV17 = entries(mtzV17Outer.get("com.android.mms"), "MTZ-V17:mms");
+        String mmsDayXml = new String(mmsV17.get("theme_values.xml"), StandardCharsets.UTF_8);
+        check(mmsDayXml.contains("recent_recipient_text_bg_color")
+                && mmsDayXml.contains("miuix_navigator_default_color_mode"),
+                "MTZ com.android.mms 缺少 OS4 导航栏或收件人配色键");
+
+        Map<String, byte[]> lockV17 = entries(mtzV17Outer.get("lockscreen"), "MTZ-V17:lockscreen");
+        String lockManV17 = new String(lockV17.get("advance/manifest.xml"), StandardCharsets.UTF_8);
+        check(lockManV17.contains("frameRate=\"60\""), "MTZ lockscreen 应使用 frameRate=\"60\"");
+
+        // Round 2 all-vendor latest OS checks: ColorOS 17, HarmonyOS 5-6 / MagicOS 10-11, OriginOS 7.
+        check("17000".equals(ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION), "默认 ColorOS EditorVersion 应为 17000");
+        check("MagicOS 10".equals(ThemeArchive.detectHonorOsLabel("MagicOS 10.0.0.120"))
+                && "MagicOS 11".equals(ThemeArchive.detectHonorOsLabel("11.0.0"))
+                && "".equals(ThemeArchive.detectHonorOsLabel("")),
+                "Honor OS 标签解析异常");
+        check("鸿蒙 6".equals(ThemeArchive.detectHuaweiOsLabel("6.0.0", ""))
+                && "鸿蒙 4".equals(ThemeArchive.detectHuaweiOsLabel("HarmonyOS 4.2.0", "EMUI 14"))
+                && "EMUI 12".equals(ThemeArchive.detectHuaweiOsLabel("", "EmotionUI_12.0.0"))
+                && "".equals(ThemeArchive.detectHuaweiOsLabel("", "")),
+                "Huawei OS 标签解析异常");
+
+        // ColorOS 17 full theme
+        ByteArrayOutputStream color17Out = new ByteArrayOutputStream();
+        ThemeArchive.write(color17Out, ThemeArchive.Format.COLOR, "C17", "C17", "Brhiza", "1.0",
+                "17000", sampleIcons, fullThemeRenderer, null, null, false, true);
+        Map<String, byte[]> color17Outer = entries(color17Out.toByteArray(), "COLOR-17");
+        String c17Contacts = new String(entries(color17Outer.get("com.android.contacts"), "C17:contacts").get("assets/colors.xml"), StandardCharsets.UTF_8);
+        check(c17Contacts.contains("<integer name=\"contact_theme_version\">0</integer>"),
+                "ColorOS 17 contacts 须写入 contact_theme_version=0");
+        String c17Sysui = new String(entries(color17Outer.get("com.android.systemui"), "C17:sysui").get("assets/colors.xml"), StandardCharsets.UTF_8);
+        check(c17Sysui.contains("name=\"status_bar_qs_icon_tint_color\">true<")
+                && c17Sysui.contains("name=\"status_bar_qs_icon_bg_drawable_global_theme\">false<")
+                && c17Sysui.contains("name=\"aod_clock_global_theme\">false<")
+                && c17Sysui.contains("name=\"keyguard_clock_global_theme_enable\">false<")
+                && !c17Sysui.contains("keyguard_fp_global_theme_enable")
+                && !c17Sysui.contains("notification_scrim_bg_mask_color"),
+                "ColorOS 17 systemui 开关与凝光保护校验失败");
+        String c17Lock = new String(entries(color17Outer.get("lockscreen"), "C17:lock").get("advance/manifest.xml"), StandardCharsets.UTF_8);
+        check(c17Lock.contains("#screen_height-640") && c17Lock.contains("#screen_height-124"),
+                "ColorOS 17 锁屏底部规避区坐标异常");
+        check(entries(color17Outer.get("com.android.systemui"), "C17:sysui-sb").containsKey("res/drawable-xxhdpi/stat_sys_location.png"),
+                "ColorOS 17 systemui 状态栏应包含 stat_sys_location.png");
+
+        // Huawei HarmonyOS 5/6 aliases + full theme HWT + Honor MagicOS 10/11 full theme HNT
+        LinkedHashMap<String, String> hmosAlias = ThemeArchive.expandAliases(
+                ThemeArchive.Format.HWT, Map.of("com.android.contacts", "c", "com.android.settings", "s", "com.huawei.appmarket", "m"));
+        check("c".equals(hmosAlias.get("com.ohos.contacts"))
+                && "s".equals(hmosAlias.get("com.huawei.hmos.settings"))
+                && "m".equals(hmosAlias.get("com.huawei.hmsapp.appgallery"))
+                && ThemeArchive.isVendorSystemKey(ThemeArchive.Format.HWT, "com.ohos.contacts"),
+                "华为鸿蒙 5/6 系统别名与前缀识别异常");
+        ByteArrayOutputStream r2HwtOut = new ByteArrayOutputStream();
+        ThemeArchive.write(r2HwtOut, ThemeArchive.Format.HWT, "HF", "HF", "Brhiza", "1.0",
+                "17000", sampleIcons, fullThemeRenderer, null, null, false, true);
+        Map<String, byte[]> r2HwtOuter = entries(r2HwtOut.toByteArray(), "HWT-R2");
+        check(r2HwtOuter.containsKey("com.huawei.mediacontroller")
+                && r2HwtOuter.containsKey("preview-foldable/cover.jpg")
+                && r2HwtOuter.containsKey("preview-tablet/cover.jpg"),
+                "HWT 完整主题缺少播控中心或折叠屏/平板预览");
+        check(entries(r2HwtOuter.get("com.android.mms"), "HWT-R2:mms").containsKey("res/drawable-xxhdpi/v_bg_4.9.png"),
+                "HWT com.android.mms 缺少 v_bg_4.9.png");
+
+        ByteArrayOutputStream r2HntOut = new ByteArrayOutputStream();
+        ThemeArchive.write(r2HntOut, ThemeArchive.Format.HNT, "HNF", "HNF", "Brhiza", "1.0",
+                "17000", sampleIcons, fullThemeRenderer, null, null, false, true);
+        Map<String, byte[]> r2HntOuter = entries(r2HntOut.toByteArray(), "HNT-R2");
+        String hntFullExtra = tagText(parseXml(r2HntOuter.get("description.xml")).getDocumentElement(), "extra");
+        check(hntFullExtra.contains("\"extraContentFlag\":\"1\""),
+                "HNT 完整主题 extraContentFlag 须为 1: " + hntFullExtra);
+        Map<String, byte[]> hntStatus = entries(r2HntOuter.get("com.android.systemui.status"), "HNT-R2:status");
+        for (int i = 0; i <= 4; i++) {
+            check(hntStatus.containsKey("res/drawable-xxhdpi/stat_sys_wifi7_signal_" + i + ".png"),
+                    "HNT 状态栏缺少 MagicOS 10/11 Wi-Fi 7 槽位: " + i);
+        }
+        String hntNotif = new String(entries(r2HntOuter.get("com.android.systemui.notification"), "HNT-R2:notif").get("theme.xml"), StandardCharsets.UTF_8);
+        check(hntNotif.contains("hnnotification_center_theme_color") && hntNotif.contains("magic_color_text_primary"),
+                "HNT 通知中心缺少官方配色键");
+
+        // vivo OriginOS 7: icon-only clone flags, full-theme ROM 17 settings + responsive lockscreen + OS7 statusbar + Magisk
+        ByteArrayOutputStream itzIconOnlyOut = new ByteArrayOutputStream();
+        ThemeArchive.write(itzIconOnlyOut, ThemeArchive.Format.ITZ, "VIcon", "VIcon", "Brhiza", "1.0",
+                "17000", sampleIcons, renderer, null, null, false, false);
+        Map<String, byte[]> itzIconOuter = entries(itzIconOnlyOut.toByteArray(), "ITZ-ICON");
+        for (String cf : new String[]{
+                "launcher/clone_flag_normal.png", "launcher/clone_flag_normal_1_2_b_s0_1x2.png",
+                "launcher/clone_flag_normal_2_1_b_s0_2x1.png", "launcher/clone_flag_normal_2_2_b_s0_2x2.png"}) {
+            check(itzIconOuter.containsKey(cf) && !new String(itzIconOuter.get(cf), StandardCharsets.ISO_8859_1).contains("npTc"),
+                    "仅图标 ITZ 须包含 0-npTc 分身角标: " + cf);
+        }
+        ByteArrayOutputStream r2ItzOut = new ByteArrayOutputStream();
+        ThemeArchive.write(r2ItzOut, ThemeArchive.Format.ITZ, "VFull", "VFull", "Brhiza", "1.0",
+                "17000", sampleIcons, fullThemeRenderer, null, null, false, true);
+        Map<String, byte[]> r2ItzOuter = entries(r2ItzOut.toByteArray(), "ITZ-R2");
+        String vivoSetXml = new String(entries(r2ItzOuter.get("com.android.settings"), "ITZ-R2:settings").get("theme_values.xml"), StandardCharsets.UTF_8);
+        check(vivoSetXml.contains("origin_settings_bg_rom17") && vivoSetXml.contains("preference_card_background_rom17_0"),
+                "ITZ com.android.settings 缺少 OriginOS 7 (ROM 17) 设置键");
+        Map<String, byte[]> vivoLockOuter = entries(r2ItzOuter.get("lockscreen"), "ITZ-R2:lock");
+        Map<String, byte[]> vivoLockItz = entries(vivoLockOuter.get("lockscreen.itz"), "ITZ-R2:lock-itz");
+        byte[] vivoLockInnerZip = null;
+        for (Map.Entry<String, byte[]> e : vivoLockItz.entrySet()) {
+            if (e.getKey().startsWith("lockscreen/") && e.getKey().endsWith(".zip")) {
+                vivoLockInnerZip = e.getValue();
+                break;
+            }
+        }
+        check(vivoLockInnerZip != null, "ITZ 锁屏 lockscreen.itz 缺少内嵌 lockscreen/*.zip");
+        String vivoLockXml = new String(entries(vivoLockInnerZip, "ITZ-R2:lock-inner").get("manifest.xml"), StandardCharsets.UTF_8);
+        check(vivoLockXml.contains("#screen_height") && !vivoLockXml.contains("y=\"1848\"") && !vivoLockXml.contains("y=\"2120\""),
+                "ITZ 锁屏底部须使用 #screen_height 响应式锚定以兼容折叠屏");
+        Map<String, byte[]> vivoSysui = entries(r2ItzOuter.get("com.android.systemui"), "ITZ-R2:sysui");
+        for (String reqVsb : new String[]{
+                "vivo_deputy_wifi_signal_3.png", "vivo_triple_wifi_signal_3.png",
+                "vivo_unavailable_wifi_signal.png", "vivo_vowifi_white.png"}) {
+            check(vivoSysui.containsKey(reqVsb), "ITZ com.android.systemui 缺少 OriginOS 7 状态栏图标: " + reqVsb);
+        }
+        check(mCust.contains("ro.vivo.os.version") && mCust.contains("/vgc/etc/theme/style/1/icons"),
+                "Magisk customize.sh 缺少 OriginOS 7 版本与多分区探测");
 
         System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心、紧凑状态栏与上限校验通过");
     }
