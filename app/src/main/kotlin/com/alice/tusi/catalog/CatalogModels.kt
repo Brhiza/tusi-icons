@@ -37,6 +37,7 @@ data class RemoteIndex(
     val imageBaseUrl: String,
     val assistant: RemoteArtifactInfo?,
     val packs: List<RemoteArtifactInfo>,
+    val tusiApp: RemoteArtifactInfo? = null,
 )
 
 data class CatalogPackMeta(

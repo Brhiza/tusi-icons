@@ -141,13 +141,13 @@ internal fun AboutToolsSheet(
                             hub.showSponsorSheet = true
                         },
                     )
+                    val selfUpd = hub.selfUpdate
                     OrangeChip(
-                        label = if (hub.selfUpdate != null) "浏览器更新" else "检查更新",
-                        selected = hub.selfUpdate != null,
+                        label = if (selfUpd != null) "更新 v${selfUpd.version}" else "检查更新",
+                        selected = selfUpd != null,
                         minHeight = 25.dp,
                         onClick = {
-                            val upd = hub.selfUpdate
-                            if (upd != null) hub.openPackDownloadPage(upd.id)
+                            if (selfUpd != null) hub.openPackDownloadPage(selfUpd.id)
                             else hub.refreshAll(forceRemote = true)
                         },
                     )
@@ -326,8 +326,10 @@ internal fun AboutToolsSheet(
                             color = colors.textSecondary,
                             modifier = Modifier.weight(1f),
                         )
+                        val packUpdateCount = hub.updatablePacks.size
                         OrangeChip(
-                            label = "离线整包",
+                            label = if (packUpdateCount > 0) "离线整包 · $packUpdateCount 可更新" else "离线整包",
+                            selected = packUpdateCount > 0,
                             minHeight = 24.dp,
                             onClick = {
                                 hub.showAboutSheet = false
@@ -347,10 +349,14 @@ internal fun AboutToolsSheet(
                 OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OrangeText(
-                            text = "等待清单（${hub.waitlist.size}）",
+                            text = if (hub.arrivedWaitlistCount > 0) {
+                                "等待清单（${hub.waitlist.size} · 已收录 ${hub.arrivedWaitlistCount}）"
+                            } else {
+                                "等待清单（${hub.waitlist.size}）"
+                            },
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = colors.textSecondary,
+                            color = if (hub.arrivedWaitlistCount > 0) colors.primary else colors.textSecondary,
                         )
                         hub.waitlist.take(10).forEach { w ->
                             Row(

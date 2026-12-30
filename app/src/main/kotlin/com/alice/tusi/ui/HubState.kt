@@ -257,7 +257,7 @@ class HubState(
             idx?.packs?.forEach { p ->
                 statuses[p.id] = installManager.inspectArtifact(p)
             }
-            val foundSelfUpdate = idx?.assistant?.takeIf {
+            val foundSelfUpdate = listOfNotNull(idx?.tusiApp, idx?.assistant).firstOrNull {
                 it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
             }
             val customPacks = installManager.inspectAllInstalledCustomPacks()
@@ -376,7 +376,7 @@ class HubState(
                 idx?.packs?.forEach { p ->
                     statuses[p.id] = installManager.inspectArtifact(p)
                 }
-                val foundSelfUpdate = idx?.assistant?.takeIf {
+                val foundSelfUpdate = listOfNotNull(idx?.tusiApp, idx?.assistant).firstOrNull {
                     it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
                 }
                 val customPacks = installManager.inspectAllInstalledCustomPacks()

@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
 
                 val colors = OrangeTheme.colors
                 val layoutDir = LocalLayoutDirection.current
-                val hasAboutBadge = hubState.totalUpdateCount > 0 || hubState.arrivedWaitlistCount > 0
+                val hasAboutBadge = hubState.selfUpdate != null || hubState.arrivedWaitlistCount > 0
                 val unusedBottomSnackbarState = rememberOrangeSnackbarHostState()
 
                 OrangeAdaptiveScaffold(

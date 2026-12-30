@@ -22,6 +22,18 @@ class RemoteCatalogRepositoryTest {
               "catalogUrl": "https://tusi.cc/preview/data/catalog.json",
               "mappingUrl": "https://tusi.cc/preview/data/appfilter-bundle.json",
               "imageBaseUrl": "https://tusi.cc/img",
+              "tusiApp": {
+                "id": "tusi-app",
+                "name": "吐司图标",
+                "packageName": "com.alice.tusi",
+                "version": "1.0.3",
+                "versionCode": 4,
+                "fileName": "tusi-app-1.0.3.apk",
+                "apkSize": 3819750,
+                "sha256": "${"d".repeat(64)}",
+                "apkUrl": "https://download.tusi.cc/apps/tusi-app/android/1.0.3/tusi-app-1.0.3.apk",
+                "fallbackUrl": "https://github.com/Brhiza/tusi-icons/releases/download/tusi-app-v1.0.3/tusi-app-1.0.3.apk"
+              },
               "assistant": {
                 "id": "toast-theme-assistant",
                 "name": "吐司图标助手",
@@ -69,6 +81,8 @@ class RemoteCatalogRepositoryTest {
 
         val index = RemoteCatalogRepository.parseRemoteIndex(indexJson)
         assertEquals(1, index.mirrors.size)
+        assertEquals("com.alice.tusi", index.tusiApp?.packageName)
+        assertEquals("1.0.3", index.tusiApp?.version)
         assertNotNull(index.assistant)
         assertEquals(2, index.packs.size)
         assertEquals("crystal", index.packs[1].styleId)

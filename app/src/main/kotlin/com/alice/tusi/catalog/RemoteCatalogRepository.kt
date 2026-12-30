@@ -64,6 +64,7 @@ class RemoteCatalogRepository(
                     }
                 }
             }
+            val tusiApp = root.optJSONObject("tusiApp")?.let { parseArtifact(it) }
             val assistant = root.optJSONObject("assistant")?.let { parseArtifact(it) }
             val packs = mutableListOf<RemoteArtifactInfo>()
             val packsArr = root.optJSONArray("packs")
@@ -83,6 +84,7 @@ class RemoteCatalogRepository(
                 imageBaseUrl = root.optString("imageBaseUrl", DEFAULT_IMAGE_BASE_URL).ifBlank { DEFAULT_IMAGE_BASE_URL },
                 assistant = assistant,
                 packs = packs,
+                tusiApp = tusiApp,
             )
         }
 
