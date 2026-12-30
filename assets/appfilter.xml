@@ -13622,15 +13622,15 @@
   <item component="ComponentInfo{com.github.zly2006.zhplus/com.github.zly2006.zhihu.MainActivity}" drawable="toast_mail_e38de9eb6a" />
   <item component="ComponentInfo{com.hkanC300000V261113.T090051/com.salmon.film.main.ui.SplashActivity}" drawable="toast_mail_fc8c4b7d15" />
   <item component="ComponentInfo{com.iconpack.fangxun/com.template.iconpack.MainActivity}" drawable="app_examplefx_myiconpack_d74280" />
-  <item component="ComponentInfo{com.k238fc5e5b.n42797cacf.m6a354566020261227.rt45/com.rdc3d62144.le36a30e9f.ui.page.splash.SplashActivity}" drawable="icon217138ee" />
-  <item component="ComponentInfo{com.kugou.playerHD/com.kugou.android.auto.ui.activity.SplashPureActivity}" drawable="icond11cee4c" />
+  <item component="ComponentInfo{com.k238fc5e5b.n42797cacf.m6a354566020261227.rt45/com.rdc3d62144.le36a30e9f.ui.page.splash.SplashActivity}" drawable="toast_mail_323c7b0f70" />
+  <item component="ComponentInfo{com.kugou.playerHD/com.kugou.android.auto.ui.activity.SplashPureActivity}" drawable="icond11cee4c_kugou_hd" />
   <item component="ComponentInfo{com.lywl.xbxxz.huawei/com.lywl.xbxxz.huawei.MainActivity}" drawable="rank_6441987eb3" />
   <item component="ComponentInfo{com.oplus.keyboard/com.oplus.keyboard.LauncherEntry}" drawable="app_op1us_keyboard_8a09b5" />
   <item component="ComponentInfo{com.oranges.instadownload/com.vakarux.instadownload.MainActivity}" drawable="app_vakarux_instadownloa" />
-  <item component="ComponentInfo{com.popcap.pvz2cthdop/com.talkweb.twOfflineSdk.activity.PermisionActivity}" drawable="icon997d8ccb" />
+  <item component="ComponentInfo{com.popcap.pvz2cthdop/com.talkweb.twOfflineSdk.activity.PermisionActivity}" drawable="icon997d8ccb_2c12ded" />
   <item component="ComponentInfo{com.rjkapp.ddfxk/com.xiaok1.appstore.activity.FirstActivity}" drawable="app_rjkapp_ddfxk10_150949" />
   <item component="ComponentInfo{com.shizq.bika/com.shizq.bika.MainActivity}" drawable="toast_mail_6bad59b479" />
-  <item component="ComponentInfo{com.web.weibo/com.androlua.Welcome}" drawable="icon9748b760" />
+  <item component="ComponentInfo{com.web.weibo/com.androlua.Welcome}" drawable="icon9748b760_84347f9" />
   <item component="ComponentInfo{io.github.haukuen.venera/io.github.haukuen.venera.MainActivity}" drawable="toast_venera" />
   <item component="ComponentInfo{nu.gpu.nagramx/org.telegram.messenger.BlueIcon}" drawable="os_nagram" />
   <item component="ComponentInfo{org.zwanoo.android.speedtest.china/com.ookla.mobile4.screens.main.MainActivity}" drawable="icon19679acb" />
