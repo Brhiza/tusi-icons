@@ -2389,6 +2389,19 @@ class CheckThemes {
         check(mCust.contains("ro.vivo.os.version") && mCust.contains("/vgc/etc/theme/style/1/icons"),
                 "Magisk customize.sh 缺少 OriginOS 7 版本与多分区探测");
 
+        // Package-level fallback for randomized ActivityAlias apps (e.g., SukiSU Nova).
+        String sukisuXml = "<resources>"
+                + "<package name='com.sukisu.nova' drawable='toast_root_sukisu_nova'/>"
+                + "<item component='ComponentInfo{com.sukisu.nova/com.sukisu.nova.ui.MainActivityAliasDefaultStatic}' drawable='toast_root_sukisu_nova'/>"
+                + "</resources>";
+        PackMapping sukisuRules = new PackMapping(
+                new ByteArrayInputStream(sukisuXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), Set.of());
+        check("toast_root_sukisu_nova".equals(sukisuRules.themeEntries(
+                Set.of("com.sukisu.nova/com.sukisu.nova.ui.zzrandom1234ActivityAliasDefaultStatic"),
+                true, new TreeSet<>()).get("com.sukisu.nova")),
+                "com.sukisu.nova 随机别名应通过包级兜底命中 toast_root_sukisu_nova");
+
         System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心、紧凑状态栏与上限校验通过");
     }
 }
