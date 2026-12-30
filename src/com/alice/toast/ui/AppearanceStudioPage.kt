@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -63,6 +64,7 @@ internal fun AppearanceStudioPage(
     val hasBackdrop = state.hasBackdropStudio
     val tabs = if (hasBackdrop) BACKDROP_STUDIO_TABS else TONE_STUDIO_TABS
 
+    var proMode by remember(initialTab) { mutableStateOf(initialTab != 0) }
     var activeTabIndex by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, tabs.lastIndex)) }
     var glassCategory by remember { mutableStateOf(GlassLookCategory.ALL) }
     var toneCategory by remember { mutableStateOf(ToneLookCategory.ALL) }
@@ -224,12 +226,210 @@ internal fun AppearanceStudioPage(
 
     val controlsPane: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxSize()) {
+            OrangeSegmentedTabRow(
+                tabs = listOf("默认", "专业"),
+                selectedIndex = if (proMode) 1 else 0,
+                onTabSelected = { proMode = it == 1 },
+                accentSelected = false,
+                height = UiHeight.ActionButton,
+                cornerRadius = UiRadius.Card,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            if (!proMode) {
+                val showSavedQuick = !onlyFavorites && searchQuery.isBlank() &&
+                    (if (hasBackdrop) glassCategory == GlassLookCategory.ALL else toneCategory == ToneLookCategory.ALL) &&
+                    state.savedAppearancePresets.isNotEmpty()
+                val quickCatScroll = rememberLazyListState()
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 104.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
+                    contentPadding = PaddingValues(bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item(key = "quick_panel", span = { GridItemSpan(maxLineSpan) }) {
+                        LiquidGlassQuickPanel(
+                            state = state,
+                            hasBackdrop = hasBackdrop,
+                            backdrop = backdrop,
+                            tone = tone,
+                            sampleKey = sampleKey,
+                            onCommitGesture = { state.pushAppearanceUndoSnapshot() },
+                            onApplyPairLive = { nb, nt -> applyPair(nb, nt, recordUndo = false) },
+                            onApplyPair = { nb, nt -> applyPair(nb, nt, recordUndo = true) },
+                            onPickWallpaper = onPickWallpaper,
+                        )
+                    }
+                    item(key = "presets_header", span = { GridItemSpan(maxLineSpan) }) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                OrangeText(
+                                    text = "风格预设",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OrangeChip(
+                                    label = if (searchQuery.isNotEmpty()) "搜:$searchQuery" else "搜索",
+                                    selected = showSearch || searchQuery.isNotEmpty(),
+                                    minHeight = UiHeight.ChipCompact,
+                                    onClick = {
+                                        showSearch = !showSearch
+                                        if (!showSearch) searchQuery = ""
+                                    },
+                                )
+                            }
+                            LazyRow(
+                                state = quickCatScroll,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .orangeEdgeFade(
+                                        fadeStart = quickCatScroll.canScrollBackward,
+                                        fadeEnd = quickCatScroll.canScrollForward,
+                                        fadeWidth = 18.dp,
+                                    ),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                item(key = "q_all") {
+                                    val isAll = !onlyFavorites && (if (hasBackdrop) glassCategory == GlassLookCategory.ALL else toneCategory == ToneLookCategory.ALL)
+                                    OrangeChip(
+                                        label = "全部",
+                                        selected = isAll,
+                                        minHeight = UiHeight.ChipCompact,
+                                        onClick = {
+                                            onlyFavorites = false
+                                            if (hasBackdrop) glassCategory = GlassLookCategory.ALL
+                                            else toneCategory = ToneLookCategory.ALL
+                                        },
+                                    )
+                                }
+                                item(key = "q_fav") {
+                                    OrangeChip(
+                                        label = if (state.favoritePresetIds.isEmpty()) "收藏" else "收藏 ${state.favoritePresetIds.size}",
+                                        selected = onlyFavorites,
+                                        minHeight = UiHeight.ChipCompact,
+                                        onClick = { onlyFavorites = !onlyFavorites },
+                                    )
+                                }
+                                if (hasBackdrop) {
+                                    items(glassCategories, key = { "q_${it.name}" }) { cat ->
+                                        OrangeChip(
+                                            label = cat.label,
+                                            selected = !onlyFavorites && glassCategory == cat,
+                                            minHeight = UiHeight.ChipCompact,
+                                            onClick = {
+                                                onlyFavorites = false
+                                                glassCategory = cat
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    items(toneCategories, key = { "q_${it.name}" }) { cat ->
+                                        OrangeChip(
+                                            label = cat.label,
+                                            selected = !onlyFavorites && toneCategory == cat,
+                                            minHeight = UiHeight.ChipCompact,
+                                            onClick = {
+                                                onlyFavorites = false
+                                                toneCategory = cat
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            if (showSearch) {
+                                OrangeTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = "搜索预设名称…",
+                                )
+                            }
+                        }
+                    }
+                    if (showSavedQuick) {
+                        items(state.savedAppearancePresets, key = { "q_saved_${it.id}" }) { saved ->
+                            StudioPresetGridCard(
+                                loader = state.iconLoader,
+                                sampleKey = sampleKey,
+                                label = saved.name,
+                                backdrop = if (hasBackdrop) saved.backdrop else saved.backdrop.takeIf { it.hasOverlay() },
+                                tone = saved.tone,
+                                tuning = state.glassIconTuning,
+                                brandColors = state.brandColors,
+                                darkStage = IconBackdrop.needsDarkPreview(saved.backdrop, saved.tone),
+                                selected = saved.matches(backdrop, tone),
+                                onClick = {
+                                    if (hasBackdrop) {
+                                        applyGlassPresetWithLocks(
+                                            saved.backdrop.copy(official = backdrop.official, local = backdrop.local),
+                                            saved.tone.copy(scale = tone.scale, official = tone.official, local = tone.local),
+                                        )
+                                    } else {
+                                        applyTonePresetWithLocks(
+                                            saved.tone.copy(scale = tone.scale, official = tone.official, local = tone.local),
+                                            saved.backdrop.copy(official = tone.official, local = tone.local),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    if (hasBackdrop) {
+                        items(filteredGlassPresets, key = { "q_${it.id}" }) { preset ->
+                            StudioPresetGridCard(
+                                loader = state.iconLoader,
+                                sampleKey = sampleKey,
+                                label = preset.name,
+                                backdrop = preset.backdrop,
+                                tone = preset.tone,
+                                tuning = state.glassIconTuning,
+                                brandColors = state.brandColors,
+                                darkStage = preset.darkCardStage,
+                                selected = preset.matches(backdrop, tone),
+                                favorite = preset.id in state.favoritePresetIds,
+                                onToggleFavorite = { state.toggleFavoritePreset(preset.id) },
+                                onClick = {
+                                    val (nb, nt) = preset.applyTo(backdrop, tone)
+                                    applyGlassPresetWithLocks(nb, nt)
+                                },
+                            )
+                        }
+                    } else {
+                        items(filteredTonePresets, key = { "q_${it.id}" }) { preset ->
+                            StudioPresetGridCard(
+                                loader = state.iconLoader,
+                                sampleKey = sampleKey,
+                                label = preset.name,
+                                backdrop = if (preset.overlay != IconBackdrop.OVERLAY_NONE) {
+                                    IconBackdrop.NONE.withOverlay(preset.overlay, preset.overlayStrength)
+                                } else null,
+                                tone = preset.tone,
+                                darkStage = preset.darkCardStage,
+                                selected = preset.matches(tone, backdrop),
+                                favorite = preset.id in state.favoritePresetIds,
+                                onToggleFavorite = { state.toggleFavoritePreset(preset.id) },
+                                onClick = { applyTonePresetWithLocks(preset.applyTo(tone), preset.applyOverlayTo(backdrop)) },
+                            )
+                        }
+                    }
+                }
+            } else {
             val tabLabels = tabs.mapIndexed { idx, label -> if (idx in lockedTabs) "$label·锁" else label }
             OrangeSegmentedTabRow(
                 tabs = tabLabels,
                 selectedIndex = activeTabIndex,
                 onTabSelected = { activeTabIndex = it },
-                accentSelected = true,
+                accentSelected = false,
                 height = UiHeight.SegmentedTab,
                 cornerRadius = UiRadius.Card,
             )
@@ -382,6 +582,7 @@ internal fun AppearanceStudioPage(
                     )
                 }
             }
+        }
         }
     }
 
@@ -767,6 +968,7 @@ private fun StudioPresetsTab(
             tone.fgStyle == IconTone.FG_DOT_MATRIX ||
             tone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
             tone.fgStyle == IconTone.FG_VOXEL_Y2K ||
+            tone.fgStyle == IconTone.FG_LIQUID_GLASS ||
             (tone.fgStyle == IconTone.FG_LINE_NEON && tone.colorHarmony == IconTone.HARMONY_WALLPAPER)
         val fgUsesMetal = tone.fgStyle == IconTone.FG_METAL_RELIEF || tone.fgStyle == IconTone.FG_METAL_REMAP
         val plateUsesDual = plateUsesCustomColor && backdrop.dualColorPlate
@@ -796,7 +998,8 @@ private fun StudioPresetsTab(
                         )
                         tone.fgStyle == IconTone.FG_DOT_MATRIX ||
                             tone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
-                            tone.fgStyle == IconTone.FG_VOXEL_Y2K -> onUpdateTone(
+                            tone.fgStyle == IconTone.FG_VOXEL_Y2K ||
+                            tone.fgStyle == IconTone.FG_LIQUID_GLASS -> onUpdateTone(
                             tone.copy(
                                 fgCustomColor = pal.startColor,
                                 fgSecondaryColor = pal.endColor,
