@@ -1,9 +1,12 @@
 package com.alice.tusi
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -15,21 +18,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -83,6 +88,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+        )
 
         setContent {
             TusiThemeShell(this) {
@@ -166,21 +175,26 @@ class MainActivity : ComponentActivity() {
                     onSelect = {},
                     navLayoutMode = OrangeNavLayoutMode.FloatingBottomBar,
                     snackbarHostState = unusedBottomSnackbarState,
-                ) { contentPadding ->
-                    val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
-                    val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
+                ) { _ ->
+                    val safeContentInsets = WindowInsets.systemBars
+                        .union(WindowInsets.displayCutout)
+                        .union(WindowInsets.ime)
+                    val stepPadding = PaddingValues(0.dp)
+                    val startPad = 12.dp
+                    val endPad = 12.dp
                     val step = hubState.currentStep.coerceIn(0, WIZARD_STEPS.lastIndex)
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                                .windowInsetsPadding(safeContentInsets),
                         ) {
-                            // Shared top app bar keeps default applyStatusBarsPadding = true for safe-area clearance.
+                            // Top/horizontal safe areas are applied once on the outer Column.
                             OrangeTopAppBar(
                                 title = "吐司图标",
                                 compact = true,
+                                applyStatusBarsPadding = false,
                                 actions = {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -273,12 +287,12 @@ class MainActivity : ComponentActivity() {
                                 when (active) {
                                     0 -> StyleSelectStep(
                                         hub = hubState,
-                                        contentPadding = contentPadding,
+                                        contentPadding = stepPadding,
                                         onNext = { hubState.currentStep = 1 },
                                     )
                                     1 -> AdaptReplaceStep(
                                         hub = hubState,
-                                        contentPadding = contentPadding,
+                                        contentPadding = stepPadding,
                                         onPickLocalIcon = { pickLocalIconLauncher.launch(arrayOf("image/*")) },
                                         onSaveSingleIcon = { suggested -> exportSingleIconLauncher.launch(suggested) },
                                         onPrev = { hubState.currentStep = 0 },
@@ -286,14 +300,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                     2 -> DiyStudioStep(
                                         hub = hubState,
-                                        contentPadding = contentPadding,
+                                        contentPadding = stepPadding,
                                         onPickBackdropImage = { pickBackdropImageLauncher.launch(arrayOf("image/*")) },
                                         onPrev = { hubState.currentStep = 1 },
                                         onNext = { hubState.currentStep = 3 },
                                     )
                                     else -> ExportCenterScreen(
                                         hub = hubState,
-                                        contentPadding = contentPadding,
+                                        contentPadding = stepPadding,
                                         onPrev = { hubState.currentStep = 2 },
                                         onExportThemeFile = { target, suggested ->
                                             pendingThemeTarget = target
@@ -355,8 +369,13 @@ class MainActivity : ComponentActivity() {
                             hostState = snackbarHostState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(bottom = 56.dp, start = 20.dp, end = 20.dp),
+                                .windowInsetsPadding(
+                                    WindowInsets.navigationBars
+                                        .union(WindowInsets.displayCutout)
+                                        .union(WindowInsets.ime)
+                                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                                )
+                                .padding(bottom = 58.dp, start = 20.dp, end = 20.dp),
                         )
                     }
                 }

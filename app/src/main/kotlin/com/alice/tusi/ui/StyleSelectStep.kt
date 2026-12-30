@@ -418,8 +418,8 @@ internal fun StyleSelectStep(
                 .padding(
                     start = startPad,
                     end = endPad,
-                    top = 5.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 5.dp,
+                    top = 6.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 8.dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
