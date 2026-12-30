@@ -874,10 +874,10 @@ class UnadaptedIconMask private constructor() {
                     }
                 }
 
-                // Align closed edge-to-edge masks with normalized 262/288 (~91.5%) adapted icons.
+                // Align closed edge-to-edge masks with normalized 280/288 (~94.6% target content ratio 212/224) adapted icons.
                 var shapeRect = targetRect
                 if (!spec.hasBackPlate && inset == 0) {
-                    val pad = innerSize * 0.042f
+                    val pad = innerSize * 0.027f
                     shapeRect = RectF(targetRect.left + pad, targetRect.top + pad,
                             targetRect.right - pad, targetRect.bottom - pad)
                 }

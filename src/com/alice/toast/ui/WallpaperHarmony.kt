@@ -60,7 +60,7 @@ internal fun ToastAppState.applyUniversalWallpaperHarmony() {
                 colorHarmony = IconTone.HARMONY_WALLPAPER,
                 colorHarmonyStrength = 100,
             )
-        IconTone.FG_VOXEL_Y2K ->
+        IconTone.FG_VOXEL_Y2K, IconTone.FG_LIQUID_GLASS ->
             curTone.copy(
                 fgCustomColor = primary,
                 fgSecondaryColor = secondary,
@@ -117,7 +117,9 @@ internal fun ToastAppState.applyGlassWallpaperHarmony() {
                 fgCustomColor = brightColor,
             )
         }
-        curTone.fgStyle == IconTone.FG_VOXEL_Y2K || curTone.fgStyle == IconTone.FG_MINIMAL_IOS18 -> {
+        curTone.fgStyle == IconTone.FG_VOXEL_Y2K ||
+            curTone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
+            curTone.fgStyle == IconTone.FG_LIQUID_GLASS -> {
             nextTone = curTone.copy(
                 fgCustomColor = if (curTone.fgStyle == IconTone.FG_MINIMAL_IOS18) brightColor else primary,
                 fgSecondaryColor = secondary,

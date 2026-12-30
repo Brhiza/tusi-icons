@@ -209,7 +209,7 @@ class ThemeExport : ThemeArchive.Renderer {
         val drawSide = ThemeVendorRules.packDrawSide(format, if (file == null) Product.STYLE else null)
         val safeBox = targetSize - 2 * inset
         if (drawSide <= safeBox) return drawSide
-        val bounds = measureOpaqueBounds(raw)
+        val bounds = IconTone.measureOpaqueBounds(raw)
         if (bounds == null) return safeBox
         val cx = raw.width / 2f
         val cy = raw.height / 2f
@@ -223,9 +223,8 @@ class ThemeExport : ThemeArchive.Renderer {
     private fun computeScaledDrawSide(file: File?, raw: Bitmap, targetSize: Int, userScale: Float): Float {
         val baseSide = computeStaticDrawSide(file, raw, targetSize).toFloat()
         if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale)
-        val bbox = measureOpaqueBbox(raw)
-        val fill = if (bbox == null) 1.0f else Math.max(bbox[0].toFloat() / raw.width, bbox[1].toFloat() / raw.height)
-        return clampScaledSide(targetSize, baseSide, fill, userScale)
+        val fill = IconTone.measureCenteredOpaqueFill(raw)
+        return IconTone.clampScaledSide(targetSize, baseSide, fill, userScale)
     }
 
     private fun measureDynamicFill(raw: Bitmap?, relPath: String?): Float {
@@ -241,8 +240,7 @@ class ThemeExport : ThemeArchive.Renderer {
                     val dial = BitmapFactory.decodeByteArray(dialBytes, 0, dialBytes.size)
                     if (dial != null) {
                         try {
-                            val bb = measureOpaqueBbox(dial)
-                            dialFill = if (bb == null) 1f else Math.max(bb[0].toFloat() / dial.width, bb[1].toFloat() / dial.height)
+                            dialFill = IconTone.measureCenteredOpaqueFill(dial)
                         } finally {
                             dial.recycle()
                         }
@@ -255,8 +253,7 @@ class ThemeExport : ThemeArchive.Renderer {
             return 1f
         }
         if (raw == null) return 1f
-        val bb = measureOpaqueBbox(raw)
-        val fill = if (bb == null) 1f else Math.max(bb[0].toFloat() / raw.width, bb[1].toFloat() / raw.height)
+        val fill = IconTone.measureCenteredOpaqueFill(raw)
         if ("dynamic/clock_dial.png".equals(relPath)) cachedClockDialFill = fill
         return fill
     }
@@ -274,7 +271,7 @@ class ThemeExport : ThemeArchive.Renderer {
         }
         val f = active.scaleFactor()
         val desiredSide = if (f <= 1f) Math.max(1f, baseSide * f)
-                else clampScaledSide(targetSize, baseSide, measureDynamicFill(raw, relPath), f)
+                else IconTone.clampScaledSide(targetSize, baseSide, measureDynamicFill(raw, relPath), f)
         val c = targetSize / 2f
         val half = desiredSide / 2f
         return RectF(c - half, c - half, c + half, c + half)
@@ -340,7 +337,10 @@ class ThemeExport : ThemeArchive.Renderer {
                     try {
                         val scaledSide = if (applyFormatScale)
                                 computeScaledDrawSide(file, raw, size, userScale)
-                                else Math.min(area.width().toFloat(), area.height().toFloat()) * userScale
+                                else {
+                                    val areaSide = Math.min(area.width().toFloat(), area.height().toFloat())
+                                    IconTone.clampScaledSide(Math.round(areaSide), areaSide, IconTone.measureCenteredOpaqueFill(raw), userScale)
+                                }
                         canvasBmp = Bitmap.createBitmap(baseSize, baseSize, Bitmap.Config.ARGB_8888)
                         val tmpCanvas = Canvas(canvasBmp)
                         val scale = scaledSide / Math.max(unbadged.width, unbadged.height)
@@ -388,7 +388,10 @@ class ThemeExport : ThemeArchive.Renderer {
                 val userScale = if (active == null) 1f else active.scaleFactor()
                 val drawSide = if (applyFormatScale)
                         computeScaledDrawSide(file, raw, size, userScale)
-                        else Math.min(area.width().toFloat(), area.height().toFloat()) * userScale
+                        else {
+                            val areaSide = Math.min(area.width().toFloat(), area.height().toFloat())
+                            IconTone.clampScaledSide(Math.round(areaSide), areaSide, IconTone.measureCenteredOpaqueFill(raw), userScale)
+                        }
                 val scale = drawSide / Math.max(raw.width, raw.height)
                 val x = raw.width * scale / 2f
                 val y = raw.height * scale / 2f
@@ -894,7 +897,7 @@ class ThemeExport : ThemeArchive.Renderer {
                         val userScale = if (active == null) 1f else active.scaleFactor()
                         val baseSide = dst.width().toFloat()
                         val scaledSide = if (userScale <= 1f) Math.max(1f, baseSide * userScale)
-                                else clampScaledSide(targetSize, baseSide, measureDynamicFill(raw, relPath), userScale)
+                                else IconTone.clampScaledSide(targetSize, baseSide, measureDynamicFill(raw, relPath), userScale)
                         val scale = scaledSide / Math.max(raw.width, raw.height)
                         val hw = raw.width * scale / 2f
                         val hh = raw.height * scale / 2f
@@ -977,14 +980,11 @@ class ThemeExport : ThemeArchive.Renderer {
             val bg = BitmapFactory.decodeByteArray(bgBytes, 0, bgBytes.size)
             if (bg != null) {
                 try {
-                    val bb = measureOpaqueBbox(bg)
-                    if (bb != null) {
-                        val w = bg.width
-                        val h = bg.height
-                        val bgFill = Math.max(bb[0].toFloat() / w, bb[1].toFloat() / h)
-                        val maxScale = (Math.max(1f, Math.min(w, h) - 8f) / Math.max(1f, Math.min(w, h).toFloat())) / Math.max(0.1f, bgFill)
-                        eff = Math.min(userScale, Math.max(1.0f, maxScale))
-                    }
+                    val w = bg.width
+                    val h = bg.height
+                    val bgFill = IconTone.measureCenteredOpaqueFill(bg)
+                    val maxScale = (Math.max(1f, Math.min(w, h) - 8f) / Math.max(1f, Math.min(w, h).toFloat())) / Math.max(0.1f, bgFill)
+                    eff = Math.min(userScale, Math.max(1.0f, maxScale))
                 } finally {
                     bg.recycle()
                 }
@@ -1863,45 +1863,6 @@ class ThemeExport : ThemeArchive.Renderer {
                 if (export != null) export.close()
                 if (!saved) CustomPack.deleteQuietly(app, uri)
             }
-        }
-
-        private fun measureOpaqueBounds(raw: Bitmap): IntArray? {
-            val w = raw.width
-            val h = raw.height
-            if (w <= 0 || h <= 0) return null
-            val px = IntArray(w * h)
-            raw.getPixels(px, 0, w, 0, 0, w, h)
-            var minX = w
-            var minY = h
-            var maxX = -1
-            var maxY = -1
-            for (y in 0 until h) {
-                val row = y * w
-                for (x in 0 until w) {
-                    if (((px[row + x] ushr 24) and 0xFF) > 12) {
-                        if (x < minX) minX = x
-                        if (x > maxX) maxX = x
-                        if (y < minY) minY = y
-                        if (y > maxY) maxY = y
-                    }
-                }
-            }
-            if (maxX < minX || maxY < minY) return null
-            return intArrayOf(minX, minY, maxX + 1, maxY + 1)
-        }
-
-        private fun measureOpaqueBbox(raw: Bitmap): IntArray? {
-            val bounds = measureOpaqueBounds(raw)
-            if (bounds == null) return null
-            return intArrayOf(Math.max(1, bounds[2] - bounds[0]), Math.max(1, bounds[3] - bounds[1]))
-        }
-
-        private fun clampScaledSide(targetSize: Int, baseSide: Float, fill: Float, userScale: Float): Float {
-            if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale)
-            val desired = baseSide * userScale
-            val canvasSafe = Math.max(1f, targetSize - 4f)
-            val maxNoClip = canvasSafe / Math.max(0.1f, fill)
-            return Math.min(desired, Math.max(baseSide, maxNoClip))
         }
 
         private fun parseColorInt(argbHex: String?, fallback: Int): Int {

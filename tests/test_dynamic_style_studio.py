@@ -111,6 +111,10 @@ public class CheckDynamicStyleStudio {
                 IconTone.FG_MONO_WHITE, "duotone remap dark -> white");
         eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_GRADIENT_MAP, false, true),
                 IconTone.FG_MONO_CHARCOAL, "gradient map light -> charcoal");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_LIQUID_GLASS, true, false),
+                IconTone.FG_MONO_WHITE, "liquid glass dark -> white");
+        eq(DynamicIconStyle.handSafeFgStyle(IconTone.FG_LIQUID_GLASS, false, true),
+                IconTone.FG_MONO_CHARCOAL, "liquid glass light -> charcoal");
 
         // 4b. fgCustomColor sentinel: default blue / 0 must NOT masquerade as a user custom color
         IconTone phosphorDefault = new IconTone(0, 0, 100, 0, 100, false, false,
@@ -186,6 +190,16 @@ public class CheckDynamicStyleStudio {
                 IconTone.FG_RISOGRAPH, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 50, 0, 0, 0, 315);
         eq(DynamicIconStyle.resolveAdaptedTextColor(glass, riso), 0xFFFFFFFF,
                 "FG_RISOGRAPH on dark plate -> white");
+        IconTone lgClearLight = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_LIQUID_GLASS, 0xFFF2F7FF, 100, 72, 82, 0, 24, 315,
+                0xFFC8DCF4, IconTone.HARMONY_WALLPAPER, 100, 0, 100, 0);
+        eq(DynamicIconStyle.resolveAdaptedTextColor(null, lgClearLight), 0xFF1E293B,
+                "FG_LIQUID_GLASS clear light -> charcoal text");
+        IconTone lgClearDark = new IconTone(0, 0, 100, 0, 100, false, false,
+                IconTone.FG_LIQUID_GLASS, 0xFF141A24, 100, 68, 82, 0, 28, 315,
+                0xFFE8F1FC, IconTone.HARMONY_WALLPAPER, 100, 0, 100, 0);
+        eq(DynamicIconStyle.resolveAdaptedTextColor(null, lgClearDark), 0xFFFFFFFF,
+                "FG_LIQUID_GLASS clear dark -> white text");
 
         // 7. adaptColorOsDynamicXml updates text colors for calendar.xml & weather.xml
         String calXml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
@@ -229,6 +243,62 @@ public class CheckDynamicStyleStudio {
             check(monoOut.contains("color=\"#FFFFAA00\""),
                     "tone-only Profile.transformDynamicXml must adapt calendar.xml: " + monoOut);
         }
+
+        // 9. Centered no-clip scaling guards for 280/288 icons and user scale > 100%
+        int[] norm280 = {4, 4, 284, 284};
+        float s280 = IconTone.clampScaleFactorForBounds(288, 288, norm280, 192, 192, 1.20f);
+        check(s280 >= 1.0f && s280 <= 1.01f, "280/288 scale clamp out of range: " + s280);
+        check((192f / 288f) * 280f * s280 <= 188.01f, "280/288 scaled span must stay inside safe box: " + s280);
+
+        int[] padded200 = {44, 44, 244, 244};
+        float s200 = IconTone.clampScaleFactorForBounds(288, 288, padded200, 192, 192, 1.20f);
+        check(Math.abs(s200 - 1.20f) < 0.0001f, "200/288 should allow full 1.20x: " + s200);
+        check((192f / 288f) * 200f * s200 <= 188.01f, "200/288 scaled span must stay inside safe box");
+
+        int[] fullBleed = {0, 0, 288, 288};
+        float sFull = IconTone.clampScaleFactorForBounds(288, 288, fullBleed, 192, 192, 1.20f);
+        check(Math.abs(sFull - 1.0f) < 0.0001f, "full-bleed must clamp to 1.0x: " + sFull);
+
+        int[] offCenter = {2, 20, 260, 268};
+        float offFill = IconTone.computeCenteredFill(288, 288, offCenter);
+        check(Math.abs(offFill - (284f / 288f)) < 0.0001f, "off-center fill must use farthest edge: " + offFill);
+        float sOff = IconTone.clampScaleFactorForBounds(288, 288, offCenter, 192, 192, 1.20f);
+        check(Math.abs(sOff - 1.0f) < 0.0001f, "tight off-center must clamp to 1.0x: " + sOff);
+        int[] offRoom = {20, 40, 220, 248};
+        float sOffRoom = IconTone.clampScaleFactorForBounds(288, 288, offRoom, 192, 192, 1.20f);
+        check(sOffRoom > 1.13f && sOffRoom < 1.14f, "roomy off-center clamp unexpected: " + sOffRoom);
+        check(96f - (192f / 288f) * 124f * sOffRoom >= 1.99f, "off-center near edge must not clip");
+
+        int[] rectFull = {0, 0, 300, 200};
+        check(Math.abs(IconTone.clampScaleFactorForBounds(300, 200, rectFull, 192, 192, 1.20f) - 1.0f) < 0.0001f,
+                "rect full-bleed in 192x192 clamps to 1.0x");
+        check(Math.abs(IconTone.clampScaleFactorForBounds(300, 200, rectFull, 192, 128, 1.20f) - 1.0f) < 0.0001f,
+                "rect full-bleed in 192x128 clamps to 1.0x");
+        int[] rectPad = {30, 20, 270, 180};
+        float sr1 = IconTone.clampScaleFactorForBounds(300, 200, rectPad, 192, 192, 1.20f);
+        float sr2 = IconTone.clampScaleFactorForBounds(300, 200, rectPad, 192, 128, 1.20f);
+        float rFit1 = Math.min(192f / 300f, 192f / 200f);
+        float rFit2 = Math.min(192f / 300f, 128f / 200f);
+        check(sr1 >= 1.0f && rFit1 * 240f * sr1 <= 188.01f && rFit1 * 160f * sr1 <= 188.01f,
+                "rect padded in 192x192 must not clip: " + sr1);
+        check(sr2 >= 1.0f && rFit2 * 240f * sr2 <= 188.01f && rFit2 * 160f * sr2 <= 124.01f,
+                "rect padded in 192x128 must not clip: " + sr2);
+
+        check(Math.abs(IconTone.clampScaleFactorForBounds(288, 288, norm280, 192, 192, 0.70f) - 0.70f) < 0.0001f,
+                "scale 0.70 unchanged");
+        check(Math.abs(IconTone.clampScaleFactorForBounds(288, 288, norm280, 192, 192, 1.00f) - 1.00f) < 0.0001f,
+                "scale 1.00 unchanged");
+        check(Math.abs(IconTone.clampScaleFactorForBounds(288, 288, null, 192, 192, 1.20f) - 1.00f) < 0.0001f,
+                "null bounds with scale > 1 clamps to 1.0x");
+        check(Math.abs(IconTone.computeCenteredFill(288, 288, null) - 1.0f) < 0.0001f,
+                "null bounds centered fill is 1.0");
+
+        check(Math.abs(DynamicIconStyle.clampScaledSide(192, 182f, 280f / 288f, 1.20f)
+                - IconTone.clampScaledSide(192, 182f, 280f / 288f, 1.20f)) < 0.0001f,
+                "DynamicIconStyle.clampScaledSide delegates to IconTone (>1)");
+        check(Math.abs(DynamicIconStyle.clampScaledSide(192, 182f, 280f / 288f, 0.80f)
+                - IconTone.clampScaledSide(192, 182f, 280f / 288f, 0.80f)) < 0.0001f,
+                "DynamicIconStyle.clampScaledSide delegates to IconTone (<1)");
 
         System.out.println("DynamicStyleStudio checks OK (" + Product.STYLE + ")");
     }
@@ -377,6 +447,12 @@ class DynamicStyleStudioTests(unittest.TestCase):
     @unittest.skipUnless(ANDROID_JAR.is_file(), "Android SDK jar missing")
     def test_compile_all_and_verify_toast_universal_pack(self):
         self._compile_and_run("toast", True, False)
+
+    def test_compose_preview_uses_no_clip_scale_clamp(self):
+        src = (ROOT / "src/com/alice/toast/ui/ToastIconsCompose.kt").read_text(encoding="utf-8")
+        self.assertIn("IconTone.measureOpaqueBounds(current)", src)
+        self.assertIn("IconTone.clampScaleFactorForBounds(", src)
+        self.assertIn("IconTone.clampScaleFactor(source, targetPx, targetPx,", src)
 
 
 if __name__ == "__main__":
