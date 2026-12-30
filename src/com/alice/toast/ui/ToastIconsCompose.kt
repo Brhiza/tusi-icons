@@ -120,7 +120,15 @@ internal fun ToastIconImage(
         val filter = remember(tone?.brightness, tone?.warmth, tone?.saturation, tone?.contrast) {
             toastColorFilter(tone)
         }
-        val scale = tone?.scaleFactor() ?: 1f
+        val rawScale = tone?.scaleFactor() ?: 1f
+        val opaqueBounds = remember(current, rawScale > 1f) {
+            if (rawScale > 1f) IconTone.measureOpaqueBounds(current) else null
+        }
+        val scale = if (rawScale > 1f) {
+            IconTone.clampScaleFactorForBounds(current.width, current.height, opaqueBounds, targetPx, targetPx, rawScale)
+        } else {
+            rawScale
+        }
         Image(
             bitmap = imageBitmap,
             contentDescription = null,
@@ -381,7 +389,7 @@ private fun renderBackdropPreview(
         } else {
             paint.colorFilter = tone?.filter
             val canvas = AndroidCanvas(result)
-            val f = tone?.scaleFactor() ?: 1f
+            val f = IconTone.clampScaleFactor(source, targetPx, targetPx, tone?.scaleFactor() ?: 1f)
             val fit = minOf(targetPx.toFloat() / source.width, targetPx.toFloat() / source.height) * f
             val hw = source.width * fit / 2f
             val hh = source.height * fit / 2f
