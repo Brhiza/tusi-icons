@@ -6,6 +6,7 @@ from xml.etree import ElementTree as ET
 
 NS = '{http://schemas.android.com/apk/res/android}'
 SMARTISAN_DEFAULT_STYLES = frozenset({'toast', 'light'})
+TRANSLUCENT_ALPHA_STYLES = frozenset({'glass', 'liuli', 'clearvoxel', 'spatial'})
 BACKDROP_DEFAULT_STYLES = frozenset({
     'glass', 'toast', 'sugar', 'voxel', 'light', 'line', 'sticker', 'mac84',
     'clearvoxel', 'win95', 'sketch', 'plush', 'origami', 'dotmatrix',
@@ -24,11 +25,11 @@ class Product:
         required = {'style', 'updates', 'grade'}
         optional = {
             'smartisan', 'backdrop', 'release_mode', 'originals_label', 'originals_copyright',
-            'tier', 'webp_quality', 'originals_mode',
+            'tier', 'webp_quality', 'webp_alpha_quality', 'originals_mode',
         }
         keys = set(config)
         if not required <= keys or not keys <= (required | optional) or type(config['grade']) is not bool:
-            raise ValueError('pack.json 必须指定 style、updates 和布尔值 grade（可选 smartisan、backdrop、release_mode、originals_label、originals_copyright、tier、webp_quality、originals_mode）')
+            raise ValueError('pack.json 必须指定 style、updates 和布尔值 grade（可选 smartisan、backdrop、release_mode、originals_label、originals_copyright、tier、webp_quality、webp_alpha_quality、originals_mode）')
         if 'smartisan' in config and type(config['smartisan']) is not bool:
             raise ValueError('pack.json 中 smartisan 必须为布尔值')
         if 'backdrop' in config and type(config['backdrop']) is not bool:
@@ -42,9 +43,13 @@ class Product:
         tier = config.get('tier')
         if tier is not None and tier not in TIERS:
             raise ValueError('pack.json 中 tier 仅允许 release 或 developing')
-        webp_quality = config.get('webp_quality', 92)
+        webp_quality = config.get('webp_quality', 80)
         if type(webp_quality) is not int or not (60 <= webp_quality <= 100):
             raise ValueError('pack.json 中 webp_quality 必须为 60..100 的整数')
+        default_alpha_quality = 75 if config['style'] in TRANSLUCENT_ALPHA_STYLES else 70
+        webp_alpha_quality = config.get('webp_alpha_quality', default_alpha_quality)
+        if type(webp_alpha_quality) is not int or not (50 <= webp_alpha_quality <= 100):
+            raise ValueError('pack.json 中 webp_alpha_quality 必须为 50..100 的整数')
         originals_mode = config.get('originals_mode')
         if originals_mode is not None and originals_mode not in ORIGINALS_MODES:
             raise ValueError('pack.json 中 originals_mode 仅允许 none、smartisan 或 custom')
@@ -52,6 +57,7 @@ class Product:
         self.updates = config['updates']
         self.grade = config['grade']
         self.webp_quality = webp_quality
+        self.webp_alpha_quality = webp_alpha_quality
         self.smartisan = (
             originals_mode != 'none'
             if originals_mode is not None

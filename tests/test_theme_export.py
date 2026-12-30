@@ -254,6 +254,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             self.assertNotIn(b"/data/user/0", zf.read("post-fs-data.sh"))
             self.assertIn(b"com.xiaomi.market", zf.read("service.sh"))
             self.assertIn(b"/mi_ext/product/media/theme/default", zf.read("customize.sh"))
+            self.assertIn(b"ro.mi.os.version.name", zf.read("customize.sh"))
             self.assertIn(b"fancy_icons/", zf.read("customize.sh"))
             self.assertIn(b"seed_missing", zf.read("post-fs-data.sh"))
             with ZipFile(BytesIO(zf.read("icons"))) as icons:
@@ -1241,6 +1242,21 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     with ZipFile(BytesIO(zf.read("com.android.systemui"))) as sz:
                         self.assertIn(b'template="LightTemplate"', sz.read("theme_values.xml"))
                         self.assertIn("nightmode/res/drawable-xxhdpi/notification_heads_up_transparent_bg.9.png", sz.namelist())
+                    with ZipFile(BytesIO(zf.read("com.android.contacts"))) as cz:
+                        cnames = set(cz.namelist())
+                        self.assertIn("res/drawable-xxhdpi/dialer_btn_call_sim1_bg.9.png", cnames)
+                        self.assertIn("res/drawable-xxhdpi/dialer_btn_call_sim2_bg.9.png", cnames)
+                        self.assertIn("res/drawable-xxhdpi/dialer_background_new.9.png", cnames)
+                        self.assertIn(b"miuix_navigator_default_color_mode", cz.read("theme_values.xml"))
+                    with ZipFile(BytesIO(zf.read("miui.systemui.plugin"))) as pz:
+                        pnames = set(pz.namelist())
+                        self.assertIn("res/drawable-xxhdpi/qs_card_background_enabled.9.png", pnames)
+                        self.assertIn("res/drawable-xxhdpi/qs_mini_card_background_enabled.9.png", pnames)
+                        self.assertIn("res/drawable-xxhdpi/tf_panel_background.9.png", pnames)
+                    with ZipFile(BytesIO(zf.read("com.android.mms"))) as mz:
+                        mxml = mz.read("theme_values.xml")
+                        self.assertIn(b"recent_recipient_text_bg_color", mxml)
+                        self.assertIn(b"miuix_navigator_default_color_mode", mxml)
             if fmt_name == "theme":
                 with ZipFile(out) as zf:
                     for req in (
@@ -1673,10 +1689,10 @@ class ThemeExportAndAuditTests(unittest.TestCase):
 
         # Honor module size stays tiny (<40 KB uncompressed icons)
         hn_sb = tsb.render_honor_statusbar_icons({"style": "toast", "textPrimaryLight": "#FF261E18"})
-        self.assertEqual(len(hn_sb), 30)
+        self.assertEqual(len(hn_sb), 35)
         self.assertLess(sum(len(v) for v in hn_sb.values()), 40 * 1024)
         vivo_sb = tsb.render_vivo_statusbar_icons({"style": "toast", "textPrimaryLight": "#FF261E18"})
-        self.assertEqual(len(vivo_sb), 374)
+        self.assertEqual(len(vivo_sb), 384)
 
         # Audit rejects bloated legacy 72x30 normal battery
         base_itz = self.root / "toast_full_test.itz"
@@ -1821,7 +1837,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
 
     def test_itz_icons_before_lockscreen_and_iconkit_sync(self):
         sync_res = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "sync_iconkit.py"), "--check"],
+            [sys.executable, str(ROOT / "tools" / "sync_iconkit.py"), "--check", "--exclude", "ApkV2Signer.java"],
             capture_output=True, text=True,
         )
         self.assertEqual(sync_res.returncode, 0, sync_res.stdout + sync_res.stderr)
@@ -1949,12 +1965,12 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 self.assertGreater(cov, 0.70, f"expected squircle backing card coverage >0.70, got {cov:.3f}")
                 self.assertEqual(alpha.getbbox(), (10, 10, 182, 182))
 
-        # 2c. Xiaomi miuiAdapterVersion mapping (15->3.1, 17->3.2) and ColorOS blacklist/module versions.
+        # 2c. Xiaomi miuiAdapterVersion mapping (15->3.1, 17->3.3) and ColorOS blacklist/module versions.
         import export_themes as _et
         self.assertEqual(_et.miui_adapter_version(14), "2.0")
         self.assertEqual(_et.miui_adapter_version(15), "3.1")
         self.assertEqual(_et.miui_adapter_version(16), "3.1")
-        self.assertEqual(_et.miui_adapter_version(17), "3.2")
+        self.assertEqual(_et.miui_adapter_version(17), "3.3")
         self.assertEqual(_et.coloros_module_version("com.android.mms", "14000"), "006")
         self.assertEqual(_et.coloros_module_version("com.android.mms", "16000"), "007")
         self.assertEqual(_et.coloros_module_version("com.android.settings", "14000"), "002")
@@ -1965,7 +1981,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
 
         # 2d. Explicit --miui-ui-version 17/14 and --legacy-miui-transform CLI flags.
         for label, extra_args, exp_ui, exp_adapter, want_points in (
-            ("h3", ["--miui-ui-version", "17"], "17", "3.2", False),
+            ("h3", ["--miui-ui-version", "17"], "17", "3.3", False),
             ("m14", ["--miui-ui-version", "14"], "14", "2.0", True),
             ("legacy", ["--legacy-miui-transform"], "14", "2.0", True),
         ):
@@ -2173,6 +2189,373 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             with Image.open(BytesIO(zf.read("icons/dynamic_icon/com.android.BBKClock/clock_minute_2x2.png"))) as m2im:
                 self.assertGreater(m2im.getpixel((120, 45))[3], 200)
                 self.assertEqual(m2im.getpixel((120, 195))[3], 0)
+
+    def test_xiaomi_hyperos4_v17_features_and_audit_guards(self):
+        sys.path.insert(0, str(ROOT / "framework"))
+        import theme_statusbar as tsb
+        import audit_themes as at_mod
+
+        # 1. Xiaomi v17 dedicated statusbar renderer: 166 PNGs, exact v17 sizes, tri-state distinct, null-safe.
+        self.assertEqual(len(tsb.render_xiaomi_statusbar_icons(None)), 166)
+        sb = tsb.render_xiaomi_statusbar_icons({"style": "toast", "palette": {"accent": "#C86432"}})
+        self.assertEqual(len(sb), 166)
+        for fn, exp_sz in (
+            ("hollow_battery_meter_radius.png", (105, 75)),
+            ("hollow_battery_meter_normal.png", (105, 75)),
+            ("hollow_battery_meter_normal_dark.png", (105, 75)),
+            ("hollow_battery_meter_normal_tint.png", (105, 75)),
+            ("hollow_battery_meter_charging.png", (30, 75)),
+            ("hollow_battery_meter_quick_charging_tint.png", (30, 75)),
+            ("stat_sys_wifi_signal_3.png", (60, 60)),
+            ("stat_sys_signal_4_darkmode.png", (61, 60)),
+            ("stat_sys_signal_vonr_vo5g_tint.png", (54, 60)),
+            ("stat_sys_signal_vonr_hd_plus.png", (75, 60)),
+            ("stat_sys_satellite_connected.png", (70, 60)),
+        ):
+            self.assertIn(fn, sb)
+            with Image.open(BytesIO(sb[fn])) as im:
+                self.assertEqual(im.size, exp_sz, f"{fn} size={im.size}")
+        self.assertEqual(
+            len({sb["stat_sys_wifi_signal_3.png"], sb["stat_sys_wifi_signal_3_darkmode.png"], sb["stat_sys_wifi_signal_3_tint.png"]}),
+            3,
+        )
+        self.assertEqual(
+            len({sb["hollow_battery_meter_normal.png"], sb["hollow_battery_meter_normal_dark.png"], sb["hollow_battery_meter_normal_tint.png"]}),
+            3,
+        )
+
+        # 2. Export HyperOS 4 (uiVersion=17) full-theme + dynamic-icons MTZ and Magisk zip, verify strict audit.
+        h4_apk = self.root / "h4_v17.apk"
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (242, 232, 218)).save(wall_buf, "WEBP", quality=80)
+        wall_webp = wall_buf.getvalue()
+        with ZipFile(self.apk, "r") as src, ZipFile(h4_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            dst.writestr("assets/theme/theme.json", b'{"schemaVersion":1,"style":"toast","displayName":"H4","palette":{"accent":"#C86432"}}')
+            for wn in ("wallpaper_home_light.webp", "wallpaper_home_dark.webp", "wallpaper_lock.webp", "wallpaper_land.webp"):
+                dst.writestr(f"assets/theme/{wn}", wall_webp)
+            for k in ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "star", "pound"):
+                dst.writestr(f"assets/theme/dial_num_{k}.png", _make_png((90, 60, 40, 255), size=120))
+                dst.writestr(f"assets/theme/dial_num_dark_{k}.png", _make_png((240, 230, 220, 255), size=120))
+            dst.writestr("assets/theme/indicator_active.png", _make_png((200, 100, 50, 255), size=32))
+            dst.writestr("assets/theme/indicator_inactive.png", _make_png((160, 150, 140, 180), size=32))
+            dst.writestr("assets/dynamic/calendar_bg.png", _make_png((245, 240, 230, 255), size=192))
+            for fn in ("clock_dial.png", "clock_hour.png", "clock_minute.png"):
+                dst.writestr(f"assets/dynamic/{fn}", _make_png((100, 140, 200, 255), size=192))
+            dst.writestr("assets/dynamic/weather_bg.png", _make_png((120, 180, 240, 255), size=192))
+            dst.writestr("assets/dynamic/weather_sunny.png", _make_png((250, 200, 60, 255), size=192))
+
+        h4_mtz = self.root / "h4_full.mtz"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(h4_apk), str(h4_mtz),
+             "--title", "H4Full", "--author", "Brhiza", "--version", "1.0.0",
+             "--ui", "17", "--full-theme", "--dynamic-icons"],
+            check=True, capture_output=True, text=True,
+        )
+        rep = audit_theme(h4_mtz)
+        self.assertTrue(rep["ok"], f"h4_full errors: {rep['errors']}")
+        self.assertEqual(rep["warnings"], [], f"h4_full warnings: {rep['warnings']}")
+
+        with ZipFile(h4_mtz) as zf:
+            desc = ET.fromstring(zf.read("description.xml"))
+            self.assertEqual(desc.findtext("uiVersion"), "17")
+            self.assertEqual(desc.findtext("miuiAdapterVersion"), "3.3")
+            self.assertEqual(desc.findtext("resourceType"), "theme")
+            self.assertIn("com.miui.fliphome", zf.namelist())
+            with ZipFile(BytesIO(zf.read("com.miui.fliphome"))) as fh:
+                self.assertIn("res/drawable-xxhdpi/workspace_seekpoint_highlight_7dp.png", fh.namelist())
+                self.assertIn(b"npTc", fh.read("res/drawable-xxhdpi/fliphome_card_bg.9.png"))
+            with ZipFile(BytesIO(zf.read("com.android.contacts"))) as cz:
+                for sim in ("res/drawable-xxhdpi/sim_1.png", "res/drawable-xxhdpi/sim_2.png"):
+                    with Image.open(BytesIO(cz.read(sim))) as sim_im:
+                        self.assertEqual(sim_im.size, (48, 48))
+                        self.assertIsNone(sim_im.convert("RGBA").getchannel("A").getbbox())
+                for sim_new in ("res/drawable-xxhdpi/sim1_new.png", "nightmode/res/drawable-xxhdpi/sim2_new.png"):
+                    with Image.open(BytesIO(cz.read(sim_new))) as sim_im:
+                        self.assertEqual(sim_im.size, (51, 51))
+                        self.assertIsNotNone(sim_im.convert("RGBA").getchannel("A").getbbox())
+                self.assertIn("res/drawable-xxhdpi/dial_num_1.png", cz.namelist())
+                self.assertIn("res/drawable-xxhdpi/dial_num_1_wht.png", cz.namelist())
+            with ZipFile(BytesIO(zf.read("icons"))) as iz:
+                for pkg in ("com.android.calendar", "com.xiaomi.calendar", "com.android.deskclock", "com.miui.deskclock", "com.miui.weather2", "com.miui.weather"):
+                    man = iz.read(f"fancy_icons/{pkg}/manifest.xml").decode("utf-8")
+                    self.assertIn('version="2"', man)
+                    self.assertIn('screenWidth="1080"', man)
+                    self.assertIn('resDensity="480"', man)
+
+        h4_magisk = self.root / "h4_magisk.zip"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(h4_apk), str(h4_magisk),
+             "--title", "HyperMagisk", "--author", "Brhiza", "--version", "1.0.0",
+             "--magisk", "--dynamic-icons"],
+            check=True, capture_output=True, text=True,
+        )
+        mrep = audit_theme(h4_magisk, fmt="magisk")
+        self.assertTrue(mrep["ok"], f"h4_magisk errors: {mrep['errors']}")
+
+        # 3. Negative audit guards for every new Xiaomi rule.
+        def _mutate_mtz(dst_name: str, mut):
+            dst = self.root / dst_name
+            _rewrite_zip(h4_mtz, dst, mut)
+            return audit_theme(dst)
+
+        # 3a. uiVersion=17 with mismatched miuiAdapterVersion=3.1
+        bad_adapter = _mutate_mtz(
+            "bad_adapter.mtz",
+            lambda es: [(i, d.replace(b"<miuiAdapterVersion>3.3</miuiAdapterVersion>", b"<miuiAdapterVersion>3.1</miuiAdapterVersion>") if i.filename == "description.xml" else d) for i, d in es],
+        )
+        self.assertTrue(any("错配" in e for e in bad_adapter["errors"]), bad_adapter["errors"])
+
+        # 3b. Missing <resourceType>theme</resourceType>
+        bad_restype = _mutate_mtz(
+            "bad_restype.mtz",
+            lambda es: [(i, d.replace(b"<resourceType>theme</resourceType>", b"") if i.filename == "description.xml" else d) for i, d in es],
+        )
+        self.assertTrue(any("resourceType" in e for e in bad_restype["errors"]), bad_restype["errors"])
+
+        # 3c. Missing com.miui.fliphome
+        bad_flip = _mutate_mtz("bad_flip.mtz", lambda es: [(i, d) for i, d in es if i.filename != "com.miui.fliphome"])
+        self.assertTrue(any("com.miui.fliphome" in e for e in bad_flip["errors"]), bad_flip["errors"])
+
+        # 3d. Frosted folder bitmap regression in com.miui.home
+        def inject_folder_bg(es):
+            out = []
+            for i, d in es:
+                if i.filename == "com.miui.home":
+                    nb = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(nb, "w") as zout:
+                        for ii in zin.infolist():
+                            zout.writestr(ii, zin.read(ii.filename))
+                        zout.writestr("res/drawable-xxhdpi/folder_background.png", _make_png((200, 200, 200, 255), 64))
+                    d = nb.getvalue()
+                out.append((i, d))
+            return out
+
+        bad_folder = _mutate_mtz("bad_folder.mtz", inject_folder_bg)
+        self.assertTrue(any("folder_background.png" in e for e in bad_folder["errors"]), bad_folder["errors"])
+
+        # 3e. Missing tri-state statusbar PNG in com.android.systemui
+        def drop_tristate(es):
+            out = []
+            for i, d in es:
+                if i.filename == "com.android.systemui":
+                    nb = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(nb, "w") as zout:
+                        for ii in zin.infolist():
+                            if ii.filename == "res/drawable-xxhdpi/stat_sys_signal_vonr_vo5g_tint.png":
+                                continue
+                            zout.writestr(ii, zin.read(ii.filename))
+                    d = nb.getvalue()
+                out.append((i, d))
+            return out
+
+        bad_sb = _mutate_mtz("bad_sb.mtz", drop_tristate)
+        self.assertTrue(any("stat_sys_signal_vonr_vo5g_tint.png" in e for e in bad_sb["errors"]), bad_sb["errors"])
+
+        # 3f. Downgraded fancy_icons manifest version="1"
+        def downgrade_fancy(es):
+            out = []
+            for i, d in es:
+                if i.filename == "icons":
+                    nb = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(nb, "w") as zout:
+                        for ii in zin.infolist():
+                            pl = zin.read(ii.filename)
+                            if ii.filename == "fancy_icons/com.android.calendar/manifest.xml":
+                                pl = pl.replace(b'version="2"', b'version="1"')
+                            zout.writestr(ii, pl)
+                    d = nb.getvalue()
+                out.append((i, d))
+            return out
+
+        bad_fancy = _mutate_mtz("bad_fancy.mtz", downgrade_fancy)
+        self.assertTrue(any('version="2"' in e for e in bad_fancy["errors"]), bad_fancy["errors"])
+
+        # 3g. Magisk post-fs-data.sh missing .skip_seed
+        bad_magisk = self.root / "bad_magisk.zip"
+        _rewrite_zip(
+            h4_magisk,
+            bad_magisk,
+            lambda es: [(i, d.replace(b".skip_seed", b".other_flag") if i.filename == "post-fs-data.sh" else d) for i, d in es],
+        )
+        bad_mrep = audit_theme(bad_magisk, fmt="magisk")
+        self.assertTrue(any(".skip_seed" in e for e in bad_mrep["errors"]), bad_mrep["errors"])
+
+        # 3h. 80 MiB designer station threshold emits warning only (no hard error)
+        errs_80: list[str] = []
+        warns_80: list[str] = []
+        with ZipFile(h4_mtz) as zf:
+            at_mod._audit_mtz(zf, zf.namelist(), "warn80.mtz", errs_80, warns_80, {"bytes": 81 * 1024 * 1024})
+        self.assertEqual(errs_80, [])
+        self.assertTrue(any("80 MiB" in w for w in warns_80), warns_80)
+
+    def test_round2_all_vendors_latest_os_and_audit_guards(self):
+        sys.path.insert(0, str(ROOT / "framework"))
+        import theme_statusbar as tsb
+
+        # Statusbar Round 2 counts & new slots
+        gen_sb = tsb.render_generic_statusbar_icons({"style": "toast", "palette": {"accent": "#C86432"}})
+        self.assertIn("stat_sys_location.png", gen_sb)
+        hn_sb = tsb.render_honor_statusbar_icons({"style": "toast", "palette": {"accent": "#C86432"}})
+        self.assertEqual(len(hn_sb), 35)
+        for i in range(5):
+            self.assertIn(f"res/drawable-xxhdpi/stat_sys_wifi7_signal_{i}.png", hn_sb)
+        vivo_sb = tsb.render_vivo_statusbar_icons({"style": "toast", "palette": {"accent": "#C86432"}})
+        self.assertEqual(len(vivo_sb), 384)
+        for req in ("vivo_deputy_wifi_signal_3.png", "vivo_triple_wifi_signal_3.png",
+                    "vivo_unavailable_wifi_signal.png", "vivo_vowifi_white.png"):
+            self.assertIn(req, vivo_sb)
+
+        r2_apk = self.root / "r2_all_vendors.apk"
+        wall_buf = BytesIO()
+        Image.new("RGB", (320, 640), (242, 232, 218)).save(wall_buf, "WEBP", quality=80)
+        wall_webp = wall_buf.getvalue()
+        with ZipFile(self.apk, "r") as src, ZipFile(r2_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            dst.writestr("assets/theme/theme.json", b'{"schemaVersion":1,"style":"toast","displayName":"R2All","palette":{"accent":"#C86432"}}')
+            for wn in ("wallpaper_home_light.webp", "wallpaper_home_dark.webp", "wallpaper_lock.webp", "wallpaper_land.webp"):
+                dst.writestr(f"assets/theme/{wn}", wall_webp)
+
+        # 1. ColorOS 17 full theme + negative audit guards
+        c17_path = self.root / "r2_c17.theme"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(r2_apk), str(c17_path),
+             "--title", "R2Color", "--author", "Brhiza", "--version", "1.0.0", "--full-theme"],
+            check=True, capture_output=True, text=True,
+        )
+        rep = audit_theme(c17_path)
+        self.assertTrue(rep["ok"], rep["errors"])
+        self.assertEqual(rep["warnings"], [], rep["warnings"])
+        with ZipFile(c17_path) as zf:
+            self.assertEqual(ET.fromstring(zf.read("themeInfo.xml")).findtext("EditorVersion"), "17000")
+            with ZipFile(BytesIO(zf.read("com.android.contacts"))) as cz:
+                self.assertIn(b'<integer name="contact_theme_version">0</integer>', cz.read("assets/colors.xml"))
+            with ZipFile(BytesIO(zf.read("com.android.systemui"))) as sz:
+                sxml = sz.read("assets/colors.xml")
+                self.assertIn(b'name="status_bar_qs_icon_tint_color">true<', sxml)
+                self.assertIn(b'name="oplus_stat_horizontal_battery_frame_mode">0<', sxml)
+                self.assertNotIn(b"notification_scrim_bg_mask_color", sxml)
+
+        # Negative: ColorOS 17 missing contact_theme_version
+        bad_c17_ct = self.root / "bad_c17_ct.theme"
+        def strip_ct_ver(es):
+            out = []
+            for i, d in es:
+                if i.filename == "com.android.contacts":
+                    nb = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(nb, "w") as zout:
+                        for ii in zin.infolist():
+                            pl = zin.read(ii.filename)
+                            if ii.filename == "assets/colors.xml":
+                                pl = pl.replace(b'<integer name="contact_theme_version">0</integer>', b"")
+                            zout.writestr(ii, pl)
+                    d = nb.getvalue()
+                out.append((i, d))
+            return out
+        _rewrite_zip(c17_path, bad_c17_ct, strip_ct_ver)
+        self.assertTrue(any("contact_theme_version" in e for e in audit_theme(bad_c17_ct)["errors"]))
+
+        # Negative: ColorOS 17 injecting forbidden notification_scrim_bg_mask_color
+        bad_c17_scrim = self.root / "bad_c17_scrim.theme"
+        def add_scrim(es):
+            out = []
+            for i, d in es:
+                if i.filename == "com.android.systemui":
+                    nb = BytesIO()
+                    with ZipFile(BytesIO(d)) as zin, ZipFile(nb, "w") as zout:
+                        for ii in zin.infolist():
+                            pl = zin.read(ii.filename)
+                            if ii.filename == "assets/colors.xml":
+                                pl = pl.replace(b"</resources>", b'<color name="notification_scrim_bg_mask_color">#FF000000</color></resources>')
+                            zout.writestr(ii, pl)
+                    d = nb.getvalue()
+                out.append((i, d))
+            return out
+        _rewrite_zip(c17_path, bad_c17_scrim, add_scrim)
+        self.assertTrue(any("notification_scrim_bg_mask_color" in e for e in audit_theme(bad_c17_scrim)["errors"]))
+
+        # 2. Huawei HWT full theme + negative audit guard
+        hwt_path = self.root / "r2_hw.hwt"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(r2_apk), str(hwt_path),
+             "--title", "R2Hw", "--author", "Brhiza", "--version", "1.0.0", "--full-theme"],
+            check=True, capture_output=True, text=True,
+        )
+        hwt_rep = audit_theme(hwt_path)
+        self.assertTrue(hwt_rep["ok"], hwt_rep["errors"])
+        with ZipFile(hwt_path) as zf:
+            self.assertIn("com.huawei.mediacontroller", zf.namelist())
+            self.assertIn("preview-foldable/cover.jpg", zf.namelist())
+            self.assertIn("preview-tablet/cover.jpg", zf.namelist())
+        bad_hwt = self.root / "bad_r2_hw.hwt"
+        _rewrite_zip(hwt_path, bad_hwt, lambda es: [(i, d) for i, d in es if i.filename != "com.huawei.mediacontroller"])
+        self.assertTrue(any("com.huawei.mediacontroller" in e for e in audit_theme(bad_hwt)["errors"]))
+
+        # 3. Honor HNT icon-only vs full-theme extraContentFlag + negative guard
+        hnt_icon = self.root / "r2_hn_icon.hnt"
+        hnt_full = self.root / "r2_hn_full.hnt"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(r2_apk), str(hnt_icon),
+             "--title", "R2HnIcon", "--author", "Brhiza", "--version", "1.0.0"],
+            check=True, capture_output=True, text=True,
+        )
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(r2_apk), str(hnt_full),
+             "--title", "R2HnFull", "--author", "Brhiza", "--version", "1.0.0", "--full-theme"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertTrue(audit_theme(hnt_icon)["ok"])
+        self.assertTrue(audit_theme(hnt_full)["ok"])
+        with ZipFile(hnt_icon) as zf:
+            self.assertIn(b'"extraContentFlag":"0"', zf.read("description.xml"))
+        with ZipFile(hnt_full) as zf:
+            self.assertIn(b'"extraContentFlag":"1"', zf.read("description.xml"))
+        bad_hnt = self.root / "bad_r2_hn.hnt"
+        _rewrite_zip(
+            hnt_full,
+            bad_hnt,
+            lambda es: [(i, d.replace(b'"extraContentFlag":"1"', b'"extraContentFlag":"0"') if i.filename == "description.xml" else d) for i, d in es],
+        )
+        self.assertTrue(any("extraContentFlag" in e for e in audit_theme(bad_hnt)["errors"]))
+
+        # 4. vivo OriginOS 7 ITZ icon-only + full-theme + negative guards
+        itz_icon = self.root / "r2_vivo_icon.itz"
+        itz_full = self.root / "r2_vivo_full.itz"
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(r2_apk), str(itz_icon),
+             "--title", "R2VivoIcon", "--author", "Brhiza", "--version", "1.0.0"],
+            check=True, capture_output=True, text=True,
+        )
+        subprocess.run(
+            [sys.executable, str(EXPORT_SCRIPT), str(r2_apk), str(itz_full),
+             "--title", "R2VivoFull", "--author", "Brhiza", "--version", "1.0.0", "--full-theme"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertTrue(audit_theme(itz_icon)["ok"])
+        self.assertTrue(audit_theme(itz_full)["ok"])
+        with ZipFile(itz_icon) as zf:
+            for cf, exp_sz in (
+                ("launcher/clone_flag_normal.png", (256, 256)),
+                ("launcher/clone_flag_normal_1_2_b_s0_1x2.png", (320, 752)),
+                ("launcher/clone_flag_normal_2_1_b_s0_2x1.png", (752, 320)),
+                ("launcher/clone_flag_normal_2_2_b_s0_2x2.png", (752, 752)),
+            ):
+                raw = zf.read(cf)
+                self.assertNotIn(b"npTc", raw)
+                with Image.open(BytesIO(raw)) as cim:
+                    self.assertEqual(cim.size, exp_sz)
+        bad_itz_cf = self.root / "bad_r2_vivo_cf.itz"
+        _rewrite_zip(itz_full, bad_itz_cf, lambda es: [(i, d) for i, d in es if i.filename != "launcher/clone_flag_normal.png"])
+        self.assertTrue(any("clone_flag_normal.png" in e for e in audit_theme(bad_itz_cf)["errors"]))
+        bad_itz_order = self.root / "bad_r2_vivo_order.itz"
+        _rewrite_zip(
+            itz_full,
+            bad_itz_order,
+            lambda es: [x for x in es if x[0].filename == "lockscreen"] + [x for x in es if x[0].filename != "lockscreen"],
+        )
+        self.assertTrue(any("BBKTheme" in e and "icons/" in e for e in audit_theme(bad_itz_order)["errors"]))
 
 
 if __name__ == "__main__":

@@ -36,7 +36,7 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 /** Build the custom APK without loading the entire image library into memory. */
-final class PackWriter {
+public final class PackWriter {
     static final int LOCAL_ICON_LIMIT=512;
     private static final String DRAWABLE="res/drawable-nodpi-v4/";
     private static final byte[] TEMPLATE_MAGIC={'T','P','L','1'};
@@ -44,17 +44,17 @@ final class PackWriter {
             aliasToBase=new HashMap<>(), localOriginKeys=new HashMap<>(), activePreferred=new HashMap<>();
     private final Map<String,RegionSeries.Spec> regionSpecs=new HashMap<>(), regionSlots=new HashMap<>();
 
-    interface RegionRenderer {
+    public interface RegionRenderer {
         void render(String baseDrawableId, InputStream baseStream, String badge,
                     String selKey, Transform transform, OutputStream out) throws IOException;
     }
 
-    interface UnadaptedRenderer {
+    public interface UnadaptedRenderer {
         boolean render(String flatComponent, OutputStream out) throws IOException;
     }
 
     /** Optional launcher mask layers and on-device unadapted icon renderer for custom APKs. */
-    static final class MaskSpec {
+    public static final class MaskSpec {
         final byte[] backPng;
         final byte[] maskPng;
         final byte[] uponPng;
@@ -490,7 +490,7 @@ final class PackWriter {
         }
     }
 
-    interface Transform {
+    public interface Transform {
         default boolean applies(String key) { return key.startsWith("t/"); }
         void write(InputStream in,OutputStream out) throws IOException;
         default void write(String key,InputStream in,OutputStream out) throws IOException { write(in,out); }

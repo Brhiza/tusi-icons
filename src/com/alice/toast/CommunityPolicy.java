@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Pure JDK 11 validation, sanitization, path safety, and leaderboard ranking rules for community submissions. */
-final class CommunityPolicy {
+public final class CommunityPolicy {
     static final String[] INDEX_ENDPOINTS = {
         "https://tusi.cc/community/index.json",
         "https://download.tusi.cc/community/index.json",
@@ -45,7 +45,7 @@ final class CommunityPolicy {
     private static final Pattern RAW_BASE_URL =
             Pattern.compile("^https://raw\\.githubusercontent\\.com/Brhiza/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/$");
 
-    enum RankMode {
+    public enum RankMode {
         CONTRIBUTION("贡献榜"),
         POPULARITY("热门榜");
 
@@ -56,7 +56,7 @@ final class CommunityPolicy {
         }
     }
 
-    static final class AuthorRank {
+    public static final class AuthorRank {
         final String authorId;
         final String name;
         final String avatarPath;

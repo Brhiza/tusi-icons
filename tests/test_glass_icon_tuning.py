@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 import tempfile
@@ -7,7 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 import sys
 sys.path.insert(0, str(ROOT / 'framework'))
+sys.path.insert(0, str(ROOT / 'tests'))
 from common import sdk_tools
+from kotlin_test_utils import compile_mixed_sources, kotlin_runtime_cp, resolve_toast_source
 
 TUNING_TSV = ROOT / 'assets/glass-icon-tuning.tsv'
 CURATED_TSV = ROOT / 'design/glass-tuning-curated.tsv'
@@ -17,7 +20,7 @@ _, _, ANDROID_JAR = sdk_tools()
 STUB_ICON_TONE = r"""
 package com.alice.toast;
 
-final class IconTone {
+public final class IconTone {
     static final int MIN_SCALE = 70, MAX_SCALE = 120, DEFAULT_SCALE = 100;
     static final int FG_AUTO = 0, FG_ORIGINAL = 1, FG_FROSTED_WHITE = 2, FG_TINTED_GLASS = 3;
     static final int FG_MONO_WHITE = 4, FG_MONO_CHARCOAL = 5, FG_MONO_CUSTOM = 6;
@@ -87,7 +90,7 @@ final class IconTone {
 STUB_ICON_BACKDROP = r"""
 package com.alice.toast;
 
-final class IconBackdrop {
+public final class IconBackdrop {
     static final int STYLE_NONE = 0, STYLE_LIQUID_GLASS = 6, STYLE_OUTLINE = 8;
     final int style, tintOverride;
 
@@ -232,15 +235,15 @@ class GlassIconTuningTests(unittest.TestCase):
             (stub_dir / 'IconBackdrop.java').write_text(STUB_ICON_BACKDROP, encoding='utf-8')
             harness = td / 'CheckTuning.java'
             harness.write_text(JAVA_HARNESS, encoding='utf-8')
-            subprocess.run([
-                'javac', '--release', '11', '-encoding', 'UTF-8', '-d', str(td),
-                str(stub_dir / 'IconTone.java'),
-                str(stub_dir / 'IconBackdrop.java'),
-                str(ROOT / 'src/com/alice/toast/GlassIconTuning.java'),
-                str(harness),
-            ], check=True)
+            compile_mixed_sources([
+                stub_dir / 'IconTone.java',
+                stub_dir / 'IconBackdrop.java',
+                resolve_toast_source(ROOT, 'GlassIconTuning'),
+                harness,
+            ], td)
+            run_cp = os.pathsep.join([str(td), *(str(p) for p in kotlin_runtime_cp())])
             res = subprocess.run(
-                ['java', '-cp', str(td), 'com.alice.toast.CheckTuning', str(TUNING_TSV)],
+                ['java', '-cp', run_cp, 'com.alice.toast.CheckTuning', str(TUNING_TSV)],
                 check=True, capture_output=True, text=True,
             )
             self.assertIn('GlassIconTuning behavioral tests OK', res.stdout)
@@ -255,27 +258,27 @@ class GlassIconTuningTests(unittest.TestCase):
                 'final class Product { static final String STYLE="glass"; static final boolean SMARTISAN=false; static final boolean BACKDROP=true; }\n',
                 encoding='utf-8',
             )
-            subprocess.run([
-                'javac', '--release', '11', '-encoding', 'UTF-8',
-                '-cp', str(ANDROID_JAR), '-d', str(td),
-                str(prod),
-                str(ROOT / 'src/com/alice/toast/PackWriter.java'),
-                str(ROOT / 'src/com/alice/toast/SeriesIcons.java'),
-                str(ROOT / 'src/com/alice/toast/RegionSeries.java'),
-                str(ROOT / 'src/com/alice/toast/RegionBadge.java'),
-                str(ROOT / 'src/com/alice/toast/GlassIconTuning.java'),
-                str(ROOT / 'src/com/alice/toast/BrandColorTable.java'),
-                str(ROOT / 'src/com/alice/toast/DesignerStylizeEngine.java'),
-                str(ROOT / 'src/com/alice/toast/IconForegroundPipeline.java'),
-                str(ROOT / 'src/com/alice/toast/BackdropImageStore.java'),
-                str(ROOT / 'src/com/alice/toast/DynamicIconStyle.java'),
-                str(ROOT / 'src/com/alice/toast/BackdropRenderer.java'),
-                str(ROOT / 'src/com/alice/toast/StylizedPlateRenderer.java'),
-                str(ROOT / 'src/com/alice/toast/IconBackdrop.java'),
-                str(ROOT / 'src/com/alice/toast/IconTone.java'),
-                str(ROOT / 'src/com/alice/toast/AppearanceRecipe.java'),
-                *map(str, (ROOT / 'framework/src/iconkit').glob('*.java')),
-            ], check=True)
+            compile_mixed_sources([
+                prod,
+                *(resolve_toast_source(ROOT, stem) for stem in (
+                    'PackWriter',
+                    'SeriesIcons',
+                    'RegionSeries',
+                    'RegionBadge',
+                    'GlassIconTuning',
+                    'BrandColorTable',
+                    'DesignerStylizeEngine',
+                    'IconForegroundPipeline',
+                    'BackdropImageStore',
+                    'DynamicIconStyle',
+                    'BackdropRenderer',
+                    'StylizedPlateRenderer',
+                    'IconBackdrop',
+                    'IconTone',
+                    'AppearanceRecipe',
+                )),
+                *(ROOT / 'framework/src/iconkit').glob('*.java'),
+            ], td, classpath=[ANDROID_JAR])
 
 
 if __name__ == '__main__':

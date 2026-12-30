@@ -26,7 +26,7 @@ from templates import TINY, write_bundle  # noqa: E402
 NS = "{http://schemas.android.com/apk/res/android}"
 LOCAL_SLOT_COUNT = 1024
 PACKAGE_NAME = "com.alice.tusi.custom"
-APP_LABEL = "吐司自选图标包"
+APP_LABEL = "吐司自选"
 DEFAULT_OUT = ROOT.parent / "toast-worktrees" / "tusi-app" / "app" / "src" / "main" / "assets" / "custom_tusi.dat"
 
 MIN_XML = b'<?xml version="1.0" encoding="utf-8"?>\n<resources/>\n'

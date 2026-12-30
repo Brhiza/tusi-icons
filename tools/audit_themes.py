@@ -33,6 +33,7 @@ HW_WEATHER_FILES = (
 )
 
 MIB = 1024 * 1024
+MTZ_DESIGNER_STATION_WARN_BYTES = 80 * MIB
 EDITOR_VERSION_RE = re.compile(r"[0-9]{4,6}")
 ASCII_STEM_RE = re.compile(r"[A-Za-z0-9_ ]+")
 DIGITS_9_RE = re.compile(r"[1-9][0-9]{8}")
@@ -247,52 +248,84 @@ def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: b
             root = _parse_xml(zf, manifest, label, errors)
             if root is not None and root.tag != "Icon":
                 errors.append(f"[{label}] 动态图标 manifest.xml 根节点须为 <Icon>：{manifest} -> <{root.tag}>")
-            elif root is not None and grp in ("com.miui.weather2", "com.miui.weather"):
-                raw_xml = zf.read(manifest).decode("utf-8", errors="ignore")
-                temp_vars = [el for el in root.findall(".//Variable") if el.get("column") == "temperature"]
-                for el in temp_vars:
-                    if el.get("type") != "string":
-                        errors.append(f"[{label}] temperature 绑定须为 type=\"string\" 以兼容带单位字符串（避免 NumberFormatException 变 0）：{manifest}")
-                str_names = {
-                    el.get("name")
-                    for el in (*root.findall(".//Variable"), *root.findall("./Var"))
-                    if el.get("type") == "string" and el.get("name")
-                }
-                for name in sorted(str_names):
-                    if re.search(rf"#{re.escape(name)}\b", raw_xml):
-                        errors.append(f"[{label}] string 变量 {name} 不可用 #{name} 数值引用：{manifest}")
-                uris = {el.get("uri") for el in root.findall(".//ContentProviderBinder")}
-                for req_uri in ("content://weather/actualWeatherData/4", "content://weather/actualWeatherData/1"):
-                    if req_uri not in uris:
-                        errors.append(f"[{label}] 动态天气缺少数据源 {req_uri}：{manifest}")
-                if "textExp=\"@weather_temp_clean+'°'\"" not in raw_xml or 'visibility="#has_weather_temp"' not in raw_xml:
-                    errors.append(f"[{label}] 动态天气温度须用 @weather_temp_clean+'°' 与 #has_weather_temp 显隐守卫：{manifest}")
-                w_pic = next((el for el in root.findall("./Var") if el.get("name") == "weather_pic"), None)
-                if w_pic is not None:
-                    expr = w_pic.get("expression") or ""
-                    if "eq(#weather_type,9),5" not in expr:
-                        errors.append(f"[{label}] weather_type=9（大雨）须映射为 5：{manifest}")
-                    if "eq(#weather_type,25),4" not in expr:
-                        errors.append(f"[{label}] weather_type=25（冻雨）须映射为 4：{manifest}")
-                pill_rect = root.find("./Rectangle")
-                temp_text = root.find("./Text")
-                font_entry = prefix + "digits.ttf"
-                if (pill_rect is not None and temp_text is not None and font_entry in grp_files
-                        and ImageFont is not None and ImageDraw is not None and Image is not None):
-                    try:
-                        ts = int(float(temp_text.get("size") or "0"))
-                        pw = int(float(pill_rect.get("w") or "0"))
-                        font = ImageFont.truetype(BytesIO(zf.read(font_entry)), ts)
-                        dr = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-                        max_w = max(
-                            max(float(dr.textbbox((0, 0), s, font=font)[2] - dr.textbbox((0, 0), s, font=font)[0]),
-                                float(font.getlength(s)))
-                            for s in ("-28°", "100°", "-10°")
-                        )
-                        if pw > 0 and max_w > pw:
-                            errors.append(f"[{label}] 天气温度胶囊宽 {pw}px 小于最宽字形 {max_w:.1f}px：{manifest}")
-                    except (OSError, ValueError):
-                        pass
+            elif root is not None:
+                if is_miui:
+                    ver = (root.get("version") or "").strip()
+                    if ver != "2":
+                        errors.append(f"[{label}] 小米动态图标 manifest.xml 须声明 version=\"2\"：{manifest} -> {ver or '<空>'}")
+                    if (root.get("screenWidth") or "").strip() != "1080":
+                        errors.append(f"[{label}] 小米动态图标 manifest.xml 须声明 screenWidth=\"1080\"：{manifest}")
+                    if (root.get("resDensity") or "").strip() != "480":
+                        errors.append(f"[{label}] 小米动态图标 manifest.xml 须声明 resDensity=\"480\"：{manifest}")
+                    for dim_attr in ("width", "height"):
+                        raw_dim = (root.get(dim_attr) or "").strip()
+                        try:
+                            if int(raw_dim) <= 0:
+                                raise ValueError
+                        except ValueError:
+                            errors.append(f"[{label}] 动态图标 manifest.xml 缺少有效 {dim_attr}：{manifest}")
+                    broadcast_actions = {el.get("action") for el in root.findall(".//BroadcastBinder") if el.get("action")}
+                    if grp in ("com.android.calendar", "com.xiaomi.calendar"):
+                        for req_act in (
+                            "android.intent.action.TIME_SET",
+                            "android.intent.action.DATE_CHANGED",
+                            "android.intent.action.TIMEZONE_CHANGED",
+                        ):
+                            if req_act not in broadcast_actions:
+                                errors.append(f"[{label}] 动态日历缺少广播绑定 {req_act}：{manifest}")
+                    elif grp in ("com.android.deskclock", "com.miui.deskclock"):
+                        for req_act in (
+                            "android.intent.action.TIME_SET",
+                            "android.intent.action.TIMEZONE_CHANGED",
+                        ):
+                            if req_act not in broadcast_actions:
+                                errors.append(f"[{label}] 动态时钟缺少广播绑定 {req_act}：{manifest}")
+                if grp in ("com.miui.weather2", "com.miui.weather"):
+                    raw_xml = zf.read(manifest).decode("utf-8", errors="ignore")
+                    temp_vars = [el for el in root.findall(".//Variable") if el.get("column") == "temperature"]
+                    for el in temp_vars:
+                        if el.get("type") != "string":
+                            errors.append(f"[{label}] temperature 绑定须为 type=\"string\" 以兼容带单位字符串（避免 NumberFormatException 变 0）：{manifest}")
+                    str_names = {
+                        el.get("name")
+                        for el in (*root.findall(".//Variable"), *root.findall("./Var"))
+                        if el.get("type") == "string" and el.get("name")
+                    }
+                    for name in sorted(str_names):
+                        if re.search(rf"#{re.escape(name)}\b", raw_xml):
+                            errors.append(f"[{label}] string 变量 {name} 不可用 #{name} 数值引用：{manifest}")
+                    uris = {el.get("uri") for el in root.findall(".//ContentProviderBinder")}
+                    for req_uri in ("content://weather/actualWeatherData/4", "content://weather/actualWeatherData/1"):
+                        if req_uri not in uris:
+                            errors.append(f"[{label}] 动态天气缺少数据源 {req_uri}：{manifest}")
+                    if "textExp=\"@weather_temp_clean+'°'\"" not in raw_xml or 'visibility="#has_weather_temp"' not in raw_xml:
+                        errors.append(f"[{label}] 动态天气温度须用 @weather_temp_clean+'°' 与 #has_weather_temp 显隐守卫：{manifest}")
+                    w_pic = next((el for el in root.findall("./Var") if el.get("name") == "weather_pic"), None)
+                    if w_pic is not None:
+                        expr = w_pic.get("expression") or ""
+                        if "eq(#weather_type,9),5" not in expr:
+                            errors.append(f"[{label}] weather_type=9（大雨）须映射为 5：{manifest}")
+                        if "eq(#weather_type,25),4" not in expr:
+                            errors.append(f"[{label}] weather_type=25（冻雨）须映射为 4：{manifest}")
+                    pill_rect = root.find("./Rectangle")
+                    temp_text = root.find("./Text")
+                    font_entry = prefix + "digits.ttf"
+                    if (pill_rect is not None and temp_text is not None and font_entry in grp_files
+                            and ImageFont is not None and ImageDraw is not None and Image is not None):
+                        try:
+                            ts = int(float(temp_text.get("size") or "0"))
+                            pw = int(float(pill_rect.get("w") or "0"))
+                            font = ImageFont.truetype(BytesIO(zf.read(font_entry)), ts)
+                            dr = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+                            max_w = max(
+                                max(float(dr.textbbox((0, 0), s, font=font)[2] - dr.textbbox((0, 0), s, font=font)[0]),
+                                    float(font.getlength(s)))
+                                for s in ("-28°", "100°", "-10°")
+                            )
+                            if pw > 0 and max_w > pw:
+                                errors.append(f"[{label}] 天气温度胶囊宽 {pw}px 小于最宽字形 {max_w:.1f}px：{manifest}")
+                        except (OSError, ValueError):
+                            pass
         if grp in ("com.android.calendar", "com.xiaomi.calendar") and (prefix + "calendar_d_1.png") in grp_files:
             missing_days = [f"calendar_d_{d}.png" for d in range(1, 32) if (prefix + f"calendar_d_{d}.png") not in grp_files]
             if missing_days:
@@ -442,6 +475,7 @@ FULL_THEME_MODULE_NAMES = (
     "clock_2x2",
     "clock_1x2",
     "com.android.systemui",
+    "com.huawei.mediacontroller",
     "miui.systemui.plugin",
     "com.vivo.systemuiplugin",
     "com.miui.securitycenter",
@@ -544,6 +578,7 @@ FULL_THEME_MODULE_NAMES = (
     "com.vivo.originui",
     "originui",
     "com.miui.home",
+    "com.miui.fliphome",
     "framework-miui-res",
     "framework-res-hwext",
     "framework-res-hnext",
@@ -616,6 +651,77 @@ QS_BATTERY_COLOR_KEYS = frozenset({
 })
 
 
+MIUI_CONTACTS_DUALSIM_9P = (
+    "dialer_btn_call_sim1_bg.9.png",
+    "dialer_btn_call_sim2_bg.9.png",
+    "dialer_background_new.9.png",
+)
+
+MIUI_CONTACTS_V17_PNGS = (
+    "dialer_btn_call_bg.png",
+    "sim1_new.png",
+    "sim2_new.png",
+)
+
+MIUI_PLUGIN_V17_CARD_9P = (
+    "qs_card_background_enabled.9.png",
+    "qs_card_background_disabled.9.png",
+    "qs_card_background_unavailable.9.png",
+    "qs_mini_card_background_enabled.9.png",
+    "qs_mini_card_background_disabled.9.png",
+    "external_entry_background.9.png",
+    "tf_panel_background.9.png",
+    "tf_slider_background.9.png",
+)
+
+MIUI_PLUGIN_V17_PNGS = (
+    "qs_background_restricted.png",
+    "qs_background_unavailable.png",
+    "ic_qs_tile_mark_add.png",
+    "ic_qs_tile_mark_remove.png",
+)
+
+MIUI_SYSUI_HOLLOW_BATTERY = (
+    ("hollow_battery_meter_radius.png", (105, 75)),
+    ("hollow_battery_meter_normal.png", (105, 75)),
+    ("hollow_battery_meter_normal_dark.png", (105, 75)),
+    ("hollow_battery_meter_normal_tint.png", (105, 75)),
+    ("hollow_battery_meter_progress_normal.png", (105, 75)),
+    ("hollow_battery_meter_charging.png", (30, 75)),
+    ("hollow_battery_meter_quick_charging.png", (30, 75)),
+)
+
+MIUI_SYSUI_TRISTATE_ICONS = (
+    ("stat_sys_wifi_signal_3", (60, 60)),
+    ("stat_sys_signal_4", (61, 60)),
+    ("stat_sys_signal_vonr_vo5g", (54, 60)),
+    ("stat_sys_signal_satellite_null", (61, 60)),
+)
+
+COLOR_OS17_ALL_OR_NOTHING_SIGNAL = frozenset({
+    "stat_signal_noservice_lte_os17.png",
+    *(f"stat_signal_signal_lte_single_{i}_os17.png" for i in range(5)),
+    *(f"stat_signal_lte_signal_stacked_primary_{i}.png" for i in range(5)),
+    "stat_signal_lte_signal_stacked_primary_noservice.png",
+    *(f"stat_signal_lte_signal_stacked_secondary_{i}.png" for i in range(5)),
+})
+
+VIVO_CLONE_FLAG_EXPECTED = (
+    ("launcher/clone_flag_normal.png", (256, 256)),
+    ("launcher/clone_flag_normal_1_2_b_s0_1x2.png", (320, 752)),
+    ("launcher/clone_flag_normal_2_1_b_s0_2x1.png", (752, 320)),
+    ("launcher/clone_flag_normal_2_2_b_s0_2x2.png", (752, 752)),
+)
+
+
+def _expected_miui_adapters(ui_num: int) -> tuple[str, ...]:
+    if ui_num <= 14:
+        return ("2.0",)
+    if ui_num <= 16:
+        return ("3.0", "3.1")
+    return ("3.2", "3.3")
+
+
 def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label: str,
                               errors: list[str], metrics: dict):
     name_set = set(names)
@@ -630,6 +736,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
     if is_mtz_full:
         for req_mod in (
             "miui.systemui.plugin", "com.miui.securitycenter", "framework-res",
+            "com.miui.fliphome",
             "clock_2x4", "clock_2x2", "com.android.deskclock", "com.miui.calculator",
             "com.android.calendar", "com.miui.notes", "com.miui.weather2",
             "com.android.fileexplorer", "com.android.thememanager", "com.miui.gallery",
@@ -641,10 +748,17 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
         for req_mod in (
             "framework-res-hwext", "com.huawei.android.launcher", "com.android.contacts",
             "com.android.mms", "com.android.incallui", "com.android.phone",
-            "com.android.server.telecom", "com.huawei.phone.recorder",
+            "com.android.server.telecom", "com.huawei.phone.recorder", "com.huawei.mediacontroller",
         ):
             if req_mod not in name_set:
                 errors.append(f"[{label}] HWT 完整主题缺少官方模块：{req_mod}")
+        for req_prev in (
+            "preview-foldable/cover.jpg",
+            "preview-foldable/preview_icons_0.jpg",
+            "preview-tablet/cover.jpg",
+        ):
+            if req_prev not in name_set:
+                errors.append(f"[{label}] HWT 完整主题缺少折叠屏/平板预览：{req_prev}")
     elif is_hnt_full:
         for req_mod in (
             "framework-res-hnext", "com.hihonor.contacts", "com.hihonor.mms",
@@ -682,6 +796,15 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 if "clock_mode" not in ltxt or "#battery_level" not in ltxt:
                     errors.append(f"[{label}] unlock/lockscreen/manifest.xml 缺少 clock_mode 或 #battery_level")
 
+    color_editor_num = 0
+    if is_color_full and "themeInfo.xml" in name_set:
+        troot = _parse_xml(outer, "themeInfo.xml", label, errors)
+        if troot is not None:
+            try:
+                color_editor_num = int((troot.findtext("EditorVersion") or "").strip())
+            except ValueError:
+                color_editor_num = 0
+
     for mod in FULL_THEME_MODULE_NAMES:
         if mod not in name_set:
             continue
@@ -695,6 +818,8 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
             mnames = mz.namelist()
             _audit_nested_zip_contents(mz, f"{label}:{mod}", fmt, errors, metrics)
             if is_mtz_full and mod not in ("lockscreen", "aod", "clock_2x4", "clock_2x2", "clock_1x2"):
+                tv_day = None
+                tv_night = None
                 if "theme_values.xml" in mnames:
                     tv_day = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
                     if tv_day is not None and tv_day.get("template") != "LightTemplate":
@@ -703,6 +828,80 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     tv_night = _parse_xml(mz, "nightmode/theme_values.xml", f"{label}:{mod}", errors)
                     if tv_night is not None and tv_night.get("template") != "DarkTemplate":
                         errors.append(f"[{label}:{mod}] nightmode/theme_values.xml 缺少 template=\"DarkTemplate\"")
+                mname_set = set(mnames)
+                if mod == "com.android.contacts":
+                    for fn in MIUI_CONTACTS_DUALSIM_9P:
+                        for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                            if (pfx + fn) not in mname_set:
+                                errors.append(f"[{label}:{mod}] 缺少双卡/拨号 9-patch 资源：{pfx}{fn}")
+                    for fn in MIUI_CONTACTS_V17_PNGS:
+                        for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                            if (pfx + fn) not in mname_set:
+                                errors.append(f"[{label}:{mod}] 缺少 v17 拨号资源：{pfx}{fn}")
+                    for xml_name, tv_root in (("theme_values.xml", tv_day), ("nightmode/theme_values.xml", tv_night)):
+                        if tv_root is not None:
+                            int_keys = {el.get("name") for el in tv_root.findall("integer") if el.get("name")}
+                            if "miuix_navigator_default_color_mode" not in int_keys:
+                                errors.append(f"[{label}:{mod}] {xml_name} 缺少 miuix_navigator_default_color_mode")
+                elif mod == "miui.systemui.plugin":
+                    for fn in MIUI_PLUGIN_V17_CARD_9P:
+                        for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                            if (pfx + fn) not in mname_set:
+                                errors.append(f"[{label}:{mod}] 缺少 v17 控制中心卡片 9-patch：{pfx}{fn}")
+                    for fn in MIUI_PLUGIN_V17_PNGS:
+                        for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                            if (pfx + fn) not in mname_set:
+                                errors.append(f"[{label}:{mod}] 缺少 v17 控制中心状态图：{pfx}{fn}")
+                elif mod == "com.miui.fliphome":
+                    for req_xml in ("theme_values.xml", "nightmode/theme_values.xml"):
+                        if req_xml not in mname_set:
+                            errors.append(f"[{label}:{mod}] 外屏模块缺少 {req_xml}")
+                    for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                        if (pfx + "fliphome_card_bg.9.png") not in mname_set:
+                            errors.append(f"[{label}:{mod}] 外屏模块缺少 {pfx}fliphome_card_bg.9.png")
+                elif mod == "com.miui.home":
+                    for bad_folder in ("folder_background.png", "folder_icon_cover.png"):
+                        for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                            if (pfx + bad_folder) in mname_set:
+                                errors.append(f"[{label}:{mod}] 禁止覆盖高级毛玻璃文件夹位图：{pfx}{bad_folder}")
+                elif mod == "com.android.mms":
+                    for xml_name, tv_root in (("theme_values.xml", tv_day), ("nightmode/theme_values.xml", tv_night)):
+                        if tv_root is not None:
+                            col_keys = {el.get("name") for el in tv_root.findall("color") if el.get("name")}
+                            int_keys = {el.get("name") for el in tv_root.findall("integer") if el.get("name")}
+                            if "recent_recipient_text_bg_color" not in col_keys:
+                                errors.append(f"[{label}:{mod}] {xml_name} 缺少 recent_recipient_text_bg_color")
+                            if "miuix_navigator_default_color_mode" not in int_keys:
+                                errors.append(f"[{label}:{mod}] {xml_name} 缺少 miuix_navigator_default_color_mode")
+                elif mod == "com.android.systemui":
+                    for xml_name, tv_root in (("theme_values.xml", tv_day), ("nightmode/theme_values.xml", tv_night)):
+                        if tv_root is not None:
+                            bools = {el.get("name"): (el.text or "").strip().lower() for el in tv_root.findall("bool") if el.get("name")}
+                            if bools.get("use_status_bar_tint") != "true":
+                                errors.append(f"[{label}:{mod}] {xml_name} 缺少 use_status_bar_tint=true")
+                    for fn, exp_sz in MIUI_SYSUI_HOLLOW_BATTERY:
+                        for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                            entry = pfx + fn
+                            if entry not in mname_set:
+                                errors.append(f"[{label}:{mod}] 缺少 HyperOS 3–4 镂空电池资源：{entry}")
+                            else:
+                                sz = _png_size(mz.read(entry))
+                                if sz != exp_sz:
+                                    errors.append(f"[{label}:{mod}] 镂空电池尺寸不符 {exp_sz}：{entry} -> {sz}")
+                    for stem, exp_sz in MIUI_SYSUI_TRISTATE_ICONS:
+                        for suf in ("", "_darkmode", "_tint"):
+                            for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                                entry = f"{pfx}{stem}{suf}.png"
+                                if entry not in mname_set:
+                                    errors.append(f"[{label}:{mod}] 缺少三态状态栏图标：{entry}")
+                                else:
+                                    sz = _png_size(mz.read(entry))
+                                    if sz != exp_sz:
+                                        errors.append(f"[{label}:{mod}] 状态栏图标尺寸不符 {exp_sz}：{entry} -> {sz}")
+                    for notif_png in ("notification_dismiss_normal_bg.png", "btn_clear_all.png"):
+                        for pfx in ("res/drawable-xxhdpi/", "nightmode/res/drawable-xxhdpi/"):
+                            if (pfx + notif_png) not in mname_set:
+                                errors.append(f"[{label}:{mod}] 缺少 v17 通知清除按钮图：{pfx}{notif_png}")
             elif is_hwt_full:
                 if any(n.startswith("night/") or "/night/" in n for n in mnames):
                     errors.append(f"[{label}:{mod}] HWT 完整主题不应包含 night/ 目录")
@@ -710,6 +909,8 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     tx = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors)
                     if tx is not None and tx.tag != "resources":
                         errors.append(f"[{label}:{mod}] theme.xml 根节点须为 <resources>，实际为 <{tx.tag}>")
+                if mod == "com.android.mms" and "res/drawable-xxhdpi/v_bg_4.9.png" not in mnames:
+                    errors.append(f"[{label}:{mod}] 缺少官方附件气泡图：res/drawable-xxhdpi/v_bg_4.9.png")
             elif is_hnt_full:
                 tx = None
                 ntx = None
@@ -734,12 +935,61 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 ctext = mz.read("colors.xml").decode("utf-8", errors="ignore") if "colors.xml" in mnames else ""
                 if "is_immersive_theme" not in ctext or "is_immsersive_theme" not in ctext:
                     errors.append(f"[{label}:assets] colors.xml 须同时包含 is_immersive_theme 与 is_immsersive_theme")
+            elif is_color_full and mod == "com.android.contacts" and "assets/colors.xml" in mnames:
+                croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                if croot is not None and color_editor_num >= 17000:
+                    c_ints = {el.get("name"): (el.text or "").strip() for el in croot.findall("integer") if el.get("name")}
+                    if c_ints.get("contact_theme_version") != "0":
+                        errors.append(f"[{label}:{mod}] ColorOS 17 assets/colors.xml 须含 contact_theme_version=0")
             elif is_color_full and mod == "com.android.systemui" and "assets/colors.xml" in mnames:
                 croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
                 if croot is not None:
                     qs_bool = {el.get("name"): (el.text or "").strip().lower() for el in croot.findall("bool")}
+                    qs_cols = {el.get("name") for el in croot.findall("color") if el.get("name")}
+                    qs_ints = {el.get("name"): (el.text or "").strip() for el in croot.findall("integer") if el.get("name")}
                     if qs_bool.get("status_bar_qs_icon_bg_drawable_global_theme") != "false":
                         errors.append(f"[{label}:{mod}] assets/colors.xml 须保留 status_bar_qs_icon_bg_drawable_global_theme=false")
+                    if qs_bool.get("status_bar_qs_icon_tint_color") != "true":
+                        errors.append(f"[{label}:{mod}] assets/colors.xml 须保留 status_bar_qs_icon_tint_color=true")
+                    if "status_bar_qs_tile_icon_color_unavailable" not in qs_cols:
+                        errors.append(f"[{label}:{mod}] assets/colors.xml 缺少 status_bar_qs_tile_icon_color_unavailable")
+                    if "notification_scrim_bg_mask_color" in qs_cols:
+                        errors.append(f"[{label}:{mod}] 禁止覆盖 notification_scrim_bg_mask_color（会破坏 OS17 流体/凝光控制中心）")
+                    has_hbat = any("horizontal_battery" in n for n in mnames)
+                    if not has_hbat:
+                        if "oplus_stat_horizontal_battery_out_bg_mode" in qs_ints:
+                            errors.append(f"[{label}:{mod}] 无横向电池图时不应输出已废弃的 oplus_stat_horizontal_battery_out_bg_mode")
+                        for hb_key in (
+                            "oplus_stat_horizontal_battery_frame_mode",
+                            "oplus_stat_horizontal_battery_theme_mode",
+                            "oplus_stat_horizontal_battery_out_progress_mode",
+                            "oplus_stat_horizontal_battery_in_progress_mode",
+                        ):
+                            if qs_ints.get(hb_key) == "1":
+                                errors.append(f"[{label}:{mod}] 无横向电池图时 {hb_key} 不得为 1")
+                    has_clock_digits = any("aod_clock_num_" in n or "keyguard_clock_num_" in n for n in mnames)
+                    if not has_clock_digits:
+                        for ck_bool in (
+                            "aod_clock_global_theme",
+                            "keyguard_clock_global_theme_enable",
+                            "configure_clock_widget_overall_theme_enabled",
+                        ):
+                            if qs_bool.get(ck_bool) == "true":
+                                errors.append(f"[{label}:{mod}] 无 0–9 完整套图时 {ck_bool} 须为 false")
+                sig_files = {
+                    n[len("res/drawable-xxhdpi/"):]
+                    for n in mnames
+                    if n.startswith("res/drawable-xxhdpi/") and not n.endswith("/")
+                }
+                os17_hits = {
+                    fn for fn in sig_files
+                    if (fn.startswith("stat_signal_") and fn.endswith("_os17.png"))
+                    or fn.startswith("stat_signal_lte_signal_stacked_")
+                }
+                if os17_hits:
+                    missing_os17 = sorted(COLOR_OS17_ALL_OR_NOTHING_SIGNAL - sig_files)
+                    if missing_os17:
+                        errors.append(f"[{label}:{mod}] ColorOS 17 状态栏信号 17 枚全有全无组缺失（前 5 项）：{', '.join(missing_os17[:5])}")
             elif is_color_full and mod == "com.coloros.gallery3d" and "assets/colors.xml" in mnames:
                 groot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
                 if groot is not None:
@@ -768,8 +1018,15 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                         nf_names = {el.get("name") for el in nfroot.findall("color") if el.get("name")}
                         if "hnnotification_center_theme_color" not in nf_names:
                             errors.append(f"[{label}:{mod}] theme.xml 缺少 hnnotification_center_theme_color")
+                        if "magic_color_text_primary" not in nf_names:
+                            errors.append(f"[{label}:{mod}] theme.xml 缺少 magic_color_text_primary")
             elif is_hnt_full and mod == "com.android.systemui.status":
-                for req_st in ("theme.xml", "night/theme.xml", "res/drawable-xxhdpi/stat_sys_wifi_signal_4.png"):
+                for req_st in (
+                    "theme.xml",
+                    "night/theme.xml",
+                    "res/drawable-xxhdpi/stat_sys_wifi_signal_4.png",
+                    "res/drawable-xxhdpi/stat_sys_wifi7_signal_4.png",
+                ):
                     if req_st not in mnames:
                         errors.append(f"[{label}:{mod}] 缺少状态栏资源：{req_st}")
             elif is_mtz_full and mod == "lockscreen":
@@ -842,6 +1099,11 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     for stale_hex in ("#FFD4A259", "#FFE8C280"):
                         if stale_hex in v_manifest:
                             errors.append(f"[{label}:{mod}] Vivo 锁屏残留硬编码旧色：{stale_hex}")
+                    if "#screen_height" not in v_manifest:
+                        errors.append(f"[{label}:{mod}] Vivo 锁屏底部控件须使用 #screen_height 锚定（适配折叠屏/平板）")
+                    for fixed_y in ('y="1848"', 'y="2002"', 'y="2120"'):
+                        if fixed_y in v_manifest:
+                            errors.append(f"[{label}:{mod}] Vivo 锁屏禁止硬编码底部固定坐标 {fixed_y}（会导致折叠屏内屏越界）")
             if mod == "com.vivo.card":
                 obf = [
                     n for n in mnames
@@ -882,6 +1144,14 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                             and m_cols["mms_title_text_color"] != m_cols.get("from_context_font_color")
                         ):
                             errors.append(f"[{label}:{mod}] mms_title_text_color 误用强调色（应为主文字色）：{m_cols['mms_title_text_color']}")
+            elif fmt == "itz" and mod == "com.android.settings":
+                if "theme_values.xml" in mnames:
+                    sroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    if sroot is not None:
+                        s_keys = {el.get("name") for el in sroot.findall("color") if el.get("name")}
+                        for req_os7 in ("origin_settings_bg_rom17", "preference_card_background_rom17_0"):
+                            if req_os7 not in s_keys:
+                                errors.append(f"[{label}:{mod}] theme_values.xml 缺少 OriginOS 7 设置配色键：{req_os7}")
             elif fmt == "itz" and mod == "com.android.filemanager":
                 if "theme_values.xml" in mnames:
                     froot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
@@ -1205,6 +1475,20 @@ def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
     for req in ITZ_REQUIRED:
         if req not in name_set:
             errors.append(f"[{label}] 缺少必备文件：{req}")
+    first_icon_idx = next((i for i, n in enumerate(names) if n.startswith("icons/") and not n.endswith("/")), None)
+    first_sys_idx = next((i for i, n in enumerate(names) if n in ("lockscreen", "vivo", "com.android.systemui")), None)
+    if first_icon_idx is not None and first_sys_idx is not None and first_icon_idx > first_sys_idx:
+        errors.append(f"[{label}] BBKTheme 顺序嗅探违规：icons/（idx={first_icon_idx}）须早于系统/锁屏模块（idx={first_sys_idx}）")
+    for cf_path, exp_sz in VIVO_CLONE_FLAG_EXPECTED:
+        if cf_path not in name_set:
+            errors.append(f"[{label}] 缺少 OriginOS 4–7 防回退分身角标：{cf_path}")
+        else:
+            raw_cf = outer.read(cf_path)
+            if b"npTc" in raw_cf:
+                errors.append(f"[{label}] 分身角标禁止包含 npTc：{cf_path}")
+            sz = _png_size(raw_cf)
+            if sz != exp_sz:
+                errors.append(f"[{label}] 分身角标尺寸须为 {exp_sz}：{cf_path} -> {sz}")
     if "launcher/iconsize.xml" in name_set:
         _parse_xml(outer, "launcher/iconsize.xml", label, errors)
     if "launcher/xxxhdpi/iconsize.xml" in name_set:
@@ -1294,6 +1578,7 @@ def _audit_transform_config(tc: ET.Element, label: str, errors: list[str], *, ch
 
 def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict):
     ui_num = 15
+    ui_parsed = False
     root = _parse_xml(outer, "description.xml", label, errors)
     if root is not None:
         if root.tag != "theme":
@@ -1304,13 +1589,30 @@ def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
         else:
             try:
                 ui_num = int(ui_text)
+                ui_parsed = True
             except ValueError:
+                errors.append(f"[{label}] description.xml <uiVersion> 非法（须为整数）：{ui_text}")
                 ui_num = 15
         adapter_ver = (root.findtext("miuiAdapterVersion") or "").strip()
         if not adapter_ver:
             errors.append(f"[{label}] description.xml 缺少 <miuiAdapterVersion>")
         elif adapter_ver not in ("2.0", "3.0", "3.1", "3.2", "3.3"):
             errors.append(f"[{label}] miuiAdapterVersion 非官方标准值（须为 2.0/3.0/3.1/3.2/3.3）：{adapter_ver}")
+        elif ui_parsed:
+            expected_adapters = _expected_miui_adapters(ui_num)
+            if adapter_ver not in expected_adapters:
+                errors.append(
+                    f"[{label}] uiVersion={ui_num} 与 miuiAdapterVersion={adapter_ver} 错配"
+                    f"（应为 {'/'.join(expected_adapters)}）"
+                )
+        res_type = (root.findtext("resourceType") or "").strip()
+        if res_type != "theme":
+            errors.append(f"[{label}] description.xml 缺少 <resourceType>theme</resourceType>（实际：{res_type or '<空>'}）")
+    if metrics.get("bytes", 0) > MTZ_DESIGNER_STATION_WARN_BYTES:
+        warnings.append(
+            f"[{label}] MTZ 包体 {metrics['bytes'] / MIB:.1f} MiB 超过小米主题设计师站 80 MiB 上传上限"
+            "（本地自用导入不受影响，上传设计师站建议精简图标）"
+        )
     name_set = set(names)
     for req in MTZ_REQUIRED:
         if req not in name_set:
@@ -1358,10 +1660,17 @@ def _audit_hwt_hnt(outer: ZipFile, names: list[str], fmt: str, path: Path, label
             if root.find("screen") is not None:
                 errors.append(f"[{label}] 荣耀 HNT description.xml 不应包含 <screen> 标签（防折叠屏适配异常）")
             extra_raw = root.findtext("extra") or ""
+            is_hnt_full = "framework-res-hnext" in names or "com.android.systemui" in names
+            expected_flag = "1" if is_hnt_full else "0"
             try:
                 extra = json.loads(extra_raw)
                 if not isinstance(extra, dict) or "extraContentFlag" not in extra:
                     errors.append(f"[{label}] HNT extra JSON 缺少 extraContentFlag")
+                elif str(extra.get("extraContentFlag")) != expected_flag:
+                    errors.append(
+                        f"[{label}] HNT extraContentFlag 应为 \"{expected_flag}\""
+                        f"（{'大主题' if is_hnt_full else '仅图标'}），实际：{extra.get('extraContentFlag')}"
+                    )
             except ValueError as exc:
                 errors.append(f"[{label}] HNT extra 不是合法 JSON：{exc}")
     name_set = set(names)
@@ -1438,8 +1747,23 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
             errors.append(f"[{label}] 脚本含 CRLF 换行：{script}")
         if b"chattr" in raw:
             errors.append(f"[{label}] 脚本禁止包含 chattr：{script}")
-        if script == "post-fs-data.sh" and b"/data/user/0" in raw:
-            errors.append(f"[{label}] post-fs-data.sh 禁止访问未解密的 /data/user/0")
+        if script == "post-fs-data.sh":
+            if b"/data/user/0" in raw:
+                errors.append(f"[{label}] post-fs-data.sh 禁止访问未解密的 /data/user/0")
+            if b".skip_seed" not in raw:
+                errors.append(f"[{label}] post-fs-data.sh 缺少 .skip_seed 动态图标保护逻辑")
+            if b"fix_secontext" not in raw:
+                errors.append(f"[{label}] post-fs-data.sh 缺少 fix_secontext（SELinux 上下文修复）")
+        elif script == "customize.sh":
+            if b"ro.mi.os.version.code" not in raw:
+                errors.append(f"[{label}] customize.sh 缺少 ro.mi.os.version.code 澎湃版本探测")
+            if b"ro.vivo.os.version" not in raw:
+                errors.append(f"[{label}] customize.sh 缺少 ro.vivo.os.version OriginOS 版本探测")
+            if b".skip_seed" not in raw:
+                errors.append(f"[{label}] customize.sh 缺少 .skip_seed 写入逻辑")
+        elif script == "service.sh":
+            if b".cache_cleared" not in raw or b"com.xiaomi.market" not in raw:
+                errors.append(f"[{label}] service.sh 缺少云图标与首次桌面缓存清理逻辑")
     icons = _open_nested(outer, "icons", label, errors)
     if icons is not None:
         with icons:
