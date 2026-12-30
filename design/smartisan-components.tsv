@@ -372,7 +372,6 @@ com.blackbean.cnmeach	com.blackbean.cnmeach.activity.WelcomeActivity	apk,xml_06a
 com.blueorbit.Muzzik	com.blueorbit.Muzzik.activity.Grub	apk,xml_06ae5a1b4e
 com.blueshadowgames.naught	com.blueshadowgames.naught.Naught	apk
 com.boco.nfc.activity	com.boco.nfc.activity.SplashScreenActivity	apk
-com.boohee.food	com.boohee.food.WelcomeActivity	apk,xml_06ae5a1b4e
 com.boohee.light	com.boohee.light.WelcomeActivity	apk
 com.boyaa.lordland.sina	com.boyaa.lordland.sina.LoginAcitivity	xml_1933c56c6c
 com.boyeah.poet	com.boyeah.poet.ui.SplashActivity	apk
@@ -577,8 +576,6 @@ com.kingnez.umasou.app	com.kingnez.umasou.app.activity.SplashActivity	apk
 com.kingreader.framework	com.kingreader.framework.os.android.ui.activity.Home2Activity	apk,xml_06ae5a1b4e,xml_4e6b4556f8
 com.kkeji.client	com.kkeji.client.ui.ActivityStartLogo	apk,xml_4e6b4556f8
 com.kongzhong.kzsecprotect	com.kongzhong.kzsecprotect.activity.StartActivity	apk
-com.koudai.weishop	com.koudai.weishop.activity.SplashScreenActivity	apk,xml_4e6b4556f8
-com.koudai.weishop	com.koudai.weishop.launch.ui.activity.SplashScreenActivity	xml_1933c56c6c,xml_9bf1e5f454
 com.ku6.client.ui	com.ku6.client.ui.IndexPage	apk
 com.kugou.fm	com.kugou.fm.splash.EntryActivity	apk,xml_1933c56c6c
 com.kuxun.scliang.huoche	com.kuxun.apps.WelcomeActivity	apk
