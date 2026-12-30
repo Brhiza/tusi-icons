@@ -170,15 +170,30 @@ internal fun StyleSelectStep(
                             )
                         }
                     }
-                    OrangeChip(
-                        label = if (darkWall) "深底" else "浅底",
-                        selected = darkWall,
-                        minHeight = 26.dp,
-                        cornerRadius = 8.dp,
-                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
-                        modifier = Modifier.height(26.dp),
-                        onClick = { darkWall = !darkWall },
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    ) {
+                        val hasPackUpd = hub.updatablePacks.isNotEmpty()
+                        OrangeChip(
+                            label = if (hasPackUpd) "整包·更新" else "整包",
+                            selected = hasPackUpd,
+                            minHeight = 26.dp,
+                            cornerRadius = 8.dp,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(26.dp),
+                            onClick = { hub.showOfflinePacksSheet = true },
+                        )
+                        OrangeChip(
+                            label = if (darkWall) "深底" else "浅底",
+                            selected = darkWall,
+                            minHeight = 26.dp,
+                            cornerRadius = 8.dp,
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                            modifier = Modifier.height(26.dp),
+                            onClick = { darkWall = !darkWall },
+                        )
+                    }
                 }
 
                 val wallBg = if (darkWall) Color(0xFF14171C) else colors.pageBackground

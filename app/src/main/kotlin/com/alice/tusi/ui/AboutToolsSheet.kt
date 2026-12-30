@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -710,18 +711,30 @@ internal fun OfflinePacksSheet(hub: HubState) {
                             modifier = Modifier.size(38.dp).clip(G2RoundedCornerShape(9.dp)),
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            OrangeText(text = pack.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                OrangeText(text = pack.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                when (snap?.status) {
+                                    PackInstallStatus.UP_TO_DATE -> OrangeTag(text = "已装", tone = OrangeTagTone.Success)
+                                    PackInstallStatus.UPDATE_AVAILABLE -> OrangeTag(text = "可更新", tone = OrangeTagTone.Warning)
+                                    else -> Unit
+                                }
+                            }
                             OrangeText(
                                 text = "v${pack.version} · ${HubState.formatBytes(pack.apkSize)}",
                                 fontSize = 11.sp,
                                 color = colors.textSecondary,
                             )
                         }
+                        val isPackUpd = snap?.status == PackInstallStatus.UPDATE_AVAILABLE
                         OrangeButton(
-                            text = if (snap?.status == PackInstallStatus.UPDATE_AVAILABLE) "更新" else "下载",
-                            style = OrangeButtonStyle.Secondary,
+                            text = if (isPackUpd) "更新" else "下载",
+                            style = if (isPackUpd) OrangeButtonStyle.Primary else OrangeButtonStyle.Secondary,
                             minHeight = 28.dp,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.height(28.dp),
                             onClick = { hub.openPackDownloadPage(pack.id) },
                         )
                     }

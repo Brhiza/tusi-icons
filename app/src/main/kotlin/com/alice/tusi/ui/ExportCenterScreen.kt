@@ -28,9 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.OnlineThemeExporter
 import com.alice.tusi.packer.ThemeExportTarget
+import com.alice.tusi.updater.PackInstallStatus
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -66,6 +68,9 @@ internal fun ExportCenterScreen(
     val cov = hub.coverageByStyle[recipe.primaryStyleId]
     val deviceTarget = remember { OnlineThemeExporter.detectDeviceTarget() }
     val selected = hub.selectedExportTarget
+    val primaryNorm = normalizeStyleId(recipe.primaryStyleId)
+    val currentOfflinePack = hub.remoteIndex?.packs?.firstOrNull { normalizeStyleId(it.styleId) == primaryNorm }
+    val currentOfflineSnap = currentOfflinePack?.let { hub.installStatusById[it.id] }
 
     val vendorTargets = remember(deviceTarget) {
         val base = listOf(
@@ -503,6 +508,86 @@ internal fun ExportCenterScreen(
                                     )
                                 }
                                 if (isSelected) CheckIcon(tint = colors.primary)
+                            }
+                        }
+                    }
+
+                    // Section 4: Full offline icon packs (browser download)
+                    OrangeText(
+                        text = "全量离线整包",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
+                    )
+                    OrangeCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                        onClick = { hub.showOfflinePacksSheet = true },
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PackageIcon(tint = colors.textSecondary)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        OrangeText(
+                                            text = currentOfflinePack?.name ?: "全部离线整包",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.textPrimary,
+                                        )
+                                        when (currentOfflineSnap?.status) {
+                                            PackInstallStatus.UP_TO_DATE -> OrangeTag(text = "已装", tone = OrangeTagTone.Success)
+                                            PackInstallStatus.UPDATE_AVAILABLE -> OrangeTag(text = "可更新", tone = OrangeTagTone.Warning)
+                                            else -> Unit
+                                        }
+                                    }
+                                    OrangeText(
+                                        text = if (currentOfflinePack != null) {
+                                            "v${currentOfflinePack.version} · ${HubState.formatBytes(currentOfflinePack.apkSize)} · 装新应用自动覆盖"
+                                        } else {
+                                            "独立全量安装包 · 装新应用自动覆盖"
+                                        },
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                            }
+                            OrangeDivider(modifier = Modifier.padding(vertical = 7.dp))
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (currentOfflinePack != null) {
+                                    val isUpd = currentOfflineSnap?.status == PackInstallStatus.UPDATE_AVAILABLE
+                                    OrangeChip(
+                                        label = if (isUpd) "浏览器更新" else "浏览器下载",
+                                        selected = isUpd,
+                                        minHeight = 28.dp,
+                                        cornerRadius = 8.dp,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(28.dp),
+                                        onClick = { hub.openPackDownloadPage(currentOfflinePack.id) },
+                                    )
+                                }
+                                val packUpdCount = hub.updatablePacks.size
+                                OrangeChip(
+                                    label = if (packUpdCount > 0) "全部整包 · $packUpdCount 可更新" else "全部整包",
+                                    selected = packUpdCount > 0,
+                                    minHeight = 28.dp,
+                                    cornerRadius = 8.dp,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(28.dp),
+                                    onClick = { hub.showOfflinePacksSheet = true },
+                                )
                             }
                         }
                     }
