@@ -6188,3 +6188,106 @@ app_twimate_savetwitterg_9fe4b0	twittervideosaver.twittervideodownloader.twimate
 app_streamsoft_pingtools_dadda3	ua.com.streamsoft.pingtoolspro	ua.com.streamsoft.pingtools.MainActivity_AA	反馈（maildec30a），按反馈名称、包名、启动类与附图适配
 app_roouocalwiqo_vd_05924a	ucc.roouocalwiqo.vd	ucc.roouocalwiqo.vd.MainActivity	反馈（maildec30a），按反馈名称、包名、启动类与附图适配
 app_mytv_legacy_c1cebd	uk.cctv6.mytv.legacy	uk.cctv6.mytv.legacy.activities.MainActivity	反馈（maildec30a），按反馈名称、包名、启动类与附图适配
+iconb15ab863	com.ganji.android	com.wuba.activity.launch.LaunchActivity	maildec30c 可补入口（赶集招聘 / 赶集直招 LaunchActivity）
+toast_feedback_jmcomic	com.JMComic3.app	com.tencent.a.SetupInfoActivity	maildec30c 可补入口（伪装入口 SetupInfoActivity）
+app_example_clashupgrade_2c3230	com.example.clash_upgrade_assistant	com.example.clash_upgrade_assistant.MainActivityDefault	maildec30c 可补入口（部落小工具 MainActivityDefault）
+icona348903a	com.netease.cloudmusic	com.netease.cloudmusic.activity.IconChangeAliasId274	maildec30c 可补入口（网易云音乐个性图标别名）
+icon21fe02ab	com.paypal.android.p2pmobile	com.paypal.oslo.app.MainActivity	maildec30c 可补入口（PayPal 新入口 MainActivity）
+z_plex	com.plexapp.android	com.plexapp.android.MainActivityPlexSquared	maildec30c 可补入口（Plex 方形别名）
+icon0da1e1d5	com.shuqi.controller	com.shuqi.home.MainActivity	maildec30c 可补入口（书旗小说 MainActivity）
+icon9c3f85d4	com.v2ray.ang	com.v2ray.ang.ui.mobile.main.MainActivity	maildec30c 可补入口（v2rayNG mobile main）
+toast_mail_722d6bea3e	com.xinshucredit.riskbird	io.dcloud.PandoraEntry	maildec30c 可补入口（风险鸟 PandoraEntry）
+toast_mail_8e98e2a6f4	org.frknkrc44.hma_oss	org.frknkrc44.hma_oss.MainActivityLauncherAlt3	maildec30c 可补入口（HMA OSS Alt3 别名）
+app_dragoon_private	com.ainemo.dragoon	com.ainemo.android.activity.SplashActivity	maildec30c 反馈复用 v3.11.30-27143；原图 SHA-256 2200cc09bb536b1ce1d7c695f0815168bb3fad52d89d609596e302ee6c25a134
+app_deadcells_epic_0d2d33	com.bilibili.deadcells.mobile	com.playdigious.deadcells.mobile.DeadCells	maildec30c 反馈复用 v3.5.14-bilibili；原图 SHA-256 9f5379d333e7ab3247b981bf45ef984039d093e91e37403909c1ece3952e288e
+app_hjj_notepad_72a5e3	com.dremontiq.ts	fluttermobile.moontv.com.moontv_flutter_moblile.MainActivity	maildec30c 反馈复用 v1.3.12；原图 SHA-256 3bef6d19524b0c7232fb9a2766a261fa82a5c3482868ebb8c1aa3942197fdcbb
+icon9e8e7378	com.mxplayer.video.player.pro	com.mxtech.videoplayer.pro.ActivityWelcomeMX	maildec30c 反馈复用 v1.1.11；原图 SHA-256 73ad6562df60aacc0793c3d7e9c49ef1f63eb3425003276a9cdfa1f2d0704536
+app_rovio_angrybirds_9b1d99	com.seayoo.ab2	com.seayoo.sdk.api.EulaActivity	maildec30c 反馈复用 v3.29.7；原图 SHA-256 af94098fad450ef63c8e4932489ea3baa69ab174f5b80662bc643a0f46222d8d
+app_rovio_angrybirds_9b1d99	com.seayoo.ab2.vivo	com.seayoo.sdk.api.EulaActivity	maildec30c 反馈复用 v3.29.7；原图 SHA-256 af94098fad450ef63c8e4932489ea3baa69ab174f5b80662bc643a0f46222d8d
+toast_feedback_bangumi	com.xiaoyv.bangumi.multiplatform	com.xiaoyv.bangumi.MainActivity	maildec30c 反馈复用 v2.0.4；原图 SHA-256 dffe6aec3b44ea1717c99870f33f3140dfa1bf0c1531feebe831952fd1df216e
+toast_feedback_gxbank	com.yitong.mbank	com.yitong.mbank.android.activity.SplashActivity	maildec30c 反馈复用 v7.0.6；原图 SHA-256 919c77f3c90bb6cb8b2860876b98de5c4e60ac40054207db636f5e104ed4580c
+app_qiaomu_sip_f82301	ai.qiaomu.sip.mobile	ai.qiaomu.sip.mobile.launcher.orange	maildec30c 反馈 v0.2.6，图像 SHA-256 58c7228067ed38fafcf5f38a51e98c854fa731a6c653de1705bb54a96fe159dc；未独立核验 APK 或设备
+app_jiuuy_55aabe	app.jiuuy.cn	com.jy.jiuuy.ui.login.SplashActivity	maildec30c 反馈 v4.1.1，图像 SHA-256 8e22cfbf35c7d0f1eb2d07db3090d82a1d4ffa866651b8a6275e9d21a7b89b2f；未独立核验 APK 或设备
+app_gywc_guangyuanzhijia_744b04	cn.gywc.guangyuanzhijia	io.dcloud.PandoraEntry	maildec30c 反馈 v2.7.3，图像 SHA-256 9822a98c43960f54132437eddaee6df1f06894d700fdaee44d00dafd3218070a；未独立核验 APK 或设备
+app_rainbow_westore_5a90f5	cn.rainbow.westore	cn.rainbow.westore.ui.LauncherActivity	maildec30c 反馈 v6.5.8，图像 SHA-256 d476f6aebf3b3393ce685b67e60ba41f14e39421bfc82014ff44666d87fb3299；未独立核验 APK 或设备
+app_chenxluk_24a989	com.ChenXluk.org	me.weishu.kernelsu.ui.MainActivity	maildec30c 反馈 v7.8.1-20261228，图像 SHA-256 4e0603506547f0911245cce635c4a8f049c37f4d2d5ff7eec56762595fa15a91；未独立核验 APK 或设备
+app_akira_material_ef630b	com.akira.material	com.akira.material.launcher.Default	maildec30c 反馈 v1.8，图像 SHA-256 d794b8102c53152d9ff7d1cfcf722edc68e6d5ac47b7d230603ed675e1a01b1f；未独立核验 APK 或设备
+app_jkdexam_ac48f3	com.android.jkdexam	com.android.ui.logo	maildec30c 反馈 v80.0.0.1，图像 SHA-256 f28bdfd0afacd7b05c08d4484758c439a874f39d86f02c38b1d34cbb19b73ef8；未独立核验 APK 或设备
+app_simple_6ff9c3	com.app.simple	com.app.simple.activity.FirstActivity	maildec30c 反馈 v2.3.0，图像 SHA-256 983299506f3d9c7c75ad442f01596e26f989953f80865302ad9329022db4f530；未独立核验 APK 或设备
+app_baidu_newxbrowser_443eff	com.baidu.newxbrowser	com.baidu.searchbox.SplashActivity	maildec30c 反馈 v1.8.0.10，图像 SHA-256 68bba5fc02693edcfb95e90eb1dd1b708ecb3df20b2bcf96420a0eb5306bb79a；未独立核验 APK 或设备
+app_bandainamcoent_opres_915dea	com.bandainamcoent.op_restaurant	main.Main	maildec30c 反馈 v1.1.3，图像 SHA-256 6f8bb5fcaa5ed77f327c8ac532ccfd872ddec8ca3252bd50e70c57c894e11583；未独立核验 APK 或设备
+app_bdtesttool_licensege_1f1863	com.bdtesttool.licensegenerator	com.bdtesttool.licensegenerator.MainActivity	maildec30c 反馈 v1.0.0，图像 SHA-256 6f43577149ab077cd75f3c10d965028d86a959ab386aae27f02c97ff9d22da48；未独立核验 APK 或设备
+app_beanbean_poem_0e2243	com.beanBean.poem	com.beanBean.poem.ui.SplashActivity	maildec30c 反馈 v1.0.73，图像 SHA-256 f554ea33b5172b4b25fc2a8652e3a17221137bc72e54e3378c2fedfe14fca333；未独立核验 APK 或设备
+app_blueicon_skeleton_21bfa8	com.blueicon.skeleton	com.blueicon.skeleton.MainActivity	maildec30c 反馈 v2.0，图像 SHA-256 d09dcdb1ded1b5e8ef415864a6d1060f23a21e24589a3b15c7463be073123011；未独立核验 APK 或设备
+app_carpro_plus_2ad8d0	com.carpro.plus	com.carpro.plus.MainActivity	maildec30c 反馈 v3.9.90，图像 SHA-256 e6f78a4837e15103d63ec60aad36589b464b07af054de0be11ff0fa88aef641c；未独立核验 APK 或设备
+app_crlandpm_joylife_05972e	com.crlandpm.joylife	com.uhome.base.AppStartupActivity	maildec30c 反馈 v2.0.8，图像 SHA-256 3787c2b23c015cb7cf6b6ac610284b06f3bcb3834ad172bc9c3fc02bd3300d0c；未独立核验 APK 或设备
+app_cvicse_zhnt_f70568	com.cvicse.zhnt	com.cvicse.zhnt.mvp.ui.activity.WelcomeActivity	maildec30c 反馈 v9.2.2，图像 SHA-256 28ea0d661a437fe27b29e7251cb3bf3a7776a23098fcbf36cfdfe19ad768ceec；未独立核验 APK 或设备
+app_dshharness_0fc412	com.dshharness.app	com.dshharness.app.WelcomeActivity	maildec30c 反馈 v1.0beta13，图像 SHA-256 1f39a60486f4ae081a933ba9ba46377415f3150128cef1daa8f68d5c93477d2f；未独立核验 APK 或设备
+app_ting_de_d472b5	com.eusoft.ting.de	com.eusoft.ting.ui.v2.TabActivityV2	maildec30c 反馈 v26.10.1，图像 SHA-256 df1965da687c865344fde32f72263841a149ca1c6164b3ee1632b4737793146e；未独立核验 APK 或设备
+app_firemaplegames_crook_159a67	com.firemaplegames.crookhaven	com.ansca.corona.CoronaActivity	maildec30c 反馈 v1.0.16，图像 SHA-256 57f3d625f57b90666697f6c2b43868fd88f63758ccab858460bdef83bb741912；未独立核验 APK 或设备
+app_firemaplegames_curse_9efce8	com.firemaplegames.curseofthecobra	com.ansca.corona.CoronaActivity	maildec30c 反馈 v1.0.4，图像 SHA-256 834a30132171f649be4541bc3d79e614a77396c374039fa7e34207bf6904031a；未独立核验 APK 或设备
+app_firemaplegames_mazeo_0dcfe5	com.firemaplegames.mazeofthorns	com.ansca.corona.CoronaActivity	maildec30c 反馈 v1.0.4，图像 SHA-256 a25e62da33190db25c83cc1046fcff18d8fabd4f24ae3520ff854ba498bcfa62；未独立核验 APK 或设备
+app_firemaplegames_retur_e4fba7	com.firemaplegames.returntogrislymanor	com.ansca.corona.CoronaActivity	maildec30c 反馈 v1.0.18，图像 SHA-256 437a3827f9d9bad3003b042f594801a2d748efc9304f4aa5d4277af4400e3d91；未独立核验 APK 或设备
+app_guoapp_53538f	com.guoapp.app	com.guoapp.MainActivity	maildec30c 反馈 v2.3.13，图像 SHA-256 667386c2ff82b0f6d7309f64ddc7607e22d374d5bfd585b4e6e5222fbd4710e6；未独立核验 APK 或设备
+app_hanling_befun_6d3c0d	com.hanling.befun	com.hanling.book.MainActivity	maildec30c 反馈 v3.3.1，图像 SHA-256 156e4144f09473003d1353c40466dd9eec017f3e6fdfb0b24c0cd1865e6d7067；未独立核验 APK 或设备
+app_happy_download_5d4e07	com.happy.download	com.one.downloadtools.ui.activity.LauncherActivity	maildec30c 反馈 v1.428，图像 SHA-256 90c8b7990a26af79daa5aa452f43313b961f5ec4a31a40c7188c92b42ba736e9；未独立核验 APK 或设备
+app_hghubx_6c6201	com.hghubx.app	com.hghubx.app.MainActivity	maildec30c 反馈 v3.10.3，图像 SHA-256 6ba0ff14ec0b6e9915b760cfd3e9907d5e42b23a0e03e713b386bcfc020af528；未独立核验 APK 或设备
+app_hsks_7905e4	com.hsks.android	com.hsks.android.MainActivity	maildec30c 反馈 v5.2.8，图像 SHA-256 7bcf876e186bfda313b22d6f720a69b2be5ceac0ea97b53ba52907f8e9320afc；未独立核验 APK 或设备
+app_huacheng_baiyunuser_5a0cea	com.huacheng.baiyunuser	com.huacheng.baiyunuser.modules.welcome.ui.WelcomeActivity	maildec30c 反馈 v2.1.5，图像 SHA-256 a92c53d80e263cd65c0281d56ed23abddccbbc005068fb0ca0b661bde6854431；未独立核验 APK 或设备
+app_huayue_zhuitian_9291bc	com.huayue.zhuitian	com.hanling.book.MainActivity	maildec30c 反馈 v3.2.5，图像 SHA-256 1e8ab2fc4f7292febc47b18fd61bdfdcb8ff907be5c602d4663cc7c32eb0c7d2；未独立核验 APK 或设备
+app_huohua_2ae4a3	com.huohua.android	com.huohua.android.ui.SplashActivity	maildec30c 反馈 v3.6.36，图像 SHA-256 8c118bd568139f410b41dceff4ab7e278e843226c471518119a8e28e51a95b9a；未独立核验 APK 或设备
+app_biz_elife_61a7e9	com.icbc.biz.elife	com.icbc.biz.elife.LoadingActivity	maildec30c 反馈 v3.2.4，图像 SHA-256 84c426799ac4bd2b75396cae641d1eb1bbf55440039d1d5a0a7dfc05cbb02631；未独立核验 APK 或设备
+app_ikang_web_b4b20d	com.ikang.web	com.ikang.web.ui.splash.SplashActivity	maildec30c 反馈 v7.8.0，图像 SHA-256 95ddff3e816e7559580e84551630301f8652ecd2ca96799ecc0f60ff2c916446；未独立核验 APK 或设备
+app_jie_modulestudio_18d12d	com.jie.modulestudio	com.jie.modulestudio.MainActivity	maildec30c 反馈 v1.5.6，图像 SHA-256 37ffe133df50d559e9d998b8b0750fc309b2a1e8a88787b7ba4f6e6d71756eb4；未独立核验 APK 或设备
+app_keytop_kosmerchants_515478	com.keytop.kosmerchants	com.keytop.kosmerchants.ui.login.StartActivity	maildec30c 反馈 v1.4.18，图像 SHA-256 bafadc8a67e1474e7c6c9906c095cb656d9b0665eed62aa543b30cfb877b1e6a；未独立核验 APK 或设备
+app_kidswant_ss_29e63c	com.kidswant.ss	com.kidswant.ss.ui.home2.activity.KwSplashActivity2	maildec30c 反馈 v11.16.1，图像 SHA-256 3ded3046ed471fa07dc6e0a072ac4bfddfb38525698892dc2a590aff15be4c5d；未独立核验 APK 或设备
+app_kuan4012453_themetoo_c42941	com.kuan4012453.themetool	com.kuan4012453.themetool.MainActivity	maildec30c 反馈 v2.2，图像 SHA-256 5d546fffd412867df0d5c18d0834124f0874c7e445d94f12c4a70d57f9a25b9e；未独立核验 APK 或设备
+app_mobilecampus_pdsu_7458cc	com.lantu.MobileCampus.pdsu	com.supwisdom.superapp.ui.activity.MainActivity	maildec30c 反馈 v1.1.50，图像 SHA-256 2e8e262279845e343207fd47ed66928354b41b6a53b6ad655ca86330011b577d；未独立核验 APK 或设备
+app_lechuan_mdwz_1c9d77	com.lechuan.mdwz	com.lechuan.mdwz.WelcomeActivityDefault	maildec30c 反馈 v2.67.0.1210.1200，图像 SHA-256 083cfe9161cbf89fd9fddb65ba34091156865a920bef838679917c71a86abec6；未独立核验 APK 或设备
+app_lechuan_mdxs_ff7dce	com.lechuan.mdxs	com.lechuan.mdwz.WelcomeActivityDefault	maildec30c 反馈 v2.65.0.0908.1200，图像 SHA-256 83a56d91f08b26a42ec60331f74d16149b8f6c86311e527ac85a149d7be16121；未独立核验 APK 或设备
+app_lingxi_jump_944111	com.lingxi.jump	li.gkd.app.MainActivity	maildec30c 反馈 v3.10.0，图像 SHA-256 6b62866b51b8ac941c1cb059a42eb6b1168259987b55e043abe4608efa516232；未独立核验 APK 或设备
+app_lunage_garmin_58560a	com.lunage.garmin	com.lunage.garmin.MainActivity	maildec30c 反馈 v1.1.5，图像 SHA-256 015458239326242a901cb73b12fe98aad0aef922f15975eee47fffdd854127ab；未独立核验 APK 或设备
+app_lunage_jiz_30abe1	com.lunage.jiz	com.lunage.jiz.LauncherLight	maildec30c 反馈 v1.4.2，图像 SHA-256 be6359fb65bf8bed679c202304a715dff3c2b5401e5dd33df8a9fbf5b5bf0839；未独立核验 APK 或设备
+app_magdalm_apkextractor_61f8fc	com.magdalm.apkextractor	com.magdalm.apkextractor.PolicyActivity	maildec30c 反馈 v14.5.0，图像 SHA-256 ae4a6bd0f07b182316ba6c45e7f9770039b10b9c11fb6f260cb5b27b0503ae73；未独立核验 APK 或设备
+app_microsoft_microsofts_172272	com.microsoft.microsoftsolitairecollection	com.smokingguninc.engine.framework.SgiLauncherActivity	maildec30c 反馈 v4.27.9181.1，图像 SHA-256 5c2262ac9a350e30b9d5c3306e876a7028986b4cdcd097dfd5d2d2ef01a00131；未独立核验 APK 或设备
+app_mlearning_paznluzhou_fcb245	com.mlearning.paznluzhoulaojiao	com.pingan.course.module.startup.activity.LoadingActivity	maildec30c 反馈 v1.3.0，图像 SHA-256 574c7005fe6b7980488164e27c76ccd32c861e4d65c3b18d8edc9d01b6010660；未独立核验 APK 或设备
+app_mt_toolbox_0709b3	com.mt.toolbox	com.mt.toolbox.MainActivity	maildec30c 反馈 v1.0.304，图像 SHA-256 03b6a23906f5d86d5701d0906312504f1454335c602bb03888794878edb3d4eb；未独立核验 APK 或设备
+app_mtd10560260204_t1127_838ea7	com.mtD10560260204.t112729	com.asuka.novel.main.ui.SplashActivity	maildec30c 反馈 v5.0.3，图像 SHA-256 f1d0450934bb756101113f218d3324936fd425f0694dcb862b550dc87d26b7df；未独立核验 APK 或设备
+app_f1_schedule_c34ea9	com.mupan.F1.schedule	com.mupan.F1.schedule.MainActivity	maildec30c 反馈 v4.0.7，图像 SHA-256 ec046c5ec20af03cf7600a376e1d325ed3b683ca8147198042e10809d7c86340；未独立核验 APK 或设备
+app_numob_barcode_f5e9ff	com.numob.barcode	com.numob.barcode.LaunchActivity	maildec30c 反馈 v4.4.4，图像 SHA-256 4f5bfd872e0e681c2b53b8d26e55298ddf2be3fb857f39d209712af52e951a9d；未独立核验 APK 或设备
+app_odcloudtech_e63cdd	com.odcloudtech.mobile	com.odcloud.app.MainActivity	maildec30c 反馈 v2.0.28，图像 SHA-256 7d2228e604a0378e13588350faf41db93a2460d89ddbc63f540d43295d3b4ed9；未独立核验 APK 或设备
+app_orangestudio_sudoku_9588a8	com.orangestudio.sudoku	com.orangestudio.sudoku.ui.SplashActivity	maildec30c 反馈 v9.4.0，图像 SHA-256 e396c10b941a8c8a318ccfdebd931ddae991ac1ac2428eb91e7e9d0eea32ebe7；未独立核验 APK 或设备
+app_panda_downloaders_e44257	com.panda.downloaders	com.panda.downloaders.MainActivity	maildec30c 反馈 v1.1.9，图像 SHA-256 cc545a19bdc4583edf2aa63d71b8292af01b9cc7681e61c64b6ffe6c80944d45；未独立核验 APK 或设备
+app_apdglobal_googleplay_9161b8	com.pds.apdglobal.googleplay	com.cis.cisframework.CISActivity	maildec30c 反馈 v1.0.0，图像 SHA-256 779442728d74a4d9caf4f9aaac315186ed3e0bde1f43cd2db569c507449ee659；未独立核验 APK 或设备
+app_pingan_yancheng_00d69f	com.pingan.yancheng	com.pingan.smt.ui.activity.SplashActivity	maildec30c 反馈 v2.6.8，图像 SHA-256 4ce27018c858aa257e8716e969e75c10000a29dd88e8525c86355f400d1e15df；未独立核验 APK 或设备
+app_pokeleaf_91c052	com.pokeleaf.app	com.pokeleaf.app.MainActivity	maildec30c 反馈 v1.8.17，图像 SHA-256 954d3fd6ff7d0cc75a8c86098b07c349c62b689a968cd7781ba174d9df9e17f7；未独立核验 APK 或设备
+app_purebrowser_02df69	com.purebrowser	com.purebrowser.MainActivity	maildec30c 反馈 v1.1.0，图像 SHA-256 7db93059234eb19f13ab56e8583978f2c83cd29fb8e4d67276ed166498bf1e12；未独立核验 APK 或设备
+app_qianying_china_2a670f	com.qianying.camera.china	com.qianying.camera.MainActivity	maildec30c 反馈 v2.5.0-china，图像 SHA-256 1b9d6c1c0c44b60815a08488d077c28bd5c0a54bbc51cdf849d73dcd8c9c5036；未独立核验 APK 或设备
+app_gtavc_de_ae220c	com.rockstargames.gtavc.de	com.an1.unpackdata.MainActivity	maildec30c 反馈 v1.90.0，图像 SHA-256 23dd5b97292f0022605c5c8be15b4433b280ab3fcfb61e17afd1237b7a45fb3a；未独立核验 APK 或设备
+app_saicmotor_r_e373cb	com.saicmotor.r	com.rcar.module.splash.biz.welcome.view.WelcomeActivity	maildec30c 反馈 v4.3.0，图像 SHA-256 58aaac2d3a8c0aff774b4bd5df976eabd95ef16738b62a6da322c58e0c5a6260；未独立核验 APK 或设备
+app_starlight_cameratune_57cdb6	com.starlight.cameratuner	com.starlight.cameratuner.MainActivity	maildec30c 反馈 v4.0，图像 SHA-256 169a43b92fe33b0696c0615cdb8952a830b6520f0b7a9aa72d747364e4c03b56；未独立核验 APK 或设备
+app_stay_06b5be	com.stay	com.stay.LauncherAlias	maildec30c 反馈 v1.5，图像 SHA-256 3449fb3a0c0ab3d2f88c737b8f74081107be4afa9a3f3b314a9654d14b581440；未独立核验 APK 或设备
+app_tencent_mergemansion_bed862	com.tencent.mergemansion	com.tencent.mergemansion.MainActivity	maildec30c 反馈 v9.1.2，图像 SHA-256 07fafca36376fc2c9680664c0292d1a916569f0f2107d0fae8244a070241a5dc；未独立核验 APK 或设备
+app_tencent_nfsonline_fe8dc9	com.tencent.nfsonline	com.epicgames.ue4.GameActivity	maildec30c 反馈 v1.10.78.3021857，图像 SHA-256 79fd32c288cdd4adb5410e5f798bdad406243923b0330c130ef99bc04d65e86b；未独立核验 APK 或设备
+app_tjbhb_pmbs_802f0a	com.tjbhb.pmbs	com.yitong.mobile.biz.launcher.app.guid.SplashLauncherActivity	maildec30c 反馈 v6.6.0，图像 SHA-256 8f0430234eae36cce3efb7be2e5214b2a5d90a5864688a8318656ff3ab58e5e9；未独立核验 APK 或设备
+app_toolbox_dhizuku_ab2de2	com.toolbox.dhizuku	com.toolbox.dhizuku.MainActivity	maildec30c 反馈 v3.6，图像 SHA-256 c0851c9ce64eb9aa990bd213d6b9c9923963122fb9172596a81f77dfca67bd2b；未独立核验 APK 或设备
+app_wostore_helper_d121ed	com.wostore.helper	com.wostore.helper.MainActivity	maildec30c 反馈 v1.0，图像 SHA-256 c27ea6c00dba3a12f225050b4c0b580e681b6ec5f740ff0eed67e1b66bf3d92e；未独立核验 APK 或设备
+app_yan_a0aea6	com.yan.browser	com.yan.browser.MainActivity	maildec30c 反馈 v1.4.1.0.231，图像 SHA-256 068aecde7425bf60a8251dd4f878d0642d9dd4ccd8f3cffada11be376dc2fdca；未独立核验 APK 或设备
+app_zaixian100f_0cc4e9	com.zaixian100f.app	io.dcloud.PandoraEntry	maildec30c 反馈 v1.1.2，图像 SHA-256 fdde02bf0d80e855c94625fc811d903d576c28404ccf966cb66bb46c64cb1e0a；未独立核验 APK 或设备
+app_zcode_networktest_12b0ba	com.zcode.networktest	com.zcode.networktest.MainActivity	maildec30c 反馈 v0.2.0，图像 SHA-256 4363e0d960feb052ee12b4aeac05aeba41e7b3e6ef0ee801fed519f7e832cb23；未独立核验 APK 或设备
+app_zjsnr_wiki_134c14	com.zjsnr.wiki	com.zjsnr.wiki.MainActivity	maildec30c 反馈 v381.3.0，图像 SHA-256 7db21073348ae2f7ae2d3ab3cb7a57b260987c8f58dca2cc7f8cee68860898d9；未独立核验 APK 或设备
+app_edenemulator_nightly_62b613	dev.eden.eden_emulator.nightly	org.yuzu.yuzu_emu.ui.main.MainActivity	maildec30c 反馈 vf8ef0f1，图像 SHA-256 dc0559b1a6a769eb87f541e534ba37bb9e9cff0eb569d7bd827a1cca2553af4d；未独立核验 APK 或设备
+app_dev_sidestar_4c1b46	dev.sidestar	dev.sidestar.Main	maildec30c 反馈 v0.3.1，图像 SHA-256 7c03a6034132f176516a7237af6d8c614ac8b1d7e3941399871d79145c062ce4；未独立核验 APK 或设备
+app_folia_geely_aa530c	folia.geely	folia.geely.MainActivity	maildec30c 反馈 v1.0.0，图像 SHA-256 95fb0df7510b3e888ead66a5e2a276d349426c8e4d0f6b22966c86cb69f5a203；未独立核验 APK 或设备
+app_amadeusssssss_hypert_fcbe03	io.github.amadeusssssss.hypertransit	io.github.amadeusssssss.hypertransit.MainActivity	maildec30c 反馈 v0.1.3，图像 SHA-256 d42dc980bde27532fd7df3797f96dce92a99c9f03b5fbc1e62f180166c61419d；未独立核验 APK 或设备
+app_github_fplus_151fa1	io.github.fplus	io.github.fplus.activity.MainActivityAlias	maildec30c 反馈 v1.2.7，图像 SHA-256 ab6504dd674797c9314fba858936f07e517610edde5854f72a731aea00e94209；未独立核验 APK 或设备
+app_dbtecno_pizzaboygbap_0dea34	it.dbtecno.pizzaboygbapro	it.dbtecno.pizzaboygbapro.MainActivity	maildec30c 反馈 v1.27.3，图像 SHA-256 dd2463bf98bcad864e217c283cf69ddc8d1017b8aa3cde2a14da50a115d5a833；未独立核验 APK 或设备
+app_smart_lijin_283904	main.smart.lijin	main.smart.bus.login.ui.SplashActivity	maildec30c 反馈 v1.0.8，图像 SHA-256 8d4810cfec173f1c3f344f98532332d3af5092cce30bba22444d714d0dd2deb2；未独立核验 APK 或设备
+app_imach_fluttergohan_32cbdd	me.imach.FlutterGohan	me.imach.FlutterGohan.MainActivity	maildec30c 反馈 v26.10.0，图像 SHA-256 c6ef1c5ab5382b0c7b88d1439e0aa8629771338e8658e01ad0f9ddeef4b50e3f；未独立核验 APK 或设备
+app_starkairoen_mi_144937	net.kairosoft.android.starkairo_en.mi	com.st.api.StActivity	maildec30c 反馈 v2.0.4，图像 SHA-256 6307b3111c67db046c3ec83128f4f70aae2a4a916fd0d66b9b92ad6d39700cd8；未独立核验 APK 或设备
+app_uniemu_928f47	org.uniemu.app	com.godot.game.GodotAppLauncher	maildec30c 反馈 v1.0.7，图像 SHA-256 d749856bd919ae7d7a6cf47724726ff49f8cb949f8905f0dd3817464a2d465bc；未独立核验 APK 或设备
+app_silverpoetry_rainium_c0a5cb	silverpoetry.rainium.browser	com.google.android.apps.chrome.Main	maildec30c 反馈 v0.1.0-preview.6+4，图像 SHA-256 abc8261d4b3ac3d9d4fbce7a8e28d82ef7d84fbe28a14e7ef8d49ebee3cb73bf；未独立核验 APK 或设备
+app_sony_wall7fon_08e6d8	sony.wall7Fon	ru.wall7Fon.ui.activities.SplashActivity	maildec30c 反馈 v6.3.4，图像 SHA-256 c3e914054fdd20a124d3550932a97c7364ddc9a18fa5c83102baba9937bc9a3f；未独立核验 APK 或设备
+app_fumiama_copymangaweb_e345dc	top.fumiama.copymangaweb	top.fumiama.copymangaweb.activity.MainActivity	maildec30c 反馈 v1.6.0，图像 SHA-256 7db11a84262c0a763456420b06258a5102910512ac6aefe8b3438e6eac69d6c7；未独立核验 APK 或设备
+app_mochi_demo_0a3474	ui.feice.mochi.demo	ui.feice.mochi.demo.MainActivity	maildec30c 反馈 v0.1.449，图像 SHA-256 5c99a1a383681034003ad9c6ad58affbb614e3bc9e6f9cd26e467b6807754c04；未独立核验 APK 或设备
+app_uni_uni4c1352a_b7fa38	uni.app.UNI4C1352A	io.dcloud.uniappxv.UniAppActivity	maildec30c 反馈 v1.0.0，图像 SHA-256 171b2927aca84f0f99518f5a4f8ab118d2a32921627bf05b6631586fceea08cd；未独立核验 APK 或设备
