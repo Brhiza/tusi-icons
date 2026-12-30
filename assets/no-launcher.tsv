@@ -34,4 +34,3 @@ com.iflytek.inputmethod.miui	讯飞输入法	8.1.8168	输入法
 com.miui.tsmclient	钱包	25.06.13.1.f	系统内置功能
 com.miui.mediaeditor	照片编辑器	2.0.5.1.1	系统内置功能
 com.miui.mediaviewer	相册	v2103251103(MediaViewer-ROM)	系统内置功能
-io.github.pzhown.hyperos4swipegate	HyperOS4 SwipeGate	0.9.1	无独立桌面入口，仅暴露 android.app.AppDetailsActivity（maildec30c）
