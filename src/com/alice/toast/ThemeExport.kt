@@ -598,9 +598,12 @@ class ThemeExport : ThemeArchive.Renderer {
         calendarSelKey = pickDynamicSelKey(icons, *calPkgs)
         clockSelKey = pickDynamicSelKey(icons, *clkPkgs)
         weatherSelKey = pickDynamicSelKey(icons, *wthPkgs)
-        allowDynamicCalendar = !isSlotCustomized(choices, *calPkgs)
-        allowDynamicClock = !isSlotCustomized(choices, *clkPkgs)
-        allowDynamicWeather = !isSlotCustomized(choices, *wthPkgs)
+        allowDynamicCalendar = !isSlotCustomized(choices, *calPkgs) &&
+                !(useOriginals && calendarSelKey != null && calendarSelKey!!.startsWith("s/"))
+        allowDynamicClock = !isSlotCustomized(choices, *clkPkgs) &&
+                !(useOriginals && clockSelKey != null && clockSelKey!!.startsWith("s/"))
+        allowDynamicWeather = !isSlotCustomized(choices, *wthPkgs) &&
+                !(useOriginals && weatherSelKey != null && weatherSelKey!!.startsWith("s/"))
     }
 
     private fun pickDynamicSelKey(icons: Map<String, String>, vararg pkgs: String): String? {
