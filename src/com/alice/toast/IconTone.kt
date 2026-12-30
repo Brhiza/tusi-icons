@@ -239,7 +239,7 @@ class IconTone : PackWriter.Transform {
         if (fgGlow > 0) return true
         if (fgStyle == FG_FROSTED_WHITE || fgStyle == FG_TINTED_GLASS || fgStyle == FG_MONO_WHITE ||
                 fgStyle == FG_OUTLINE_WHITE || fgStyle == FG_OUTLINE_BRAND || fgStyle == FG_PHOSPHOR ||
-                fgStyle == FG_LINE_NEON || fgStyle == FG_MINIMAL_IOS18) {
+                fgStyle == FG_LINE_NEON || fgStyle == FG_MINIMAL_IOS18 || fgStyle == FG_LIQUID_GLASS) {
             return true
         }
         if (fgStyle == FG_VOXEL_Y2K) {
@@ -386,6 +386,7 @@ class IconTone : PackWriter.Transform {
             FG_RISOGRAPH -> "孔版错印"
             FG_HALFTONE_DITHER -> "半调抖动"
             FG_GRADIENT_MAP -> "多色渐变"
+            FG_LIQUID_GLASS -> "iOS液态玻璃"
             FG_ORIGINAL -> "原彩"
             else -> "自动"
         }
@@ -1064,7 +1065,8 @@ class IconTone : PackWriter.Transform {
         const val FG_RISOGRAPH = 26
         const val FG_HALFTONE_DITHER = 27
         const val FG_GRADIENT_MAP = 28
-        const val MAX_FG_STYLE = FG_GRADIENT_MAP
+        const val FG_LIQUID_GLASS = 29
+        const val MAX_FG_STYLE = FG_LIQUID_GLASS
 
         const val HARMONY_NONE = 0
         const val HARMONY_FILM = 1
@@ -1174,6 +1176,88 @@ class IconTone : PackWriter.Transform {
         private val THREAD_PAINT: ThreadLocal<Paint> = ThreadLocal.withInitial(::Paint)
 
         @JvmStatic
+        fun measureOpaqueBounds(raw: Bitmap?): IntArray? {
+            if (raw == null || raw.isRecycled) return null
+            val w = raw.width
+            val h = raw.height
+            if (w <= 0 || h <= 0) return null
+            if (Build.VERSION.SDK_INT >= 26 && raw.config == Bitmap.Config.HARDWARE) return null
+            return try {
+                val px = IntArray(w * h)
+                raw.getPixels(px, 0, w, 0, 0, w, h)
+                var minX = w
+                var minY = h
+                var maxX = -1
+                var maxY = -1
+                for (y in 0 until h) {
+                    val row = y * w
+                    for (x in 0 until w) {
+                        if (((px[row + x] ushr 24) and 0xFF) > 12) {
+                            if (x < minX) minX = x
+                            if (x > maxX) maxX = x
+                            if (y < minY) minY = y
+                            if (y > maxY) maxY = y
+                        }
+                    }
+                }
+                if (maxX < minX || maxY < minY) null else intArrayOf(minX, minY, maxX + 1, maxY + 1)
+            } catch (_: IllegalStateException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
+
+        @JvmStatic
+        fun computeCenteredFill(w: Int, h: Int, bounds: IntArray?): Float {
+            if (w <= 0 || h <= 0 || bounds == null || bounds.size < 4) return 1f
+            val cx = w / 2f
+            val cy = h / 2f
+            val spanX = Math.max(1f, 2f * Math.max(cx - bounds[0], bounds[2] - cx))
+            val spanY = Math.max(1f, 2f * Math.max(cy - bounds[1], bounds[3] - cy))
+            return Math.max(0.1f, Math.min(1f, Math.max(spanX / w, spanY / h)))
+        }
+
+        @JvmStatic
+        fun measureCenteredOpaqueFill(raw: Bitmap?): Float {
+            if (raw == null || raw.isRecycled) return 1f
+            return computeCenteredFill(raw.width, raw.height, measureOpaqueBounds(raw))
+        }
+
+        @JvmStatic
+        fun clampScaledSide(targetSize: Int, baseSide: Float, fill: Float, userScale: Float): Float {
+            if (userScale <= 1.0f) return Math.max(1f, baseSide * userScale)
+            val desired = baseSide * userScale
+            val canvasSafe = Math.max(1f, targetSize - 4f)
+            val maxNoClip = canvasSafe / Math.max(0.1f, fill)
+            return Math.min(desired, Math.max(baseSide, maxNoClip))
+        }
+
+        @JvmStatic
+        fun clampScaleFactorForBounds(
+            srcW: Int, srcH: Int, bounds: IntArray?,
+            targetW: Int, targetH: Int, desiredScale: Float,
+        ): Float {
+            if (desiredScale <= 1.0f || srcW <= 0 || srcH <= 0 || targetW <= 0 || targetH <= 0) return desiredScale
+            if (bounds == null || bounds.size < 4) return 1.0f
+            val cx = srcW / 2f
+            val cy = srcH / 2f
+            val spanX = Math.max(1f, 2f * Math.max(cx - bounds[0], bounds[2] - cx))
+            val spanY = Math.max(1f, 2f * Math.max(cy - bounds[1], bounds[3] - cy))
+            val fit = Math.min(targetW.toFloat() / srcW, targetH.toFloat() / srcH)
+            val safeW = Math.max(1f, targetW - 4f)
+            val safeH = Math.max(1f, targetH - 4f)
+            val maxNoClip = Math.min(safeW / Math.max(1f, fit * spanX), safeH / Math.max(1f, fit * spanY))
+            return Math.min(desiredScale, Math.max(1.0f, maxNoClip))
+        }
+
+        @JvmStatic
+        fun clampScaleFactor(source: Bitmap?, targetW: Int, targetH: Int, desiredScale: Float): Float {
+            if (desiredScale <= 1.0f || source == null || source.isRecycled || targetW <= 0 || targetH <= 0) return desiredScale
+            return clampScaleFactorForBounds(source.width, source.height, measureOpaqueBounds(source), targetW, targetH, desiredScale)
+        }
+
+        @JvmStatic
         fun applyBitmap(source: Bitmap, t: IconTone?, b: IconBackdrop?): Bitmap {
             return applyBitmap(source, t, b, 0)
         }
@@ -1205,7 +1289,7 @@ class IconTone : PackWriter.Transform {
                 if (w == sw && h == sh) canvas.drawBitmap(source, 0f, 0f, paint)
                 else canvas.drawBitmap(source, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
             } else {
-                val f = t.scaleFactor()
+                val f = clampScaleFactor(source, w, h, t.scaleFactor())
                 val hw = w * f / 2f
                 val hh = h * f / 2f
                 canvas.drawBitmap(source, null, RectF(w / 2f - hw, h / 2f - hh, w / 2f + hw, h / 2f + hh), paint)
