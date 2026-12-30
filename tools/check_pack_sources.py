@@ -127,7 +127,14 @@ def main():
             if err:
                 raise SystemExit(err)
 
-    remaining = len(catalog) - len(seen)
+    dyn_dir = ROOT / 'assets/dynamic'
+    dynamic_calendar_ready = (
+        (dyn_dir / 'calendar_bg.png').is_file()
+        and (dyn_dir / 'digits.ttf').is_file()
+    )
+    calendar_ids = {f'calendar_d{d}' for d in range(1, 32)}
+    effective_seen = (seen | calendar_ids) if dynamic_calendar_ready else seen
+    remaining = len(catalog) - len(effective_seen)
     core_path = ROOT / 'design/core-apps.tsv'
     t1_ids = [r[0] for r in read_tsv(core_path) if len(r) >= 2 and r[1] == 'T1'] if core_path.is_file() else []
     t1_done = sum(1 for cid in t1_ids if cid in seen)

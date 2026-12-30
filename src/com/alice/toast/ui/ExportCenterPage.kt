@@ -117,7 +117,10 @@ internal fun ExportCenterPage(
 
     val vivoDetected = remember { ThemeExport.detectedVivoOsLabel() }
     val miuiDetected = remember { ThemeExport.detectedMiuiOsLabel() }
+    val miuiDetectedUi = remember { ThemeExport.detectedMiuiUiVersion() }
     val colorDetected = remember { ThemeExport.detectedColorOsLabel() }
+    val honorDetected = remember { ThemeExport.detectedHonorOsLabel() }
+    val huaweiDetected = remember { ThemeExport.detectedHuaweiOsLabel() }
     val vivoTargetLabel = when (vivoOsTarget) {
         "legacy" -> "OriginOS 4–6"
         "os7" -> "OriginOS 7+"
@@ -126,8 +129,14 @@ internal fun ExportCenterPage(
     val miuiTargetLabel = when (miuiOsTarget) {
         "14" -> "MIUI 12–14"
         "15" -> "澎湃 1–2"
-        "17" -> "澎湃 3"
+        "17" -> "澎湃 3–4"
         else -> miuiDetected
+    }
+    val miuiTargetUi = when (miuiOsTarget) {
+        "14" -> 14
+        "15" -> 15
+        "17" -> 17
+        else -> miuiDetectedUi
     }
     val colorTargetLabel = when (colorOsTarget) {
         "14000" -> "ColorOS 14"
@@ -167,8 +176,14 @@ internal fun ExportCenterPage(
             compat192 -> "$vivoTargetLabel · 仅图标 · 192 px 兼容"
             else -> "$vivoTargetLabel · 仅图标 · 240 px"
         }
-        ExportDialog.HUAWEI -> if (isFull) "完整主题" else "仅图标 · 需混搭应用"
-        ExportDialog.HONOR -> if (isFull) "完整主题" else "仅图标"
+        ExportDialog.HUAWEI -> {
+            val osTag = if (huaweiDetected.isNotEmpty()) "$huaweiDetected · " else ""
+            if (isFull) "${osTag}完整主题" else "${osTag}仅图标 · 需混搭应用"
+        }
+        ExportDialog.HONOR -> {
+            val osTag = if (honorDetected.isNotEmpty()) "$honorDetected · " else ""
+            if (isFull) "${osTag}完整主题" else "${osTag}仅图标"
+        }
         ExportDialog.XIAOMI -> if (isFull) "$miuiTargetLabel · 完整主题" else "$miuiTargetLabel · 仅图标"
         ExportDialog.OPPO -> if (isFull) "$colorTargetLabel · 完整主题" else "$colorTargetLabel · 推荐用 APK"
         ExportDialog.MAGISK -> "KernelSU / APatch / Magisk 模块"
@@ -315,9 +330,25 @@ internal fun ExportCenterPage(
                     }
                 }
             } else if (isVendorTheme) {
+                val vendorFooter = when (selectedFormat) {
+                    ExportDialog.XIAOMI -> if (isFull) {
+                        "小米大陆稳定版需通过设计师账号或第三方工具导入，可整包应用或在「混搭」中按需勾选；第三方主题可能触发系统校验或试用限制。"
+                    } else {
+                        "小米大陆稳定版需通过设计师账号或第三方工具导入，导入后在「混搭 → 图标」中应用；第三方主题可能触发系统校验或试用限制。"
+                    }
+                    ExportDialog.VIVO, ExportDialog.COMPAT -> if (isFull) {
+                        "OriginOS 7 仅换图标可直接安装个性版 APK；应用完整主题推荐配合「吐司图标助手」按模块替换。"
+                    } else {
+                        "OriginOS 7（2026-12 更新起）支持原生安装个性版 APK（设置 → 桌面、锁屏与壁纸 → 图标 → 已下载）；旧版 OriginOS 4–6 请导出 .itz 配合助手或 VFont 应用。"
+                    }
+                    ExportDialog.OPPO -> "仅换图标建议优先安装个性版 APK（无试用限制）；主题商店 17.27+ 已收紧本地 .theme 导入，完整主题请配合兼容工具使用。"
+                    ExportDialog.HUAWEI -> "适配 EMUI 10–12 / 鸿蒙 2–4（含折叠屏/平板预览与播控中心）；纯血鸿蒙 5/6 暂不支持本地 .hwt 导入。"
+                    ExportDialog.HONOR -> "适配 MagicOS 7–11（控容 ≤96 MB）；混搭应用状态栏时建议同步勾选控制中心。"
+                    else -> "第三方主题包可能触发系统校验或试用限制，并非图标包本身问题；可搜索对应机型的导入方法。"
+                }
                 OrangePreferenceCategory(
                     title = "${selectedFormat.shortTitle(compat192)} 选项",
-                    footer = "第三方主题包可能触发系统校验或试用限制，并非图标包本身问题；可搜索对应机型的导入方法。",
+                    footer = vendorFooter,
                 ) {
                     if (state.fullThemeSupport.available) {
                         Column(
@@ -382,15 +413,30 @@ internal fun ExportCenterPage(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 when (selectedFormat) {
-                                    ExportDialog.XIAOMI -> OsVersionChipRow(
-                                        options = listOf("auto" to "自动（$miuiDetected）", "14" to "MIUI 12–14", "15" to "澎湃 1–2", "17" to "澎湃 3"),
-                                        selected = miuiOsTarget,
-                                        enabled = !state.exportBusy,
-                                        onSelect = {
-                                            miuiOsTarget = it
-                                            ThemeExport.setMiuiOsTarget(ctx, it)
-                                        },
-                                    )
+                                    ExportDialog.XIAOMI -> {
+                                        OsVersionChipRow(
+                                            options = listOf("auto" to "自动（$miuiDetected）", "14" to "MIUI 12–14", "15" to "澎湃 1–2", "17" to "澎湃 3–4"),
+                                            selected = miuiOsTarget,
+                                            enabled = !state.exportBusy,
+                                            onSelect = {
+                                                miuiOsTarget = it
+                                                ThemeExport.setMiuiOsTarget(ctx, it)
+                                            },
+                                        )
+                                        if (miuiTargetUi == 14) {
+                                            OrangeText(
+                                                text = "经典 MIUI 兼容模式，不适用于澎湃系统。",
+                                                fontSize = 11.sp,
+                                                color = colors.textTertiary,
+                                            )
+                                        } else if (miuiTargetUi >= 17) {
+                                            OrangeText(
+                                                text = "按澎湃 3–4 规范生成，精简桌面配置避免闪退。",
+                                                fontSize = 11.sp,
+                                                color = colors.textTertiary,
+                                            )
+                                        }
+                                    }
                                     ExportDialog.OPPO -> OsVersionChipRow(
                                         options = listOf("auto" to "自动（$colorDetected）", "14000" to "ColorOS 14", "15000" to "ColorOS 15", "16000" to "ColorOS 16", "17000" to "ColorOS 17"),
                                         selected = colorOsTarget,
@@ -433,9 +479,16 @@ internal fun ExportCenterPage(
                     }
                 }
             } else if (selectedFormat == ExportDialog.MAGISK) {
-                OrangePreferenceCategory(title = "模块说明") {
+                OrangePreferenceCategory(title = "模块选项") {
+                    OrangeSwitchPreference(
+                        title = "包含动态图标",
+                        summary = state.dynamicSupport.summary(),
+                        checked = state.exportDynamicIcons,
+                        onCheckedChange = { state.setExportDynamicIconsValue(it) },
+                    )
+                    OrangePreferenceDivider()
                     OrangeText(
-                        text = "生成的压缩包可在 Magisk、KernelSU 或 APatch 中直接刷入，重启后对系统桌面及已匹配应用生效。卸载模块即可恢复原图标。",
+                        text = "适用于 Magisk / KernelSU / APatch，自动识别 MIUI、澎湃与 OriginOS，刷入重启生效并自动清理图标缓存；卸载模块即可恢复原图标。",
                         fontSize = 12.5.sp,
                         color = colors.textSecondary,
                         modifier = Modifier.padding(horizontal = UiSpace.ScreenHorizontal, vertical = 12.dp),
