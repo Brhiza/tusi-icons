@@ -13562,4 +13562,48 @@
   <item component="ComponentInfo{top.fumiama.copymangaweb/top.fumiama.copymangaweb.activity.MainActivity}" drawable="app_fumiama_copymangaweb_e345dc" />
   <item component="ComponentInfo{ui.feice.mochi.demo/ui.feice.mochi.demo.MainActivity}" drawable="app_mochi_demo_0a3474" />
   <item component="ComponentInfo{uni.app.UNI4C1352A/io.dcloud.uniappxv.UniAppActivity}" drawable="app_uni_uni4c1352a_b7fa38" />
+  <item component="ComponentInfo{com.alice.toast.blackgold/com.alice.toast.MainActivity}" drawable="app_toast_blackgold" />
+  <package name="com.alice.toast.blackgold" drawable="app_toast_blackgold" />
+  <item component="ComponentInfo{com.alice.toast.braun/com.alice.toast.MainActivity}" drawable="app_toast_braun" />
+  <package name="com.alice.toast.braun" drawable="app_toast_braun" />
+  <item component="ComponentInfo{com.alice.toast.clearvoxel/com.alice.toast.MainActivity}" drawable="app_toast_clearvoxel" />
+  <package name="com.alice.toast.clearvoxel" drawable="app_toast_clearvoxel" />
+  <item component="ComponentInfo{com.alice.toast.crossstitch/com.alice.toast.MainActivity}" drawable="app_toast_crossstitch" />
+  <package name="com.alice.toast.crossstitch" drawable="app_toast_crossstitch" />
+  <item component="ComponentInfo{com.alice.toast.doodle/com.alice.toast.MainActivity}" drawable="app_toast_doodle" />
+  <package name="com.alice.toast.doodle" drawable="app_toast_doodle" />
+  <item component="ComponentInfo{com.alice.toast.irasutoya/com.alice.toast.MainActivity}" drawable="app_toast_irasutoya" />
+  <package name="com.alice.toast.irasutoya" drawable="app_toast_irasutoya" />
+  <item component="ComponentInfo{com.alice.toast.layer/com.alice.toast.MainActivity}" drawable="app_toast_layer" />
+  <package name="com.alice.toast.layer" drawable="app_toast_layer" />
+  <item component="ComponentInfo{com.alice.toast.line/com.alice.toast.MainActivity}" drawable="app_toast_line" />
+  <package name="com.alice.toast.line" drawable="app_toast_line" />
+  <item component="ComponentInfo{com.alice.toast.mac84/com.alice.toast.MainActivity}" drawable="app_toast_mac84" />
+  <package name="com.alice.toast.mac84" drawable="app_toast_mac84" />
+  <item component="ComponentInfo{com.alice.toast.minimal/com.alice.toast.MainActivity}" drawable="app_toast_minimal" />
+  <package name="com.alice.toast.minimal" drawable="app_toast_minimal" />
+  <item component="ComponentInfo{com.alice.toast.nook/com.alice.toast.MainActivity}" drawable="app_toast_nook" />
+  <package name="com.alice.toast.nook" drawable="app_toast_nook" />
+  <item component="ComponentInfo{com.alice.toast.origami/com.alice.toast.MainActivity}" drawable="app_toast_origami" />
+  <package name="com.alice.toast.origami" drawable="app_toast_origami" />
+  <item component="ComponentInfo{com.alice.toast.perler/com.alice.toast.MainActivity}" drawable="app_toast_perler" />
+  <package name="com.alice.toast.perler" drawable="app_toast_perler" />
+  <item component="ComponentInfo{com.alice.toast.plush/com.alice.toast.MainActivity}" drawable="app_toast_plush" />
+  <package name="com.alice.toast.plush" drawable="app_toast_plush" />
+  <item component="ComponentInfo{com.alice.toast.push/com.alice.toast.MainActivity}" drawable="app_toast_push" />
+  <package name="com.alice.toast.push" drawable="app_toast_push" />
+  <item component="ComponentInfo{com.alice.toast.spatial/com.alice.toast.MainActivity}" drawable="app_toast_spatial" />
+  <package name="com.alice.toast.spatial" drawable="app_toast_spatial" />
+  <item component="ComponentInfo{com.alice.toast.stainedglass/com.alice.toast.MainActivity}" drawable="app_toast_stainedglass" />
+  <package name="com.alice.toast.stainedglass" drawable="app_toast_stainedglass" />
+  <item component="ComponentInfo{com.alice.toast.win95/com.alice.toast.MainActivity}" drawable="app_toast_win95" />
+  <package name="com.alice.toast.win95" drawable="app_toast_win95" />
+  <package name="com.alice.toast.liuli" drawable="app_toast_liuli" />
+  <package name="com.alice.toast.ios6" drawable="app_toast_ios6" />
+  <package name="com.alice.toast.kcute" drawable="app_toast_kcute" />
+  <package name="com.alice.toast.dotmatrix" drawable="app_toast_dotmatrix" />
+  <package name="com.alice.toast.sketch" drawable="app_toast_sketch" />
+  <package name="com.alice.toast.sticker" drawable="app_toast_sticker" />
+  <package name="com.alice.tusi" drawable="app_tusi_app" />
+  <package name="com.alice.toast.launcher" drawable="app_toast_launcher" />
 </resources>
