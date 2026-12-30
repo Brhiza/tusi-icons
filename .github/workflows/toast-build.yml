@@ -2,7 +2,7 @@ name: 吐司构建与校验
 
 on:
   push:
-    branches: [main, 'pack/**']
+    branches: [main]
   pull_request:
     branches: [main, 'pack/**']
   workflow_dispatch:
@@ -31,8 +31,6 @@ jobs:
           key: pip-${{ runner.os }}-pillow11
       - name: 安装图标无损压缩依赖
         run: python3 -m pip install "Pillow>=11"
-      - name: 校验公共框架
-        run: ./tusi check
       - name: 缓存 Android SDK 组件
         uses: actions/cache@v4
         with:
@@ -103,3 +101,5 @@ jobs:
       - name: 构建并校验产品
         if: hashFiles('pack.json') != '' || startsWith(github.base_ref || github.ref_name, 'pack/')
         run: ./build.sh debug
+      - name: 校验公共框架
+        run: ./tusi check
