@@ -1179,7 +1179,7 @@ internal class ToastAppState(
                 val tuningActive = !glassIconTuning.isEmpty && (b.isEnabled || !g.isDefault)
                 resolved = if (tuningActive) glassIconTuning.applyBackdrop(key, b) else b
             }
-            if (resolved != null && resolved.tintOverride == 0 && !brandColors.isEmpty) {
+            if (resolved.tintOverride == 0 && !brandColors.isEmpty) {
                 val bc = brandColors.colorForKey(key)
                 if (bc != 0) resolved.withTintOverride(bc) else resolved
             } else {

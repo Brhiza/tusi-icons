@@ -313,9 +313,14 @@ MAGISK_CUSTOMIZE = (
     "clear_caches() {\n"
     "  rm -rf /data/system/package_cache/* \\\n"
     "         /data/system/theme_magic/customized_icons/* \\\n"
+    "         /data/system/theme_magic/customized_icons_dark/* \\\n"
     "         /data/system/customized_icons/* \\\n"
+    "         /data/user/0/com.miui.home/cache/icons/* \\\n"
+    "         /data/user/0/com.miui.home/files/icon_cache/* \\\n"
+    "         /data/user/0/com.android.thememanager/cache/icons/* \\\n"
     "         /data/user/0/com.xiaomi.market/files/download_icon/* \\\n"
-    "         /data/user/0/com.xiaomi.market/cache/icons/* 2>/dev/null || true\n"
+    "         /data/user/0/com.xiaomi.market/cache/icons/* \\\n"
+    "         /data/user/0/com.xiaomi.market/files/icons/* 2>/dev/null || true\n"
     "}\n"
     "\n"
     "write_empty_zip() {\n"
@@ -331,9 +336,12 @@ MAGISK_CUSTOMIZE = (
     "}\n"
     "\n"
     'MIUI_VER="$(getprop ro.miui.ui.version.code 2>/dev/null)"\n'
+    'MI_OS_VER="$(getprop ro.mi.os.version.name 2>/dev/null)"\n'
+    'MI_OS_CODE="$(getprop ro.mi.os.version.code 2>/dev/null)"\n'
     'VIVO_VER="$(getprop ro.vivo.os.build.display.id 2>/dev/null)"\n'
+    'VIVO_ROM_VER="$(getprop ro.vivo.os.version 2>/dev/null)"\n'
     "\n"
-    'if [ -n "$MIUI_VER" ] || [ -d /mi_ext/product/media/theme/default ] || [ -d /product/media/theme/default ] || [ -d /system/media/theme/default ] || [ -d /vendor/media/theme/default ]; then\n'
+    'if [ -n "$MIUI_VER" ] || [ -n "$MI_OS_VER" ] || [ -n "$MI_OS_CODE" ] || [ -d /mi_ext/product/media/theme/default ] || [ -d /product/media/theme/default ] || [ -d /system/media/theme/default ] || [ -d /vendor/media/theme/default ] || [ -d /system_ext/media/theme/default ] || [ -d /odm/media/theme/default ]; then\n'
     "  if [ -d /mi_ext/product/media/theme/default ]; then\n"
     '    REAL_MEDIA="$(readlink -f /mi_ext/product/media 2>/dev/null || echo /mi_ext/product/media)"\n'
     "  elif [ -d /product/media/theme/default ]; then\n"
@@ -342,6 +350,10 @@ MAGISK_CUSTOMIZE = (
     '    REAL_MEDIA="$(readlink -f /system/media 2>/dev/null || echo /system/media)"\n'
     "  elif [ -d /vendor/media/theme/default ]; then\n"
     '    REAL_MEDIA="$(readlink -f /vendor/media 2>/dev/null || echo /vendor/media)"\n'
+    "  elif [ -d /system_ext/media/theme/default ]; then\n"
+    '    REAL_MEDIA="$(readlink -f /system_ext/media 2>/dev/null || echo /system_ext/media)"\n'
+    "  elif [ -d /odm/media/theme/default ]; then\n"
+    '    REAL_MEDIA="$(readlink -f /odm/media 2>/dev/null || echo /odm/media)"\n'
     "  elif [ -e /system/media ]; then\n"
     '    REAL_MEDIA="$(readlink -f /system/media 2>/dev/null || echo /system/media)"\n'
     "  elif [ -d /product/media ]; then\n"
@@ -362,20 +374,31 @@ MAGISK_CUSTOMIZE = (
     '    printf \'%s\\n\' "$REAL_MEDIA/theme" > "$MODPATH/.bind_target"\n'
     '    ui_print "- 检测到 MIUI / HyperOS 独立分区（$REAL_MEDIA）"\n'
     "  fi\n"
-    '  mkdir -p "$THEME_BASE/default" "$THEME_BASE/miui_mod_icons"\n'
+    '  mkdir -p "$THEME_BASE/default" "$THEME_BASE/miui_mod_icons/dynamic"\n'
     '  [ -n "$MOUNT_MEDIA" ] && REPLACE="/$MOUNT_MEDIA/theme/miui_mod_icons/dynamic"\n'
     '  write_empty_zip "$THEME_BASE/default/dynamicicons"\n'
     '  unzip -oj "$ZIPFILE" icons -d "$THEME_BASE/default" >/dev/null 2>&1 || abort "! 写入 icons 失败"\n'
     '  unzip -oj "$THEME_BASE/default/icons" "res/drawable-xxhdpi/*.png" -d "$THEME_BASE/miui_mod_icons" >/dev/null 2>&1 || true\n'
+    '  printf \'%s\\n\' "dynamic" > "$MODPATH/.skip_seed"\n'
     '  if unzip -l "$THEME_BASE/default/icons" 2>/dev/null | grep -q \'fancy_icons/\'; then\n'
     '    for dp in $(unzip -l "$THEME_BASE/default/icons" 2>/dev/null | sed -n \'s|.*fancy_icons/\\([^/]*\\)/.*|\\1|p\' | sort -u); do\n'
     '      rm -f "$THEME_BASE/miui_mod_icons/$dp.png" 2>/dev/null || true\n'
-    '    done\n'
-    '  fi\n'
+    '      printf \'%s.png\\n\' "$dp" >> "$MODPATH/.skip_seed"\n'
+    "    done\n"
+    "  fi\n"
+    '  rm -f "$MODPATH/.cache_cleared" 2>/dev/null || true\n'
     "  clear_caches\n"
-    'elif [ -n "$VIVO_VER" ] || [ -d /system/etc/theme/style/1/icons ] || [ -d /system/etc/theme/icons ]; then\n'
+    'elif [ -n "$VIVO_VER" ] || [ -n "$VIVO_ROM_VER" ] || [ -d /system/etc/theme/style/1/icons ] || [ -d /product/etc/theme/style/1/icons ] || [ -d /system_ext/etc/theme/style/1/icons ] || [ -d /vendor/etc/theme/style/1/icons ] || [ -d /vgc/etc/theme/style/1/icons ] || [ -d /system/etc/theme/icons ]; then\n'
     "  if [ -d /system/etc/theme/style/1/icons ]; then\n"
     "    RAW_TARGET=/system/etc/theme/style/1/icons\n"
+    "  elif [ -d /product/etc/theme/style/1/icons ]; then\n"
+    "    RAW_TARGET=/product/etc/theme/style/1/icons\n"
+    "  elif [ -d /system_ext/etc/theme/style/1/icons ]; then\n"
+    "    RAW_TARGET=/system_ext/etc/theme/style/1/icons\n"
+    "  elif [ -d /vendor/etc/theme/style/1/icons ]; then\n"
+    "    RAW_TARGET=/vendor/etc/theme/style/1/icons\n"
+    "  elif [ -d /vgc/etc/theme/style/1/icons ]; then\n"
+    "    RAW_TARGET=/vgc/etc/theme/style/1/icons\n"
     "  elif [ -d /system/etc/theme/icons ]; then\n"
     "    RAW_TARGET=/system/etc/theme/icons\n"
     "  else\n"
@@ -406,6 +429,7 @@ MAGISK_CUSTOMIZE = (
     'set_perm "$MODPATH/post-fs-data.sh" 0 0 0755\n'
     'set_perm "$MODPATH/service.sh" 0 0 0755\n'
     'set_perm "$MODPATH/uninstall.sh" 0 0 0755\n'
+    '[ -d "$MODPATH/payload" ] && chcon -R u:object_r:system_file:s0 "$MODPATH/payload" 2>/dev/null || true\n'
     'ui_print "- 完成，重启设备生效"\n'
 ).encode("utf-8")
 MAGISK_POST_FS_DATA = (
@@ -415,22 +439,38 @@ MAGISK_POST_FS_DATA = (
     "seed_missing() {\n"
     '  src_dir="$1"\n'
     '  dst_dir="$2"\n'
+    '  skip_file="$3"\n'
     '  [ -d "$src_dir" ] && [ -d "$dst_dir" ] || return 0\n'
     '  for f in "$src_dir"/*; do\n'
     '    [ -e "$f" ] || continue\n'
     '    b="${f##*/}"\n'
+    '    [ -n "$skip_file" ] && [ -f "$skip_file" ] && grep -Fxq "$b" "$skip_file" 2>/dev/null && continue\n'
     '    [ -e "$dst_dir/$b" ] || cp -a "$f" "$dst_dir/$b" 2>/dev/null || true\n'
     "  done\n"
+    "}\n"
+    "\n"
+    "fix_secontext() {\n"
+    '  ref="$1"\n'
+    '  dst="$2"\n'
+    '  [ -e "$dst" ] || return 0\n'
+    '  chcon --reference="$ref" "$dst" 2>/dev/null || chcon -R u:object_r:system_file:s0 "$dst" 2>/dev/null || true\n'
     "}\n"
     "\n"
     'if [ -f "$MODDIR/.bind_target" ]; then\n'
     '  TARGET="$(cat "$MODDIR/.bind_target" 2>/dev/null)"\n'
     '  SRC="$MODDIR/payload/miui/theme"\n'
     '  if [ -n "$TARGET" ] && [ -d "$SRC" ]; then\n'
-    '    [ -f "$SRC/default/icons" ] && [ -f "$TARGET/default/icons" ] && mount --bind "$SRC/default/icons" "$TARGET/default/icons" 2>/dev/null || true\n'
-    '    [ -f "$SRC/default/dynamicicons" ] && [ -f "$TARGET/default/dynamicicons" ] && mount --bind "$SRC/default/dynamicicons" "$TARGET/default/dynamicicons" 2>/dev/null || true\n'
+    '    if [ -f "$SRC/default/icons" ] && [ -f "$TARGET/default/icons" ]; then\n'
+    '      fix_secontext "$TARGET/default/icons" "$SRC/default/icons"\n'
+    '      mount --bind "$SRC/default/icons" "$TARGET/default/icons" 2>/dev/null || true\n'
+    "    fi\n"
+    '    if [ -f "$SRC/default/dynamicicons" ] && [ -f "$TARGET/default/dynamicicons" ]; then\n'
+    '      fix_secontext "$TARGET/default/dynamicicons" "$SRC/default/dynamicicons"\n'
+    '      mount --bind "$SRC/default/dynamicicons" "$TARGET/default/dynamicicons" 2>/dev/null || true\n'
+    "    fi\n"
     '    if [ -d "$SRC/miui_mod_icons" ] && [ -d "$TARGET/miui_mod_icons" ]; then\n'
-    '      seed_missing "$TARGET/miui_mod_icons" "$SRC/miui_mod_icons"\n'
+    '      seed_missing "$TARGET/miui_mod_icons" "$SRC/miui_mod_icons" "$MODDIR/.skip_seed"\n'
+    '      fix_secontext "$TARGET/miui_mod_icons" "$SRC/miui_mod_icons"\n'
     '      mount --bind "$SRC/miui_mod_icons" "$TARGET/miui_mod_icons" 2>/dev/null || true\n'
     "    fi\n"
     "  fi\n"
@@ -440,27 +480,49 @@ MAGISK_POST_FS_DATA = (
     '  TARGET="$(cat "$MODDIR/.bind_dir" 2>/dev/null)"\n'
     '  SRC="$MODDIR/payload/vivo_icons"\n'
     '  if [ -n "$TARGET" ] && [ -d "$TARGET" ] && [ -d "$SRC" ]; then\n'
-    '    seed_missing "$TARGET" "$SRC"\n'
+    '    seed_missing "$TARGET" "$SRC" ""\n'
+    '    fix_secontext "$TARGET" "$SRC"\n'
     '    mount --bind "$SRC" "$TARGET" 2>/dev/null || true\n'
     "  fi\n"
     "fi\n"
 ).encode("utf-8")
 MAGISK_SERVICE = (
     "#!/system/bin/sh\n"
-    'while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; do\n'
+    'MODDIR="${0%/*}"\n'
+    "i=0\n"
+    'while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ "$i" -lt 90 ]; do\n'
     "  sleep 2\n"
+    "  i=$((i + 1))\n"
     "done\n"
-    "for d in /data/user/0/com.xiaomi.market/files/download_icon /data/user/0/com.xiaomi.market/cache/icons; do\n"
+    "for d in /data/user/0/com.xiaomi.market/files/download_icon \\\n"
+    "         /data/user/0/com.xiaomi.market/cache/icons \\\n"
+    "         /data/user/0/com.xiaomi.market/files/icons; do\n"
     '  [ -d "$d" ] && rm -rf "$d"/* 2>/dev/null || true\n'
     "done\n"
+    'if [ ! -f "$MODDIR/.cache_cleared" ]; then\n'
+    "  for d in /data/system/theme_magic/customized_icons \\\n"
+    "           /data/system/theme_magic/customized_icons_dark \\\n"
+    "           /data/system/customized_icons \\\n"
+    "           /data/user/0/com.miui.home/cache/icons \\\n"
+    "           /data/user/0/com.miui.home/files/icon_cache \\\n"
+    "           /data/user/0/com.android.thememanager/cache/icons; do\n"
+    '    [ -d "$d" ] && rm -rf "$d"/* 2>/dev/null || true\n'
+    "  done\n"
+    '  : > "$MODDIR/.cache_cleared" 2>/dev/null || true\n'
+    "fi\n"
 ).encode("utf-8")
 MAGISK_UNINSTALL = (
     "#!/system/bin/sh\n"
     "rm -rf /data/system/package_cache/* \\\n"
     "       /data/system/theme_magic/customized_icons/* \\\n"
+    "       /data/system/theme_magic/customized_icons_dark/* \\\n"
     "       /data/system/customized_icons/* \\\n"
+    "       /data/user/0/com.miui.home/cache/icons/* \\\n"
+    "       /data/user/0/com.miui.home/files/icon_cache/* \\\n"
+    "       /data/user/0/com.android.thememanager/cache/icons/* \\\n"
     "       /data/user/0/com.xiaomi.market/files/download_icon/* \\\n"
-    "       /data/user/0/com.xiaomi.market/cache/icons/* 2>/dev/null || true\n"
+    "       /data/user/0/com.xiaomi.market/cache/icons/* \\\n"
+    "       /data/user/0/com.xiaomi.market/files/icons/* 2>/dev/null || true\n"
 ).encode("utf-8")
 HUAWEI_UNLOCK = (
     '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -833,14 +895,14 @@ def miui_adapter_version(ui_num: int) -> str:
         return "2.0"
     if ui_num <= 16:
         return "3.1"
-    return "3.2"
+    return "3.3"
 
 
 def coloros_module_version(mod: str, color_editor: str) -> str:
     try:
         ver = int(str(color_editor).strip())
     except ValueError:
-        ver = 16000
+        ver = int(DEFAULT_COLOR_EDITOR_VERSION)
     if mod == "com.android.mms":
         if ver >= 16000:
             return "007"
@@ -903,6 +965,7 @@ def description(fmt: str, args, full_theme: bool = False) -> bytes:
             ("version", ver),
             ("uiVersion", str(ui_num)),
             ("miuiAdapterVersion", adapter_ver),
+            ("resourceType", "theme"),
             ("author", author),
             ("designer", author),
             ("title", title),
@@ -942,7 +1005,7 @@ def description(fmt: str, args, full_theme: bool = False) -> bytes:
     if fmt == "hnt":
         root = ET.Element("HnTheme")
         extra = {
-            "extraContentFlag": "0",
+            "extraContentFlag": "1" if full_theme else "0",
             "zh": {"title": title, "briefInfo": title},
             "en": {"title": en_title, "briefInfo": en_title},
         }
@@ -1351,7 +1414,7 @@ def verify(path: Path, fmt: str, rows, style, max_icons: int, full_theme: bool =
                 assert declared == expected_mods, f"ColorOS packageInfo 异常: {declared} != {expected_mods}"
             if fmt == "hnt":
                 assert root.find("screen") is None, "HNT 不应包含 <screen> 标签"
-                assert json.loads(root.findtext("extra")).get("extraContentFlag") == "0"
+                assert json.loads(root.findtext("extra")).get("extraContentFlag") == ("1" if full_theme else "0")
             if fmt in ("hwt", "hnt"):
                 assert root.findtext("version") == ENGINE_VERSION
                 land_reqs = (
@@ -1454,10 +1517,10 @@ def main():
                         help="OriginOS 7 开放风格(3/4/8) 1×1 时钟指针使用 +180/0/0（默认保留 OS4 非探索 1×1 +180/+180/+180；*_2x2* 始终为 +180/0/0）")
     parser.add_argument("--ui", default="15", help="指定 MTZ 的 uiVersion，默认 15")
     parser.add_argument("--miui-ui-version", type=int, choices=(14, 15, 17), default=None,
-                        help="显式指定小米目标版本：14（MIUI 12–14）/ 15（澎湃 1–2）/ 17（澎湃 3）")
+                        help="显式指定小米目标版本：14（MIUI 12–14）/ 15（澎湃 1–2）/ 17（澎湃 3–4）")
     parser.add_argument("--legacy-miui-transform", action="store_true", default=False,
                         help="强制启用经典 MIUI 12–14 导出配置（等价 --miui-ui-version 14）")
-    parser.add_argument("--color-editor", default=DEFAULT_COLOR_EDITOR_VERSION, help="指定 ColorOS EditorVersion（对应 ro.oplus.theme.version），默认 16000")
+    parser.add_argument("--color-editor", default=DEFAULT_COLOR_EDITOR_VERSION, help="指定 ColorOS EditorVersion（对应 ro.oplus.theme.version），默认 17000")
     parser.add_argument("--max-icons", type=int, help="覆盖厂商默认图标上限")
     parser.add_argument("--dynamic-icons", action="store_true", default=True, help="按 APK 内置动态素材（日历 / 时钟 / 天气）写出动态图标（默认开启）")
     parser.add_argument("--no-dynamic-icons", dest="dynamic_icons", action="store_false", help="关闭动态图标，仅导出静态图标")
@@ -1560,6 +1623,8 @@ def main():
                         outer.put_bytes("launcher/iconsize.xml", VIVO_ICONSIZE, deflate=True)
                         outer.put_bytes("launcher/xxxhdpi/iconsize.xml", VIVO_ICONSIZE_XXXHDPI, deflate=True)
                     outer.put_bytes("launcher/icon_mask.png", _theme_full._encode_mask_168())
+                    for cf_path, cf_bytes in _theme_full.vivo_clone_flag_files(apk).items():
+                        outer.put_bytes(cf_path, cf_bytes, deflate=False)
                     outer.put_bytes("preview/preview_launcher_0.jpg", render_grid(samples, 0, 4, 8, 1080, 2376))
                     outer.put_bytes("preview/preview_lockscreen_0.jpg", lock_wall)
                     full_png = render_grid(samples, 0, 4, 8, 360, 792, "PNG")

@@ -493,6 +493,16 @@ public final class ThemeStatusBar {
                 ".#.#..#..#.", ".#.#..#..#.", "..#...###..", "...........", "...........",
                 "..........."
         });
+        m.put("location", new String[]{
+                "...........", "...#####...", "..#######..", ".###...###.", ".###...###.",
+                "..#######..", "...#####...", "....###....", ".....#.....", "...........",
+                "..........."
+        });
+        m.put("vowifi", new String[]{
+                "...........", "...#####...", ".##.....##.", "....###....", ".....#.....",
+                "...........", ".#...#.###.", ".#...#.#.#.", "..#.#..#.#.", "...#...###.",
+                "..........."
+        });
         return m;
     }
 
@@ -1179,6 +1189,25 @@ public final class ThemeStatusBar {
                         Math.abs(sdRoundBox(px, py, cx + 1.0, cy - 4.2, cx + 8.6, cy + 4.2, 3.6)) - sw * 0.78
                 ), fg);
                 break;
+            case "location": {
+                double[][] pinTri = new double[][]{{cx - 6.6, cy + 0.4}, {cx + 6.6, cy + 0.4}, {cx, cy + 9.2}};
+                drawGlyph(cv, sub, (px, py) -> Math.min(
+                        sdCircle(px, py, cx, cy - 2.2, 6.8),
+                        sdPoly(px, py, pinTri)
+                ), fg);
+                cv.paintFn((px, py) -> covAa(sdCircle(px, py, cx, cy - 2.2, 2.7), 0.22),
+                        new int[]{0, 0, 0, 255}, true);
+                break;
+            }
+            case "vowifi":
+                drawGlyph(cv, sub, (px, py) -> minOf(
+                        sdRingArc(px, py, cx, cy - 1.5, 6.8, sw * 0.78, 0.85, false),
+                        sdRingArc(px, py, cx, cy - 1.5, 3.6, sw * 0.78, 0.85, false),
+                        sdSegment(px, py, cx - 7.8, cy + 1.0, cx - 4.8, cy + 8.2) - sw * 0.78,
+                        sdSegment(px, py, cx - 1.8, cy + 1.0, cx - 4.8, cy + 8.2) - sw * 0.78,
+                        Math.abs(sdRoundBox(px, py, cx + 0.8, cy + 1.4, cx + 7.8, cy + 8.2, 3.2)) - sw * 0.75
+                ), fg);
+                break;
             default:
                 drawGlyph(cv, sub, (px, py) -> sdCircle(px, py, cx, cy, 6.0), fg);
                 break;
@@ -1269,10 +1298,16 @@ public final class ThemeStatusBar {
         }
 
         for (int lvl = 0; lvl < 4; lvl++) {
-            out.put("vivo_wifi_signal_" + lvl + ".png", renderWifi(lvl, style, false, false, false, 42, BAR_H));
-            out.put("vivo_double_wifi_signal_" + lvl + ".png", renderWifi(lvl, style, false, true, false, 42, BAR_H));
+            byte[] wfSingle = renderWifi(lvl, style, false, false, false, 42, BAR_H);
+            byte[] wfDouble = renderWifi(lvl, style, false, true, false, 42, BAR_H);
+            out.put("vivo_wifi_signal_" + lvl + ".png", wfSingle);
+            out.put("vivo_double_wifi_signal_" + lvl + ".png", wfDouble);
+            out.put("vivo_deputy_wifi_signal_" + lvl + ".png", wfSingle);
+            out.put("vivo_triple_wifi_signal_" + lvl + ".png", wfDouble);
         }
-        out.put("vivo_wifi_unavailable.png", renderWifi(2, style, false, false, true, 42, BAR_H));
+        byte[] wfUnavail = renderWifi(2, style, false, false, true, 42, BAR_H);
+        out.put("vivo_wifi_unavailable.png", wfUnavail);
+        out.put("vivo_unavailable_wifi_signal.png", wfUnavail);
         out.put("vivo_wifi_activity_in.png", renderWifiActivity("in", style, false, 42, BAR_H));
         out.put("vivo_wifi_activity_out.png", renderWifiActivity("out", style, false, 42, BAR_H));
         out.put("vivo_wifi_activity_inout.png", renderWifiActivity("inout", style, false, 42, BAR_H));
@@ -1320,6 +1355,7 @@ public final class ThemeStatusBar {
         out.put("stat_sys_headset_mic.png", hsmW);
         out.put("vivo_hd_white.png", renderCompanion("hd", style, false, 30, BAR_H));
         out.put("vivo_volte.png", renderCompanion("volte", style, false, 30, BAR_H));
+        out.put("vivo_vowifi_white.png", renderCompanion("vowifi", style, false, 30, BAR_H));
         return out;
     }
 
@@ -1332,6 +1368,7 @@ public final class ThemeStatusBar {
             byte[] wf = renderWifi(lvl, style, false, false, false, 42, BAR_H);
             out.put(prefix + "stat_sys_wifi_signal_" + lvl + ".png", wf);
             out.put(prefix + "stat_sys_wifi6_signal_" + lvl + ".png", wf);
+            out.put(prefix + "stat_sys_wifi7_signal_" + lvl + ".png", wf);
         }
         for (int lvl = 0; lvl < 6; lvl++) {
             out.put(prefix + "stat_sys_signal_five_" + lvl + ".png", renderSignal(lvl, style, false, 5, false, 36, BAR_H));
@@ -1374,6 +1411,858 @@ public final class ThemeStatusBar {
         out.put("stat_sys_headset.png", renderCompanion("headset", style, false, 30, BAR_H));
         out.put("stat_sys_headset_mic.png", renderCompanion("headset_mic", style, false, 30, BAR_H));
         out.put("stat_sys_no_sim.png", renderCompanion("no_sim", style, false, 30, BAR_H));
+        out.put("stat_sys_location.png", renderCompanion("location", style, false, 30, BAR_H));
+        return out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Xiaomi HyperOS 3–4 (v17) Status-Bar Renderer (60px icons, 105x75 batteries)
+    // -----------------------------------------------------------------------
+
+    private static final int MI_SCALE = 2;
+    private static final int[] MI_WHITE = new int[]{255, 255, 255};
+    private static final int[] MI_BLACK = new int[]{0, 0, 0};
+
+    private static double miBoxSdf(String fam, String sub, double px, double py,
+                                   double x0, double y0, double x1, double y1, double r) {
+        double d;
+        if ("deco".equals(fam)) {
+            d = sdChamferBox(px, py, x0, y0, x1, y1, r);
+        } else if ("braun".equals(fam)) {
+            d = sdRoundBox(px, py, x0, y0, x1, y1, Math.min(r, 4.5));
+        } else if ("pixel".equals(fam)) {
+            d = sdRoundBox(px, py, x0, y0, x1, y1, Math.min(r, 3.0));
+        } else if ("soft".equals(fam)) {
+            double maxR = Math.min((x1 - x0) * 0.48, (y1 - y0) * 0.48);
+            d = sdRoundBox(px, py, x0, y0, x1, y1, Math.min(r * 1.28, maxR));
+        } else {
+            d = sdRoundBox(px, py, x0, y0, x1, y1, r);
+        }
+        if ("sketch".equals(sub)) {
+            d += sketchWobble(px, py, 0.4);
+        }
+        return d;
+    }
+
+    private static double[] miSampleSdf(int w, int h, SdfFn fn, String fam, double q,
+                                        double bx0, double by0, double bx1, double by1) {
+        double[] mask = new double[w * h];
+        int x0 = Math.max(0, (int) Math.floor(bx0) - 1);
+        int y0 = Math.max(0, (int) Math.floor(by0) - 1);
+        int x1 = Math.min(w, (int) Math.ceil(bx1) + 1);
+        int y1 = Math.min(h, (int) Math.ceil(by1) + 1);
+        boolean isPx = "pixel".equals(fam);
+        double invS = 1.0 / MI_SCALE;
+        double invN = 1.0 / (MI_SCALE * MI_SCALE);
+        for (int y = y0; y < y1; y++) {
+            int row = y * w;
+            for (int x = x0; x < x1; x++) {
+                double acc = 0.0;
+                for (int dy = 0; dy < MI_SCALE; dy++) {
+                    double py = y + (dy + 0.5) * invS;
+                    for (int dx = 0; dx < MI_SCALE; dx++) {
+                        double px = x + (dx + 0.5) * invS;
+                        if (isPx) {
+                            double qx = Math.floor(px / q) * q + q * 0.5;
+                            double qy = Math.floor(py / q) * q + q * 0.5;
+                            acc += fn.eval(qx, qy) <= 0.0 ? 1.0 : 0.0;
+                        } else {
+                            acc += covAa(fn.eval(px, py), 0.40);
+                        }
+                    }
+                }
+                double v = acc * invN;
+                if (v > 1e-5) {
+                    mask[row + x] = v >= 1.0 ? 1.0 : v;
+                }
+            }
+        }
+        return mask;
+    }
+
+    private static double[] miMaskSub(double[] base, double[] cut) {
+        double[] out = new double[base.length];
+        for (int i = 0; i < base.length; i++) {
+            out[i] = base[i] * (1.0 - cut[i]);
+        }
+        return out;
+    }
+
+    private static double[] miMaskUnion(double[] a, double[] b) {
+        double[] out = new double[a.length];
+        for (int i = 0; i < a.length; i++) {
+            double va = a[i];
+            out[i] = va + b[i] * (1.0 - va);
+        }
+        return out;
+    }
+
+    private static byte[] miEncodeMono(int w, int h, double[] mask, int[] rgb, int maxA) {
+        byte rr = (byte) rgb[0];
+        byte gg = (byte) rgb[1];
+        byte bb = (byte) rgb[2];
+        byte[] raw = new byte[h * (1 + w * 4)];
+        double fa = (double) maxA;
+        for (int y = 0; y < h; y++) {
+            int outRow = y * (1 + w * 4) + 1;
+            int srcRow = y * w;
+            for (int x = 0; x < w; x++) {
+                double v = mask[srcRow + x];
+                if (v > 1e-5) {
+                    int a = (int) Math.floor(v * fa + 0.5);
+                    if (a > 0) {
+                        if (a > 255) a = 255;
+                        int off = outRow + x * 4;
+                        raw[off] = rr;
+                        raw[off + 1] = gg;
+                        raw[off + 2] = bb;
+                        raw[off + 3] = (byte) a;
+                    }
+                }
+            }
+        }
+        return ThemeFullPack.encodeRgbaPng(w, h, raw);
+    }
+
+    private static byte[] miEncodeTwoTone(int w, int h, double[] hi, double[] lo,
+                                          int[] rgb, int hiA, int loA) {
+        byte rr = (byte) rgb[0];
+        byte gg = (byte) rgb[1];
+        byte bb = (byte) rgb[2];
+        byte[] raw = new byte[h * (1 + w * 4)];
+        double fhi = (double) hiA;
+        double flo = (double) loA;
+        for (int y = 0; y < h; y++) {
+            int outRow = y * (1 + w * 4) + 1;
+            int srcRow = y * w;
+            for (int x = 0; x < w; x++) {
+                double hv = hi[srcRow + x];
+                double lv = lo[srcRow + x];
+                if (hv > 1e-5 || lv > 1e-5) {
+                    double eff = hv * fhi + lv * flo * (1.0 - hv);
+                    int a = (int) Math.floor(eff + 0.5);
+                    if (a > 0) {
+                        if (a > 255) a = 255;
+                        int off = outRow + x * 4;
+                        raw[off] = rr;
+                        raw[off + 1] = gg;
+                        raw[off + 2] = bb;
+                        raw[off + 3] = (byte) a;
+                    }
+                }
+            }
+        }
+        return ThemeFullPack.encodeRgbaPng(w, h, raw);
+    }
+
+    private static void miPutTriMono(LinkedHashMap<String, byte[]> out, String stem,
+                                     int w, int h, double[] mask, boolean isBattery,
+                                     int whiteA, int darkA, int tintA) {
+        String darkSuf = isBattery ? "_dark" : "_darkmode";
+        out.put(stem + ".png", miEncodeMono(w, h, mask, MI_WHITE, whiteA));
+        out.put(stem + darkSuf + ".png", miEncodeMono(w, h, mask, MI_BLACK, darkA));
+        out.put(stem + "_tint.png", miEncodeMono(w, h, mask, MI_BLACK, tintA));
+    }
+
+    private static void miPutTriMono(LinkedHashMap<String, byte[]> out, String stem,
+                                     int w, int h, double[] mask, boolean isBattery) {
+        if (isBattery) {
+            miPutTriMono(out, stem, w, h, mask, true, 230, 191, 255);
+        } else {
+            miPutTriMono(out, stem, w, h, mask, false, 255, 153, 255);
+        }
+    }
+
+    private static void miPutTriTwo(LinkedHashMap<String, byte[]> out, String stem,
+                                    int w, int h, double[] hi, double[] lo) {
+        out.put(stem + ".png", miEncodeTwoTone(w, h, hi, lo, MI_WHITE, 255, 92));
+        out.put(stem + "_darkmode.png", miEncodeTwoTone(w, h, hi, lo, MI_BLACK, 153, 76));
+        out.put(stem + "_tint.png", miEncodeTwoTone(w, h, hi, lo, MI_BLACK, 255, 102));
+    }
+
+    private static double miBoltSingleSdf(double px, double py, double cx, double cy, double sx, double sy) {
+        return sdPoly(px, py, boltPoly(cx, cy, sx, sy));
+    }
+
+    private static double miBoltDoubleSdf(double px, double py, double cx, double cy, double sx, double sy) {
+        double[][] p1 = new double[][]{
+                {cx + 2.6 * sx, cy - 10.2 * sy},
+                {cx - 5.4 * sx, cy - 0.6 * sy},
+                {cx - 0.6 * sx, cy - 0.6 * sy},
+                {cx - 2.6 * sx, cy + 4.0 * sy},
+                {cx + 4.4 * sx, cy - 4.4 * sy},
+                {cx + 0.0 * sx, cy - 4.4 * sy}
+        };
+        double[][] p2 = new double[][]{
+                {cx + 2.6 * sx, cy - 4.0 * sy},
+                {cx - 4.4 * sx, cy + 4.4 * sy},
+                {cx + 0.0 * sx, cy + 4.4 * sy},
+                {cx - 2.6 * sx, cy + 10.2 * sy},
+                {cx + 5.4 * sx, cy + 0.6 * sy},
+                {cx + 0.6 * sx, cy + 0.6 * sy}
+        };
+        return Math.min(sdPoly(px, py, p1), sdPoly(px, py, p2));
+    }
+
+    private static double miPerfChevronsSdf(double px, double py, double cx, double cy, double hw, double t) {
+        double y1 = cy - 3.6;
+        double y2 = cy + 3.6;
+        return minOf(
+                sdSegment(px, py, cx - hw, y1 + 2.8, cx, y1 - 2.2) - t,
+                sdSegment(px, py, cx, y1 - 2.2, cx + hw, y1 + 2.8) - t,
+                sdSegment(px, py, cx - hw, y2 + 2.8, cx, y2 - 2.2) - t,
+                sdSegment(px, py, cx, y2 - 2.2, cx + hw, y2 + 2.8) - t
+        );
+    }
+
+    private static double miCharH(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        double ym = (y0 + y1) * 0.5;
+        return minOf(
+                sdSegment(px, py, x0, y0, x0, y1) - ht,
+                sdSegment(px, py, x1, y0, x1, y1) - ht,
+                sdSegment(px, py, x0, ym, x1, ym) - ht
+        );
+    }
+
+    private static double miCharD(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        double ym = (y0 + y1) * 0.5;
+        double r = (y1 - y0) * 0.5;
+        double xc = Math.max(x0, x1 - r);
+        double dArc = px >= xc ? Math.abs(Math.hypot(px - xc, py - ym) - r) - ht : 1e9;
+        return minOf(
+                sdSegment(px, py, x0, y0, x0, y1) - ht,
+                sdSegment(px, py, x0, y0, xc, y0) - ht,
+                sdSegment(px, py, x0, y1, xc, y1) - ht,
+                dArc
+        );
+    }
+
+    private static double miCharV(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        double xm = (x0 + x1) * 0.5;
+        return Math.min(
+                sdSegment(px, py, x0, y0, xm, y1) - ht,
+                sdSegment(px, py, x1, y0, xm, y1) - ht
+        );
+    }
+
+    private static double miCharP(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        double ym = y0 + (y1 - y0) * 0.54;
+        double r = (ym - y0) * 0.5;
+        double yc = (y0 + ym) * 0.5;
+        double xc = Math.max(x0, x1 - r);
+        double dArc = px >= xc ? Math.abs(Math.hypot(px - xc, py - yc) - r) - ht : 1e9;
+        return minOf(
+                sdSegment(px, py, x0, y0, x0, y1) - ht,
+                sdSegment(px, py, x0, y0, xc, y0) - ht,
+                sdSegment(px, py, x0, ym, xc, ym) - ht,
+                dArc
+        );
+    }
+
+    private static double miCharN(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        return minOf(
+                sdSegment(px, py, x0, y0, x0, y1) - ht,
+                sdSegment(px, py, x0, y0, x1, y1) - ht,
+                sdSegment(px, py, x1, y0, x1, y1) - ht
+        );
+    }
+
+    private static double miCharO(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        double r = Math.min((x1 - x0) * 0.45, (y1 - y0) * 0.45);
+        return Math.abs(sdRoundBox(px, py, x0, y0, x1, y1, r)) - ht;
+    }
+
+    private static double miChar5(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        double ym = y0 + (y1 - y0) * 0.46;
+        double r = (y1 - ym) * 0.5;
+        double yc = (ym + y1) * 0.5;
+        double xc = Math.max(x0, x1 - r);
+        double dArc = px >= xc ? Math.abs(Math.hypot(px - xc, py - yc) - r) - ht : 1e9;
+        return minOf(
+                sdSegment(px, py, x0, y0, x1, y0) - ht,
+                sdSegment(px, py, x0, y0, x0, ym) - ht,
+                sdSegment(px, py, x0, ym, xc, ym) - ht,
+                sdSegment(px, py, x0, y1, xc, y1) - ht,
+                dArc
+        );
+    }
+
+    private static double miCharG(double px, double py, double x0, double y0, double x1, double y1, double ht) {
+        double xm = (x0 + x1) * 0.5;
+        double ym = (y0 + y1) * 0.5;
+        double r = Math.min((x1 - x0) * 0.46, (y1 - y0) * 0.46);
+        double dRing = Math.abs(sdRoundBox(px, py, x0, y0, x1, y1, r)) - ht;
+        if (px > xm + 0.4 && py > y0 + 2.2 && py < ym - 0.2) {
+            dRing = 1e9;
+        }
+        return minOf(
+                dRing,
+                sdSegment(px, py, xm + 0.4, ym + 0.5, x1, ym + 0.5) - ht,
+                sdSegment(px, py, x1, ym + 0.5, x1, y1 - 1.6) - ht
+        );
+    }
+
+    private static double miCharPlus(double px, double py, double cx, double cy, double arm, double ht) {
+        return Math.min(
+                sdSegment(px, py, cx - arm, cy, cx + arm, cy) - ht,
+                sdSegment(px, py, cx, cy - arm, cx, cy + arm) - ht
+        );
+    }
+
+    private static int[][] miBatteryPalette(String sub) {
+        if ("braun".equals(sub)) {
+            return new int[][]{{216, 98, 36}, {220, 62, 46}, {236, 152, 24}, {54, 128, 232}};
+        }
+        if ("blackgold".equals(sub)) {
+            return new int[][]{{214, 180, 108}, {242, 68, 56}, {236, 160, 42}, {76, 146, 244}};
+        }
+        return new int[][]{{29, 205, 58}, {250, 56, 46}, {255, 159, 4}, {51, 130, 255}};
+    }
+
+    private static void emitXiaomiBatteries(LinkedHashMap<String, byte[]> out, String fam, String sub) {
+        int bw = 105, bh = 75;
+        int[][] pal = miBatteryPalette(sub);
+        int[] colChg = pal[0], colLow = pal[1], colSave = pal[2], colPerf = pal[3];
+        final double bodyR = !"braun".equals(fam) ? 11.5 : 4.5;
+        final double progR = !"braun".equals(fam) ? 5.5 : 2.0;
+        final double sw = "soft".equals(fam) ? 4.8 : ("line".equals(sub) ? 3.8 : 4.3);
+        final double nubR = ("braun".equals(fam) || "deco".equals(fam) || "pixel".equals(fam)) ? 1.2 : 2.6;
+
+        // A. HyperOS 3–4 Hollow Battery (digits inside, 105x75 + 30x75 bolts)
+        double[] hollowRadMask = miSampleSdf(
+                bw, bh, (px, py) -> miBoxSdf(fam, sub, px, py, 9.0, 14.5, 95.5, 60.5, bodyR),
+                fam, 3.0, 2.0, 8.0, 98.0, 64.0
+        );
+        out.put("hollow_battery_meter_radius.png", miEncodeMono(bw, bh, hollowRadMask, MI_WHITE, 255));
+
+        double[] hollowNormMask = miSampleSdf(
+                bw, bh, (px, py) -> Math.min(
+                        miBoxSdf(fam, sub, px, py, 9.0, 14.5, 87.5, 60.5, bodyR),
+                        miBoxSdf(fam, sub, px, py, 89.8, 29.5, 95.5, 45.5, nubR)
+                ),
+                fam, 3.0, 2.0, 8.0, 98.0, 64.0
+        );
+        double[] hollowNotchCut = miSampleSdf(
+                bw, bh, (px, py) -> sdRoundBox(px, py, 6.0, 10.0, 26.5, 31.0, 6.0),
+                fam, 3.0, 5.0, 9.0, 28.0, 33.0
+        );
+        double[] hollowPerfChev = miSampleSdf(
+                bw, bh, (px, py) -> miPerfChevronsSdf(px, py, 16.5, 21.5, 4.4, 1.65),
+                fam, 3.0, 9.0, 12.0, 25.0, 31.0
+        );
+        double[] hollowPerfMask = miMaskUnion(miMaskSub(hollowNormMask, hollowNotchCut), hollowPerfChev);
+
+        miPutTriMono(out, "hollow_battery_meter_normal", bw, bh, hollowNormMask, true, 92, 76, 102);
+        miPutTriMono(out, "hollow_battery_meter_performance", bw, bh, hollowPerfMask, true, 92, 76, 102);
+
+        miPutTriMono(out, "hollow_battery_meter_progress_normal", bw, bh, hollowNormMask, true, 230, 191, 255);
+        out.put("hollow_battery_meter_progress_charging.png", miEncodeMono(bw, bh, hollowNormMask, colChg, 255));
+        out.put("hollow_battery_meter_progress_low.png", miEncodeMono(bw, bh, hollowNormMask, colLow, 255));
+        out.put("hollow_battery_meter_progress_power_save.png", miEncodeMono(bw, bh, hollowNormMask, colSave, 255));
+        out.put("hollow_battery_meter_progress_performance.png", miEncodeMono(bw, bh, hollowPerfMask, colPerf, 255));
+        out.put("hollow_battery_meter_progress_performance_tint.png", miEncodeMono(bw, bh, hollowPerfMask, MI_BLACK, 255));
+        out.put("hollow_battery_meter_progress_performance_charging.png", miEncodeMono(bw, bh, hollowPerfMask, colChg, 255));
+
+        double[] hchgMask = miSampleSdf(
+                30, bh, (px, py) -> miBoltSingleSdf(px, py, 13.0, 37.5, 2.35, 2.40),
+                fam, 2.0, 0.0, 14.0, 28.0, 61.0
+        );
+        double[] hqchgMask = miSampleSdf(
+                30, bh, (px, py) -> miBoltDoubleSdf(px, py, 12.5, 37.5, 2.10, 2.05),
+                fam, 2.0, 0.0, 14.0, 28.0, 61.0
+        );
+        miPutTriMono(out, "hollow_battery_meter_charging", 30, bh, hchgMask, true);
+        miPutTriMono(out, "hollow_battery_meter_quick_charging", 30, bh, hqchgMask, true);
+
+        // B. Classic Battery (digits outside / graphical, 105x75)
+        final double inR = Math.max(2.0, bodyR - sw);
+        double[] bgNorm = miSampleSdf(
+                bw, bh, (px, py) -> {
+                    double dOut = miBoxSdf(fam, sub, px, py, 9.5, 15.5, 88.5, 59.5, bodyR);
+                    double dIn = miBoxSdf(fam, sub, px, py, 9.5 + sw, 15.5 + sw, 88.5 - sw, 59.5 - sw, inR);
+                    double dRing = Math.max(dOut, -dIn);
+                    double dNub = miBoxSdf(fam, sub, px, py, 90.2, 29.5, 95.5, 45.5, nubR);
+                    return Math.min(dRing, dNub);
+                },
+                fam, 3.0, 2.0, 8.0, 98.0, 64.0
+        );
+
+        double[] cBolt1 = miSampleSdf(
+                bw, bh, (px, py) -> miBoltSingleSdf(px, py, 49.0, 37.5, 2.35, 2.45),
+                fam, 2.0, 30.0, 10.0, 68.0, 65.0
+        );
+        double[] cBolt1Cut = miSampleSdf(
+                bw, bh, (px, py) -> miBoltSingleSdf(px, py, 49.0, 37.5, 2.35, 2.45) - 3.6,
+                fam, 2.0, 30.0, 10.0, 68.0, 65.0
+        );
+        double[] cBolt2 = miSampleSdf(
+                bw, bh, (px, py) -> miBoltDoubleSdf(px, py, 49.0, 37.5, 2.15, 2.15),
+                fam, 2.0, 30.0, 10.0, 68.0, 65.0
+        );
+        double[] cBolt2Cut = miSampleSdf(
+                bw, bh, (px, py) -> miBoltDoubleSdf(px, py, 49.0, 37.5, 2.15, 2.15) - 3.6,
+                fam, 2.0, 30.0, 10.0, 68.0, 65.0
+        );
+
+        double[] bgChg = miMaskUnion(miMaskSub(bgNorm, cBolt1Cut), cBolt1);
+        double[] bgQchg = miMaskUnion(miMaskSub(bgNorm, cBolt2Cut), cBolt2);
+
+        double[] perfCut = miSampleSdf(
+                bw, bh, (px, py) -> sdRoundBox(px, py, 2.0, 7.0, 24.5, 29.5, 5.0),
+                fam, 3.0, 2.0, 7.0, 26.0, 31.0
+        );
+        double[] perfChev = miSampleSdf(
+                bw, bh, (px, py) -> miPerfChevronsSdf(px, py, 13.0, 19.5, 4.8, 1.75),
+                fam, 3.0, 3.0, 8.0, 23.0, 30.0
+        );
+        double[] bgPerf = miMaskUnion(miMaskSub(bgNorm, perfCut), perfChev);
+        double[] bgPerfChg = miMaskUnion(miMaskSub(bgPerf, cBolt1Cut), cBolt1);
+        double[] bgPerfQchg = miMaskUnion(miMaskSub(bgPerf, cBolt2Cut), cBolt2);
+
+        miPutTriMono(out, "battery_meter_bg", bw, bh, bgNorm, true);
+        miPutTriMono(out, "battery_meter_bg_charge", bw, bh, bgChg, true);
+        miPutTriMono(out, "battery_meter_bg_quick_charge", bw, bh, bgQchg, true);
+        miPutTriMono(out, "battery_meter_bg_performance", bw, bh, bgPerf, true);
+        miPutTriMono(out, "battery_meter_bg_performance_charge", bw, bh, bgPerfChg, true);
+        miPutTriMono(out, "battery_meter_bg_performance_quick_charge", bw, bh, bgPerfQchg, true);
+
+        double[] progFull = miSampleSdf(
+                bw, bh, (px, py) -> miBoxSdf(fam, sub, px, py, 18.0, 24.0, 80.5, 51.0, progR),
+                fam, 3.0, 16.0, 22.0, 83.0, 53.0
+        );
+        double[] progChg = miMaskSub(progFull, cBolt1Cut);
+        double[] progQchg = miMaskSub(progFull, cBolt2Cut);
+
+        out.put("battery_meter_progress_radius.png", miEncodeMono(bw, bh, progFull, MI_WHITE, 255));
+        out.put("battery_meter_progress_normal.png", miEncodeMono(bw, bh, progFull, MI_WHITE, 230));
+        out.put("battery_meter_progress_normal_dark.png", miEncodeMono(bw, bh, progFull, MI_BLACK, 191));
+        out.put("battery_meter_progress_low.png", miEncodeMono(bw, bh, progFull, colLow, 255));
+        out.put("battery_meter_progress_power_save.png", miEncodeMono(bw, bh, progFull, colSave, 255));
+
+        out.put("battery_meter_progress_charging.png", miEncodeMono(bw, bh, progChg, colChg, 255));
+        out.put("battery_meter_progress_charging_tint.png", miEncodeMono(bw, bh, progChg, MI_BLACK, 255));
+        out.put("battery_meter_progress_quick_charging.png", miEncodeMono(bw, bh, progQchg, colChg, 255));
+        out.put("battery_meter_progress_quick_charging_tint.png", miEncodeMono(bw, bh, progQchg, MI_BLACK, 255));
+
+        out.put("battery_meter_progress_performance.png", miEncodeMono(bw, bh, progFull, colPerf, 255));
+        out.put("battery_meter_progress_performance_tint.png", miEncodeMono(bw, bh, progFull, MI_BLACK, 255));
+        out.put("battery_meter_progress_performance_charging.png", miEncodeMono(bw, bh, progChg, colChg, 255));
+        out.put("battery_meter_progress_performance_charging_tint.png", miEncodeMono(bw, bh, progChg, MI_BLACK, 255));
+        out.put("battery_meter_progress_performance_quick_charging.png", miEncodeMono(bw, bh, progQchg, colChg, 255));
+        out.put("battery_meter_progress_performance_quick_charging_tint.png", miEncodeMono(bw, bh, progQchg, MI_BLACK, 255));
+    }
+
+    private static void emitXiaomiWifi(LinkedHashMap<String, byte[]> out, String fam, String sub) {
+        int w = 60, h = 60;
+        final double cx = 30.0, cy = 44.5;
+        final double thick, dotR, halfAng;
+        final boolean butt;
+        if ("soft".equals(fam)) {
+            thick = 3.0; dotR = 4.7; halfAng = 0.74; butt = false;
+        } else if ("braun".equals(fam)) {
+            thick = 2.35; dotR = 3.9; halfAng = 0.78; butt = true;
+        } else if ("deco".equals(fam)) {
+            thick = "line".equals(sub) ? 2.05 : 2.45;
+            dotR = 3.8; halfAng = 0.76;
+            butt = "origami".equals(sub) || "blackgold".equals(sub);
+        } else {
+            thick = 2.55; dotR = 4.1; halfAng = 0.76; butt = false;
+        }
+        double[] radii = new double[]{11.5, 20.2, 29.0};
+
+        double[] dotM = miSampleSdf(w, h, (px, py) -> {
+            if ("braun".equals(fam)) {
+                return sdRoundBox(px, py, cx - dotR, cy - dotR, cx + dotR, cy + dotR, 1.0);
+            }
+            if ("deco".equals(fam) && ("origami".equals(sub) || "blackgold".equals(sub))) {
+                return sdChamferBox(px, py, cx - dotR, cy - dotR, cx + dotR, cy + dotR, 2.4);
+            }
+            return sdCircle(px, py, cx, cy, dotR);
+        }, fam, 3.0, 22.0, 36.0, 38.0, 52.0);
+
+        double[][] allParts = new double[4][];
+        allParts[0] = dotM;
+        for (int i = 0; i < 3; i++) {
+            final double rArc = radii[i];
+            allParts[i + 1] = miSampleSdf(w, h, (px, py) -> {
+                double d;
+                if ("origami".equals(sub)) {
+                    if (cy - py < -1.0) return 1e9;
+                    d = Math.min(
+                            sdSegmentButt(px, py, cx, cy - rArc, cx - rArc * 0.66, cy - rArc * 0.46, thick * 0.96),
+                            sdSegmentButt(px, py, cx, cy - rArc, cx + rArc * 0.66, cy - rArc * 0.46, thick * 0.96)
+                    );
+                } else {
+                    d = sdRingArc(px, py, cx, cy, rArc, thick, halfAng, butt);
+                }
+                if ("sketch".equals(sub)) {
+                    d += sketchWobble(px, py, rArc);
+                }
+                return d;
+            }, fam, 3.0, 3.0, 10.0, 57.0, 50.0);
+        }
+
+        final double xcx = 46.0, xcy = 41.5, xr = 5.6;
+        double[] xCut = miSampleSdf(w, h, (px, py) -> Math.min(
+                sdSegment(px, py, xcx - xr, xcy - xr, xcx + xr, xcy + xr) - 4.4,
+                sdSegment(px, py, xcx - xr, xcy + xr, xcx + xr, xcy - xr) - 4.4
+        ), fam, 2.0, 35.0, 30.0, 58.0, 53.0);
+        double[] xGlyph = miSampleSdf(w, h, (px, py) -> Math.min(
+                sdSegment(px, py, xcx - xr, xcy - xr, xcx + xr, xcy + xr) - 2.1,
+                sdSegment(px, py, xcx - xr, xcy + xr, xcx + xr, xcy - xr) - 2.1
+        ), fam, 2.0, 37.0, 32.0, 56.0, 51.0);
+
+        for (int lvl = 0; lvl < 4; lvl++) {
+            double[] hi = new double[w * h];
+            double[] lo = new double[w * h];
+            int activeCnt = lvl == 0 ? 0 : (lvl + 1);
+            for (int idx = 0; idx < 4; idx++) {
+                if (idx < activeCnt) {
+                    hi = miMaskUnion(hi, allParts[idx]);
+                } else {
+                    lo = miMaskUnion(lo, allParts[idx]);
+                }
+            }
+            miPutTriTwo(out, "stat_sys_wifi_signal_" + lvl, w, h, hi, lo);
+            double[] uHi = miMaskUnion(miMaskSub(hi, xCut), xGlyph);
+            double[] uLo = miMaskSub(lo, xCut);
+            miPutTriTwo(out, "stat_sys_wifi_signal_unavailable_" + lvl, w, h, uHi, uLo);
+        }
+
+        // Personal hotspot (57x60)
+        int apW = 57;
+        final double rRing = 10.6;
+        final double htRing = !"soft".equals(fam) ? 2.15 : 2.55;
+        double[] ring1 = miSampleSdf(apW, h, (px, py) -> Math.abs(sdCircle(px, py, 21.0, 34.5, rRing)) - htRing,
+                fam, 3.0, 6.0, 19.0, 36.0, 49.0);
+        double[] ring2 = miSampleSdf(apW, h, (px, py) -> Math.abs(sdCircle(px, py, 36.0, 25.5, rRing)) - htRing,
+                fam, 3.0, 21.0, 10.0, 51.0, 40.0);
+        double[] cut1 = miSampleSdf(apW, h, (px, py) -> sdCircle(px, py, 25.8, 25.0, 3.6),
+                fam, 3.0, 20.0, 19.0, 32.0, 31.0);
+        double[] cut2 = miSampleSdf(apW, h, (px, py) -> sdCircle(px, py, 31.2, 35.0, 3.6),
+                fam, 3.0, 25.0, 29.0, 37.0, 41.0);
+        double[] apMask = miMaskUnion(miMaskSub(ring1, cut1), miMaskSub(ring2, cut2));
+        miPutTriMono(out, "stat_sys_wifi_ap_on", apW, h, apMask, false);
+
+        // Wi-Fi traffic arrows (18x60)
+        int aw = 18;
+        double[][] upPts = new double[][]{{9.0, 33.2}, {14.2, 39.2}, {3.8, 39.2}};
+        double[][] dnPts = new double[][]{{9.0, 48.8}, {14.2, 42.8}, {3.8, 42.8}};
+        final double trR = "soft".equals(fam) ? 0.65 : ("sleek".equals(fam) ? 0.30 : 0.0);
+        double[] upM = miSampleSdf(aw, h, (px, py) -> sdPoly(px, py, upPts) - trR, fam, 2.0, 2.0, 32.0, 16.0, 41.0);
+        double[] dnM = miSampleSdf(aw, h, (px, py) -> sdPoly(px, py, dnPts) - trR, fam, 2.0, 2.0, 41.0, 16.0, 50.0);
+        miPutTriTwo(out, "stat_sys_wifi_in", aw, h, dnM, upM);
+        miPutTriTwo(out, "stat_sys_wifi_out", aw, h, upM, dnM);
+        miPutTriTwo(out, "stat_sys_wifi_inout", aw, h, miMaskUnion(upM, dnM), new double[aw * h]);
+    }
+
+    private static void emitXiaomiSignalAndComm(LinkedHashMap<String, byte[]> out, String fam, String sub) {
+        int h = 60;
+        int swBar = 61;
+        double barW, gap;
+        double[] heights;
+        if ("soft".equals(fam)) {
+            barW = 8.4; gap = 4.0; heights = new double[]{14.0, 22.0, 30.0, 38.0};
+        } else if ("braun".equals(fam)) {
+            barW = 7.4; gap = 4.8; heights = new double[]{12.0, 20.5, 29.0, 37.5};
+        } else {
+            barW = 7.8; gap = 4.6; heights = new double[]{13.0, 21.0, 29.5, 37.5};
+        }
+        double totalW = 4 * barW + 3 * gap;
+        double xStart = (swBar - totalW) * 0.5;
+        final double yBot = 48.5;
+
+        double[][] barMs = new double[4][];
+        for (int idx = 0; idx < 4; idx++) {
+            final double x0 = xStart + idx * (barW + gap);
+            final double x1 = x0 + barW;
+            final double y0 = yBot - heights[idx];
+            final double rBar = barW * ("soft".equals(fam) ? 0.48 : 0.44);
+            final int bi = idx;
+            barMs[idx] = miSampleSdf(swBar, h, (px, py) -> {
+                double d;
+                if ("deco".equals(fam) && "line".equals(sub)) {
+                    d = Math.max(
+                            sdRoundBox(px, py, x0, y0, x1, yBot, 2.8),
+                            -sdRoundBox(px, py, x0 + 2.0, y0 + 2.0, x1 - 2.0, yBot - 2.0, 1.0)
+                    );
+                } else if ("deco".equals(fam) && "origami".equals(sub)) {
+                    d = sdChamferBox(px, py, x0, y0, x1, yBot, 2.8);
+                } else {
+                    d = miBoxSdf(fam, sub, px, py, x0, y0, x1, yBot, rBar);
+                }
+                if ("sketch".equals(sub)) {
+                    d += sketchWobble(px, py, bi * 1.1);
+                }
+                return d;
+            }, fam, 3.0, x0 - 2.0, y0 - 2.0, x1 + 2.0, yBot + 2.0);
+        }
+
+        double[] allBars = new double[swBar * h];
+        for (double[] bm : barMs) {
+            allBars = miMaskUnion(allBars, bm);
+        }
+
+        for (int lvl = 0; lvl < 5; lvl++) {
+            double[] hi = new double[swBar * h];
+            double[] lo = new double[swBar * h];
+            for (int idx = 0; idx < 4; idx++) {
+                if (idx < lvl) {
+                    hi = miMaskUnion(hi, barMs[idx]);
+                } else {
+                    lo = miMaskUnion(lo, barMs[idx]);
+                }
+            }
+            miPutTriTwo(out, "stat_sys_signal_" + lvl, swBar, h, hi, lo);
+        }
+
+        // stat_sys_signal_null: 4 dim bars + top-left X
+        final double nx = 16.5, ny = 16.0, nr = 6.2;
+        double[] nullX = miSampleSdf(swBar, h, (px, py) -> Math.min(
+                sdSegment(px, py, nx - nr, ny - nr, nx + nr, ny + nr) - 2.15,
+                sdSegment(px, py, nx - nr, ny + nr, nx + nr, ny - nr) - 2.15
+        ), fam, 2.0, 6.0, 6.0, 27.0, 27.0);
+        miPutTriTwo(out, "stat_sys_signal_null", swBar, h, nullX, allBars);
+
+        // stat_sys_signal_satellite_null (HyperOS 3–4 new): 4 dim bars + bottom-right cutout X
+        final double sx = 43.0, sy = 39.5, sr = 6.2;
+        double[] satCut = miSampleSdf(swBar, h, (px, py) -> Math.min(
+                sdSegment(px, py, sx - sr, sy - sr, sx + sr, sy + sr) - 4.4,
+                sdSegment(px, py, sx - sr, sy + sr, sx + sr, sy - sr) - 4.4
+        ), fam, 2.0, 31.0, 28.0, 56.0, 51.0);
+        double[] satX = miSampleSdf(swBar, h, (px, py) -> Math.min(
+                sdSegment(px, py, sx - sr, sy - sr, sx + sr, sy + sr) - 2.15,
+                sdSegment(px, py, sx - sr, sy + sr, sx + sr, sy - sr) - 2.15
+        ), fam, 2.0, 33.0, 30.0, 54.0, 49.0);
+        miPutTriTwo(out, "stat_sys_signal_satellite_null", swBar, h, satX, miMaskSub(allBars, satCut));
+
+        // stat_sys_satellite_connected / disconnected (70x60)
+        int satW = 70;
+        double[] satM = miSampleSdf(satW, h, (px, py) -> {
+            double u = (px - 21.0) * INV_SQRT2 + (py - 18.0) * INV_SQRT2;
+            double v = -(px - 21.0) * INV_SQRT2 + (py - 18.0) * INV_SQRT2;
+            return minOf(
+                    sdRoundBox(u, v, -3.4, -5.2, 3.4, 5.2, 2.2),
+                    sdRoundBox(u, v, -14.2, -3.4, -5.4, 3.4, 1.4),
+                    sdRoundBox(u, v, 5.4, -3.4, 14.2, 3.4, 1.4),
+                    sdSegment(u, v, -5.6, 0.0, 5.6, 0.0) - 1.3,
+                    sdCircle(u, v, 0.0, 7.6, 2.2)
+            );
+        }, fam, 2.0, 4.0, 2.0, 40.0, 34.0);
+        miPutTriMono(out, "stat_sys_satellite_connected", satW, h, satM, false);
+        miPutTriMono(out, "stat_sys_satellite_disconnected", satW, h, satM, false, 92, 76, 102);
+
+        // stat_sys_signal_vonr_vo5g (54x60, HyperOS 3–4 new)
+        int voW = 54;
+        double[] voBadge = miSampleSdf(voW, h, (px, py) -> miBoxSdf(fam, sub, px, py, 7.0, 10.0, 47.0, 50.0, 8.5),
+                fam, 3.0, 5.0, 8.0, 49.0, 52.0);
+        double[] voTxt = miSampleSdf(voW, h, (px, py) -> minOf(
+                miCharV(px, py, 14.0, 15.0, 24.5, 27.5, 1.75),
+                miCharO(px, py, 28.5, 18.0, 39.0, 27.5, 1.75),
+                miChar5(px, py, 14.5, 32.0, 24.5, 44.5, 1.75),
+                miCharG(px, py, 28.0, 32.0, 39.5, 44.5, 1.75)
+        ), fam, 2.0, 11.0, 12.0, 43.0, 48.0);
+        miPutTriMono(out, "stat_sys_signal_vonr_vo5g", voW, h, miMaskSub(voBadge, voTxt), false);
+
+        // stat_sys_signal_vonr_hd_plus (75x60, HyperOS 3–4 new)
+        int hdpW = 75;
+        double[] hdpBadge = miSampleSdf(hdpW, h, (px, py) -> miBoxSdf(fam, sub, px, py, 7.0, 11.5, 68.0, 48.5, 10.0),
+                fam, 3.0, 5.0, 9.0, 70.0, 51.0);
+        double[] hdpTxt = miSampleSdf(hdpW, h, (px, py) -> minOf(
+                miCharH(px, py, 15.5, 21.0, 27.5, 39.0, 2.05),
+                miCharD(px, py, 33.0, 21.0, 45.5, 39.0, 2.05),
+                miCharPlus(px, py, 56.5, 30.0, 6.2, 2.05)
+        ), fam, 2.0, 12.0, 18.0, 65.0, 42.0);
+        miPutTriMono(out, "stat_sys_signal_vonr_hd_plus", hdpW, h, miMaskSub(hdpBadge, hdpTxt), false);
+
+        // stat_sys_speech_hd (57x60)
+        int shdW = 57;
+        double[] shdM = miSampleSdf(shdW, h, (px, py) -> minOf(
+                sdRingArc(px, py, 28.5, 28.0, 15.0, 2.6, 1.08, false),
+                miCharH(px, py, 11.5, 31.0, 24.5, 48.0, 2.2),
+                miCharD(px, py, 31.0, 31.0, 44.5, 48.0, 2.2)
+        ), fam, 2.0, 7.0, 9.0, 50.0, 51.0);
+        miPutTriMono(out, "stat_sys_speech_hd", shdW, h, shdM, false);
+
+        // stat_sys_vpn (75x60)
+        int vpnW = 75;
+        double[] vpnBadge = miSampleSdf(vpnW, h, (px, py) -> miBoxSdf(fam, sub, px, py, 7.0, 12.0, 68.0, 48.0, 10.0),
+                fam, 3.0, 5.0, 10.0, 70.0, 50.0);
+        double[] vpnTxt = miSampleSdf(vpnW, h, (px, py) -> minOf(
+                miCharV(px, py, 14.5, 21.5, 26.5, 38.5, 1.95),
+                miCharP(px, py, 32.0, 21.5, 43.0, 38.5, 1.95),
+                miCharN(px, py, 48.5, 21.5, 59.5, 38.5, 1.95)
+        ), fam, 2.0, 11.0, 18.0, 64.0, 42.0);
+        miPutTriMono(out, "stat_sys_vpn", vpnW, h, miMaskSub(vpnBadge, vpnTxt), false);
+
+        // stat_sys_signal_flightmode (63x60)
+        int airW = 63;
+        double acx = 31.5, acy = 30.0;
+        double[][] plane = new double[][]{
+                {acx, acy - 18.5}, {acx + 4.0, acy - 13.5}, {acx + 4.0, acy - 4.0}, {acx + 18.5, acy + 4.5},
+                {acx + 18.5, acy + 8.5}, {acx + 4.0, acy + 4.0}, {acx + 4.0, acy + 12.2}, {acx + 9.2, acy + 15.8},
+                {acx + 9.2, acy + 18.6}, {acx, acy + 16.2}, {acx - 9.2, acy + 18.6}, {acx - 9.2, acy + 15.8},
+                {acx - 4.0, acy + 12.2}, {acx - 4.0, acy + 4.0}, {acx - 18.5, acy + 8.5}, {acx - 18.5, acy + 4.5},
+                {acx - 4.0, acy - 4.0}, {acx - 4.0, acy - 13.5}
+        };
+        double[] airM = miSampleSdf(airW, h, (px, py) -> sdPoly(px, py, plane), fam, 3.0, 9.0, 9.0, 54.0, 51.0);
+        miPutTriMono(out, "stat_sys_signal_flightmode", airW, h, airM, false);
+
+        // stat_sys_no_sim (61x60)
+        int nsW = 61;
+        double[][] simPoly = new double[][]{
+                {13.0, 11.5}, {38.0, 11.5}, {49.0, 22.5}, {49.0, 48.5}, {13.0, 48.5}
+        };
+        double[] simBody = miSampleSdf(nsW, h, (px, py) -> sdPoly(px, py, simPoly) - 2.2, fam, 3.0, 9.0, 9.0, 53.0, 52.0);
+        double[] simX = miSampleSdf(nsW, h, (px, py) -> Math.min(
+                sdSegment(px, py, 23.0, 24.0, 38.0, 39.0) - 2.2,
+                sdSegment(px, py, 23.0, 39.0, 38.0, 24.0) - 2.2
+        ), fam, 2.0, 19.0, 20.0, 42.0, 43.0);
+        miPutTriMono(out, "stat_sys_no_sim", nsW, h, miMaskSub(simBody, simX), false);
+    }
+
+    private static double miBtSdf(double px, double py, double cx, double sw, String sub) {
+        double cy = 30.0;
+        double bw = 10.5;
+        double d = minOf(
+                sdSegment(px, py, cx - 1.0, cy - 18.0, cx - 1.0, cy + 18.0) - sw,
+                sdSegment(px, py, cx - 1.0, cy - 18.0, cx + bw, cy - 8.4) - sw,
+                sdSegment(px, py, cx + bw, cy - 8.4, cx - bw + 1.0, cy + 8.6) - sw,
+                sdSegment(px, py, cx - 1.0, cy + 18.0, cx + bw, cy + 8.4) - sw,
+                sdSegment(px, py, cx + bw, cy + 8.4, cx - bw + 1.0, cy - 8.6) - sw
+        );
+        return "sketch".equals(sub) ? d + sketchWobble(px, py, 0.7) : d;
+    }
+
+    private static void emitXiaomiCompanions(LinkedHashMap<String, byte[]> out, String fam, String sub) {
+        int h = 60;
+        final double sw = "soft".equals(fam) ? 2.45 : ("line".equals(sub) ? 1.85 : 2.15);
+
+        // Bluetooth (45x60) & Connected (48x60)
+        double[] btM = miSampleSdf(45, h, (px, py) -> miBtSdf(px, py, 22.5, sw, sub),
+                fam, 3.0, 6.0, 8.0, 39.0, 52.0);
+        miPutTriMono(out, "stat_sys_data_bluetooth", 45, h, btM, false);
+
+        double[] btcM = miSampleSdf(48, h, (px, py) -> minOf(
+                miBtSdf(px, py, 24.0, sw, sub),
+                sdCircle(px, py, 7.5, 30.0, 3.0),
+                sdCircle(px, py, 40.5, 30.0, 3.0)
+        ), fam, 3.0, 3.0, 8.0, 45.0, 52.0);
+        miPutTriMono(out, "stat_sys_data_bluetooth_connected", 48, h, btcM, false);
+
+        // Quiet mode / DND (48x60)
+        double[] moonM = miSampleSdf(48, h, (px, py) -> Math.max(
+                sdCircle(px, py, 24.5, 30.5, 17.5),
+                -sdCircle(px, py, 33.0, 22.0, 14.8)
+        ), fam, 3.0, 5.0, 10.0, 44.0, 50.0);
+        miPutTriMono(out, "stat_sys_quiet_mode", 48, h, moonM, false);
+
+        // Alarm (54x60)
+        final double acx = 27.0, acy = 31.5;
+        double[] alarmM = miSampleSdf(54, h, (px, py) -> {
+            double ring = ("origami".equals(sub) || "blackgold".equals(sub))
+                    ? Math.abs(sdChamferBox(px, py, acx - 15.0, acy - 15.0, acx + 15.0, acy + 15.0, 7.5)) - sw
+                    : Math.abs(sdCircle(px, py, acx, acy, 15.0)) - sw;
+            return minOf(
+                    ring,
+                    sdSegment(px, py, acx, acy, acx, acy - 8.0) - sw * 0.9,
+                    sdSegment(px, py, acx, acy, acx + 6.5, acy + 3.5) - sw * 0.9,
+                    sdSegment(px, py, acx - 15.5, acy - 11.0, acx - 9.0, acy - 16.5) - sw,
+                    sdSegment(px, py, acx + 15.5, acy - 11.0, acx + 9.0, acy - 16.5) - sw,
+                    sdSegment(px, py, acx - 11.0, acy + 14.0, acx - 14.0, acy + 17.5) - sw * 0.9,
+                    sdSegment(px, py, acx + 11.0, acy + 14.0, acx + 14.0, acy + 17.5) - sw * 0.9
+            );
+        }, fam, 3.0, 6.0, 8.0, 48.0, 52.0);
+        miPutTriMono(out, "stat_sys_alarm", 54, h, alarmM, false);
+
+        // Ringer silent (51x60)
+        final double scx = 25.5, scy = 30.0;
+        double[][] bellPoly = new double[][]{
+                {scx, scy - 15.5}, {scx + 10.2, scy - 7.0}, {scx + 12.6, scy + 8.5}, {scx + 15.5, scy + 11.5},
+                {scx - 15.5, scy + 11.5}, {scx - 12.6, scy + 8.5}, {scx - 10.2, scy - 7.0}
+        };
+        double[] bellM = miSampleSdf(51, h, (px, py) -> Math.min(
+                "origami".equals(sub) ? sdPoly(px, py, bellPoly) : Math.abs(sdPoly(px, py, bellPoly)) - sw,
+                sdCircle(px, py, scx, scy + 14.8, 3.8)
+        ), fam, 3.0, 6.0, 8.0, 45.0, 52.0);
+        double[] slashCut = miSampleSdf(51, h, (px, py) ->
+                sdSegment(px, py, scx - 16.5, scy - 15.5, scx + 16.5, scy + 15.5) - (sw + 2.6),
+                fam, 3.0, 5.0, 8.0, 46.0, 52.0);
+        double[] slashM = miSampleSdf(51, h, (px, py) ->
+                sdSegment(px, py, scx - 16.0, scy - 15.0, scx + 16.0, scy + 15.0) - sw,
+                fam, 3.0, 5.0, 8.0, 46.0, 52.0);
+        miPutTriMono(out, "stat_sys_ringer_silent", 51, h, miMaskUnion(miMaskSub(bellM, slashCut), slashM), false);
+
+        // Ringer vibrate (63x60)
+        final double vcx = 31.5, vcy = 30.0;
+        double[] vibM = miSampleSdf(63, h, (px, py) -> minOf(
+                Math.max(miBoxSdf(fam, sub, px, py, vcx - 9.5, vcy - 16.0, vcx + 9.5, vcy + 16.0, 3.6),
+                        -miBoxSdf(fam, sub, px, py, vcx - 5.5, vcy - 12.0, vcx + 5.5, vcy + 12.0, 1.5)),
+                sdSegment(px, py, vcx - 15.5, vcy - 8.5, vcx - 18.5, vcy - 2.8) - sw * 0.9,
+                sdSegment(px, py, vcx - 18.5, vcy - 2.8, vcx - 15.5, vcy + 2.8) - sw * 0.9,
+                sdSegment(px, py, vcx - 15.5, vcy + 2.8, vcx - 18.5, vcy + 8.5) - sw * 0.9,
+                sdSegment(px, py, vcx + 15.5, vcy - 8.5, vcx + 18.5, vcy - 2.8) - sw * 0.9,
+                sdSegment(px, py, vcx + 18.5, vcy - 2.8, vcx + 15.5, vcy + 2.8) - sw * 0.9,
+                sdSegment(px, py, vcx + 15.5, vcy + 2.8, vcx + 18.5, vcy + 8.5) - sw * 0.9
+        ), fam, 3.0, 8.0, 9.0, 55.0, 51.0);
+        miPutTriMono(out, "stat_sys_ringer_vibrate", 63, h, vibM, false);
+
+        // GPS pin (48x60)
+        double[][] pinTri = new double[][]{{10.5, 29.0}, {37.5, 29.0}, {24.0, 50.5}};
+        double[] gpsBody = miSampleSdf(48, h, (px, py) -> Math.min(
+                sdCircle(px, py, 24.0, 23.5, 14.2),
+                sdPoly(px, py, pinTri)
+        ), fam, 3.0, 7.0, 7.0, 41.0, 53.0);
+        double[] gpsHole = miSampleSdf(48, h, (px, py) -> sdCircle(px, py, 24.0, 23.5, 5.6),
+                fam, 3.0, 16.0, 15.0, 32.0, 32.0);
+        miPutTriMono(out, "stat_sys_gps_on", 48, h, miMaskSub(gpsBody, gpsHole), false);
+
+        // Wired headset (without mic & with mic, 54x60)
+        final double hcx = 27.0, hcy = 29.0;
+        double[] hsBase = miSampleSdf(54, h, (px, py) -> minOf(
+                sdRingArc(px, py, hcx, hcy, 15.2, sw, 1.57, false),
+                miBoxSdf(fam, sub, px, py, hcx - 18.2, hcy - 0.5, hcx - 10.6, hcy + 13.5, 3.6),
+                miBoxSdf(fam, sub, px, py, hcx + 10.6, hcy - 0.5, hcx + 18.2, hcy + 13.5, 3.6)
+        ), fam, 3.0, 6.0, 9.0, 48.0, 48.0);
+        double[] hsMic = miSampleSdf(54, h, (px, py) -> minOf(
+                sdSegment(px, py, hcx + 14.4, hcy + 12.5, hcx + 8.0, hcy + 19.5) - sw * 0.85,
+                sdSegment(px, py, hcx + 8.0, hcy + 19.5, hcx - 1.0, hcy + 19.5) - sw * 0.85,
+                sdCircle(px, py, hcx - 2.2, hcy + 19.5, 3.0)
+        ), fam, 3.0, 18.0, 36.0, 46.0, 54.0);
+        miPutTriMono(out, "stat_sys_headset_without_mic", 54, h, hsBase, false);
+        miPutTriMono(out, "stat_sys_headset", 54, h, miMaskUnion(hsBase, hsMic), false);
+
+        // Wireless TWS earbuds pair (63x60)
+        double[] twsM = miSampleSdf(63, h, (px, py) -> minOf(
+                sdCircle(px, py, 19.0, 22.0, 8.8),
+                miBoxSdf(fam, sub, px, py, 21.5, 22.0, 28.0, 48.0, 3.2),
+                sdCircle(px, py, 44.0, 22.0, 8.8),
+                miBoxSdf(fam, sub, px, py, 35.0, 22.0, 41.5, 48.0, 3.2)
+        ), fam, 3.0, 7.0, 10.0, 56.0, 51.0);
+        double[] twsCut = miSampleSdf(63, h, (px, py) -> Math.min(
+                sdCircle(px, py, 16.0, 22.0, 2.8),
+                sdCircle(px, py, 47.0, 22.0, 2.8)
+        ), fam, 3.0, 10.0, 16.0, 53.0, 28.0);
+        miPutTriMono(out, "stat_sys_wireless_headset", 63, h, miMaskSub(twsM, twsCut), false);
+    }
+
+    /**
+     * Xiaomi HyperOS 3–4 (v17) full status-bar suite (166 PNGs, bare filenames).
+     *
+     * Callers place the same map into both {@code res/drawable-xxhdpi/} and
+     * {@code nightmode/res/drawable-xxhdpi/} because HyperOS switches light/dark/tinted
+     * status-bar states via filename suffixes ({@code ""} / {@code _darkmode} / {@code _tint}
+     * for {@code stat_sys_*}; {@code ""} / {@code _dark} / {@code _tint} for batteries).
+     */
+    public static LinkedHashMap<String, byte[]> renderXiaomiStatusBarIcons(ThemeArchive.FullThemeMeta m) {
+        String style = (m != null && m.style != null && !m.style.trim().isEmpty()) ? m.style : "toast";
+        String fam = styleFamily(style);
+        String sub = subStyle(style);
+        LinkedHashMap<String, byte[]> out = new LinkedHashMap<>();
+        emitXiaomiBatteries(out, fam, sub);
+        emitXiaomiWifi(out, fam, sub);
+        emitXiaomiSignalAndComm(out, fam, sub);
+        emitXiaomiCompanions(out, fam, sub);
         return out;
     }
 }

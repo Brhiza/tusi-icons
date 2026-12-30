@@ -45,6 +45,16 @@ final class ThemeFullPack {
             "launcher/icon_cover.png",
     };
 
+    // Empirically verified OriginOS 4-7 zero-clip app-clone badge canvases (prevents fallback to
+    // misaligned legacy red "2nd" artwork when iconsize.xml sets <originostheme>1</originostheme>).
+    private static final String[][] VIVO_CLONE_FLAG_SPECS = new String[][]{
+            {"launcher/clone_flag_normal.png", "theme/clone_flag_normal.png", "256", "256", "158", "158", "44"},
+            {"launcher/clone_flag_normal_1_2_b_s0_1x2.png", "theme/clone_flag_normal_1_2_b_s0_1x2.png", "320", "752", "198", "582", "50"},
+            {"launcher/clone_flag_normal_2_1_b_s0_2x1.png", "theme/clone_flag_normal_2_1_b_s0_2x1.png", "752", "320", "577", "205", "50"},
+            {"launcher/clone_flag_normal_2_2_b_s0_2x2.png", "theme/clone_flag_normal_2_2_b_s0_2x2.png", "752", "752", "578", "610", "50"},
+    };
+    private static volatile LinkedHashMap<String, byte[]> defaultVivoCloneFlags;
+
     private static final String[] VIVO_QS_SWITCHERS = new String[]{
             "wifi", "bt", "apn", "flashlight", "offline", "gps", "nfc", "silent_mode",
             "vibrate", "portrait", "low_power_mode", "nightmode", "eye_protection",
@@ -1071,9 +1081,14 @@ final class ThemeFullPack {
         String modeDots = mamlModeDots(dotY, m.accent, m.hintColor);
         int pillRad = Math.max(0, Math.min(44, m.pillRadius));
         String trackCol = withAlphaHex(m.hintColor, "40");
+        String fpY = "#screen_height-min(398,#screen_height*0.20)";
+        String chargeY = "#screen_height-min(552,#screen_height*0.30)";
+        String chargeRowY = "#screen_height-min(566,#screen_height*0.30+14)";
+        String chargeBarY = "#screen_height-min(524,#screen_height*0.30-28)";
+        String hintY = "#screen_height-min(280,#screen_height*0.12)";
         StringBuilder fpBlock = new StringBuilder();
         if (hasFpRing) {
-            fpBlock.append("  <Image x=\"540\" y=\"2002\" w=\"112\" h=\"112\" align=\"center\" alignV=\"center\" src=\"fp_ring.png\">\n")
+            fpBlock.append("  <Image x=\"540\" y=\"").append(fpY).append("\" w=\"112\" h=\"112\" align=\"center\" alignV=\"center\" src=\"fp_ring.png\">\n")
                     .append("    <AlphaAnimation>\n")
                     .append("      <Alpha a=\"84\" time=\"0\"/>\n")
                     .append("      <Alpha a=\"184\" time=\"1600\"/>\n")
@@ -1082,7 +1097,7 @@ final class ThemeFullPack {
                     .append("  </Image>\n");
         }
         if (hasFpIcon) {
-            fpBlock.append("  <Image x=\"540\" y=\"2002\" w=\"76\" h=\"76\" align=\"center\" alignV=\"center\" alpha=\"210\" src=\"fp_icon.png\"/>\n");
+            fpBlock.append("  <Image x=\"540\" y=\"").append(fpY).append("\" w=\"76\" h=\"76\" align=\"center\" alignV=\"center\" alpha=\"210\" src=\"fp_icon.png\"/>\n");
         }
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
                 + "<Lockscreen version=\"1\" frameRate=\"60\" screenWidth=\"1080\" vibrate=\"false\">\n"
@@ -1124,30 +1139,30 @@ final class ThemeFullPack {
                 + "  </Group>\n"
                 + "  <Var name=\"displayName\" expression=\"'" + xmlEsc(m.displayName) + "'\" type=\"string\"/>\n"
                 + "  <Group visibility=\"eq(#battery_state,1)+eq(#battery_state,3)\">\n"
-                + "    <Rectangle x=\"540\" y=\"1848\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
-                + "    <Rectangle x=\"540\" y=\"1848\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"#00000000\" strokeColor=\"" + m.accent + "\" weight=\"3\">\n"
+                + "    <Rectangle x=\"540\" y=\"" + chargeY + "\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"" + m.pillFill + "\" strokeColor=\"" + m.pillBorder + "\" weight=\"2\"/>\n"
+                + "    <Rectangle x=\"540\" y=\"" + chargeY + "\" w=\"560\" h=\"108\" cornerRadius=\"" + pillRad + "," + pillRad + "\" align=\"center\" alignV=\"center\" fillColor=\"#00000000\" strokeColor=\"" + m.accent + "\" weight=\"3\">\n"
                 + "      <AlphaAnimation>\n"
                 + "        <Alpha a=\"56\" time=\"0\"/>\n"
                 + "        <Alpha a=\"190\" time=\"1400\"/>\n"
                 + "        <Alpha a=\"56\" time=\"2800\"/>\n"
                 + "      </AlphaAnimation>\n"
                 + "    </Rectangle>\n"
-                + "    <Image x=\"312\" y=\"1834\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" src=\"lock_charge_icon.png\">\n"
+                + "    <Image x=\"312\" y=\"" + chargeRowY + "\" w=\"44\" h=\"44\" align=\"center\" alignV=\"center\" src=\"lock_charge_icon.png\">\n"
                 + "      <AlphaAnimation>\n"
                 + "        <Alpha a=\"168\" time=\"0\"/>\n"
                 + "        <Alpha a=\"255\" time=\"1400\"/>\n"
                 + "        <Alpha a=\"168\" time=\"2800\"/>\n"
                 + "      </AlphaAnimation>\n"
                 + "    </Image>\n"
-                + "    <Text x=\"352\" y=\"1834\" align=\"left\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n"
-                + "    <Rectangle x=\"300\" y=\"1876\" w=\"480\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + trackCol + "\"/>\n"
-                + "    <Rectangle x=\"300\" y=\"1876\" w=\"min(max(#battery_level,0),100)*4.8\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + m.accent + "\"/>\n"
+                + "    <Text x=\"352\" y=\"" + chargeRowY + "\" align=\"left\" alignV=\"center\" size=\"28\" color=\"" + m.clockColor + "\" format=\"正在充电  %d%%\" paras=\"#battery_level\"/>\n"
+                + "    <Rectangle x=\"300\" y=\"" + chargeBarY + "\" w=\"480\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + trackCol + "\"/>\n"
+                + "    <Rectangle x=\"300\" y=\"" + chargeBarY + "\" w=\"min(max(#battery_level,0),100)*4.8\" h=\"10\" cornerRadius=\"5,5\" fillColor=\"" + m.accent + "\"/>\n"
                 + "  </Group>\n"
                 + fpBlock
-                + "  <Text x=\"540\" y=\"2120\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.hintColor + "\" text=\"" + xmlEsc(m.unlockHint) + "\"/>\n"
+                + "  <Text x=\"540\" y=\"" + hintY + "\" align=\"center\" alignV=\"center\" size=\"28\" color=\"" + m.hintColor + "\" text=\"" + xmlEsc(m.unlockHint) + "\"/>\n"
                 + "  <Unlocker name=\"unlocker\" bounceInitSpeed=\"2000\">\n"
-                + "    <StartPoint x=\"140\" y=\"1960\" w=\"800\" h=\"340\"/>\n"
-                + "    <EndPoint x=\"140\" y=\"1520\" w=\"800\" h=\"240\"/>\n"
+                + "    <StartPoint x=\"140\" y=\"#screen_height-min(440,#screen_height*0.30)\" w=\"800\" h=\"min(340,#screen_height*0.28)\"/>\n"
+                + "    <EndPoint x=\"140\" y=\"#screen_height-min(880,#screen_height*0.62)\" w=\"800\" h=\"min(240,#screen_height*0.24)\"/>\n"
                 + "  </Unlocker>\n"
                 + "</Lockscreen>\n";
     }
@@ -1250,6 +1265,9 @@ final class ThemeFullPack {
             if (rawBgSolid != null) requirePut(outer, "launcher/icon_pattern.png", rawBgSolid, false);
             if (rawBgFrost != null) requirePut(outer, "launcher/icon_folder_light.png", rawBgFrost, false);
             if (rawFolderDark != null) requirePut(outer, "launcher/icon_folder.png", rawFolderDark, false);
+            for (Map.Entry<String, byte[]> cf : vivoCloneFlagFiles(r).entrySet()) {
+                requirePut(outer, cf.getKey(), cf.getValue(), false);
+            }
             if (r.hasFullThemeAsset("theme/folder_bg.png")) {
                 requirePut(outer, "launcher/folder_bg.png", renderAsset(r, "theme/folder_bg.png", 256, 256, true), false);
                 requirePut(outer, "launcher/app_folder_icon.png", renderAsset(r, "theme/folder_bg.png", 230, 230, true), false);
@@ -1539,7 +1557,9 @@ final class ThemeFullPack {
             pluginColors.put("vivo_qs_brightness_slide_mirror_bg", withAlphaHex(m.qsInactiveBgLight, "99"));
             pluginColors.put("vivo_volume_row_slide_background", withAlphaHex(m.qsInactiveBgLight, "CC"));
             pluginColors.put("vivo_volume_dialog_color_normal", m.surfaceCardLight);
+            pluginColors.put("vivo_volume_dialog_color_night_mode", m.surfaceCardDark);
             pluginColors.put("vivo_volume_dialog_icon_frame_color_normal", m.surfaceCardLight);
+            pluginColors.put("vivo_volume_dialog_icon_frame_color_night_mode", m.surfaceCardDark);
             pluginColors.put("vivo_panel_floor_cover_color", withAlphaHex(m.surfaceLight, "66"));
             pluginColors.put("vivo_panel_floor_cover_color_for_static_bg", withAlphaHex(m.surfaceLight, "85"));
             pluginColors.put("vivo_panel_floor_cover_color_panel", withAlphaHex(m.surfaceLight, "66"));
@@ -1662,20 +1682,24 @@ final class ThemeFullPack {
             vColors.put("originui_vspinner_tick_color_rom13_0", m.accent);
             vColors.put("originui_vtablayout_item_indicator_color_rom13_0", m.accent);
             vColors.put("originui_vtoolbar_button_text_normal_light_rom13_5", m.accent);
+            vColors.put("originui_vtoolbar_button_text_normal_dark_rom13_5", m.accentDark);
             vColors.put("originui_vsearchview_text_cursor_color_rom13_0", m.accent);
             vColors.put("originui_dialog_background", m.surfaceCardLight);
             vColors.put("originui_vtablayout_icon_bg_color_rom13_0", m.surfaceCardLight);
             vColors.put("originui_vsearchview_result_background_light_rom13_0", m.surfaceCardLight);
+            vColors.put("originui_vsearchview_result_background_dark_rom13_0", m.surfaceCardDark);
             vColors.put("originui_divider_default_rom13_0", m.indicatorInactive);
             vColors.put("originui_divider_dialog_rom13_0", m.indicatorInactive);
             vColors.put("originui_vtoolbar_divider_color_rom13_5", m.indicatorInactive);
             vColors.put("originui_vtoolbar_horizontal_line_color_light_rom13_5", m.indicatorInactive);
+            vColors.put("originui_vtoolbar_horizontal_line_color_dark_rom13_5", m.qsInactiveBgDark);
             vColors.put("originui_vsearchview_search_content_line_rom13_0", m.indicatorInactive);
             vColors.put("originui_dialog_title_color", m.textPrimaryLight);
             vColors.put("originui_dialog_message_text_color", m.textPrimaryLight);
             vColors.put("originui_vlistitem_content_title_color_rom13_0", m.textPrimaryLight);
             vColors.put("originui_vlistitem_content_title_color_rom14_0", m.textPrimaryLight);
             vColors.put("originui_vlistpopupwindow_item_normal_text_color_light_rom13_0", m.textPrimaryLight);
+            vColors.put("originui_vlistpopupwindow_item_normal_text_color_dark_rom13_0", m.textPrimaryDark);
             vColors.put("originui_vtablayout_item_select_color_rom13_0", m.textPrimaryLight);
             vColors.put("originui_vtoolbar_title_text_color_rom13_5", m.textPrimaryLight);
             vColors.put("originui_vtoolbar_menu_text_color_rom13_5", m.textPrimaryLight);
@@ -1709,10 +1733,14 @@ final class ThemeFullPack {
             putVivoPair(vivoFw, "vigour_window_bg_dark.9.png", new byte[][]{winD1600, winD1600C}, legacySw360NpTc);
             vivoFw.put("res/drawable-19x5-9/vigour_window_bg_light.9.png", winL19x5);
             vivoFw.put("res/drawable-20x5-9/vigour_window_bg_light.9.png", winL20x5);
+            vivoFw.put("res/drawable-19x5-9/vigour_window_bg_dark.9.png", winD1600);
+            vivoFw.put("res/drawable-20x5-9/vigour_window_bg_dark.9.png", winD1600);
             putVivoPair(vivoFw, "vigour_window_settting_background_light.9.png", new byte[][]{winL1600, winL1600C}, legacySw360NpTc);
             putVivoPair(vivoFw, "vigour_window_settting_background_dark.9.png", new byte[][]{winD1600, winD1600C}, legacySw360NpTc);
             vivoFw.put("res/drawable-19x5-9/vigour_window_settting_background_light.9.png", winL19x5);
             vivoFw.put("res/drawable-20x5-9/vigour_window_settting_background_light.9.png", winL20x5);
+            vivoFw.put("res/drawable-19x5-9/vigour_window_settting_background_dark.9.png", winD1600);
+            vivoFw.put("res/drawable-20x5-9/vigour_window_settting_background_dark.9.png", winD1600);
             byte[][] titleLPair = renderCleanBarPair(176, 138, m.surfaceLight, null, false);
             byte[][] titleDPair = renderCleanBarPair(176, 138, m.surfaceDark, null, false);
             byte[][] bottomLPair = renderCleanBarPair(176, 138, warmCard, "#18261E18", true);
@@ -1823,6 +1851,7 @@ final class ThemeFullPack {
             launcher.put("originui_dialog_background_rom13_5.9.png", dlgLSrc9);
             launcher.put("originui_sheet_bg_rom14_0.9.png", dlgLSrc9);
             launcher.put("vigour_dialog_full_light.9.png", dlgLSrc9);
+            launcher.put("vigour_dialog_full_dark.9.png", dlgDSrc9);
             launcher.put("launcher_vigour_popup_background.9.png", dlgL[0]);
             launcher.put("launcher_vigour_popup_background_night.9.png", dlgD[0]);
             putNestedZip(outer, "com.bbk.launcher2", tempDir, launcher, cancelled);
@@ -1835,8 +1864,10 @@ final class ThemeFullPack {
             stColors.put("origin_settings_bg_rom13", "#00000000");
             stColors.put("origin_settings_bg_rom15", "#00000000");
             stColors.put("origin_settings_bg_rom16", "#00000000");
+            stColors.put("origin_settings_bg_rom17", "#00000000");
             stColors.put("preference_card_background_rom15_0", warmCard);
             stColors.put("preference_card_background_rom16_0", warmCard);
+            stColors.put("preference_card_background_rom17_0", warmCard);
             stColors.put("originui_vtoolbar_aiosbg_color_light", m.surfaceLight);
             stColors.put("originui_vtoolbar_aiosbg_color_dark", m.surfaceDark);
             stColors.put("dashboard_summary_color", m.textSecondaryLight);
@@ -1845,6 +1876,7 @@ final class ThemeFullPack {
             stColors.put("dashboard_background_color", m.surfaceLight);
             stColors.put("vivo_recommend_bg_color", m.surfaceLight);
             stColors.put("cardview_light_background", m.surfaceCardLight);
+            stColors.put("cardview_dark_background", m.surfaceCardDark);
             stColors.put("pad_user_card_bg_color", m.surfaceCardLight);
             stColors.put("settings_dashboard_preference_background", warmCard);
             stColors.put("search_panel_background", warmCard);
@@ -1852,6 +1884,7 @@ final class ThemeFullPack {
             stColors.put("origin_split_line", m.indicatorInactive);
             stColors.put("origin_settings_title_deliver", m.indicatorInactive);
             stColors.put("vigour_preference_category_divider_color_light", m.indicatorInactive);
+            stColors.put("vigour_preference_category_divider_color_dark", m.qsInactiveBgDark);
             stColors.put("privacy_chart_divider_color", m.indicatorInactive);
             stColors.put("wifi_divider", m.indicatorInactive);
             stColors.put("vedittext_divider_color", m.indicatorInactive);
@@ -1869,6 +1902,7 @@ final class ThemeFullPack {
             stColors.put("category_title_color", m.textSecondaryLight);
             stColors.put("origin_settings_title", m.textSecondaryLight);
             stColors.put("vigour_preference_category_text_color_light", m.textSecondaryLight);
+            stColors.put("vigour_preference_category_text_color_dark", m.textSecondaryDark);
             stColors.put("vigour_preference_subtitle_text_color", m.textSecondaryLight);
             stColors.put("vigour_preference_summary_text_color", m.textSecondaryLight);
             stColors.put("preference_summary_color", m.textSecondaryLight);
@@ -1948,6 +1982,7 @@ final class ThemeFullPack {
                     for (String nm : aboutOsNames) settings.put(nm + ".png", abPng);
                 } else {
                     settings.put("about_phone_origin_os_rom16.png", abPng);
+                    settings.put("about_phone_origin_os_rom17.png", abPng);
                 }
             }
             if (r.hasFullThemeAsset("theme/about_banner_glow.png") && legacySw360NpTc) {
@@ -2604,7 +2639,9 @@ final class ThemeFullPack {
                 cardColors.put("vigour_color_btn_hightlight_text", m.accent);
                 cardColors.put("ic_card_set_text_color", m.accent);
                 cardColors.put("vivo_side_slide_app_bar_bg_color_light", m.surfaceLight);
+                cardColors.put("vivo_side_slide_app_bar_bg_color_dark", m.surfaceDark);
                 cardColors.put("cardview_light_background", m.surfaceCardLight);
+                cardColors.put("cardview_dark_background", m.surfaceCardDark);
                 cardColors.put("vigour_color_btn_normal_text", m.textPrimaryLight);
                 cardFiles.put("theme_values.xml", vivoThemeValuesXml(cardColors, null, null, null).getBytes(StandardCharsets.UTF_8));
                 putNestedZip(outer, "com.vivo.card", tempDir, cardFiles, cancelled);
@@ -2885,6 +2922,98 @@ final class ThemeFullPack {
 
     static byte[] fallbackMask168() {
         return FALLBACK_MASK_168_PNG;
+    }
+
+    private static byte[] renderOfficialCloneBadgePatch(int size) {
+        byte[] out = new byte[size * size * 4];
+        double cx = size / 2.0;
+        double cy = size / 2.0;
+        double outerR = size / 2.0 - 0.5;
+        double rightCx = size * 35.5 / 58.0;
+        double leftCx = size * 21.5 / 58.0;
+        double innerCy = size * 29.0 / 58.0;
+        double innerR = size * 11.0 / 58.0;
+        double bgA = 204.0 / 255.0;
+        double invSub = 0.25;
+        double invTot = 1.0 / 16.0;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                double accR = 0.0, accG = 0.0, accB = 0.0, accA = 0.0;
+                for (int sy = 0; sy < 4; sy++) {
+                    double py = y + (sy + 0.5) * invSub;
+                    for (int sx = 0; sx < 4; sx++) {
+                        double px = x + (sx + 0.5) * invSub;
+                        if (Math.hypot(px - cx, py - cy) > outerR) continue;
+                        double pr = 0.0, pg = 0.0, pb = 0.0, pa = bgA;
+                        if (Math.hypot(px - rightCx, py - innerCy) <= innerR) {
+                            double ra = 0.5;
+                            pr = ra + pr * (1.0 - ra);
+                            pg = ra + pg * (1.0 - ra);
+                            pb = ra + pb * (1.0 - ra);
+                            pa = ra + pa * (1.0 - ra);
+                        }
+                        if (Math.hypot(px - leftCx, py - innerCy) <= innerR) {
+                            pr = 1.0;
+                            pg = 1.0;
+                            pb = 1.0;
+                            pa = 1.0;
+                        }
+                        accR += pr;
+                        accG += pg;
+                        accB += pb;
+                        accA += pa;
+                    }
+                }
+                double alpha = Math.max(0.0, Math.min(1.0, accA * invTot));
+                if (alpha <= 0.0) continue;
+                double norm = 1.0 / accA;
+                int idx = (y * size + x) * 4;
+                out[idx] = (byte) Math.max(0, Math.min(255, (int) Math.floor(accR * norm * 255.0 + 0.5)));
+                out[idx + 1] = (byte) Math.max(0, Math.min(255, (int) Math.floor(accG * norm * 255.0 + 0.5)));
+                out[idx + 2] = (byte) Math.max(0, Math.min(255, (int) Math.floor(accB * norm * 255.0 + 0.5)));
+                out[idx + 3] = (byte) Math.max(0, Math.min(255, (int) Math.floor(alpha * 255.0 + 0.5)));
+            }
+        }
+        return out;
+    }
+
+    private static LinkedHashMap<String, byte[]> defaultVivoCloneFlags() {
+        LinkedHashMap<String, byte[]> cached = defaultVivoCloneFlags;
+        if (cached != null) return cached;
+        HashMap<Integer, byte[]> patches = new HashMap<>();
+        LinkedHashMap<String, byte[]> out = new LinkedHashMap<>();
+        for (String[] spec : VIVO_CLONE_FLAG_SPECS) {
+            int w = Integer.parseInt(spec[2]);
+            int h = Integer.parseInt(spec[3]);
+            int bx = Integer.parseInt(spec[4]);
+            int by = Integer.parseInt(spec[5]);
+            int bsz = Integer.parseInt(spec[6]);
+            byte[] patch = patches.get(bsz);
+            if (patch == null) {
+                patch = renderOfficialCloneBadgePatch(bsz);
+                patches.put(bsz, patch);
+            }
+            byte[] raw = new byte[h * (1 + w * 4)];
+            int stride = 1 + w * 4;
+            for (int py = 0; py < bsz; py++) {
+                int dy = by + py;
+                if (dy < 0 || dy >= h) continue;
+                System.arraycopy(patch, py * bsz * 4, raw, dy * stride + 1 + bx * 4, bsz * 4);
+            }
+            out.put(spec[0], encodeRgbaPng(w, h, raw));
+        }
+        defaultVivoCloneFlags = out;
+        return out;
+    }
+
+    static LinkedHashMap<String, byte[]> vivoCloneFlagFiles(ThemeArchive.Renderer r) throws IOException {
+        LinkedHashMap<String, byte[]> defaults = defaultVivoCloneFlags();
+        LinkedHashMap<String, byte[]> out = new LinkedHashMap<>();
+        for (String[] spec : VIVO_CLONE_FLAG_SPECS) {
+            byte[] raw = r != null ? readRawIfPresent(r, spec[1]) : null;
+            out.put(spec[0], raw != null ? raw : defaults.get(spec[0]));
+        }
+        return out;
     }
 
     private static byte[] buildFallbackMaskPng168() {
