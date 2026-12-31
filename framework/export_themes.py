@@ -769,12 +769,79 @@ def parse_mapping(xml_bytes: bytes, aliases: dict[str, str] | None = None):
     return pkg_keys, pkg_items
 
 
+SHARED_SDK_ACTIVITY_PREFIXES = (
+    "io.dcloud.",
+    "com.unity3d.player.",
+    "org.cocos2dx.",
+    "com.netease.ntunisdk.",
+    "org.chromium.webapk.",
+    "com.godot.game.",
+    "cn.ommiao.iconpacktemplate.",
+    "com.template.iconpack.",
+    "com.yitong.mobile.biz.launcher.",
+    "com.yitong.mbank.app.",
+    "com.sinyee.babybus.",
+    "com.salmon.film.",
+    "com.dragon.read.pages.splash.",
+    "com.ss.android.ugc.aweme.splash.",
+    "com.alipay.mobile.quinox.",
+    "com.mc10086.cmcc.base.",
+)
+
+
+def _is_safe_activity_class_name(cls: str) -> bool:
+    if not cls or not VALID_NAME.fullmatch(cls):
+        return False
+    if cls.count(".") < 2:
+        return False
+    low = cls.lower()
+    return not any(low.startswith(prefix) for prefix in SHARED_SDK_ACTIVITY_PREFIXES)
+
+
+def _can_emit_activity_key(
+    package: str,
+    cls: str,
+    key: str,
+    global_cls_owners: dict[str, str],
+    cls_declarers_lower: dict[str, set[str]],
+    known_pkg_icons_lower: dict[str, str],
+) -> bool:
+    if cls == package or not _is_safe_activity_class_name(cls):
+        return False
+    low = cls.lower()
+    if global_cls_owners.get(low) != key:
+        return False
+    low_pkg = package.lower()
+    if not low.startswith(low_pkg + "."):
+        dot = low.rfind(".")
+        while dot > 0:
+            cand = low[:dot]
+            if "." not in cand:
+                break
+            if cand in known_pkg_icons_lower and cand != low_pkg:
+                declarers = cls_declarers_lower.get(low)
+                cand_declares_same = declarers is not None and cand in declarers
+                same_pkg_icon = known_pkg_icons_lower.get(cand) == key
+                if not cand_declares_same and not same_pkg_icon:
+                    return False
+            dot = cand.rfind(".")
+    return True
+
+
 def resolve_entries(pkg_keys, pkg_items, allow_activity: bool, installed_lower: set[str] | None = None):
     entries = {}
     existing_lower: set[str] = set()
     rows = []
     global_cls_owners: dict[str, str] = {}
-    if allow_activity and installed_lower is not None:
+    cls_declarers_lower: dict[str, set[str]] = defaultdict(set)
+    known_pkg_icons_lower: dict[str, str] = {}
+    if allow_activity:
+        for package_name, keys in pkg_keys.items():
+            known_pkg_icons_lower[package_name.lower()] = next(iter(keys)) if len(keys) == 1 else ""
+        if installed_lower is not None:
+            for p_low in installed_lower:
+                if p_low and p_low not in known_pkg_icons_lower:
+                    known_pkg_icons_lower[p_low] = ""
         for package_name, items in pkg_items.items():
             for cls, key in items:
                 if not VALID_NAME.fullmatch(cls) or cls == package_name:
@@ -785,6 +852,14 @@ def resolve_entries(pkg_keys, pkg_items, allow_activity: bool, installed_lower: 
                     global_cls_owners[low] = key
                 elif prev != key:
                     global_cls_owners[low] = ""
+        for package_name, items in pkg_items.items():
+            p_low = package_name.lower()
+            for cls, key in items:
+                if not VALID_NAME.fullmatch(cls) or cls == package_name:
+                    continue
+                low = cls.lower()
+                if global_cls_owners.get(low) == key:
+                    cls_declarers_lower[low].add(p_low)
     for package in sorted(pkg_keys):
         keys = pkg_keys[package]
         if len(keys) == 1:
@@ -796,7 +871,12 @@ def resolve_entries(pkg_keys, pkg_items, allow_activity: bool, installed_lower: 
                     if item_key != key or not VALID_NAME.fullmatch(cls) or cls == package:
                         continue
                     low = cls.lower()
-                    if global_cls_owners.get(low) == key and low not in existing_lower:
+                    if (
+                        _can_emit_activity_key(
+                            package, cls, key, global_cls_owners, cls_declarers_lower, known_pkg_icons_lower
+                        )
+                        and low not in existing_lower
+                    ):
                         entries[cls] = key
                         existing_lower.add(low)
             continue
@@ -812,7 +892,13 @@ def resolve_entries(pkg_keys, pkg_items, allow_activity: bool, installed_lower: 
             if not VALID_NAME.fullmatch(cls) or cls == package:
                 continue
             low = cls.lower()
-            if cls not in entries and low not in existing_lower:
+            if (
+                _can_emit_activity_key(
+                    package, cls, key, global_cls_owners, cls_declarers_lower, known_pkg_icons_lower
+                )
+                and cls not in entries
+                and low not in existing_lower
+            ):
                 entries[cls] = key
                 existing_lower.add(low)
                 added += 1
