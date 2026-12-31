@@ -517,9 +517,32 @@ class BackdropRenderer private constructor() {
                 try {
                     if (hasPlate && (!imagePlate || imageClipToShape)) canvas.clipPath(fgClip!!)
                     else canvas.clipRect(bounds)
-                    val dest = computeForegroundDest(bounds, fgRect, source, source.width, source.height,
-                            hasPlate, plateCfg, toneCfg, analysis, lockCenter)
-                    if (dest.width() >= 16f && foreground.width > dest.width() * 2.1f && foreground.height > dest.height() * 2.1f) {
+                val dest = computeForegroundDest(bounds, fgRect, source, source.width, source.height,
+                        hasPlate, plateCfg, toneCfg, analysis, lockCenter)
+                val neonAccent = if (fgStyle == IconTone.FG_NEON_GLASS)
+                        DesignerStylizeEngine.resolveNeonGlassAccent(foreground, toneCfg, resolvedBrandTint)
+                        else 0
+                if (fgStyle == IconTone.FG_NEON_GLASS && hasPlate && !outline && plateCfg.innerGlow > 0) {
+                    val glowAlpha = IconForegroundPipeline.limit(Math.round(51f * (plateCfg.innerGlow / 42f)), 0, 60)
+                    if (glowAlpha > 0) {
+                        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+                        setOpaqueShader(glowPaint, RadialGradient(
+                                card.centerX(), card.top + card.height() * 0.62f,
+                                Math.max(1f, card.width() * 0.56f),
+                                intArrayOf(
+                                        IconForegroundPipeline.withAlpha(neonAccent, glowAlpha),
+                                        IconForegroundPipeline.withAlpha(neonAccent, 0),
+                                ),
+                                floatArrayOf(0f, 1f),
+                                Shader.TileMode.CLAMP,
+                        ))
+                        val bloomCk = canvas.save()
+                        canvas.clipPath(plate!!)
+                        canvas.drawRect(card, glowPaint)
+                        canvas.restoreToCount(bloomCk)
+                    }
+                }
+                if (dest.width() >= 16f && foreground.width > dest.width() * 2.1f && foreground.height > dest.height() * 2.1f) {
                         drawn = Bitmap.createScaledBitmap(foreground, Math.max(1, foreground.width / 2),
                                 Math.max(1, foreground.height / 2), true)
                     }
@@ -593,6 +616,8 @@ class BackdropRenderer private constructor() {
                             } else {
                                 glowColor = IconForegroundPipeline.boostGlowColor(resolvedBrandTint)
                             }
+                        } else if (fgStyle == IconTone.FG_NEON_GLASS) {
+                            glowColor = IconForegroundPipeline.boostGlowColor(neonAccent)
                         } else if (fgStyle == IconTone.FG_DUOTONE || fgStyle == IconTone.FG_METAL_RELIEF) {
                             glowColor = IconForegroundPipeline.boostGlowColor(
                                     IconForegroundPipeline.mixArgb(toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, 0.5f))

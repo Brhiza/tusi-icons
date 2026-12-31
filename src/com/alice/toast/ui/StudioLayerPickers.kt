@@ -550,6 +550,7 @@ private fun defaultPreviewToneForCraft(fg: Int): IconTone = when (fg) {
     IconTone.FG_HALFTONE_DITHER -> IconTone.DEFAULT.copy(fgStyle = fg, fgTint = 16, fgEmboss = 46)
     IconTone.FG_GRADIENT_MAP -> IconTone.DEFAULT.copy(fgStyle = fg, fgCustomColor = 0xFFF59E0B.toInt(), fgSecondaryColor = 0xFF2B4C7E.toInt(), fgTint = 52, fgEmboss = 24)
     IconTone.FG_LIQUID_GLASS -> IconTone.DEFAULT.copy(fgStyle = fg, fgTint = 64, fgEmboss = 76)
+    IconTone.FG_NEON_GLASS -> IconTone.DEFAULT.copy(fgStyle = fg, fgTint = 76, fgEmboss = 78, fgGlow = 76)
     else -> IconTone.DEFAULT.copy(fgStyle = fg)
 }
 

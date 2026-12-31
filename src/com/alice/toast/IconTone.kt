@@ -239,7 +239,8 @@ class IconTone : PackWriter.Transform {
         if (fgGlow > 0) return true
         if (fgStyle == FG_FROSTED_WHITE || fgStyle == FG_TINTED_GLASS || fgStyle == FG_MONO_WHITE ||
                 fgStyle == FG_OUTLINE_WHITE || fgStyle == FG_OUTLINE_BRAND || fgStyle == FG_PHOSPHOR ||
-                fgStyle == FG_LINE_NEON || fgStyle == FG_MINIMAL_IOS18 || fgStyle == FG_LIQUID_GLASS) {
+                fgStyle == FG_LINE_NEON || fgStyle == FG_MINIMAL_IOS18 || fgStyle == FG_LIQUID_GLASS ||
+                fgStyle == FG_NEON_GLASS) {
             return true
         }
         if (fgStyle == FG_VOXEL_Y2K) {
@@ -387,6 +388,7 @@ class IconTone : PackWriter.Transform {
             FG_HALFTONE_DITHER -> "半调抖动"
             FG_GRADIENT_MAP -> "多色渐变"
             FG_LIQUID_GLASS -> "iOS液态玻璃"
+            FG_NEON_GLASS -> "暗黑霓虹玻"
             FG_ORIGINAL -> "原彩"
             else -> "自动"
         }
@@ -856,7 +858,7 @@ class IconTone : PackWriter.Transform {
 
             @JvmStatic
             fun loadBrandColors(ctx: Context?): BrandColorTable {
-                if (!"line".equals(Product.STYLE) || ctx == null) return BrandColorTable.EMPTY
+                if ((!"line".equals(Product.STYLE) && !"clear".equals(Product.STYLE)) || ctx == null) return BrandColorTable.EMPTY
                 val cached = sBrandColorsCache
                 if (cached != null) return cached
                 synchronized (Profile::class.java) {
@@ -1066,7 +1068,8 @@ class IconTone : PackWriter.Transform {
         const val FG_HALFTONE_DITHER = 27
         const val FG_GRADIENT_MAP = 28
         const val FG_LIQUID_GLASS = 29
-        const val MAX_FG_STYLE = FG_LIQUID_GLASS
+        const val FG_NEON_GLASS = 30
+        const val MAX_FG_STYLE = FG_NEON_GLASS
 
         const val HARMONY_NONE = 0
         const val HARMONY_FILM = 1

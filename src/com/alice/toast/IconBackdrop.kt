@@ -585,6 +585,10 @@ class IconBackdrop {
                 50, 52, 0, 52, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0,
                 TEXTURE_NONE, 0, 0xFF081224.toInt(), true)
                 .withOverlay(OVERLAY_LIQUID_GLASS, 92)
+        @JvmField val IOS_NEON_DARK_PLATE: IconBackdrop = IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
+                false, false, 0, true, GLASS_TINT_SMOKE, 78, 18, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+                42, 56, 42, 56, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 26, 0, 0)
+                .withOverlay(OVERLAY_LIQUID_GLASS, 94)
         @JvmField val DEW_DROP_GLASS: IconBackdrop = IconBackdrop(STYLE_LIQUID_GLASS, 25, 60, DEFAULT_INSET,
                 false, false, 14, true, GLASS_TINT_CLEAR, 14, 22, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
                 50, 48, 22, 42, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)

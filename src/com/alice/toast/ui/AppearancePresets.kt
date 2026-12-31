@@ -68,6 +68,10 @@ internal data class ToneLookPreset(
                 curTone.fgTint == tone.fgTint &&
                     (tone.colorHarmony != IconTone.HARMONY_WALLPAPER ||
                         (curTone.fgCustomColor == tone.fgCustomColor && curTone.fgSecondaryColor == tone.fgSecondaryColor))
+            IconTone.FG_NEON_GLASS ->
+                curTone.fgTint == tone.fgTint &&
+                    (tone.colorHarmony != IconTone.HARMONY_WALLPAPER ||
+                        (curTone.fgCustomColor == tone.fgCustomColor && curTone.fgSecondaryColor == tone.fgSecondaryColor))
             IconTone.FG_VOXEL_Y2K ->
                 curTone.fgTint == tone.fgTint &&
                     (tone.colorHarmony != IconTone.HARMONY_WALLPAPER || curTone.fgCustomColor == tone.fgCustomColor)
@@ -239,6 +243,7 @@ internal val FOREGROUND_MATERIALS = listOf(
     "自动" to IconTone.FG_AUTO,
     "原彩" to IconTone.FG_ORIGINAL,
     "iOS液态玻璃" to IconTone.FG_LIQUID_GLASS,
+    "暗黑霓虹玻" to IconTone.FG_NEON_GLASS,
     "霓虹彩线" to IconTone.FG_LINE_NEON,
     "双色重映" to IconTone.FG_DUOTONE_REMAP,
     "金属换色" to IconTone.FG_METAL_REMAP,
@@ -584,11 +589,25 @@ internal val LIQUID_GLASS_PALETTES = listOf(
     DuotonePalette("翡翠琉璃", 0xFF34D399.toInt(), 0xFF059669.toInt()),
 )
 
+internal val NEON_GLASS_PALETTES = listOf(
+    DuotonePalette("流光彩虹", 0xFFFFCA34.toInt(), 0xFF44F5A6.toInt()),
+    DuotonePalette("极光紫蓝", 0xFF38EEFF.toInt(), 0xFFF258FF.toInt()),
+    DuotonePalette("日落霓虹", 0xFFFFDC4A.toInt(), 0xFF9452FF.toInt()),
+    DuotonePalette("冰川海蓝", 0xFFA8F8FF.toInt(), 0xFF4E66FF.toInt()),
+    DuotonePalette("赛博洋红", 0xFFFF44A8.toInt(), 0xFF407AFF.toInt()),
+    DuotonePalette("翡翠青柠", 0xFFA2FF52.toInt(), 0xFF2CC4FF.toInt()),
+    DuotonePalette("炽金琥珀", 0xFFFFEC62.toInt(), 0xFFFF4868.toInt()),
+    DuotonePalette("幻彩糖果", 0xFFFF92CE.toInt(), 0xFF5CE0FF.toInt()),
+)
+
 internal val DESIGNER_TONE_PRESETS = listOf(
     ToneLookPreset("ds_ios_liquid_orig", "iOS原彩液玻", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_LIQUID_GLASS, fgTint = 62, fgEmboss = 76, fgShadow = 28), darkCardStage = true),
     ToneLookPreset("ds_ios_liquid_clear", "iOS清透浅玻", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_LIQUID_GLASS, fgCustomColor = 0xFFF2F7FF.toInt(), fgSecondaryColor = 0xFFC8DCF4.toInt(), fgTint = 56, fgEmboss = 82, fgShadow = 24, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
     ToneLookPreset("ds_ios_liquid_dark", "iOS暗夜清玻", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_LIQUID_GLASS, fgCustomColor = 0xFF141A24.toInt(), fgSecondaryColor = 0xFFE8F1FC.toInt(), fgTint = 68, fgEmboss = 82, fgShadow = 28, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
     ToneLookPreset("ds_ios_liquid_tinted", "iOS冰蓝液玻", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_LIQUID_GLASS, fgCustomColor = 0xFF38BDF8.toInt(), fgSecondaryColor = 0xFF2563EB.toInt(), fgTint = 66, fgEmboss = 78, fgShadow = 26, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
+    ToneLookPreset("ds_neon_brand_flow", "原色霓虹流光", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_NEON_GLASS, fgTint = 76, fgEmboss = 78, fgGlow = 76, fgShadow = 26), darkCardStage = true),
+    ToneLookPreset("ds_neon_random", "随机霓虹混搭", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_NEON_GLASS, fgTint = 76, fgEmboss = 78, fgGlow = 76, fgShadow = 26, colorHarmony = IconTone.HARMONY_NEON_VAPOR, colorHarmonyStrength = 100), darkCardStage = true),
+    ToneLookPreset("ds_neon_rainbow", "流光彩虹霓虹", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_NEON_GLASS, fgCustomColor = 0xFFFFCA34.toInt(), fgSecondaryColor = 0xFF44F5A6.toInt(), fgTint = 78, fgEmboss = 78, fgGlow = 78, fgShadow = 26, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
     ToneLookPreset("ds_sdf_resin", "液态滴胶", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_SDF_RELIGHT, fgTint = 84, fgEmboss = 64, fgShadow = 28), darkCardStage = false),
     ToneLookPreset("ds_sdf_ceramic", "哑光陶瓷", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_SDF_RELIGHT, fgTint = 26, fgEmboss = 56, fgShadow = 24), darkCardStage = false),
     ToneLookPreset("ds_extrude", "3D立牌", ToneLookCategory.CRAFT, universalTone(fgStyle = IconTone.FG_EXTRUDE_3D, fgCustomColor = 0xFF1F2937.toInt(), fgTint = 28, fgEmboss = 62, fgShadow = 22), darkCardStage = false),
@@ -1046,6 +1065,10 @@ internal data class GlassLookPreset(
                 curTone.fgTint == tone.fgTint &&
                     (tone.colorHarmony != IconTone.HARMONY_WALLPAPER ||
                         (curTone.fgCustomColor == tone.fgCustomColor && curTone.fgSecondaryColor == tone.fgSecondaryColor))
+            IconTone.FG_NEON_GLASS ->
+                curTone.fgTint == tone.fgTint &&
+                    (tone.colorHarmony != IconTone.HARMONY_WALLPAPER ||
+                        (curTone.fgCustomColor == tone.fgCustomColor && curTone.fgSecondaryColor == tone.fgSecondaryColor))
             IconTone.FG_VOXEL_Y2K ->
                 curTone.fgTint == tone.fgTint &&
                     (tone.colorHarmony != IconTone.HARMONY_WALLPAPER || curTone.fgCustomColor == tone.fgCustomColor)
@@ -1492,6 +1515,12 @@ internal val DESIGNER_BACKDROP_PRESETS = listOf(
     GlassLookPreset("bd_ios_liquid_dark", "iOS暗夜清玻", GlassLookCategory.DARK, IconBackdrop.IOS_LIQUID_DARK_PLATE, glassTone(IconTone.FG_LIQUID_GLASS, fgCustomColor = 0xFF141A24.toInt(), fgSecondaryColor = 0xFFE8F1FC.toInt(), fgTint = 76, fgEmboss = 88, fgGlow = 24, fgShadow = 42, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
     GlassLookPreset("bd_ios_liquid_tinted", "iOS暗蓝液玻", GlassLookCategory.DARK, IconBackdrop.IOS_LIQUID_TINTED_PLATE, glassTone(IconTone.FG_LIQUID_GLASS, fgCustomColor = 0xFF64D2FF.toInt(), fgSecondaryColor = 0xFF38BDF8.toInt(), fgTint = 72, fgEmboss = 86, fgGlow = 26, fgShadow = 42, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
     GlassLookPreset("bd_ios_liquid_bare", "无底液态玻", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_LIQUID_GLASS, fgTint = 64, fgEmboss = 76, fgGlow = 20, fgShadow = 28), darkCardStage = true),
+    GlassLookPreset("bd_neon_brand_flow", "暗玻原色流光", GlassLookCategory.DARK, IconBackdrop.IOS_NEON_DARK_PLATE, glassTone(IconTone.FG_NEON_GLASS, fgTint = 76, fgEmboss = 78, fgGlow = 76, fgShadow = 28), darkCardStage = true),
+    GlassLookPreset("bd_neon_random_mix", "暗玻随机混搭", GlassLookCategory.DARK, IconBackdrop.IOS_NEON_DARK_PLATE, glassTone(IconTone.FG_NEON_GLASS, fgTint = 76, fgEmboss = 78, fgGlow = 76, fgShadow = 28, colorHarmony = IconTone.HARMONY_NEON_VAPOR, colorHarmonyStrength = 100), darkCardStage = true),
+    GlassLookPreset("bd_neon_rainbow", "暗玻流光彩虹", GlassLookCategory.DARK, IconBackdrop.IOS_NEON_DARK_PLATE, glassTone(IconTone.FG_NEON_GLASS, fgCustomColor = 0xFFFFCA34.toInt(), fgSecondaryColor = 0xFF44F5A6.toInt(), fgTint = 78, fgEmboss = 78, fgGlow = 78, fgShadow = 28, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
+    GlassLookPreset("bd_neon_aurora", "暗玻极光紫蓝", GlassLookCategory.DARK, IconBackdrop.IOS_NEON_DARK_PLATE, glassTone(IconTone.FG_NEON_GLASS, fgCustomColor = 0xFF38EEFF.toInt(), fgSecondaryColor = 0xFFF258FF.toInt(), fgTint = 76, fgEmboss = 78, fgGlow = 76, fgShadow = 28, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
+    GlassLookPreset("bd_neon_sunset", "暗玻日落霓虹", GlassLookCategory.DARK, IconBackdrop.IOS_NEON_DARK_PLATE, glassTone(IconTone.FG_NEON_GLASS, fgCustomColor = 0xFFFFDC4A.toInt(), fgSecondaryColor = 0xFF9452FF.toInt(), fgTint = 76, fgEmboss = 78, fgGlow = 76, fgShadow = 28, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100), darkCardStage = true),
+    GlassLookPreset("bd_neon_brand_glow", "暗玻原色发光", GlassLookCategory.DARK, IconBackdrop.IOS_NEON_DARK_PLATE, glassTone(IconTone.FG_NEON_GLASS, fgTint = 74, fgEmboss = 72, fgGlow = 74, fgShadow = 28, colorHarmony = IconTone.HARMONY_CYBER_COOL, colorHarmonyStrength = 100), darkCardStage = true),
     GlassLookPreset("bd_sdf_resin", "液态滴胶", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_SDF_RELIGHT, fgTint = 84, fgEmboss = 64, fgShadow = 28), darkCardStage = false),
     GlassLookPreset("bd_extrude", "3D立牌", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_EXTRUDE_3D, fgCustomColor = 0xFF1F2937.toInt(), fgTint = 28, fgEmboss = 62, fgShadow = 22), darkCardStage = false),
     GlassLookPreset("bd_gouache", "水粉绘本", GlassLookCategory.FRAMELESS, IconBackdrop.NONE, glassTone(IconTone.FG_CEL_GOUACHE, fgTint = 60, fgEmboss = 52), darkCardStage = false),
@@ -2091,17 +2120,6 @@ internal fun shortAppearanceSummary(
     else shortGlassStyleLabel(backdrop, tone)
 } else {
     shortToneLabel(tone, backdrop)
-}
-
-internal fun ExportDialog.shortTitle(vivoCompat192: Boolean): String = when (this) {
-    ExportDialog.APK -> "个性版 APK"
-    ExportDialog.VIVO, ExportDialog.COMPAT -> if (vivoCompat192) "vivo ITZ (192)" else "vivo ITZ"
-    ExportDialog.HUAWEI -> "华为 HWT"
-    ExportDialog.HONOR -> "荣耀 HNT"
-    ExportDialog.XIAOMI -> "小米 MTZ"
-    ExportDialog.OPPO -> "ColorOS 主题"
-    ExportDialog.MAGISK -> "Magisk 模块"
-    ExportDialog.PNG -> "透明 PNG 包"
 }
 
 internal fun IconTone.copy(

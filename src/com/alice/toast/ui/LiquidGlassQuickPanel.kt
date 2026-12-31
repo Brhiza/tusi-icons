@@ -493,7 +493,17 @@ internal fun LiquidGlassQuickPanel(
             }
         }
 
-        // 5. Explicit dual-state inline toggles (unambiguous at a glance)
+        // 5. Contextual quick card when Dark Neon Glass preset is active
+        if (tone.fgStyle == IconTone.FG_NEON_GLASS) {
+            NeonGlassQuickCard(
+                hasBackdrop = hasBackdrop,
+                backdrop = backdrop,
+                tone = tone,
+                onApplyPair = onApplyPair,
+            )
+        }
+
+        // 6. Explicit dual-state inline toggles (unambiguous at a glance)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -595,6 +605,131 @@ private fun MiniDualToggle(
                     color = if (selected) colors.textPrimary else colors.textSecondary,
                     maxLines = 1,
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NeonGlassQuickCard(
+    hasBackdrop: Boolean,
+    backdrop: IconBackdrop,
+    tone: IconTone,
+    onApplyPair: (IconBackdrop, IconTone) -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val modeIdx = when (tone.colorHarmony) {
+        IconTone.HARMONY_NEON_VAPOR -> 1
+        IconTone.HARMONY_WALLPAPER -> 2
+        IconTone.HARMONY_CYBER_COOL -> 3
+        else -> 0
+    }
+    OrangeCard(
+        containerColor = colors.cardSurface,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OrangeText(
+                    text = "暗黑霓虹玻",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                if (hasBackdrop) {
+                    val hasPlate = backdrop.hasPlate()
+                    OrangeChip(
+                        label = if (hasPlate) "有底板" else "无底板",
+                        selected = hasPlate,
+                        minHeight = UiHeight.ChipCompact,
+                        onClick = {
+                            val nextBd = if (hasPlate) {
+                                IconBackdrop.NONE.copy(official = backdrop.official, local = backdrop.local)
+                            } else {
+                                IconBackdrop.IOS_NEON_DARK_PLATE.copy(official = backdrop.official, local = backdrop.local)
+                            }
+                            onApplyPair(nextBd, tone)
+                        },
+                    )
+                }
+            }
+            OrangeSegmentedTabRow(
+                tabs = listOf("原色流光", "随机混搭", "固定渐变", "原色发光"),
+                selectedIndex = modeIdx,
+                onTabSelected = { idx ->
+                    val nextTone = when (idx) {
+                        1 -> tone.copy(colorHarmony = IconTone.HARMONY_NEON_VAPOR, colorHarmonyStrength = 100)
+                        2 -> {
+                            val rainbow = NEON_GLASS_PALETTES[0]
+                            val keepCurrent = tone.colorHarmony == IconTone.HARMONY_WALLPAPER
+                            tone.copy(
+                                colorHarmony = IconTone.HARMONY_WALLPAPER,
+                                colorHarmonyStrength = 100,
+                                fgCustomColor = if (keepCurrent) tone.fgCustomColor else rainbow.startColor,
+                                fgSecondaryColor = if (keepCurrent) tone.fgSecondaryColor else rainbow.endColor,
+                            )
+                        }
+                        3 -> tone.copy(colorHarmony = IconTone.HARMONY_CYBER_COOL, colorHarmonyStrength = 100)
+                        else -> tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
+                    }
+                    onApplyPair(backdrop, nextTone)
+                },
+                accentSelected = false,
+                height = 30.dp,
+                cornerRadius = UiRadius.Inner,
+            )
+            if (modeIdx == 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OrangeText(
+                        text = "同应用不闪烁 · 点按钮重洗整屏",
+                        fontSize = 11.5.sp,
+                        color = colors.textSecondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OrangeChip(
+                        label = "换一组配色",
+                        selected = true,
+                        minHeight = UiHeight.ChipCompact,
+                        onClick = {
+                            onApplyPair(backdrop, tone.copy(fgLightAngle = (tone.fgLightAngle + 37) % 360))
+                        },
+                    )
+                }
+            } else if (modeIdx == 2) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    NEON_GLASS_PALETTES.forEach { pal ->
+                        val selected = tone.fgCustomColor == pal.startColor && tone.fgSecondaryColor == pal.endColor
+                        OrangeChip(
+                            label = pal.name,
+                            selected = selected,
+                            minHeight = UiHeight.ChipCompact,
+                            onClick = {
+                                onApplyPair(
+                                    backdrop,
+                                    tone.copy(
+                                        colorHarmony = IconTone.HARMONY_WALLPAPER,
+                                        colorHarmonyStrength = 100,
+                                        fgCustomColor = pal.startColor,
+                                        fgSecondaryColor = pal.endColor,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
             }
         }
     }

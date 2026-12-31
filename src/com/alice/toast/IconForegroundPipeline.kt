@@ -752,6 +752,12 @@ object IconForegroundPipeline {
                 cur = alt
                 alt = swap
                 modified = true
+            } else if (fgStyle == IconTone.FG_NEON_GLASS) {
+                if (!DesignerStylizeEngine.applyNeonGlassPixels(cur, alt, width, height, toneCfg, lightAngle, cancelled)) return null
+                val swap = cur
+                cur = alt
+                alt = swap
+                modified = true
             } else {
                 if (!transformPixels(cur, alt, width, height, analysis!!, fgStyle,
                         toneCfg.fgTint, toneCfg.fgCustomColor, toneCfg.fgSecondaryColor, lightAngle, cancelled)) {

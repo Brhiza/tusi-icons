@@ -124,6 +124,7 @@ class DynamicIconStyle private constructor() {
                 IconTone.FG_MINIMAL_IOS18,
                 IconTone.FG_SDF_RELIGHT,
                 IconTone.FG_LIQUID_GLASS,
+                IconTone.FG_NEON_GLASS,
                 IconTone.FG_CEL_GOUACHE,
                 IconTone.FG_GRADIENT_MAP -> {
                     if (isDarkPlate) IconTone.FG_MONO_WHITE
@@ -577,6 +578,9 @@ class DynamicIconStyle private constructor() {
                 if (tone.fgStyle == IconTone.FG_DOT_MATRIX && tone.hasFgCustomColor) {
                     return tone.fgCustomColor
                 }
+                if (tone.fgStyle == IconTone.FG_NEON_GLASS) {
+                    return 0xFFFFFFFF.toInt()
+                }
                 if (tone.fgStyle == IconTone.FG_LIQUID_GLASS) {
                     if (tone.colorHarmony == IconTone.HARMONY_WALLPAPER &&
                             pureLuminance(tone.fgCustomColor) > 0.72) {
@@ -638,6 +642,7 @@ class DynamicIconStyle private constructor() {
                     weatherTone.fgStyle == IconTone.FG_MINIMAL_IOS18 ||
                     weatherTone.fgStyle == IconTone.FG_SDF_RELIGHT ||
                     weatherTone.fgStyle == IconTone.FG_LIQUID_GLASS ||
+                    weatherTone.fgStyle == IconTone.FG_NEON_GLASS ||
                     weatherTone.fgStyle == IconTone.FG_CEL_GOUACHE ||
                     weatherTone.fgStyle == IconTone.FG_RISOGRAPH ||
                     weatherTone.fgStyle == IconTone.FG_HALFTONE_DITHER ||

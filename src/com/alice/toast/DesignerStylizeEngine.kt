@@ -1,5 +1,6 @@
 package com.alice.toast
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import java.util.Arrays
 import java.util.function.BooleanSupplier
@@ -1481,6 +1482,412 @@ class DesignerStylizeEngine private constructor() {
                 }
             }
             return true
+        }
+
+        // 8 curated high-chroma neon gradient palettes for FG_NEON_GLASS (no muddy/grey randoms).
+        private val NEON_PALETTES: Array<IntArray> = arrayOf(
+            intArrayOf(0xFFFFCA34.toInt(), 0xFFFF566C.toInt(), 0xFFBA4EFF.toInt(), 0xFF2AC6FF.toInt(), 0xFF44F5A6.toInt()),
+            intArrayOf(0xFF38EEFF.toInt(), 0xFF7080FF.toInt(), 0xFFF258FF.toInt()),
+            intArrayOf(0xFFFFDC4A.toInt(), 0xFFFF7656.toInt(), 0xFFF23EA8.toInt(), 0xFF9452FF.toInt()),
+            intArrayOf(0xFFA8F8FF.toInt(), 0xFF36B2FF.toInt(), 0xFF4E66FF.toInt()),
+            intArrayOf(0xFFFF44A8.toInt(), 0xFFA848FF.toInt(), 0xFF407AFF.toInt()),
+            intArrayOf(0xFFA2FF52.toInt(), 0xFF2EEEAC.toInt(), 0xFF2CC4FF.toInt()),
+            intArrayOf(0xFFFFEC62.toInt(), 0xFFFF9430.toInt(), 0xFFFF4868.toInt()),
+            intArrayOf(0xFFFF92CE.toInt(), 0xFFB086FF.toInt(), 0xFF5CE0FF.toInt()),
+        )
+
+        private const val NEON_RAINBOW_START = 0xFFFFCA34.toInt()
+        private const val NEON_RAINBOW_END = 0xFF44F5A6.toInt()
+
+        private fun rgbToHsvPure(argb: Int, out: FloatArray) {
+            val r = ((argb ushr 16) and 0xFF) / 255f
+            val g = ((argb ushr 8) and 0xFF) / 255f
+            val b = (argb and 0xFF) / 255f
+            val maxC = Math.max(r, Math.max(g, b))
+            val minC = Math.min(r, Math.min(g, b))
+            val delta = maxC - minC
+            var h = 0f
+            if (delta > 1e-5f) {
+                h = when (maxC) {
+                    r -> ((g - b) / delta) % 6f
+                    g -> ((b - r) / delta) + 2f
+                    else -> ((r - g) / delta) + 4f
+                } * 60f
+                if (h < 0f) h += 360f
+            }
+            val s = if (maxC <= 1e-5f) 0f else clampf(delta / maxC, 0f, 1f)
+            out[0] = h
+            out[1] = s
+            out[2] = maxC
+        }
+
+        private fun hsvToRgbPure(hRaw: Float, sRaw: Float, vRaw: Float): Int {
+            var h = hRaw % 360f
+            if (h < 0f) h += 360f
+            val s = clampf(sRaw, 0f, 1f)
+            val v = clampf(vRaw, 0f, 1f)
+            val c = v * s
+            val x = c * (1f - Math.abs((h / 60f) % 2f - 1f))
+            val m = v - c
+            val r1: Float
+            val g1: Float
+            val b1: Float
+            when {
+                h < 60f -> { r1 = c; g1 = x; b1 = 0f }
+                h < 120f -> { r1 = x; g1 = c; b1 = 0f }
+                h < 180f -> { r1 = 0f; g1 = c; b1 = x }
+                h < 240f -> { r1 = 0f; g1 = x; b1 = c }
+                h < 300f -> { r1 = x; g1 = 0f; b1 = c }
+                else -> { r1 = c; g1 = 0f; b1 = x }
+            }
+            val r = clamp(Math.round((r1 + m) * 255f), 0, 255)
+            val g = clamp(Math.round((g1 + m) * 255f), 0, 255)
+            val b = clamp(Math.round((b1 + m) * 255f), 0, 255)
+            return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+
+        private fun computeNeonFingerprint(src: IntArray, w: Int, h: Int, seed: Int): Int {
+            var hash = -0x7ee3623b xor (seed * 16777619)
+            val stepY = Math.max(1, h / 12)
+            val stepX = Math.max(1, w / 12)
+            var y = stepY / 2
+            while (y < h) {
+                val row = y * w
+                var x = stepX / 2
+                while (x < w) {
+                    val px = src[row + x]
+                    val a = (px ushr 24) and 0xFF
+                    if (a > 24) {
+                        val lum = Math.round(lum01((px ushr 16) and 0xFF, (px ushr 8) and 0xFF, px and 0xFF) * 31f)
+                        hash = hash xor (((x * 31 + y) shl 5) + lum)
+                        hash *= 16777619
+                    }
+                    x += stepX
+                }
+                y += stepY
+            }
+            return hash and 0x7FFFFFFF
+        }
+
+        private fun sampleGradientStop(stops: IntArray, tRaw: Float, outRgb: FloatArray) {
+            val t = clampf(tRaw, 0f, 1f)
+            val n = stops.size
+            if (n <= 1) {
+                val c = if (n == 1) stops[0] else 0xFF38EEFF.toInt()
+                outRgb[0] = ((c ushr 16) and 0xFF) / 255f
+                outRgb[1] = ((c ushr 8) and 0xFF) / 255f
+                outRgb[2] = (c and 0xFF) / 255f
+                return
+            }
+            val pos = t * (n - 1)
+            val idx0 = Math.min(n - 2, pos.toInt())
+            val lt = pos - idx0
+            val c0 = stops[idx0]
+            val c1 = stops[idx0 + 1]
+            val r0 = ((c0 ushr 16) and 0xFF) / 255f
+            val g0 = ((c0 ushr 8) and 0xFF) / 255f
+            val b0 = (c0 and 0xFF) / 255f
+            val r1 = ((c1 ushr 16) and 0xFF) / 255f
+            val g1 = ((c1 ushr 8) and 0xFF) / 255f
+            val b1 = (c1 and 0xFF) / 255f
+            outRgb[0] = r0 + (r1 - r0) * lt
+            outRgb[1] = g0 + (g1 - g0) * lt
+            outRgb[2] = b0 + (b1 - b0) * lt
+        }
+
+        /**
+         * 8) FG_NEON_GLASS: dark-obsidian luminous neon glass shader using pure RGB math.
+         * Modes via tone.colorHarmony:
+         *   HARMONY_NONE (0)       -> Brand-color-derived neon flow (falls back to curated palettes if neutral)
+         *   HARMONY_NEON_VAPOR (10)-> Deterministic curated random mix seeded by fgLightAngle
+         *   HARMONY_WALLPAPER (5)  -> Fixed gradient (rainbow sentinel or fgCustomColor -> fgSecondaryColor)
+         *   HARMONY_CYBER_COOL (4) -> Multi-color brand glow preserving original hues (fallback to brand flow if neutral)
+         */
+        @JvmStatic
+        fun applyNeonGlassPixels(
+            src: IntArray, dst: IntArray, w: Int, h: Int,
+            tone: IconTone, lightAngle: Int, cancelled: BooleanSupplier?,
+        ): Boolean {
+            val len = w * h
+            val tintNorm = clamp(tone.fgTint, 0, 100) / 100f
+            val rimNorm = clamp(tone.fgEmboss, 0, 100) / 100f
+            val hsv = FloatArray(3)
+            val lums = FloatArray(Math.min(len, 4096))
+            var lumCount = 0
+            val stride = Math.max(1, len / 4096)
+
+            var visCount = 0
+            var satCount = 0
+            var darkCount = 0
+            var hueCos = 0.0
+            var hueSin = 0.0
+            var satWeightSum = 0.0
+            var x0 = w
+            var x1 = -1
+            var y0 = h
+            var y1 = -1
+
+            for (y in 0 until h) {
+                if (cancelled(cancelled, y)) return false
+                val row = y * w
+                for (x in 0 until w) {
+                    val idx = row + x
+                    val px = src[idx]
+                    val a = (px ushr 24) and 0xFF
+                    if (a <= 32) continue
+                    visCount++
+                    if (x < x0) x0 = x
+                    if (x > x1) x1 = x
+                    if (y < y0) y0 = y
+                    if (y > y1) y1 = y
+                    val lum = lum01((px ushr 16) and 0xFF, (px ushr 8) and 0xFF, px and 0xFF)
+                    if (lum < 0.35f) darkCount++
+                    if (idx % stride == 0 && lumCount < lums.size) lums[lumCount++] = lum
+                    rgbToHsvPure(px, hsv)
+                    if (hsv[1] >= 0.24f && hsv[2] >= 0.22f) {
+                        satCount++
+                        val wt = (hsv[1] * hsv[2]).toDouble()
+                        val rad = Math.toRadians(hsv[0].toDouble())
+                        hueCos += Math.cos(rad) * wt
+                        hueSin += Math.sin(rad) * wt
+                        satWeightSum += wt
+                    }
+                }
+            }
+            if (visCount == 0 || x1 < x0 || y1 < y0) {
+                System.arraycopy(src, 0, dst, 0, len)
+                return true
+            }
+
+            Arrays.sort(lums, 0, lumCount)
+            val p10 = if (lumCount > 0) lums[(lumCount * 0.10f).toInt().coerceIn(0, lumCount - 1)] else 0.1f
+            val p50 = if (lumCount > 0) lums[lumCount / 2] else 0.5f
+            val p90 = if (lumCount > 0) lums[(lumCount * 0.90f).toInt().coerceIn(0, lumCount - 1)] else 0.9f
+            val span = Math.max(0.125f, p90 - p10)
+            val darkRatio = darkCount.toFloat() / visCount
+            val satRatio = satCount.toFloat() / visCount
+            val isPureWhiteLayered = satRatio < 0.06f && p50 >= 0.85f && darkRatio < 0.05f
+            val darkDominant = !isPureWhiteLayered && p50 < 0.37f && darkRatio >= 0.42f
+            val smallDarkDetail = !isPureWhiteLayered && !darkDominant && darkRatio > 0f && darkRatio <= 0.16f
+
+            val seed = ((lightAngle % 360) + 360) % 360
+            val fp = computeNeonFingerprint(src, w, h, seed)
+            val brandGlowMode = tone.colorHarmony == IconTone.HARMONY_CYBER_COOL && satRatio >= 0.08f
+            val randomMixMode = tone.colorHarmony == IconTone.HARMONY_NEON_VAPOR
+            val fixedGradMode = tone.colorHarmony == IconTone.HARMONY_WALLPAPER
+
+            val stops: IntArray
+            val gradAngleDeg: Float
+            if (fixedGradMode) {
+                if (tone.fgCustomColor == NEON_RAINBOW_START && tone.fgSecondaryColor == NEON_RAINBOW_END) {
+                    stops = NEON_PALETTES[0]
+                    gradAngleDeg = 120f
+                } else {
+                    val h1 = FloatArray(3)
+                    val h2 = FloatArray(3)
+                    rgbToHsvPure(tone.fgCustomColor, h1)
+                    rgbToHsvPure(tone.fgSecondaryColor, h2)
+                    var dh = h2[0] - h1[0]
+                    if (dh > 180f) dh -= 360f
+                    if (dh < -180f) dh += 360f
+                    val mid = hsvToRgbPure(
+                        h1[0] + dh * 0.5f,
+                        clampf((h1[1] + h2[1]) * 0.5f + 0.08f, 0.58f, 0.94f),
+                        clampf((h1[2] + h2[2]) * 0.5f + 0.04f, 0.86f, 1f),
+                    )
+                    stops = intArrayOf(tone.fgCustomColor, mid, tone.fgSecondaryColor)
+                    gradAngleDeg = 132f
+                }
+            } else if (randomMixMode) {
+                val pIdx = fp % NEON_PALETTES.size
+                stops = NEON_PALETTES[pIdx]
+                gradAngleDeg = 105f + ((fp ushr 4) % 51).toFloat()
+            } else {
+                // Brand-color-derived neon flow (also fallback for neutral brandGlowMode icons like clear).
+                var baseHue = -1f
+                if (satWeightSum > 0.5 && satRatio >= 0.06f) {
+                    var deg = Math.toDegrees(Math.atan2(hueSin, hueCos)).toFloat()
+                    if (deg < 0f) deg += 360f
+                    baseHue = deg
+                } else if (tone.brandHint != 0) {
+                    rgbToHsvPure(tone.brandHint, hsv)
+                    if (hsv[1] >= 0.16f) baseHue = hsv[0]
+                }
+                if (baseHue >= 0f) {
+                    val satBase = 0.72f + 0.20f * tintNorm
+                    stops = intArrayOf(
+                        hsvToRgbPure(baseHue - 26f, clampf(satBase * 0.86f, 0.62f, 0.90f), 1.0f),
+                        hsvToRgbPure(baseHue + 6f, clampf(satBase, 0.74f, 0.94f), 0.98f),
+                        hsvToRgbPure(baseHue + 36f, clampf(satBase * 0.96f, 0.70f, 0.95f), 0.96f),
+                    )
+                    gradAngleDeg = 130f
+                } else {
+                    // Neutral icon with neither original color nor brand hint -> deterministic curated neon palette
+                    stops = NEON_PALETTES[fp % NEON_PALETTES.size]
+                    gradAngleDeg = 122f
+                }
+            }
+
+            val rad = Math.toRadians(gradAngleDeg.toDouble())
+            val dx = Math.cos(rad).toFloat()
+            val dy = Math.sin(rad).toFloat()
+            val spanScale = (Math.abs(dx) + Math.abs(dy)) * 0.5f
+            val invSpan = 1f / Math.max(1e-4f, spanScale)
+            val bw = Math.max(1f, (x1 - x0).toFloat())
+            val bh = Math.max(1f, (y1 - y0).toFloat())
+            val cx = (x0 + x1) * 0.5f
+            val cy = (y0 + y1) * 0.5f
+            val gradRgb = FloatArray(3)
+            val satBoost = 1.18f + 0.26f * tintNorm
+            val coreBoostScale = 0.12f + 0.16f * rimNorm
+            val rimAlphaScale = 0.35f + 0.38f * rimNorm
+
+            for (y in 0 until h) {
+                if (cancelled(cancelled, y)) return false
+                val row = y * w
+                val ny = (y - cy) / bh
+                val rowUp1 = Math.max(0, y - 1) * w
+                val rowUp2 = Math.max(0, y - 2) * w
+                for (x in 0 until w) {
+                    val idx = row + x
+                    val px = src[idx]
+                    val a = (px ushr 24) and 0xFF
+                    if (a == 0) {
+                        dst[idx] = 0
+                        continue
+                    }
+                    val origA = a / 255f
+                    var rr = ((px ushr 16) and 0xFF) / 255f
+                    var gg = ((px ushr 8) and 0xFF) / 255f
+                    var bb = (px and 0xFF) / 255f
+                    val lum = lum01((px ushr 16) and 0xFF, (px ushr 8) and 0xFF, px and 0xFF)
+
+                    val outR: Float
+                    val outG: Float
+                    val outB: Float
+                    val outA: Float
+
+                    if (brandGlowMode) {
+                        // Preserve multi-color brand hues while lifting dark bodies & boosting neon vibrance.
+                        if (lum < 0.45f) {
+                            val lift = (0.45f - lum) * 0.80f
+                            rr = clampf(rr + lift, 0f, 1f)
+                            gg = clampf(gg + lift, 0f, 1f)
+                            bb = clampf(bb + lift, 0f, 1f)
+                        }
+                        val gNew = 0.2126f * rr + 0.7152f * gg + 0.0722f * bb
+                        rr = clampf((gNew + (rr - gNew) * satBoost) * 1.12f, 0f, 1f)
+                        gg = clampf((gNew + (gg - gNew) * satBoost) * 1.12f, 0f, 1f)
+                        bb = clampf((gNew + (bb - gNew) * satBoost) * 1.12f, 0f, 1f)
+                        outR = rr
+                        outG = gg
+                        outB = bb
+                        outA = origA
+                    } else {
+                        val nx = (x - cx) / bw
+                        val proj = nx * dx + ny * dy
+                        val t = clampf(proj * invSpan * 0.70f + 0.5f, 0f, 1f)
+                        sampleGradientStop(stops, t, gradRgb)
+
+                        val effA: Float
+                        if (isPureWhiteLayered) {
+                            effA = Math.pow(origA.toDouble(), 0.90).toFloat()
+                        } else {
+                            val rel = clampf((lum - p10) / span, 0f, 1f)
+                            if (darkDominant) {
+                                val map = if (lum < 0.37f) {
+                                    0.90f + 0.10f * (1f - lum / 0.37f)
+                                } else {
+                                    0.56f + 0.30f * (1f - rel)
+                                }
+                                effA = origA * clampf(map, 0.56f, 1f)
+                            } else {
+                                val sm = rel * rel * (3f - 2f * rel)
+                                var layerW = (0.58f - 0.10f * tintNorm) + (0.42f + 0.10f * tintNorm) * sm
+                                if (smallDarkDetail && lum < 0.38f) {
+                                    val cRaw = clampf((lum - 0.09f) / 0.29f, 0f, 1f)
+                                    val cut = cRaw * cRaw * (3f - 2f * cRaw)
+                                    layerW = 0.14f + 0.44f * cut
+                                }
+                                effA = origA * clampf(layerW, 0.12f, 1f)
+                            }
+                        }
+
+                        val coreBoost = clampf((effA - 0.72f) / 0.28f, 0f, 1f) * coreBoostScale
+                        outR = gradRgb[0] * (1f - coreBoost) + coreBoost
+                        outG = gradRgb[1] * (1f - coreBoost) + coreBoost
+                        outB = gradRgb[2] * (1f - coreBoost) + coreBoost
+                        outA = effA
+                    }
+
+                    // Crisp 1.5px top-left luminous rim edge for glass thickness
+                    val upA = ((src[rowUp1 + x] ushr 24) and 0xFF) / 255f
+                    val up2A = ((src[rowUp2 + x] ushr 24) and 0xFF) / 255f
+                    val leftA = ((src[row + Math.max(0, x - 1)] ushr 24) and 0xFF) / 255f
+                    val rimTop = clampf(origA - (upA * 0.55f + up2A * 0.45f), 0f, 1f)
+                    val rimLeft = clampf(origA - leftA, 0f, 1f)
+                    val rim = clampf(rimTop * 0.85f + rimLeft * 0.35f, 0f, 1f) * rimAlphaScale *
+                        clampf((outA - 0.35f) / 0.35f, 0f, 1f)
+
+                    val finalR = clampf(outR * (1f - rim) + rim, 0f, 1f)
+                    val finalG = clampf(outG * (1f - rim) + rim, 0f, 1f)
+                    val finalB = clampf(outB * (1f - rim) + rim, 0f, 1f)
+                    val ia = clamp(Math.round(outA * 255f), 0, 255)
+                    val ir = clamp(Math.round(finalR * 255f), 0, 255)
+                    val ig = clamp(Math.round(finalG * 255f), 0, 255)
+                    val ib = clamp(Math.round(finalB * 255f), 0, 255)
+                    dst[idx] = ((((ia shl 24) or (ir shl 16)) or (ig shl 8)) or ib)
+                }
+            }
+            return true
+        }
+
+        /**
+         * Fast sampled dominant luminous accent color for FG_NEON_GLASS outer glow and inner plate bloom.
+         */
+        @JvmStatic
+        fun resolveNeonGlassAccent(bmp: Bitmap?, tone: IconTone, fallbackBrand: Int): Int {
+            if (bmp != null && !bmp.isRecycled && bmp.width > 0 && bmp.height > 0) {
+                val w = bmp.width
+                val h = bmp.height
+                val stepX = Math.max(1, w / 16)
+                val stepY = Math.max(1, h / 16)
+                var rs = 0.0
+                var gs = 0.0
+                var bs = 0.0
+                var ws = 0.0
+                var y = stepY / 2
+                while (y < h) {
+                    var x = stepX / 2
+                    while (x < w) {
+                        val px = bmp.getPixel(x, y)
+                        val a = (px ushr 24) and 0xFF
+                        if (a > 90) {
+                            val r = (px ushr 16) and 0xFF
+                            val g = (px ushr 8) and 0xFF
+                            val b = px and 0xFF
+                            val sat = Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b))
+                            val wt = (a / 255.0) * (sat + 24.0)
+                            rs += r * wt
+                            gs += g * wt
+                            bs += b * wt
+                            ws += wt
+                        }
+                        x += stepX
+                    }
+                    y += stepY
+                }
+                if (ws > 10.0) {
+                    val rr = clamp(Math.round((rs / ws).toFloat()), 0, 255)
+                    val gg = clamp(Math.round((gs / ws).toFloat()), 0, 255)
+                    val bb = clamp(Math.round((bs / ws).toFloat()), 0, 255)
+                    return (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+                }
+            }
+            if (tone.colorHarmony == IconTone.HARMONY_WALLPAPER) {
+                return IconForegroundPipeline.mixArgb(tone.fgCustomColor, tone.fgSecondaryColor, 0.5f)
+            }
+            return if (fallbackBrand != 0) fallbackBrand else 0xFF889EFF.toInt()
         }
     }
 }

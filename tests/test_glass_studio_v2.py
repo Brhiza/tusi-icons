@@ -857,6 +857,47 @@ public class CheckGlassStudioV2 {
                 "LiquidGlass shaped glyph failed: " + m);
             eq(glyphOut[0], 0, "LiquidGlass shaped glyph preserves transparent corner in mode " + m);
         }
+
+        // --- Dark Neon Glass (FG_NEON_GLASS): V5 roundtrip, dark preview, 4 modes & seed switch ---
+        IconTone ngBrand = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_NEON_GLASS, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 76, 78, 76, 28, 315,
+            IconTone.DEFAULT_FG_SECONDARY_COLOR, IconTone.HARMONY_NONE, 0, 0, 100, 0);
+        check(ngBrand.needsDarkPreviewWithoutPlate(), "FG_NEON_GLASS needs dark preview without plate");
+        eq(ngBrand.fgStyleName(), "暗黑霓虹玻", "FG_NEON_GLASS label");
+        String ngCode = AppearanceRecipe.encode(IconBackdrop.IOS_NEON_DARK_PLATE, ngBrand);
+        byte[] ngBuf = Base64.getUrlDecoder().decode(ngCode.substring(AppearanceRecipe.PREFIX.length()));
+        eq((int) ngBuf[0], 5, "FG_NEON_GLASS encodes as V5");
+        AppearanceRecipe.Entry ngDec = AppearanceRecipe.decode(ngCode, false, false, false, false);
+        check(ngDec != null, "FG_NEON_GLASS V5 decode failed");
+        eq(ngDec.tone.fgStyle, IconTone.FG_NEON_GLASS, "FG_NEON_GLASS V5 fgStyle roundtrip");
+        eq(ngDec.tone.fgGlow, 76, "FG_NEON_GLASS V5 fgGlow roundtrip");
+        IconTone ngRandomA = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_NEON_GLASS, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 76, 78, 76, 28, 315,
+            IconTone.DEFAULT_FG_SECONDARY_COLOR, IconTone.HARMONY_NEON_VAPOR, 100, 0, 100, 0);
+        IconTone ngRainbow = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_NEON_GLASS, 0xFFFFCA34, 100, 78, 78, 78, 28, 315,
+            0xFF44F5A6, IconTone.HARMONY_WALLPAPER, 100, 0, 100, 0);
+        IconTone ngGlow = new IconTone(0, 0, 100, 0, 100, false, false,
+            IconTone.FG_NEON_GLASS, IconTone.DEFAULT_FG_CUSTOM_COLOR, 100, 74, 72, 74, 28, 315,
+            IconTone.DEFAULT_FG_SECONDARY_COLOR, IconTone.HARMONY_CYBER_COOL, 100, 0, 100, 0);
+        int[] ngOut = new int[slen];
+        int[] ngOut2 = new int[slen];
+        for (IconTone nt : new IconTone[]{ngBrand, ngRandomA, ngRainbow, ngGlow}) {
+            check(DesignerStylizeEngine.applyNeonGlassPixels(glyphSrc, ngOut, sw, sh, nt, nt.fgLightAngle, null),
+                "NeonGlass mode failed: " + nt.colorHarmony);
+            eq(ngOut[0], 0, "NeonGlass preserves transparent corner in mode " + nt.colorHarmony);
+            int ngChanged = 0;
+            for (int i = 0; i < slen; i++) if (ngOut[i] != glyphSrc[i]) ngChanged++;
+            check(ngChanged > 50, "NeonGlass mode " + nt.colorHarmony + " too little change: " + ngChanged);
+        }
+        check(DesignerStylizeEngine.applyNeonGlassPixels(glyphSrc, ngOut, sw, sh, ngRandomA, 315, null), "NeonGlass seed A");
+        int seedDiff = 0;
+        for (int s = 1; s <= 7 && seedDiff == 0; s++) {
+            int altSeed = (315 + s * 37) % 360;
+            check(DesignerStylizeEngine.applyNeonGlassPixels(glyphSrc, ngOut2, sw, sh, ngRandomA, altSeed, null), "NeonGlass seed B");
+            for (int i = 0; i < slen; i++) if (ngOut[i] != ngOut2[i]) seedDiff++;
+        }
+        check(seedDiff > 0, "NeonGlass random mix seed change must alter output pixels");
         check(DesignerStylizeEngine.applyLiquidGlassPixels(glyphSrc, glyphOut, sw, sh, lgModes[2], 315, null),
             "LiquidGlass shaped glyph clear dark rerun");
         int gMid = glyphOut[16 * sw + 16];

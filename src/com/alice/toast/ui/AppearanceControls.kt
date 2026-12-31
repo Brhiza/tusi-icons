@@ -419,6 +419,7 @@ internal fun ForegroundFxSliders(
         IconTone.FG_HALFTONE_DITHER -> "网点↔抖动"
         IconTone.FG_GRADIENT_MAP -> "色带重心"
         IconTone.FG_LIQUID_GLASS -> "通透折射"
+        IconTone.FG_NEON_GLASS -> "霓虹浓郁"
         else -> tintLabel
     }
     val resolvedEmbossLabel = when (displayedFg) {
@@ -437,6 +438,7 @@ internal fun ForegroundFxSliders(
         IconTone.FG_HALFTONE_DITHER -> "颗粒尺寸"
         IconTone.FG_GRADIENT_MAP -> "立体微雕"
         IconTone.FG_LIQUID_GLASS -> "棱边高光"
+        IconTone.FG_NEON_GLASS -> "顶棱高光"
         else -> embossLabel
     }
     val resolvedGlowLabel = when (displayedFg) {
@@ -455,6 +457,7 @@ internal fun ForegroundFxSliders(
         IconTone.FG_HALFTONE_DITHER -> "微光"
         IconTone.FG_GRADIENT_MAP -> "高光辉光"
         IconTone.FG_LIQUID_GLASS -> "焦散微光"
+        IconTone.FG_NEON_GLASS -> "霓虹光晕"
         else -> glowLabel
     }
     if (displayedFg != IconTone.FG_ORIGINAL || tone.isOutlineStyle()) {
@@ -604,6 +607,7 @@ internal fun palettesForForegroundStyle(fgStyle: Int): List<DuotonePalette> = wh
     IconTone.FG_GRADIENT_MAP -> GRADIENT_MAP_PALETTES
     IconTone.FG_HALFTONE_DITHER -> MAC84_PALETTES
     IconTone.FG_LIQUID_GLASS -> LIQUID_GLASS_PALETTES
+    IconTone.FG_NEON_GLASS -> NEON_GLASS_PALETTES
     else -> DUOTONE_PALETTES
 }
 
@@ -633,7 +637,8 @@ internal fun ForegroundMaterialSection(
         tone.fgStyle == IconTone.FG_RISOGRAPH ||
         tone.fgStyle == IconTone.FG_HALFTONE_DITHER ||
         tone.fgStyle == IconTone.FG_GRADIENT_MAP ||
-        tone.fgStyle == IconTone.FG_LIQUID_GLASS
+        tone.fgStyle == IconTone.FG_LIQUID_GLASS ||
+        tone.fgStyle == IconTone.FG_NEON_GLASS
     if (!hasPickerBlock) return
     StudioSectionTitle(title)
     when {
@@ -692,6 +697,7 @@ internal fun ForegroundMaterialSection(
                 IconTone.FG_HALFTONE_DITHER -> "亮部墨色" to "暗部墨色"
                 IconTone.FG_GRADIENT_MAP -> "高光锚色" to "暗部锚色"
                 IconTone.FG_LIQUID_GLASS -> "玻璃主色" to "高光辅色"
+                IconTone.FG_NEON_GLASS -> "渐变起点" to "渐变终点"
                 else -> "起色" to "终色"
             }
             Spacer(Modifier.height(4.dp))
@@ -702,7 +708,7 @@ internal fun ForegroundMaterialSection(
                 onSelect = { pal ->
                     val next = if (tone.fgStyle == IconTone.FG_STICKER_BORDER) {
                         tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)
-                    } else if (tone.fgStyle == IconTone.FG_DOT_MATRIX || tone.fgStyle == IconTone.FG_MINIMAL_IOS18 || tone.fgStyle == IconTone.FG_VOXEL_Y2K || tone.fgStyle == IconTone.FG_LIQUID_GLASS) {
+                    } else if (tone.fgStyle == IconTone.FG_DOT_MATRIX || tone.fgStyle == IconTone.FG_MINIMAL_IOS18 || tone.fgStyle == IconTone.FG_VOXEL_Y2K || tone.fgStyle == IconTone.FG_LIQUID_GLASS || tone.fgStyle == IconTone.FG_NEON_GLASS) {
                         tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor, colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)
                     } else {
                         tone.copy(fgCustomColor = pal.startColor, fgSecondaryColor = pal.endColor)
@@ -774,6 +780,50 @@ internal fun ForegroundMaterialSection(
                         minHeight = UiHeight.ChipCompact,
                         onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_WALLPAPER, colorHarmonyStrength = 100)) },
                     )
+                } else if (tone.fgStyle == IconTone.FG_NEON_GLASS) {
+                    val m = tone.colorHarmony
+                    OrangeChip(
+                        label = "原色流光",
+                        selected = m != IconTone.HARMONY_NEON_VAPOR && m != IconTone.HARMONY_WALLPAPER && m != IconTone.HARMONY_CYBER_COOL,
+                        minHeight = UiHeight.ChipCompact,
+                        onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NONE, colorHarmonyStrength = 0)) },
+                    )
+                    OrangeChip(
+                        label = "随机混搭",
+                        selected = m == IconTone.HARMONY_NEON_VAPOR,
+                        minHeight = UiHeight.ChipCompact,
+                        onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_NEON_VAPOR, colorHarmonyStrength = 100)) },
+                    )
+                    OrangeChip(
+                        label = "固定渐变",
+                        selected = m == IconTone.HARMONY_WALLPAPER,
+                        minHeight = UiHeight.ChipCompact,
+                        onClick = {
+                            val r = NEON_GLASS_PALETTES[0]
+                            onUpdateTone(
+                                tone.copy(
+                                    colorHarmony = IconTone.HARMONY_WALLPAPER,
+                                    colorHarmonyStrength = 100,
+                                    fgCustomColor = if (m == IconTone.HARMONY_WALLPAPER) tone.fgCustomColor else r.startColor,
+                                    fgSecondaryColor = if (m == IconTone.HARMONY_WALLPAPER) tone.fgSecondaryColor else r.endColor,
+                                ),
+                            )
+                        },
+                    )
+                    OrangeChip(
+                        label = "原色发光",
+                        selected = m == IconTone.HARMONY_CYBER_COOL,
+                        minHeight = UiHeight.ChipCompact,
+                        onClick = { onUpdateTone(tone.copy(colorHarmony = IconTone.HARMONY_CYBER_COOL, colorHarmonyStrength = 100)) },
+                    )
+                    if (m == IconTone.HARMONY_NEON_VAPOR) {
+                        OrangeChip(
+                            label = "换一组",
+                            selected = false,
+                            minHeight = UiHeight.ChipCompact,
+                            onClick = { onUpdateTone(tone.copy(fgLightAngle = (tone.fgLightAngle + 37) % 360)) },
+                        )
+                    }
                 } else if (tone.fgStyle == IconTone.FG_LIQUID_GLASS) {
                     val cr = ((tone.fgCustomColor ushr 16) and 0xFF) / 255f
                     val cg = ((tone.fgCustomColor ushr 8) and 0xFF) / 255f
@@ -844,7 +894,7 @@ internal fun ForegroundMaterialSection(
                         },
                     )
                 }
-                val showPairPicker = tone.fgStyle != IconTone.FG_LIQUID_GLASS ||
+                val showPairPicker = (tone.fgStyle != IconTone.FG_LIQUID_GLASS && tone.fgStyle != IconTone.FG_NEON_GLASS) ||
                     tone.colorHarmony == IconTone.HARMONY_WALLPAPER
                 if (showPairPicker) {
                     OrangeChip(label = firstLabel, selected = !editFgEnd, minHeight = UiHeight.ChipCompact, onClick = { editFgEnd = false })
@@ -876,7 +926,7 @@ internal fun ForegroundMaterialSection(
                     )
                 }
             }
-            if (tone.fgStyle != IconTone.FG_LIQUID_GLASS || tone.colorHarmony == IconTone.HARMONY_WALLPAPER) {
+            if ((tone.fgStyle != IconTone.FG_LIQUID_GLASS && tone.fgStyle != IconTone.FG_NEON_GLASS) || tone.colorHarmony == IconTone.HARMONY_WALLPAPER) {
                 BackdropColorPicker(
                     selected = if (editFgEnd) tone.fgSecondaryColor else tone.fgCustomColor,
                     wallpaperColors = state.wallpaperPaletteColors,
@@ -946,7 +996,8 @@ internal fun StudioColorHarmonyAndPreToneSection(
                 tone.fgStyle == IconTone.FG_SDF_RELIGHT ||
                 tone.fgStyle == IconTone.FG_EXTRUDE_3D ||
                 tone.fgStyle == IconTone.FG_CEL_GOUACHE ||
-                tone.fgStyle == IconTone.FG_LIQUID_GLASS
+                tone.fgStyle == IconTone.FG_LIQUID_GLASS ||
+                tone.fgStyle == IconTone.FG_NEON_GLASS
             val nextFg = when {
                 !fallbackUnsupportedToOriginal -> tone.fgStyle
                 mode == IconTone.HARMONY_NONE -> tone.fgStyle

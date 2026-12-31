@@ -211,6 +211,14 @@ def _cmd_sync(args):
         raise SystemExit(f'以下工作区因未提交改动被跳过：{", ".join(skipped)}')
 
 
+def _cmd_sync_shared(args):
+    mode = '--check' if args.check else '--apply'
+    subprocess.run(
+        [sys.executable, str(ROOT / 'tools/sync_shared.py'), mode, '--target', args.target],
+        cwd=ROOT, check=True,
+    )
+
+
 def _cmd_build(args):
     targets = _resolve_targets(ROOT, args.targets)
     jobs = max(1, int(getattr(args, 'jobs', 1) or 1))
@@ -632,6 +640,11 @@ def build_parser():
     ps = sub.add_parser('sync', help='将 main 公共改动同步到产品分支')
     ps.add_argument('targets', nargs='*', default=['all'], help='all / release / developing / 风格键')
     ps.set_defaults(func=_cmd_sync)
+
+    psh = sub.add_parser('sync-shared', help='将 main 同源引擎/UI/素材/iconkit 同步到吐司图标与主题助手')
+    psh.add_argument('--check', action='store_true', help='仅检查漂移不写入')
+    psh.add_argument('--target', choices=('all', 'tusi-app', 'theme-assistant'), default='all')
+    psh.set_defaults(func=_cmd_sync_shared)
 
     pb = sub.add_parser('build', help='在对应产品工作区执行构建（支持多目标）')
     pb.add_argument('targets', nargs='+', help='all / release / developing / 风格键')
