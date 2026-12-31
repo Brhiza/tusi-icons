@@ -6579,7 +6579,7 @@ app_webcat_app223806_49f800	top.webcat.app223806	top.webcat.myapp.MainActivity	m
 app_wkbin_taixu_e58fc0	top.wkbin.taixu	top.wkbin.taixu.MainActivity	maildec31a 反馈 v1.18.0，图像 SHA-256 de630e241582599cada2414e8280f46e9b138f5c175bb04f2a392c6a439dc7d8；未独立核验 APK 或设备
 app_uni_uni874de3d_a82398	uni.UNI874DE3D	io.dcloud.PandoraEntry	maildec31a 反馈 v1.3.1，图像 SHA-256 ebff2670d89cfeaf3052f59e42617785993bd0d22ce6c880af40586717a93d90；未独立核验 APK 或设备
 cn_routine	com.dandelion.routine	com.dandelion.routine.DefaultLauncher	maildec31b 可补入口（已视觉核对一致：小日常）
-icon2fca114e	com.kingpoint.gmcchh	com.mc10086.cmcc.base.StartPageActivity	maildec31b 可补入口（已视觉核对一致：中国移动广东）
+icon3e617b7c	com.kingpoint.gmcchh	com.mc10086.cmcc.base.StartPageActivity	maildec31b 可补入口（已视觉核对一致：中国移动广东）
 iconb9456567	com.tencent.map	com.tsng.dyhhvf.MainActivityLauncher	maildec31b 可补入口（已视觉核对一致：腾讯地图）
 icon9c3f85d4	com.v2ray.ang.fdroid	com.v2ray.ang.ui.main.MainActivity	maildec31b 可补入口（已视觉核对一致：v2rayNG）
 app_github_bbzq_c7fcad	io.github.bbzq	io.github.bbzq.IntroActivity	maildec31b 可补入口（已视觉核对一致：BBZQ）
