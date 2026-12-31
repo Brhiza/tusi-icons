@@ -565,16 +565,16 @@ class IconBackdrop {
                 false, false, 84, true, GLASS_TINT_CLEAR, 8, 32, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
                 50, 50, 52, 44, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
         @JvmField val IOS_LIQUID_DEFAULT_PLATE: IconBackdrop = IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
-                false, false, 0, true, GLASS_TINT_CLEAR, 22, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
-                50, 50, 0, 46, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+                false, false, 0, true, GLASS_TINT_CLEAR, 16, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+                50, 50, 0, 30, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
                 .withOverlay(OVERLAY_LIQUID_GLASS, 92)
         @JvmField val IOS_LIQUID_BRAND_PLATE: IconBackdrop = IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
                 false, false, 0, true, GLASS_TINT_BRAND, 62, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
                 50, 54, 0, 48, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
                 .withOverlay(OVERLAY_LIQUID_GLASS, 90)
         @JvmField val IOS_LIQUID_CLEAR_PLATE: IconBackdrop = IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
-                false, false, 0, true, GLASS_TINT_FROST, 34, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
-                50, 50, 0, 46, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
+                false, false, 0, true, GLASS_TINT_FROST, 16, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
+                50, 50, 0, 24, DEFAULT_LIGHT_ANGLE, DEFAULT_RIM_WIDTH, 0, 0, 0)
                 .withOverlay(OVERLAY_LIQUID_GLASS, 92)
         @JvmField val IOS_LIQUID_DARK_PLATE: IconBackdrop = IconBackdrop(STYLE_LIQUID_GLASS, 25, DEFAULT_ICON_SCALE, DEFAULT_INSET,
                 false, false, 0, true, GLASS_TINT_SMOKE, 74, 0, BRAND_MODE_MIX, DEFAULT_CUSTOM_COLOR,
