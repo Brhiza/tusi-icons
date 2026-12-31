@@ -51,7 +51,6 @@
   <item component="ComponentInfo{com.samsung.android.spay/com.samsung.android.spay.ui.SpayMainActivity}" drawable="icon8af3ce61" />
   <item component="ComponentInfo{com.meizu.mznfcpay/com.meizu.mznfcpay.homepage.HomeActivity}" drawable="icon8af3ce61" />
   <item component="ComponentInfo{com.vivo.wallet/com.vivo.wallet.StartPageActivity}" drawable="icon8af3ce61" />
-  <item component="ComponentInfo{com.mipay.wallet/com.xiaomi.jr.app.MiFinanceActivit}" drawable="icon8af3ce61" />
   <item component="ComponentInfo{com.mipay.wallet/com.xiaomi.jr.app.MiFinanceActivity}" drawable="icon8af3ce61" />
   <item component="ComponentInfo{com.coloros.weather2/com.coloros.weather.main.view.WeatherMainActivity}" drawable="icone913221f" />
   <item component="ComponentInfo{com.sec.android.daemonapp/com.samsung.android.weather.app.AppLauncherActivity}" drawable="icone913221f" />
@@ -11303,7 +11302,6 @@
   <item component="ComponentInfo{com.cyletix.cyime/com.kingzcheung.xime.launcher.IconNeonBare}" drawable="toast_mail_349d53855c" />
   <item component="ComponentInfo{com.huamu013.ZhihuMinusMinus/com.huamu013.ZhihuMinusMinus.AppIconSlateAlias}" drawable="toast_mail_6c69d0f5c7" />
   <item component="ComponentInfo{com.itos.metric.monitor/com.itos.metric.monitor.MainActivitySimpleAlias}" drawable="app_itos_metric_monitor_f941e4" />
-  <item component="ComponentInfo{com.kugou.android.lite/ink.trantor.coneplayer.StyleWhiteAlias}" drawable="icond5a501f0" />
   <item component="ComponentInfo{com.maxmpz.audioplayer/com.maxmpz.audioplayer.white_play_adaptive}" drawable="app_maxmpz_audioplayer_dc9b12" />
   <item component="ComponentInfo{com.poweramp.v3.aurora/com.poweramp.v3.aurora.LauncherAlias}" drawable="app_v3_aurora_1906b1" />
   <item component="ComponentInfo{com.realmecomm.app/com.android.realme2.start.view.AdvertiseActivity}" drawable="icon52652fe7" />

@@ -1736,6 +1736,17 @@ class ThemeExport : ThemeArchive.Renderer {
                     if (effMask.includesLocal()) {
                         val selfPkg = app.packageName
                         val customPkg = CustomPack.packageName(app)
+                        val visibleClsOwners = HashMap<String, String>()
+                        for (flat in visible) {
+                            val pkg = entryPackage(flat)
+                            val cls = entryClass(flat)
+                            if (pkg.isEmpty() || cls.isEmpty()) continue
+                            val lowCls = cls.lowercase(Locale.ROOT)
+                            val prev = visibleClsOwners[lowCls]
+                            visibleClsOwners[lowCls] = if (prev == null || prev == pkg) pkg else ""
+                        }
+                        val iconKeysLower = HashSet<String>(icons.size * 2 + 1)
+                        for (k in icons.keys) iconKeysLower.add(k.lowercase(Locale.ROOT))
                         var idx = 0
                         for (flat in visible) {
                             val pkg = entryPackage(flat)
@@ -1749,9 +1760,18 @@ class ThemeExport : ThemeArchive.Renderer {
                                     ComponentName(pkg, pkg)
                                     else ComponentName(pkg, cls)
                             export.unadaptedComponents.put(synthKey, cn)
-                            if (!hasPkg) icons.put(pkg, synthKey)
-                            if (targetFormat.supportsActivityNames() && !cls.isEmpty() && !icons.containsKey(cls)) {
-                                icons.put(cls, synthKey)
+                            if (!hasPkg) {
+                                icons.put(pkg, synthKey)
+                                iconKeysLower.add(pkg.lowercase(Locale.ROOT))
+                            }
+                            if (targetFormat.supportsActivityNames() && !cls.isEmpty()) {
+                                val lowCls = cls.lowercase(Locale.ROOT)
+                                if (!iconKeysLower.contains(lowCls)
+                                        && pkg == visibleClsOwners[lowCls]
+                                        && !rules.isActivityClassUsedByOtherPackage(pkg, cls)) {
+                                    icons.put(cls, synthKey)
+                                    iconKeysLower.add(lowCls)
+                                }
                             }
                             unadaptedCount++
                         }

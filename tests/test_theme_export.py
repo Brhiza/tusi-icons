@@ -2557,6 +2557,193 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         )
         self.assertTrue(any("BBKTheme" in e and "icons/" in e for e in audit_theme(bad_itz_order)["errors"]))
 
+    def test_shared_activity_class_never_leaks_across_packages(self):
+        apk = self.root / "shared_splash.apk"
+        appfilter = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item component="ComponentInfo{com.dragon.read/com.dragon.read.pages.splash.SplashActivity}" drawable="icon4d69d827" />
+  <item component="ComponentInfo{com.phoenix.read/com.dragon.read.pages.splash.SplashActivity}" drawable="cn_hongguo" />
+  <item component="ComponentInfo{com.kylin.read/com.dragon.read.pages.splash.SplashActivity}" drawable="toast_red_comic" />
+  <item component="ComponentInfo{com.demo.multi/com.dragon.read.pages.splash.SplashActivity}" drawable="ico_multi_a" />
+  <item component="ComponentInfo{com.demo.multi/com.demo.multi.AltActivity}" drawable="ico_multi_b" />
+</resources>
+"""
+        drawables = {
+            "icon4d69d827": _make_png((226, 39, 21, 255)),
+            "cn_hongguo": _make_png((250, 91, 26, 255)),
+            "toast_red_comic": _make_png((33, 236, 178, 255)),
+            "ico_multi_a": _make_png((40, 120, 220, 255)),
+            "ico_multi_b": _make_png((120, 40, 220, 255)),
+        }
+        with ZipFile(apk, "w", compression=ZIP_DEFLATED) as zf:
+            zf.writestr("assets/appfilter.xml", appfilter.encode("utf-8"))
+            for key, raw in drawables.items():
+                zf.writestr(f"res/drawable-nodpi-v4/{key}.png", raw)
+
+        for suffix, nested_icons, prefix in (
+            ("itz", None, "icons/"),
+            ("mtz", "icons", "res/drawable-xxhdpi/"),
+            ("hwt", "icons", ""),
+            ("hnt", "icons", ""),
+        ):
+            out = self.root / f"shared_splash.{suffix}"
+            subprocess.run(
+                [sys.executable, str(EXPORT_SCRIPT), str(apk), str(out),
+                 "--title", "SharedSplash", "--author", "Brhiza", "--version", "1.0.0"],
+                check=True, capture_output=True, text=True,
+            )
+            with ZipFile(out) as zf:
+                if nested_icons is None:
+                    names = set(zf.namelist())
+                else:
+                    with ZipFile(BytesIO(zf.read(nested_icons))) as izf:
+                        names = set(izf.namelist())
+                self.assertIn(f"{prefix}com.dragon.read.png", names)
+                self.assertIn(f"{prefix}com.phoenix.read.png", names)
+                self.assertIn(f"{prefix}com.kylin.read.png", names)
+                self.assertIn(f"{prefix}com.demo.multi.png", names)
+                self.assertIn(f"{prefix}com.demo.multi.AltActivity.png", names)
+                self.assertNotIn(f"{prefix}com.dragon.read.pages.splash.SplashActivity.png", names)
+
+    def test_real_appfilter_zero_activity_hijack_python_and_java(self):
+        framework_dir = str(ROOT / "framework")
+        if framework_dir not in sys.path:
+            sys.path.insert(0, framework_dir)
+        from export_themes import (
+            SHARED_SDK_ACTIVITY_PREFIXES,
+            parse_mapping,
+            resolve_entries,
+        )
+        from collections import defaultdict
+
+        xml_path = ROOT / "assets/appfilter.xml"
+        aliases_path = ROOT / "assets/aliases.tsv"
+        aliases = {}
+        for line in aliases_path.read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2:
+                aliases[parts[0]] = parts[1]
+        pkg_keys, pkg_items = parse_mapping(xml_path.read_bytes(), aliases)
+        all_pkgs = set(pkg_keys.keys())
+        all_pkgs_lower = {p.lower(): p for p in all_pkgs}
+        cls_to_pkgs = defaultdict(set)
+        for p, items in pkg_items.items():
+            for cls, key in items:
+                cls_to_pkgs[cls.lower()].add((p, key))
+
+        def find_ns_owner(cls: str):
+            parts = cls.split(".")
+            for i in range(len(parts) - 1, 1, -1):
+                cand = ".".join(parts[:i]).lower()
+                if cand in all_pkgs_lower:
+                    return all_pkgs_lower[cand]
+            return None
+
+        def assert_zero_hijack(label: str, mapping: dict[str, str]):
+            violations = []
+            for k, v in mapping.items():
+                if k in all_pkgs or k.lower() in all_pkgs_lower:
+                    continue
+                low = k.lower()
+                if k.count(".") < 2 or any(low.startswith(pref) for pref in SHARED_SDK_ACTIVITY_PREFIXES):
+                    violations.append(f"{label} unsafe cls: {k} -> {v}")
+                    continue
+                owners = cls_to_pkgs.get(low, set())
+                owner_keys = {ok for _, ok in owners}
+                if len(owner_keys) > 1:
+                    violations.append(f"{label} multi-drawable cls collision: {k} -> {v} vs {sorted(owners)}")
+                    continue
+                ns = find_ns_owner(k)
+                declarers = {op for op, _ in owners}
+                if ns and ns not in declarers:
+                    ns_keys = pkg_keys[ns]
+                    if v not in ns_keys:
+                        violations.append(f"{label} cross-ns hijack: {k} -> {v} (decl={sorted(declarers)}, ns={ns}:{sorted(ns_keys)})")
+            self.assertEqual(violations, [], "\n".join(violations[:20]))
+
+        py_full, _ = resolve_entries(pkg_keys, pkg_items, True, None)
+        py_dev, _ = resolve_entries(pkg_keys, pkg_items, True, set(all_pkgs_lower.keys()))
+        assert_zero_hijack("py_full", py_full)
+        assert_zero_hijack("py_dev", py_dev)
+
+        # Also validate Java PackMapping.themeEntries against real assets/appfilter.xml.
+        java_dir = self.root / "real_audit_java"
+        java_dir.mkdir(exist_ok=True)
+        driver = java_dir / "RealAppFilterAudit.java"
+        driver.write_text(
+            """
+import iconkit.PackMapping;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+public class RealAppFilterAudit {
+    public static void main(String[] args) throws Exception {
+        Map<String, String> aliases = new HashMap<>();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(args[1]), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.split("\\t");
+                if (parts.length >= 2) aliases.put(parts[0], parts[1]);
+            }
+        }
+        PackMapping.RawAppFilter raw;
+        try (InputStream in = new FileInputStream(args[0])) {
+            raw = PackMapping.parse(in);
+        }
+        PackMapping fullRules = new PackMapping(raw, Map.of(), Map.of(), Set.of(), new PackMapping.Labels());
+        Map<String, String> fullMap = fullRules.themeEntries(null, true, new TreeSet<>());
+        writeMap(args[2], fullMap, aliases);
+
+        Set<String> allVisible = new LinkedHashSet<>();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(args[0]), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                int idx = line.indexOf("ComponentInfo{");
+                if (idx >= 0) {
+                    int end = line.indexOf('}', idx);
+                    if (end > idx) allVisible.add(line.substring(idx, end + 1));
+                }
+            }
+        }
+        PackMapping devRules = new PackMapping(raw, Map.of(), Map.of(), allVisible, new PackMapping.Labels());
+        Map<String, String> devMap = devRules.themeEntries(allVisible, true, new TreeSet<>());
+        writeMap(args[3], devMap, aliases);
+    }
+
+    private static void writeMap(String path, Map<String, String> map, Map<String, String> aliases) throws IOException {
+        try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(path), StandardCharsets.UTF_8))) {
+            for (Map.Entry<String, String> e : map.entrySet()) {
+                String v = aliases.getOrDefault(e.getValue(), e.getValue());
+                bw.write(e.getKey() + "\\t" + v + "\\n");
+            }
+        }
+    }
+}
+""",
+            encoding="utf-8",
+        )
+        subprocess.run(
+            ["javac", "--release", "11", "-encoding", "UTF-8", "-d", str(java_dir),
+             str(ROOT / "framework/src/iconkit/PackMapping.java"),
+             str(ROOT / "framework/src/iconkit/BinaryXmlWriter.java"),
+             str(driver)],
+            check=True, capture_output=True, text=True,
+        )
+        java_full_out = java_dir / "full.tsv"
+        java_dev_out = java_dir / "dev.tsv"
+        subprocess.run(
+            ["java", "-ea", "-cp", str(java_dir), "RealAppFilterAudit",
+             str(xml_path), str(aliases_path), str(java_full_out), str(java_dev_out)],
+            check=True, capture_output=True, text=True,
+        )
+        for label, out_path in (("java_full", java_full_out), ("java_dev", java_dev_out)):
+            parsed = {}
+            for line in out_path.read_text(encoding="utf-8").splitlines():
+                k, v = line.split("\t", 1)
+                parsed[k] = v
+            assert_zero_hijack(label, parsed)
+
 
 if __name__ == "__main__":
     unittest.main()

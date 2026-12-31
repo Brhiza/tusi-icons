@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +24,24 @@ import org.xml.sax.helpers.DefaultHandler;
 /** Merge a signed, bundled appfilter with this device's launcher entries. */
 public final class PackMapping {
     private static final Pattern VALID_CLASS=Pattern.compile("[a-zA-Z0-9_$]+(\\.[a-zA-Z0-9_$]+)*");
+    private static final String[] SHARED_SDK_ACTIVITY_PREFIXES={
+            "io.dcloud.",
+            "com.unity3d.player.",
+            "org.cocos2dx.",
+            "com.netease.ntunisdk.",
+            "org.chromium.webapk.",
+            "com.godot.game.",
+            "cn.ommiao.iconpacktemplate.",
+            "com.template.iconpack.",
+            "com.yitong.mobile.biz.launcher.",
+            "com.yitong.mbank.app.",
+            "com.sinyee.babybus.",
+            "com.salmon.film.",
+            "com.dragon.read.pages.splash.",
+            "com.ss.android.ugc.aweme.splash.",
+            "com.alipay.mobile.quinox.",
+            "com.mc10086.cmcc.base."
+    };
     private final List<String> scales=new ArrayList<>();
     private String iconBack, iconMask, iconUpon, scaleOverride;
     private final Map<String,String> items=new LinkedHashMap<>(), packages=new LinkedHashMap<>(),
@@ -30,7 +49,10 @@ public final class PackMapping {
     private final Map<String,String> unique=new HashMap<>();
     private final Map<String,String> manual=new HashMap<>();
     private final Map<String,String> manualItems=new LinkedHashMap<>();
+    private final Set<String> installedComponents=new LinkedHashSet<>();
     private final Set<String> autoMatched=new HashSet<>();
+    private Map<String,String> activityClassPkgOwners;
+    private Set<String> knownPackagesLower;
     private BinaryXmlWriter.Element cachedRoot;
 
     private static boolean invalidComponentChars(String component) {
@@ -268,6 +290,7 @@ public final class PackMapping {
             if(component==null) continue;
             String p=pkg(component);
             normalizedInstalled.put(flat,component);
+            installedComponents.add(component);
             installedPackages.add(p);
             if(labels.visible==null || labels.visible.contains(flat))
                 counts.merge(p,1,Integer::sum);
@@ -434,6 +457,79 @@ public final class PackMapping {
             return pkgMap;
         }
         Map<String,String> result=new java.util.TreeMap<>(pkgMap);
+        Set<String> existingLower=new HashSet<>();
+        for(String key:result.keySet()) existingLower.add(key.toLowerCase(Locale.ROOT));
+        Map<String,String> knownPkgIconsLower=new HashMap<>();
+        for(Map.Entry<String,String> e:unique.entrySet()) {
+            knownPkgIconsLower.put(e.getKey().toLowerCase(Locale.ROOT),e.getValue());
+        }
+        for(Map.Entry<String,String> e:manual.entrySet()) {
+            String p=e.getKey(), pLow=p.toLowerCase(Locale.ROOT);
+            if("".equals(unique.get(p))) {
+                knownPkgIconsLower.put(pLow,"");
+            } else {
+                knownPkgIconsLower.put(pLow,e.getValue());
+            }
+        }
+        for(String comp:items.keySet()) {
+            if(comp.startsWith("ComponentInfo{") && comp.endsWith("}")) {
+                knownPkgIconsLower.putIfAbsent(pkg(comp).toLowerCase(Locale.ROOT),"");
+            }
+        }
+        for(String p:packages.keySet()) {
+            knownPkgIconsLower.putIfAbsent(p.toLowerCase(Locale.ROOT),"");
+        }
+        for(String comp:installedComponents) {
+            if(comp.startsWith("ComponentInfo{") && comp.endsWith("}")) {
+                knownPkgIconsLower.putIfAbsent(pkg(comp).toLowerCase(Locale.ROOT),"");
+            }
+        }
+        if(normalizedVisible!=null) {
+            for(String comp:normalizedVisible) {
+                if(comp.startsWith("ComponentInfo{") && comp.endsWith("}")) {
+                    knownPkgIconsLower.putIfAbsent(pkg(comp).toLowerCase(Locale.ROOT),"");
+                }
+            }
+        }
+        if(installedPackages!=null) {
+            for(String p:installedPackages) {
+                if(p!=null && !p.isEmpty()) knownPkgIconsLower.putIfAbsent(p.toLowerCase(Locale.ROOT),"");
+            }
+        }
+        Map<String,String> globalClsOwners=new HashMap<>();
+        Map<String,Set<String>> singlePkgClasses=new HashMap<>();
+        for(Map.Entry<String,String> entry:items.entrySet()) {
+            String comp=entry.getKey(), icon=entry.getValue();
+            if(icon==null || icon.isEmpty()) continue;
+            if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+            String p=pkg(comp);
+            int slash=comp.indexOf('/');
+            String fullCls=comp.substring(slash+1,comp.length()-1);
+            if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
+            String lowCls=fullCls.toLowerCase(Locale.ROOT);
+            globalClsOwners.merge(lowCls,icon,PackMapping::agree);
+            if(!multiPkgs.contains(p)) {
+                singlePkgClasses.computeIfAbsent(p,k->new HashSet<>()).add(lowCls);
+            }
+        }
+        recordUnadaptedClassOwners(installedComponents,globalClsOwners);
+        if(normalizedVisible!=null) {
+            recordUnadaptedClassOwners(normalizedVisible,globalClsOwners);
+        }
+        Map<String,Set<String>> clsDeclarersLower=new HashMap<>();
+        for(Map.Entry<String,String> entry:items.entrySet()) {
+            String comp=entry.getKey(), icon=entry.getValue();
+            if(icon==null || icon.isEmpty()) continue;
+            if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+            String p=pkg(comp);
+            int slash=comp.indexOf('/');
+            String fullCls=comp.substring(slash+1,comp.length()-1);
+            if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
+            String lowCls=fullCls.toLowerCase(Locale.ROOT);
+            if(icon.equals(globalClsOwners.get(lowCls))) {
+                clsDeclarersLower.computeIfAbsent(lowCls,k->new HashSet<>()).add(p.toLowerCase(Locale.ROOT));
+            }
+        }
         Map<String,List<Map.Entry<String,String>>> byPkg=new HashMap<>();
         for(Map.Entry<String,String> entry:items.entrySet()) {
             String comp=entry.getKey();
@@ -461,7 +557,9 @@ public final class PackMapping {
                 int slash=comp.indexOf('/');
                 String fullCls=comp.substring(slash+1,comp.length()-1);
                 if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
-                if(!result.containsKey(fullCls)) {
+                String lowCls=fullCls.toLowerCase(Locale.ROOT);
+                if(canEmitActivityKey(p,fullCls,icon,globalClsOwners,clsDeclarersLower,knownPkgIconsLower)
+                        && existingLower.add(lowCls)) {
                     result.put(fullCls,icon);
                     added++;
                 }
@@ -486,21 +584,7 @@ public final class PackMapping {
                 conflicts.add(p);
             }
         }
-        Set<String> existingLower=new HashSet<>();
-        for(String key:result.keySet()) existingLower.add(key.toLowerCase(Locale.ROOT));
         if(!manualItems.isEmpty()) {
-            Map<String,String> manualClsOwners=new HashMap<>();
-            for(Map.Entry<String,String> entry:manualItems.entrySet()) {
-                String comp=entry.getKey(), icon=entry.getValue();
-                if(icon==null || icon.isEmpty()) continue;
-                if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
-                if(normalizedVisible!=null && !normalizedVisible.contains(comp)) continue;
-                String p=pkg(comp);
-                int slash=comp.indexOf('/');
-                String fullCls=comp.substring(slash+1,comp.length()-1);
-                if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
-                manualClsOwners.merge(fullCls.toLowerCase(Locale.ROOT),icon,PackMapping::agree);
-            }
             for(Map.Entry<String,String> entry:manualItems.entrySet()) {
                 String comp=entry.getKey(), icon=entry.getValue();
                 if(icon==null || icon.isEmpty()) continue;
@@ -511,25 +595,10 @@ public final class PackMapping {
                 String fullCls=comp.substring(slash+1,comp.length()-1);
                 if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
                 String lowCls=fullCls.toLowerCase(Locale.ROOT);
-                if(icon.equals(manualClsOwners.get(lowCls)) && existingLower.add(lowCls)) {
+                if(canEmitActivityKey(p,fullCls,icon,globalClsOwners,clsDeclarersLower,knownPkgIconsLower)
+                        && existingLower.add(lowCls)) {
                     result.put(fullCls,icon);
                 }
-            }
-        }
-        Map<String,String> globalClsOwners=new HashMap<>();
-        Map<String,Set<String>> singlePkgClasses=new HashMap<>();
-        for(Map.Entry<String,String> entry:items.entrySet()) {
-            String comp=entry.getKey(), icon=entry.getValue();
-            if(icon==null || icon.isEmpty()) continue;
-            if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
-            String p=pkg(comp);
-            int slash=comp.indexOf('/');
-            String fullCls=comp.substring(slash+1,comp.length()-1);
-            if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
-            String lowCls=fullCls.toLowerCase(Locale.ROOT);
-            globalClsOwners.merge(lowCls,icon,PackMapping::agree);
-            if(!multiPkgs.contains(p)) {
-                singlePkgClasses.computeIfAbsent(p,k->new HashSet<>()).add(lowCls);
             }
         }
         for(Map.Entry<String,String> entry:items.entrySet()) {
@@ -552,11 +621,111 @@ public final class PackMapping {
                 if(!multiAlias || !result.containsKey(p)) continue;
             }
             String lowCls=fullCls.toLowerCase(Locale.ROOT);
-            if(icon.equals(globalClsOwners.get(lowCls)) && existingLower.add(lowCls)) {
+            if(canEmitActivityKey(p,fullCls,icon,globalClsOwners,clsDeclarersLower,knownPkgIconsLower)
+                    && existingLower.add(lowCls)) {
                 result.put(fullCls,icon);
             }
         }
         return result;
+    }
+
+    /** Return false for short/obfuscated names or known shared SDK/engine activity prefixes. */
+    public static boolean isSafeActivityClassName(String fullCls) {
+        if(fullCls==null || fullCls.isEmpty() || !VALID_CLASS.matcher(fullCls).matches()) return false;
+        int firstDot=fullCls.indexOf('.');
+        if(firstDot<=0 || fullCls.indexOf('.',firstDot+1)<=firstDot) return false;
+        String lowCls=fullCls.toLowerCase(Locale.ROOT);
+        for(String prefix:SHARED_SDK_ACTIVITY_PREFIXES) {
+            if(lowCls.startsWith(prefix)) return false;
+        }
+        return true;
+    }
+
+    private static boolean canEmitActivityKey(
+            String pkg, String fullCls, String icon,
+            Map<String,String> globalClsOwners,
+            Map<String,Set<String>> clsDeclarersLower,
+            Map<String,String> knownPkgIconsLower) {
+        if(fullCls.equals(pkg) || !isSafeActivityClassName(fullCls)) return false;
+        String lowCls=fullCls.toLowerCase(Locale.ROOT);
+        if(!icon.equals(globalClsOwners.get(lowCls))) return false;
+        String lowPkg=pkg.toLowerCase(Locale.ROOT);
+        if(!lowCls.startsWith(lowPkg+".")) {
+            int dot=lowCls.lastIndexOf('.');
+            while(dot>0) {
+                String cand=lowCls.substring(0,dot);
+                if(cand.indexOf('.')<=0) break;
+                if(knownPkgIconsLower.containsKey(cand) && !cand.equals(lowPkg)) {
+                    Set<String> declarers=clsDeclarersLower.get(lowCls);
+                    boolean candDeclaresSame=declarers!=null && declarers.contains(cand);
+                    boolean samePkgIcon=icon.equals(knownPkgIconsLower.get(cand));
+                    if(!candDeclaresSame && !samePkgIcon) return false;
+                }
+                dot=cand.lastIndexOf('.');
+            }
+        }
+        return true;
+    }
+
+    private void recordUnadaptedClassOwners(Set<String> components, Map<String,String> globalClsOwners) {
+        for(String comp:components) {
+            if(items.containsKey(comp)) continue;
+            if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+            String p=pkg(comp);
+            int slash=comp.indexOf('/');
+            String fullCls=comp.substring(slash+1,comp.length()-1);
+            if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
+            globalClsOwners.merge(fullCls.toLowerCase(Locale.ROOT),"\0unadapted:"+p,PackMapping::agree);
+        }
+    }
+
+    /** Return true if emitting fullCls as an Activity key could collide, hijack another package, or is unsafe. */
+    public boolean isActivityClassUsedByOtherPackage(String pkg, String fullCls) {
+        if(!isSafeActivityClassName(fullCls)) return true;
+        Map<String,String> owners=activityClassPkgOwners;
+        Set<String> knownPkgs=knownPackagesLower;
+        if(owners==null || knownPkgs==null) {
+            owners=new HashMap<>();
+            knownPkgs=new HashSet<>();
+            for(String comp:items.keySet()) {
+                recordActivityClassPkg(comp,owners);
+                if(comp.startsWith("ComponentInfo{") && comp.endsWith("}")) {
+                    knownPkgs.add(pkg(comp).toLowerCase(Locale.ROOT));
+                }
+            }
+            for(String p:packages.keySet()) knownPkgs.add(p.toLowerCase(Locale.ROOT));
+            for(String comp:installedComponents) {
+                recordActivityClassPkg(comp,owners);
+                if(comp.startsWith("ComponentInfo{") && comp.endsWith("}")) {
+                    knownPkgs.add(pkg(comp).toLowerCase(Locale.ROOT));
+                }
+            }
+            activityClassPkgOwners=owners;
+            knownPackagesLower=knownPkgs;
+        }
+        String lowCls=fullCls.toLowerCase(Locale.ROOT);
+        String owner=owners.get(lowCls);
+        if(owner!=null && !owner.equals(pkg)) return true;
+        String lowPkg=pkg==null?"":pkg.toLowerCase(Locale.ROOT);
+        if(!lowCls.startsWith(lowPkg+".")) {
+            int dot=lowCls.lastIndexOf('.');
+            while(dot>0) {
+                String cand=lowCls.substring(0,dot);
+                if(cand.indexOf('.')<=0) break;
+                if(knownPkgs.contains(cand) && !cand.equals(lowPkg)) return true;
+                dot=cand.lastIndexOf('.');
+            }
+        }
+        return false;
+    }
+
+    private static void recordActivityClassPkg(String comp, Map<String,String> owners) {
+        if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) return;
+        String p=pkg(comp);
+        int slash=comp.indexOf('/');
+        String fullCls=comp.substring(slash+1,comp.length()-1);
+        if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) return;
+        owners.merge(fullCls.toLowerCase(Locale.ROOT),p,PackMapping::agree);
     }
 
     public Set<String> packageKeys() {
@@ -608,6 +777,8 @@ public final class PackMapping {
         items.keySet().retainAll(keepComponents);
         calendars.keySet().retainAll(keepComponents);
         packages.keySet().retainAll(keepPackages);
+        activityClassPkgOwners=null;
+        knownPackagesLower=null;
         cachedRoot=null;
     }
 
@@ -657,6 +828,8 @@ public final class PackMapping {
         if(component==null || drawable==null || drawable.isEmpty()) return false;
         if(isMapped(component)) return false;
         items.put(component,drawable);
+        activityClassPkgOwners=null;
+        knownPackagesLower=null;
         cachedRoot=null;
         return true;
     }
