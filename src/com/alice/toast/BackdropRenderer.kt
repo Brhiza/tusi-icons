@@ -538,6 +538,9 @@ class BackdropRenderer private constructor() {
                             plateCfg.style == IconBackdrop.STYLE_ACRYLIC ||
                             plateCfg.style == IconBackdrop.STYLE_CRT ||
                             plateCfg.style == IconBackdrop.STYLE_PRISM)
+                    val isClearLightLiquid = fgStyle == IconTone.FG_LIQUID_GLASS &&
+                            toneCfg.colorHarmony == IconTone.HARMONY_WALLPAPER &&
+                            relativeLuminance(toneCfg.fgCustomColor) > 0.78
                     if (toneCfg.fgGlow > 0 && dest.width() >= 16f) {
                         val glowStrength = toneCfg.fgGlow / 100f
                         var glowColor: Int
@@ -608,6 +611,19 @@ class BackdropRenderer private constructor() {
                         try {
                             drawAmbientGlowLayer(canvas, small, dest, 10.5f, glowColor, Math.round(135 * glowStrength))
                             drawAmbientGlowLayer(canvas, small, dest, 4.2f, glowColor, Math.round(92 * glowStrength))
+                            if (isClearLightLiquid) {
+                                drawAmbientGlowLayer(canvas, small, dest, Math.max(1.1f, sw * 0.022f), 0x0C1322, 82)
+                            }
+                    } finally {
+                        if (small !== drawn) small.recycle()
+                    }
+                } else if (isClearLightLiquid && dest.width() >= 16f) {
+                    val ratio = 64f / Math.max(1, Math.max(drawn.width, drawn.height))
+                    val sw = Math.max(1, Math.round(drawn.width * ratio))
+                    val sh = Math.max(1, Math.round(drawn.height * ratio))
+                    val small = Bitmap.createScaledBitmap(drawn, sw, sh, true)
+                    try {
+                        drawAmbientGlowLayer(canvas, small, dest, Math.max(1.1f, sw * 0.022f), 0x0C1322, 82)
                     } finally {
                         if (small !== drawn) small.recycle()
                     }
