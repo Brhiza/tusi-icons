@@ -954,7 +954,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         self.assertFalse((res_dir / "drawable-nodpi").exists())
 
     def test_styled_font_and_weather_pill_export(self):
-        font_path = Path("/Users/alice/Documents/github/tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf")
+        font_path = Path(__file__).resolve().parents[2] / "tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf"
         if not font_path.is_file():
             self.skipTest("缺少私有工作室测试字体 silkscreen-bold-digits.ttf")
         font_bytes = font_path.read_bytes()
@@ -2002,7 +2002,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     self.assertEqual("<PointsMapping>" in tc, want_points)
 
         # 3. stage_apk_dynamic_resources honors digits.ttf, calendarDateX, calendar_bg_dark.png, weatherTextSize.
-        font_path = Path("/Users/alice/Documents/github/tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf")
+        font_path = Path(__file__).resolve().parents[2] / "tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf"
         dyn_src = self.root / "apk_dyn_phase2"
         dyn_src.mkdir()
         (dyn_src / "calendar_bg.png").write_bytes(_make_png((245, 245, 245, 255), size=128))

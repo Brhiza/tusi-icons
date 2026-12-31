@@ -1077,6 +1077,8 @@ class DesignerStylizeEngine private constructor() {
             var x1 = -1
             var y0 = h
             var y1 = -1
+            var opaqueCount = 0
+            var darkCount = 0
             for (y in 0 until h) {
                 if (cancelled(cancelled, y)) return false
                 val row = y * w
@@ -1088,8 +1090,11 @@ class DesignerStylizeEngine private constructor() {
                     val px = src[idx]
                     val a = (px ushr 24) and 0xFF
                     if (a > 0) {
-                        srcLum[idx] = lum01((px ushr 16) and 0xFF, (px ushr 8) and 0xFF, px and 0xFF)
+                        val lum = lum01((px ushr 16) and 0xFF, (px ushr 8) and 0xFF, px and 0xFF)
+                        srcLum[idx] = lum
                         if (a > 120) {
+                            opaqueCount++
+                            if (lum < 0.22f) darkCount++
                             if (x < x0) x0 = x
                             if (x > x1) x1 = x
                             if (y < y0) y0 = y
@@ -1100,6 +1105,8 @@ class DesignerStylizeEngine private constructor() {
                     }
                 }
             }
+            val darkRatio = if (opaqueCount > 0) darkCount.toFloat() / opaqueCount else 0f
+            val darkDetailWeight = clampf((0.40f - darkRatio) / 0.25f, 0f, 1f)
             if (x1 <= x0 || y1 <= y0) {
                 System.arraycopy(src, 0, dst, 0, len)
                 return true
@@ -1324,19 +1331,25 @@ class DesignerStylizeEngine private constructor() {
                         1 -> {
                             val rimLift = clampf(rimTotal * 0.90f + ridgeSpec * 0.55f + edgeMag * 0.32f, 0f, 1f)
                             if (!isCardIcon) {
-                                // iOS 27 Clear Light: crisp luminous frosted crystal + hollow translucent interior + dark detail preservation
-                                val detailMul = if (refLum < 0.25f) (0.76f + 0.96f * refLum) else 1f
+                                // iOS 27 Clear Light: crisp luminous snow-white layered crystal + preserved dark cutouts
+                                // Preserve small dark cutouts (e.g., eyes) without muddying dark-dominant silhouettes (e.g., Douyin note)
+                                val rawDetail = if (refLum < 0.22f) (0.58f + 1.90f * refLum) else 1f
+                                val detailMul = 1f - (1f - rawDetail) * darkDetailWeight
                                 val quietEdge = outerLip * clampf(1f - keyArc * 1.1f - bounceArc * 0.9f, 0f, 1f)
-                                val edgeShade = 1f - quietEdge * 0.16f
-                                val baseR = (0.78f + 0.22f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade
-                                val baseG = (0.82f + 0.18f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade
-                                val baseB = (0.88f + 0.12f * glassVal) * detailMul * (1f - ridgeShade * 0.42f) * edgeShade
-                                val addWhite = ridgeSpec * 0.72f
-                                outR = baseR + addWhite + specR
-                                outG = baseG + addWhite + specG
-                                outB = baseB + addWhite + specB
-                                val bodyA = clampf((0.52f + 0.34f * (1f - refractNorm) + 0.20f * edgeMag) * (0.88f + 0.12f * glassVal), 0.46f, 0.94f)
-                                outA = origA * (bodyA + (Math.max(bodyA, 0.95f + 0.05f * rimLift) - bodyA) * rimLift)
+                                val edgeShade = 1f - quietEdge * 0.08f
+                                val whiteness = 0.91f + 0.09f * clampf(glassVal * 0.85f + 0.15f, 0f, 1f)
+                                val shade = (1f - ridgeShade * 0.24f) * edgeShade * detailMul
+                                val baseR = whiteness * 0.97f * shade
+                                val baseG = whiteness * 0.985f * shade
+                                val baseB = whiteness * shade
+                                val addWhite = ridgeSpec * 0.45f
+                                outR = baseR + addWhite + specR * 0.58f
+                                outG = baseG + addWhite + specG * 0.58f
+                                outB = baseB + addWhite + specB * 0.58f
+                                val layerProm = clampf(glassVal * 0.62f + edgeMag * 0.55f + 0.26f, 0f, 1f)
+                                val frostFill = 1f - refractNorm
+                                val bodyA = clampf((0.76f + 0.22f * frostFill) * (0.68f + 0.32f * layerProm) + 0.10f * edgeMag, 0.52f, 0.98f)
+                                outA = origA * (bodyA + (Math.max(bodyA, 0.96f + 0.04f * rimLift) - bodyA) * rimLift)
                             } else {
                                 // Clear Light card: airy crystal slab + pure bright frosted white symbol + crisp razor rim
                                 val slabR = 0.72f + 0.10f * refLum
@@ -1363,7 +1376,7 @@ class DesignerStylizeEngine private constructor() {
                             val rimLift = clampf(rimTotal * 0.92f + ridgeSpec * 0.58f + edgeMag * 0.34f, 0f, 1f)
                             if (!isCardIcon) {
                                 // iOS 27 Clear Dark: glass-wall crystal over jet obsidian (hollow translucent body + bright platinum lip)
-                                val toneScale = 0.56f + 0.44f * glassVal
+                                val toneScale = 0.64f + 0.36f * glassVal
                                 val edgeBoost = clampf(outerLip * 0.92f + ridgeSpec * 0.70f, 0f, 1f)
                                 val baseR = sr * toneScale * (1f - edgeBoost) + edgeBoost
                                 val baseG = sg * toneScale * (1f - edgeBoost) + edgeBoost
@@ -1372,7 +1385,7 @@ class DesignerStylizeEngine private constructor() {
                                 outR = baseR * (1f - ridgeShade * 0.42f) + addWhite + specR
                                 outG = baseG * (1f - ridgeShade * 0.42f) + addWhite + specG
                                 outB = baseB * (1f - ridgeShade * 0.42f) + addWhite + specB
-                                val bodyA = clampf((0.46f + 0.20f * glassVal + 0.22f * edgeMag) * (1f - 0.16f * refractNorm), 0.40f, 0.84f)
+                                val bodyA = clampf((0.56f + 0.24f * glassVal + 0.22f * edgeMag) * (1f - 0.14f * refractNorm), 0.46f, 0.92f)
                                 outA = origA * (bodyA + (Math.max(bodyA, 0.96f + 0.04f * rimLift) - bodyA) * rimLift)
                             } else {
                                 // Clear Dark card: deep jet-obsidian translucent slab + luminous white-platinum symbol
@@ -1414,7 +1427,7 @@ class DesignerStylizeEngine private constructor() {
                                 outR = baseR * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tr) + specR
                                 outG = baseG * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tg) + specG
                                 outB = baseB * (1f - ridgeShade * 0.36f) + addScale * (0.68f + 0.32f * tb) + specB
-                                val bodyA = clampf((0.56f + 0.20f * glassVal + 0.18f * edgeMag) * (1f - 0.16f * refractNorm), 0.48f, 0.86f)
+                                val bodyA = clampf((0.64f + 0.22f * glassVal + 0.18f * edgeMag) * (1f - 0.14f * refractNorm), 0.54f, 0.94f)
                                 outA = origA * (bodyA + (Math.max(bodyA, 0.96f + 0.04f * rimLift) - bodyA) * rimLift)
                             } else {
                                 val depth = 0.28f + 0.64f * refLum

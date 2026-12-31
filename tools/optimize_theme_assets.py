@@ -189,7 +189,7 @@ def make_contact_sheet(pairs: list[tuple[str, bytes, bytes, str, float]], out_pa
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--worktrees", type=Path, default=Path("/Users/alice/Documents/github/toast-worktrees"))
+    ap.add_argument("--worktrees", type=Path, default=Path(__file__).resolve().parents[2] / "toast-worktrees")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--only", action="append", default=[])
     ap.add_argument("--contact-sheet", type=Path, default=None)
