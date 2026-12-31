@@ -13,6 +13,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 
 /**
  * Renders the 11 Glass Studio 2.0 stylized procedural plate architectures
@@ -2003,71 +2004,91 @@ object StylizedPlateRenderer {
                 val cornerPct = if (b.hasPlate()) b.corner else 24
                 val squircle = if (b.hasPlate()) b.squircle else true
                 val platePath = BackdropRenderer.buildPlatePath(card, cornerPct, squircle)
-                // 1) Whisper-subtle top optical plane sheen (clipped to plate, NO foggy diagonal oval)
+                // 1) Directional crystal surface sheen + opposing corner Fresnel caustic blooms
                 val cpTop = canvas.save()
                 canvas.clipPath(platePath)
                 paint.setStyle(Paint.Style.FILL)
-                BackdropRenderer.setOpaqueShader(paint, LinearGradient(
-                        cx, card.top, cx, card.top + card.height() * 0.22f,
+                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
+                        card, angle,
                         intArrayOf(
-                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(22 * s)),
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(46 * s)),
+                            IconForegroundPipeline.withAlpha(0xF2FAFF, Math.round(16 * s)),
+                            0x00FFFFFF,
+                            0x00FFFFFF,
+                            IconForegroundPipeline.withAlpha(0xF5F8FF, Math.round(22 * s)),
+                        ),
+                        floatArrayOf(0f, 0.26f, 0.54f, 0.80f, 1f)))
+                canvas.drawRect(card, paint)
+                BackdropRenderer.setOpaqueShader(paint, RadialGradient(
+                        cx + lv[0] * half * 0.88f, cy + lv[1] * half * 0.88f,
+                        Math.max(1f, card.width() * 0.62f),
+                        intArrayOf(
+                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(64 * s)),
+                            IconForegroundPipeline.withAlpha(0xE8F6FF, Math.round(20 * s)),
                             0x00FFFFFF,
                         ),
-                        floatArrayOf(0f, 1f),
+                        floatArrayOf(0f, 0.42f, 1f),
                         Shader.TileMode.CLAMP))
-                canvas.drawRect(card.left, card.top, card.right, card.top + card.height() * 0.22f, paint)
+                canvas.drawRect(card, paint)
+                BackdropRenderer.setOpaqueShader(paint, RadialGradient(
+                        cx - lv[0] * half * 0.88f, cy - lv[1] * half * 0.88f,
+                        Math.max(1f, card.width() * 0.48f),
+                        intArrayOf(
+                            IconForegroundPipeline.withAlpha(0xF5FAFF, Math.round(42 * s)),
+                            IconForegroundPipeline.withAlpha(0xEEF2FF, Math.round(12 * s)),
+                            0x00FFFFFF,
+                        ),
+                        floatArrayOf(0f, 0.45f, 1f),
+                        Shader.TileMode.CLAMP))
+                canvas.drawRect(card, paint)
                 canvas.restoreToCount(cpTop)
-                // 2) iOS 27 outer darkened hairline boundary for sharp silhouette separation
-                val darkStroke = Math.max(0.9f, half * 0.015f)
+                // 2) Inverse-specular outer darkened hairline boundary (#0A111E) driven by squircle outward normals
+                val darkStroke = Math.max(0.85f, half * 0.013f)
                 val darkRect = RectF(card)
                 darkRect.inset(darkStroke * 0.5f, darkStroke * 0.5f)
                 paint.setStyle(Paint.Style.STROKE)
                 paint.setStrokeWidth(darkStroke)
-                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
-                        card, angle,
-                        intArrayOf(
-                            IconForegroundPipeline.withAlpha(0x050914, Math.round(36 * s)),
-                            IconForegroundPipeline.withAlpha(0x050914, Math.round(78 * s)),
-                            IconForegroundPipeline.withAlpha(0x050914, Math.round(48 * s)),
-                        ),
-                        floatArrayOf(0f, 0.5f, 1f)))
+                BackdropRenderer.setOpaqueShader(paint, buildLiquidGlassSweep(cx, cy, cornerPct, squircle, angle) { d ->
+                    val absD = Math.abs(d)
+                    val a = Math.round((22f + 56f * (1f - Math.pow(absD.toDouble(), 1.4).toFloat())) * s)
+                    IconForegroundPipeline.withAlpha(0x0A111E, a)
+                })
                 canvas.drawPath(BackdropRenderer.buildPlatePath(darkRect, cornerPct, squircle), paint)
-                // 3) Delicate tight inner meniscus catch strictly at opposing corners
-                val rimStroke = Math.max(1.2f, half * 0.022f)
-                val innerStroke = Math.max(1.8f, half * 0.032f)
+                // 3) Kyant0 Ambient dual-bevel inner meniscus catch wrapped tightly around curved corners
+                val rimStroke = Math.max(1.3f, half * 0.021f)
+                val innerStroke = Math.max(2.0f, half * 0.032f)
                 val cpInner = canvas.save()
                 canvas.clipPath(platePath)
                 val innerRect = RectF(card)
                 innerRect.inset(darkStroke + rimStroke + innerStroke * 0.42f, darkStroke + rimStroke + innerStroke * 0.42f)
                 paint.setStrokeWidth(innerStroke)
-                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
-                        card, angle,
-                        intArrayOf(
-                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(52 * s)),
-                            IconForegroundPipeline.withAlpha(0xDCF2FF, Math.round(14 * s)),
-                            0x00FFFFFF,
-                            0x00FFFFFF,
-                            IconForegroundPipeline.withAlpha(0xEAE8FF, Math.round(12 * s)),
-                            IconForegroundPipeline.withAlpha(0xF5FAFF, Math.round(42 * s)),
-                        ),
-                        floatArrayOf(0f, 0.18f, 0.34f, 0.66f, 0.82f, 1f)))
+                BackdropRenderer.setOpaqueShader(paint, buildLiquidGlassSweep(cx, cy, cornerPct, squircle, angle) { d ->
+                    if (d >= 0f) {
+                        val a = Math.round(74f * Math.pow(d.toDouble(), 1.7).toFloat() * s)
+                        IconForegroundPipeline.withAlpha(0xF2F9FF, a)
+                    } else {
+                        val nd = -d
+                        if (nd > 0.48f) {
+                            val u = (nd - 0.48f) / 0.52f
+                            IconForegroundPipeline.withAlpha(0xF4F7FF, Math.round(54f * Math.pow(u.toDouble(), 1.8).toFloat() * s))
+                        } else {
+                            IconForegroundPipeline.withAlpha(0x0B1526, Math.round(24f * (1f - nd / 0.48f) * s))
+                        }
+                    }
+                })
                 canvas.drawPath(BackdropRenderer.buildPlatePath(innerRect, cornerPct, squircle), paint)
                 canvas.restoreToCount(cpInner)
-                // 4) Razor-sharp primary specular glass lip + whisper chromatic dispersion
+                // 4) Kyant0 SDF-normal razor primary specular lip + corner-wrapped chromatic dispersion
                 val rimRect = RectF(card)
                 rimRect.inset(darkStroke + rimStroke * 0.5f, darkStroke + rimStroke * 0.5f)
                 paint.setStrokeWidth(rimStroke)
-                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
-                        card, angle,
-                        intArrayOf(
-                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(252 * s)),
-                            IconForegroundPipeline.withAlpha(0xF0F8FF, Math.round(118 * s)),
-                            IconForegroundPipeline.withAlpha(0xE6F2FF, Math.round(22 * s)),
-                            IconForegroundPipeline.withAlpha(0xE6F2FF, Math.round(18 * s)),
-                            IconForegroundPipeline.withAlpha(0xF0F4FF, Math.round(98 * s)),
-                            IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(215 * s)),
-                        ),
-                        floatArrayOf(0f, 0.16f, 0.36f, 0.64f, 0.84f, 1f)))
+                BackdropRenderer.setOpaqueShader(paint, buildLiquidGlassSweep(cx, cy, cornerPct, squircle, angle) { d ->
+                    if (d >= 0f) {
+                        IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round((12f + 243f * Math.pow(d.toDouble(), 2.3).toFloat()) * s))
+                    } else {
+                        IconForegroundPipeline.withAlpha(0xF4F8FF, Math.round((12f + 230f * Math.pow((-d).toDouble(), 2.6).toFloat()) * s))
+                    }
+                })
                 canvas.drawPath(BackdropRenderer.buildPlatePath(rimRect, cornerPct, squircle), paint)
                 val dispOff = Math.max(0.6f, half * 0.012f)
                 val dispW = Math.max(0.8f, half * 0.014f)
@@ -2076,21 +2097,62 @@ object StylizedPlateRenderer {
                 val dispPath = BackdropRenderer.buildPlatePath(dispRect, cornerPct, squircle)
                 paint.setStrokeWidth(dispW)
                 dispPath.offset(lv[0] * dispOff, lv[1] * dispOff)
-                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
-                        card, angle,
-                        intArrayOf(IconForegroundPipeline.withAlpha(0x80D8FF, Math.round(48 * s)), 0x0080D8FF),
-                        floatArrayOf(0f, 0.48f)))
+                BackdropRenderer.setOpaqueShader(paint, buildLiquidGlassSweep(cx, cy, cornerPct, squircle, angle) { d ->
+                    if (d > 0f) IconForegroundPipeline.withAlpha(0x80D8FF, Math.round(46f * Math.pow(d.toDouble(), 2.4).toFloat() * s))
+                    else 0x0080D8FF
+                })
                 canvas.drawPath(dispPath, paint)
                 dispPath.offset(-2f * lv[0] * dispOff, -2f * lv[1] * dispOff)
-                BackdropRenderer.setOpaqueShader(paint, BackdropRenderer.directional(
-                        card, angle,
-                        intArrayOf(0x00E2C6FF, IconForegroundPipeline.withAlpha(0xE2C6FF, Math.round(40 * s))),
-                        floatArrayOf(0.52f, 1f)))
+                BackdropRenderer.setOpaqueShader(paint, buildLiquidGlassSweep(cx, cy, cornerPct, squircle, angle) { d ->
+                    if (d < 0f) IconForegroundPipeline.withAlpha(0xE2C6FF, Math.round(38f * Math.pow((-d).toDouble(), 2.6).toFloat() * s))
+                    else 0x00E2C6FF
+                })
                 canvas.drawPath(dispPath, paint)
                 paint.setShader(null)
                 paint.setStyle(Paint.Style.FILL)
             }
         }
+    }
+
+    @JvmStatic
+    private fun buildLiquidGlassSweep(
+        cx: Float,
+        cy: Float,
+        cornerPct: Int,
+        squircle: Boolean,
+        angleDeg: Int,
+        colorForDot: (Float) -> Int,
+    ): SweepGradient {
+        val lv = IconForegroundPipeline.lightVector(angleDeg)
+        val lx = lv[0]
+        val ly = lv[1]
+        val p = when {
+            cornerPct >= 48 -> 2.0
+            cornerPct <= 0 -> 12.0
+            else -> {
+                val t = Math.max(0.0, (cornerPct - 18) / 32.0)
+                val baseP = 2.95 - t * 0.92
+                if (squircle) baseP else baseP + 0.55
+            }
+        }
+        val steps = 64
+        val colors = IntArray(steps + 1)
+        val positions = FloatArray(steps + 1)
+        for (i in 0 until steps) {
+            val pos = i.toFloat() / steps
+            val theta = 2.0 * Math.PI * pos
+            val c = Math.cos(theta)
+            val sn = Math.sin(theta)
+            val nx = Math.copySign(Math.pow(Math.abs(c), p - 1.0), c).toFloat()
+            val ny = Math.copySign(Math.pow(Math.abs(sn), p - 1.0), sn).toFloat()
+            val nLen = Math.hypot(nx.toDouble(), ny.toDouble()).toFloat().coerceAtLeast(1e-5f)
+            val d = ((nx / nLen) * lx + (ny / nLen) * ly).coerceIn(-1f, 1f)
+            colors[i] = colorForDot(d)
+            positions[i] = pos
+        }
+        colors[steps] = colors[0]
+        positions[steps] = 1f
+        return SweepGradient(cx, cy, colors, positions)
     }
 
     @Volatile
