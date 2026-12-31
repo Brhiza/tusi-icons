@@ -238,7 +238,6 @@ com.zynga.fatpebble.clayjam	com.unity3d.player.UnityPlayerProxyActivity	delta
 com.zzenglish.client	com.zzenglish.client.ZEnglish	iuni
 de.ifdesign.awards	de.ifdesign.awards.MainActivity	delta
 dji.pilot	dji.pilot.main.activity.DJILauncherActivity	arc,delta
-excel.sgs	excel.ui.ExcelSGS	iuni
 im.yixin	im.yixin.activity.WelcomeActivity	iuni,mist
 it.repix.android	it.repix.android.repixactivity	delta
 jb.activity.mbook	jb.activity.mbook.MBookApp	iuni
