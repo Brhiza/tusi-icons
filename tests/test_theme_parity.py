@@ -479,7 +479,7 @@ public class JavaDynParity {
                             self.assertEqual(pz.read(rel), jz.read(rel), f"ITZ weather parity mismatch: {rel}")
 
     def test_python_java_styled_dynamic_parity(self):
-        font_path = Path("/Users/alice/Documents/github/tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf")
+        font_path = Path(__file__).resolve().parents[2] / "tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf"
         if not font_path.is_file():
             self.skipTest("缺少私有工作室测试字体 silkscreen-bold-digits.ttf")
         font_bytes = font_path.read_bytes()

@@ -221,9 +221,10 @@ object LiquidGlassQuickModel {
         scale: Int,
         official: Boolean,
         local: Boolean,
+        fgGlow: Int = 0,
     ): IconTone = IconTone(
         0, 0, 100, 0, scale, official, local,
-        fgStyle, fgCustomColor, 100, fgTint, fgEmboss, 0, fgShadow, base.fgLightAngle,
+        fgStyle, fgCustomColor, 100, fgTint, fgEmboss, fgGlow, fgShadow, base.fgLightAngle,
         fgSecondaryColor, colorHarmony, colorHarmonyStrength, 0, 100, 0,
     )
 
@@ -346,9 +347,9 @@ object LiquidGlassQuickModel {
         if (withPlate && backdrop.style == IconBackdrop.STYLE_LIQUID_GLASS) {
             return when (mode) {
                 LiquidGlassMode.DEFAULT -> if (variant == 0) invLerp3(backdrop.fillOpacity, 32, 62, 88)
-                else invLerp3(backdrop.fillOpacity, 6, 22, 52)
+                else invLerp3(backdrop.fillOpacity, 6, 16, 48)
                 LiquidGlassMode.DARK -> invLerp3(backdrop.fillOpacity, 40, 74, 94)
-                LiquidGlassMode.CLEAR -> if (variant == 0) invLerp3(backdrop.fillOpacity, 10, 34, 68)
+                LiquidGlassMode.CLEAR -> if (variant == 0) invLerp3(backdrop.fillOpacity, 6, 16, 58)
                 else invLerp3(backdrop.fillOpacity, 24, 52, 82)
                 LiquidGlassMode.TINTED -> if (variant == 0) invLerp3(backdrop.fillOpacity, 42, 72, 94)
                 else invLerp3(backdrop.fillOpacity, 16, 40, 72)
@@ -426,10 +427,10 @@ object LiquidGlassQuickModel {
                             curTone, IconTone.FG_LIQUID_GLASS,
                             CLEAR_LIGHT_PRIMARY, CLEAR_LIGHT_SECONDARY,
                             fgTint, 84, 42, IconTone.HARMONY_WALLPAPER, 100,
-                            targetScale, officialTone, localTone,
+                            targetScale, officialTone, localTone, fgGlow = 20,
                         )
                     } else {
-                        val fill = lerp3(6, 22, 52, frost)
+                        val fill = lerp3(6, 16, 48, frost)
                         val ov = lerp3(84, 92, 96, frost)
                         val fgTint = lerp3(84, 54, 18, frost)
                         nextBd = copyBackdropWith(
@@ -442,8 +443,8 @@ object LiquidGlassQuickModel {
                         nextTone = buildLiquidTone(
                             curTone, IconTone.FG_LIQUID_GLASS,
                             IconTone.DEFAULT_FG_CUSTOM_COLOR, IconTone.DEFAULT_FG_SECONDARY_COLOR,
-                            fgTint, 78, 36, IconTone.HARMONY_NONE, 0,
-                            targetScale, officialTone, localTone,
+                            fgTint, 78, 28, IconTone.HARMONY_NONE, 0,
+                            targetScale, officialTone, localTone, fgGlow = 22,
                         )
                     }
                 } else {
@@ -453,7 +454,7 @@ object LiquidGlassQuickModel {
                         curTone, IconTone.FG_LIQUID_GLASS,
                         IconTone.DEFAULT_FG_CUSTOM_COLOR, IconTone.DEFAULT_FG_SECONDARY_COLOR,
                         fgTint, 76, 28, IconTone.HARMONY_NONE, 0,
-                        targetScale, officialTone, localTone,
+                        targetScale, officialTone, localTone, fgGlow = 20,
                     )
                 }
             }
@@ -475,7 +476,7 @@ object LiquidGlassQuickModel {
                             curTone, IconTone.FG_LIQUID_GLASS,
                             IconTone.DEFAULT_FG_CUSTOM_COLOR, IconTone.DEFAULT_FG_SECONDARY_COLOR,
                             fgTint, 80, 44, IconTone.HARMONY_NONE, 0,
-                            targetScale, officialTone, localTone,
+                            targetScale, officialTone, localTone, fgGlow = 20,
                         )
                     } else {
                         val fgTint = lerp3(88, 76, 28, frost)
@@ -483,7 +484,7 @@ object LiquidGlassQuickModel {
                             curTone, IconTone.FG_LIQUID_GLASS,
                             DARK_OBSIDIAN_PRIMARY, DARK_OBSIDIAN_SECONDARY,
                             fgTint, 88, 42, IconTone.HARMONY_WALLPAPER, 100,
-                            targetScale, officialTone, localTone,
+                            targetScale, officialTone, localTone, fgGlow = 24,
                         )
                     }
                 } else {
@@ -493,16 +494,16 @@ object LiquidGlassQuickModel {
                         curTone, IconTone.FG_LIQUID_GLASS,
                         DARK_OBSIDIAN_PRIMARY, DARK_OBSIDIAN_SECONDARY,
                         fgTint, 82, 28, IconTone.HARMONY_WALLPAPER, 100,
-                        targetScale, officialTone, localTone,
+                        targetScale, officialTone, localTone, fgGlow = 18,
                     )
                 }
             }
             LiquidGlassMode.CLEAR -> {
                 if (variant == 0) {
                     if (usePlate) {
-                        val fill = lerp3(10, 34, 68, frost)
+                        val fill = lerp3(6, 16, 58, frost)
                         val ov = lerp3(84, 92, 98, frost)
-                        val fgTint = lerp3(88, 58, 16, frost)
+                        val fgTint = lerp3(88, 56, 16, frost)
                         nextBd = copyBackdropWith(
                             IconBackdrop.IOS_LIQUID_CLEAR_PLATE,
                             fillOpacity = fill,
@@ -513,8 +514,8 @@ object LiquidGlassQuickModel {
                         nextTone = buildLiquidTone(
                             curTone, IconTone.FG_LIQUID_GLASS,
                             CLEAR_LIGHT_PRIMARY, CLEAR_LIGHT_SECONDARY,
-                            fgTint, 86, 44, IconTone.HARMONY_WALLPAPER, 100,
-                            targetScale, officialTone, localTone,
+                            fgTint, 86, 24, IconTone.HARMONY_WALLPAPER, 100,
+                            targetScale, officialTone, localTone, fgGlow = 28,
                         )
                     } else {
                         val fgTint = lerp3(88, 56, 16, frost)
@@ -522,8 +523,8 @@ object LiquidGlassQuickModel {
                         nextTone = buildLiquidTone(
                             curTone, IconTone.FG_LIQUID_GLASS,
                             CLEAR_LIGHT_PRIMARY, CLEAR_LIGHT_SECONDARY,
-                            fgTint, 82, 24, IconTone.HARMONY_WALLPAPER, 100,
-                            targetScale, officialTone, localTone,
+                            fgTint, 82, 20, IconTone.HARMONY_WALLPAPER, 100,
+                            targetScale, officialTone, localTone, fgGlow = 22,
                         )
                     }
                 } else {
@@ -543,7 +544,7 @@ object LiquidGlassQuickModel {
                             curTone, IconTone.FG_LIQUID_GLASS,
                             DARK_OBSIDIAN_PRIMARY, DARK_OBSIDIAN_SECONDARY,
                             fgTint, 88, 42, IconTone.HARMONY_WALLPAPER, 100,
-                            targetScale, officialTone, localTone,
+                            targetScale, officialTone, localTone, fgGlow = 24,
                         )
                     } else {
                         val fgTint = lerp3(88, 68, 22, frost)
@@ -552,7 +553,7 @@ object LiquidGlassQuickModel {
                             curTone, IconTone.FG_LIQUID_GLASS,
                             CLEAR_DARK_BARE_PRIMARY, CLEAR_DARK_BARE_SECONDARY,
                             fgTint, 82, 28, IconTone.HARMONY_WALLPAPER, 100,
-                            targetScale, officialTone, localTone,
+                            targetScale, officialTone, localTone, fgGlow = 18,
                         )
                     }
                 }
@@ -577,7 +578,7 @@ object LiquidGlassQuickModel {
                         curTone, IconTone.FG_LIQUID_GLASS,
                         pal[0], pal[1],
                         fgTint, 86, 42, IconTone.HARMONY_WALLPAPER, 100,
-                        targetScale, officialTone, localTone,
+                        targetScale, officialTone, localTone, fgGlow = if (airy) 24 else 26,
                     )
                 } else {
                     val fgTint = lerp3(88, 66, 22, frost)
@@ -586,7 +587,7 @@ object LiquidGlassQuickModel {
                         curTone, IconTone.FG_LIQUID_GLASS,
                         pal[0], pal[1],
                         fgTint, 78, 26, IconTone.HARMONY_WALLPAPER, 100,
-                        targetScale, officialTone, localTone,
+                        targetScale, officialTone, localTone, fgGlow = 20,
                     )
                 }
             }
