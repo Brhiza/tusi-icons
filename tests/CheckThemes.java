@@ -207,6 +207,145 @@ class CheckThemes {
         check("contacts".equals(sharedRescued.get("com.hihonor.contacts")), "com.hihonor.contacts 应保留联系人兜底");
         check("dial".equals(sharedRescued.get("com.android.dialer")), "拨号包兜底应优先电话图标");
 
+        // Verify cross-package shared SplashActivity protection (even with manual override or unadapted siblings).
+        String dragonXml = "<resources>"
+                + "<item component='ComponentInfo{com.dragon.read/com.dragon.read.pages.splash.SplashActivity}' drawable='icon4d69d827'/>"
+                + "<item component='ComponentInfo{com.phoenix.read/com.dragon.read.pages.splash.SplashActivity}' drawable='cn_hongguo'/>"
+                + "<item component='ComponentInfo{com.kylin.read/com.dragon.read.pages.splash.SplashActivity}' drawable='toast_red_comic'/>"
+                + "<item component='ComponentInfo{com.solo.app/com.solo.app.MainActivity}' drawable='ico_solo'/>"
+                + "</resources>";
+        Set<String> dragonVisible = Set.of(
+                "com.dragon.read/com.dragon.read.pages.splash.SplashActivity",
+                "com.phoenix.read/com.dragon.read.pages.splash.SplashActivity",
+                "com.kylin.read/com.dragon.read.pages.splash.SplashActivity",
+                "com.solo.app/com.solo.app.MainActivity");
+        PackMapping dragonRules = new PackMapping(
+                new ByteArrayInputStream(dragonXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(),
+                Map.of("com.dragon.read/com.dragon.read.pages.splash.SplashActivity", "custom_fanqie"),
+                dragonVisible);
+        Map<String, String> dragonRes = dragonRules.themeEntries(dragonVisible, true, new TreeSet<>());
+        check("custom_fanqie".equals(dragonRes.get("com.dragon.read"))
+                && "cn_hongguo".equals(dragonRes.get("com.phoenix.read"))
+                && "toast_red_comic".equals(dragonRes.get("com.kylin.read"))
+                && !dragonRes.containsKey("com.dragon.read.pages.splash.SplashActivity"),
+                "共享 SplashActivity 在手选覆盖时仍绝不能输出类名键: " + dragonRes);
+        check("ico_solo".equals(dragonRes.get("com.solo.app.MainActivity")),
+                "独享启动类应正常输出类名键: " + dragonRes);
+        check(dragonRules.isActivityClassUsedByOtherPackage("com.dragon.read", "com.dragon.read.pages.splash.SplashActivity")
+                && dragonRules.isActivityClassUsedByOtherPackage("com.other.pkg", "com.dragon.read.pages.splash.SplashActivity")
+                && !dragonRules.isActivityClassUsedByOtherPackage("com.solo.app", "com.solo.app.MainActivity"),
+                "isActivityClassUsedByOtherPackage 判定异常");
+
+        String sparseDragonXml = "<resources>"
+                + "<item component='ComponentInfo{com.dragon.read/com.dragon.read.pages.splash.SplashActivity}' drawable='icon4d69d827'/>"
+                + "</resources>";
+        PackMapping sparseDragonRules = new PackMapping(
+                new ByteArrayInputStream(sparseDragonXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), dragonVisible);
+        Map<String, String> sparseDevRes = sparseDragonRules.themeEntries(dragonVisible, true, new TreeSet<>());
+        Map<String, String> sparseFullRes = sparseDragonRules.themeEntries(null, true, new TreeSet<>());
+        check("icon4d69d827".equals(sparseDevRes.get("com.dragon.read"))
+                && !sparseDevRes.containsKey("com.dragon.read.pages.splash.SplashActivity"),
+                "稀疏表本机模式不应输出与未适配兄弟包共享的启动类: " + sparseDevRes);
+        check("icon4d69d827".equals(sparseFullRes.get("com.dragon.read"))
+                && !sparseFullRes.containsKey("com.dragon.read.pages.splash.SplashActivity"),
+                "稀疏表全量模式不应输出与 installed 未适配兄弟包共享的启动类: " + sparseFullRes);
+        check(sparseDragonRules.isActivityClassUsedByOtherPackage("com.dragon.read", "com.dragon.read.pages.splash.SplashActivity")
+                && sparseDragonRules.isActivityClassUsedByOtherPackage("com.phoenix.read", "com.dragon.read.pages.splash.SplashActivity"),
+                "稀疏表应识别 installed 未适配兄弟包共享启动类");
+
+        String multiConflictXml = "<resources>"
+                + "<item component='ComponentInfo{com.demo.multi/com.dragon.read.pages.splash.SplashActivity}' drawable='ico_m1'/>"
+                + "<item component='ComponentInfo{com.demo.multi/com.demo.multi.AltActivity}' drawable='ico_m2'/>"
+                + "<item component='ComponentInfo{com.phoenix.read/com.dragon.read.pages.splash.SplashActivity}' drawable='cn_hongguo'/>"
+                + "</resources>";
+        PackMapping multiConflictRules = new PackMapping(
+                new ByteArrayInputStream(multiConflictXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), Set.of());
+        Map<String, String> multiConflictRes = multiConflictRules.themeEntries(null, true, new TreeSet<>());
+        check(!multiConflictRes.containsKey("com.dragon.read.pages.splash.SplashActivity")
+                && "ico_m2".equals(multiConflictRes.get("com.demo.multi.AltActivity"))
+                && "ico_m1".equals(multiConflictRes.get("com.demo.multi"))
+                && "cn_hongguo".equals(multiConflictRes.get("com.phoenix.read")),
+                "多图包跨包冲突启动类不应输出，应保留包级兜底与独享启动类: " + multiConflictRes);
+
+        // Verify cross-namespace hijack guard, short/obfuscated class filter, and sparse SDK prefix filter.
+        String nsXml = "<resources>"
+                + "<item component='ComponentInfo{com.dragon.read/com.dragon.read.pages.splash.SplashActivity}' drawable='icon4d69d827'/>"
+                + "<item component='ComponentInfo{com.xs.fm.lite/com.dragon.read.pages.splash.MainFragmentActivityAliasV1}' drawable='toast_new02'/>"
+                + "<item component='ComponentInfo{com.UCMobile/com.UCMobile.main.UCMobile}' drawable='icon34c816c3'/>"
+                + "<item component='ComponentInfo{com.ucmobile.lite/com.UCMobile.main.Activity18thLaunch}' drawable='rank_b2eee66150'/>"
+                + "<item component='ComponentInfo{org.telegram.messenger/org.telegram.messenger.DefaultIcon}' drawable='icon5bda38a0'/>"
+                + "<item component='ComponentInfo{nu.gpu.nagram/org.telegram.messenger.BlueIcon}' drawable='os_nagram'/>"
+                + "<item component='ComponentInfo{com.android.camera/com.android.camera.CameraActivity}' drawable='iconf7872952'/>"
+                + "<item component='ComponentInfo{com.tencent.zebra/com.android.camera.splash.SplashActivity}' drawable='icone11a0c68'/>"
+                + "<item component='ComponentInfo{com.topjohnwu.magisk/a.c}' drawable='icond7cdfaa1'/>"
+                + "<item component='ComponentInfo{com.miui.newmidrive/wu}' drawable='icone5367e3b'/>"
+                + "<item component='ComponentInfo{com.reddit.frontpage/launcher.default}' drawable='icon1d297775'/>"
+                + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.LaunchActivity}' drawable='icondd7cdd81'/>"
+                + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity}' drawable='icondd7cdd81'/>"
+                + "</resources>";
+        Set<String> nsVisible = Set.of(
+                "com.dragon.read/com.dragon.read.pages.splash.SplashActivity",
+                "com.xs.fm.lite/com.dragon.read.pages.splash.MainFragmentActivityAliasV1",
+                "com.UCMobile/com.UCMobile.main.UCMobile",
+                "com.ucmobile.lite/com.UCMobile.main.Activity18thLaunch",
+                "org.telegram.messenger/org.telegram.messenger.DefaultIcon",
+                "nu.gpu.nagram/org.telegram.messenger.BlueIcon",
+                "com.android.camera/com.android.camera.CameraActivity",
+                "com.tencent.zebra/com.android.camera.splash.SplashActivity",
+                "com.topjohnwu.magisk/a.c",
+                "com.miui.newmidrive/wu",
+                "com.reddit.frontpage/launcher.default",
+                "com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.LaunchActivity");
+        PackMapping nsRules = new PackMapping(
+                new ByteArrayInputStream(nsXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), nsVisible);
+        Map<String, String> nsRes = nsRules.themeEntries(nsVisible, true, new TreeSet<>());
+        check("toast_new02".equals(nsRes.get("com.xs.fm.lite"))
+                && !nsRes.containsKey("com.dragon.read.pages.splash.MainFragmentActivityAliasV1")
+                && "rank_b2eee66150".equals(nsRes.get("com.ucmobile.lite"))
+                && !nsRes.containsKey("com.UCMobile.main.Activity18thLaunch")
+                && "os_nagram".equals(nsRes.get("nu.gpu.nagram"))
+                && !nsRes.containsKey("org.telegram.messenger.BlueIcon")
+                && "icone11a0c68".equals(nsRes.get("com.tencent.zebra"))
+                && !nsRes.containsKey("com.android.camera.splash.SplashActivity"),
+                "跨命名空间劫持启动类不应输出，包级映射应保留: " + nsRes);
+        check("icond7cdfaa1".equals(nsRes.get("com.topjohnwu.magisk"))
+                && !nsRes.containsKey("a.c")
+                && "icone5367e3b".equals(nsRes.get("com.miui.newmidrive"))
+                && !nsRes.containsKey("wu")
+                && "icon1d297775".equals(nsRes.get("com.reddit.frontpage"))
+                && !nsRes.containsKey("launcher.default"),
+                "短/混淆启动类不应输出为独立类名键: " + nsRes);
+        check("icondd7cdd81".equals(nsRes.get("com.byd.aeri.splash.module_splash.activity.LaunchActivity"))
+                && "icondd7cdd81".equals(nsRes.get("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity")),
+                "无主子命名空间多别名应继续放行: " + nsRes);
+        check(nsRules.isActivityClassUsedByOtherPackage("com.ucmobile.lite", "com.UCMobile.main.Activity18thLaunch")
+                && nsRules.isActivityClassUsedByOtherPackage("nu.gpu.nagram", "org.telegram.messenger.BlueIcon")
+                && nsRules.isActivityClassUsedByOtherPackage("com.topjohnwu.magisk", "a.c")
+                && nsRules.isActivityClassUsedByOtherPackage("com.solo.game", "com.unity3d.player.UnityPlayerActivity")
+                && !nsRules.isActivityClassUsedByOtherPackage("com.byd.aeri.caranywhere", "com.byd.aeri.splash.module_splash.activity.LaunchActivity"),
+                "isActivityClassUsedByOtherPackage 跨命名空间/短类名/SDK 判定异常");
+
+        String singleSdkXml = "<resources>"
+                + "<item component='ComponentInfo{com.game.a/com.unity3d.player.UnityPlayerActivity}' drawable='ico_ga'/>"
+                + "<item component='ComponentInfo{com.dragon.read/com.dragon.read.pages.splash.SplashActivity}' drawable='icon4d69d827'/>"
+                + "</resources>";
+        Set<String> singleSdkVis = Set.of(
+                "com.game.a/com.unity3d.player.UnityPlayerActivity",
+                "com.dragon.read/com.dragon.read.pages.splash.SplashActivity");
+        PackMapping singleSdkRules = new PackMapping(
+                new ByteArrayInputStream(singleSdkXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), singleSdkVis);
+        Map<String, String> singleSdkRes = singleSdkRules.themeEntries(singleSdkVis, true, new TreeSet<>());
+        check("ico_ga".equals(singleSdkRes.get("com.game.a"))
+                && !singleSdkRes.containsKey("com.unity3d.player.UnityPlayerActivity")
+                && "icon4d69d827".equals(singleSdkRes.get("com.dragon.read"))
+                && !singleSdkRes.containsKey("com.dragon.read.pages.splash.SplashActivity"),
+                "稀疏单包共享 SDK/引擎前缀启动类不应输出: " + singleSdkRes);
+
         // Verify camera packet shortcut never steals package-level fallback from stock camera.
         String cameraPacketXml = "<resources>"
                 + "<item component='ComponentInfo{com.android.camera/com.android.camera.packet.CameraPacketShortcutActivity}' drawable='app_vivo_camera_packet'/>"
