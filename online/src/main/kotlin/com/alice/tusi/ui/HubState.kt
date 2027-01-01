@@ -313,8 +313,7 @@ class HubState(
             val apps: List<InstalledAppEntry>
             val indexRes: Result<com.alice.tusi.catalog.ConditionalFetch<RemoteIndex>>
             val idx: RemoteIndex?
-            val catRes: Result<com.alice.tusi.catalog.ConditionalFetch<CatalogData>>
-            val mapRes: Result<com.alice.tusi.catalog.ConditionalFetch<MappingBundle>>
+            val syncRes: Result<com.alice.tusi.catalog.DataSyncResult>
 
             coroutineScope {
                 val appsDeferred = async { catalogRepo.scanInstalledLauncherApps() }
@@ -349,29 +348,21 @@ class HubState(
                 } else {
                     assetStore.invalidateInstalledApkCache()
                 }
-                val catalogUrl = idx?.catalogUrl ?: RemoteCatalogRepository.DEFAULT_CATALOG_URL
-                val mappingUrl = idx?.mappingUrl ?: RemoteCatalogRepository.DEFAULT_MAPPING_URL
-                val catDeferred = async {
-                    catalogRepo.fetchCatalogConditional(
-                        catalogUrl = catalogUrl,
-                        cachedInMemory = prevCatalog,
-                        forceRefresh = forceRemote,
-                    )
-                }
-                val mapDeferred = async {
-                    catalogRepo.fetchMappingConditional(
-                        mappingUrl = mappingUrl,
-                        cachedInMemory = prevMapping,
+                val dataDeferred = async {
+                    catalogRepo.syncDataBundle(
+                        index = idx,
+                        cachedCatalog = prevCatalog,
+                        cachedMapping = prevMapping,
                         forceRefresh = forceRemote,
                     )
                 }
                 apps = appsDeferred.await()
-                catRes = catDeferred.await()
-                mapRes = mapDeferred.await()
+                syncRes = dataDeferred.await()
             }
 
-            val cat = catRes.getOrNull()?.value ?: prevCatalog
-            val map = mapRes.getOrNull()?.value ?: prevMapping
+            val synced = syncRes.getOrNull()
+            val cat = synced?.catalog ?: prevCatalog
+            val map = synced?.mapping ?: prevMapping
             if (cat != null) {
                 catalogData = cat
                 assetStore.syncCatalogRevisions(cat)
@@ -408,17 +399,16 @@ class HubState(
                 } else {
                     0
                 }
-                val iconBytes = assetStore.diskCacheSizeBytes()
                 Triple(
                     Triple(cov, statuses, foundSelfUpdate),
                     Triple(customPacks, assistantInstalled, reconciled),
-                    pendingRefresh to iconBytes,
+                    pendingRefresh,
                 )
             }
 
             val (cov, statuses, foundSelfUpdate) = computed.first
             val (customPacks, assistantInstalled, reconciled) = computed.second
-            val (pendingRefresh, iconBytes) = computed.third
+            val pendingRefresh = computed.third
 
             installedApps = apps
             coverageByStyle = cov
@@ -429,25 +419,21 @@ class HubState(
             waitlist = reconciled
             lastCustomBuildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
             pendingRefreshAppsCount = pendingRefresh
-            iconCacheBytes = iconBytes
             lastLocalRefreshAtMs = System.currentTimeMillis()
 
             val err = listOfNotNull(
                 indexRes.exceptionOrNull()?.message,
-                catRes.exceptionOrNull()?.message,
-                mapRes.exceptionOrNull()?.message,
+                syncRes.exceptionOrNull()?.message,
             ).firstOrNull()
             lastError = err
             refreshing = false
             if (!quiet) {
-                val anyUpdated = listOfNotNull(
-                    indexRes.getOrNull(),
-                    catRes.getOrNull(),
-                    mapRes.getOrNull(),
-                ).any { !it.notModified }
+                val dataUpdated = synced != null && !synced.notModified
+                val indexUpdated = indexRes.getOrNull()?.notModified == false
                 when {
                     err != null -> toast("同步失败：$err")
-                    anyUpdated -> toast("已同步最新图库")
+                    dataUpdated && synced?.mode == com.alice.tusi.catalog.SyncMode.DELTA -> toast("已增量同步最新图库")
+                    dataUpdated || indexUpdated -> toast("已同步最新图库")
                     else -> toast("已是最新")
                 }
             }
