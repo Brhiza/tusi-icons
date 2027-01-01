@@ -1188,7 +1188,7 @@ class GlassStudioV2Tests(unittest.TestCase):
 
     def test_no_duplicate_preset_ids(self):
         import re
-        text = (ROOT / 'src/com/alice/toast/ui/AppearancePresets.kt').read_text(encoding='utf-8')
+        text = (ROOT / 'shared/src/com/alice/toast/ui/AppearancePresets.kt').read_text(encoding='utf-8')
         list_names = (
             'GLASS_LOOK_PRESETS',
             'UNIVERSAL_TONE_PRESETS',
@@ -1208,10 +1208,18 @@ class GlassStudioV2Tests(unittest.TestCase):
 
     def test_unified_appearance_studio_layout(self):
         ui = ROOT / 'src/com/alice/toast/ui'
+        shared_ui = ROOT / 'shared/src/com/alice/toast/ui'
+        for required in (
+            'AppearancePresets.kt',
+            'DiyStudioComponents.kt',
+            'DiyLayerTabs.kt',
+            'DiyStudioContent.kt',
+            'UnifiedWizardChrome.kt',
+        ):
+            self.assertTrue((shared_ui / required).is_file(), f'shared/ui/{required} missing')
         for required in (
             'UiTokens.kt',
             'AppearanceStudioPage.kt',
-            'LiquidGlassQuickPanel.kt',
             'SingleIconStudioPage.kt',
             'ExportCenterPage.kt',
             'SeriesPage.kt',
@@ -1229,6 +1237,10 @@ class GlassStudioV2Tests(unittest.TestCase):
             'AppearancePanel.kt',
             'SingleToneSheet.kt',
             'SeriesSheet.kt',
+            'GlassStudioPanel.kt',
+            'LiquidGlassQuickPanel.kt',
+            'AppearanceControls.kt',
+            'StudioLayerPickers.kt',
         ):
             self.assertFalse((ui / legacy).exists(), f'Legacy split UI file still exists: {legacy}')
 

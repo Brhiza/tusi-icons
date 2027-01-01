@@ -1,5 +1,6 @@
 package com.alice.toast
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,41 +11,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orange.core.motion.orangeEdgeFade
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.theme.OrangeTheme
 import com.orange.navigation.OrangeTwoPaneLayout
+import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeText
-
-private fun GlassLookPreset.tunedFor(key: String, tuning: GlassIconTuning): Pair<IconBackdrop, IconTone> {
-    val active = !tuning.isEmpty && (backdrop.isEnabled || !tone.isDefault)
-    val tunedBd = if (backdrop.isEnabled && active) tuning.applyBackdrop(key, backdrop) else backdrop
-    val tunedTn = if (active) tuning.applyTone(key, tone, tunedBd.takeIf { it.isEnabled }) ?: tone else tone
-    return tunedBd to tunedTn
-}
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * Full-screen unified single-icon studio directly reusing the shared layer tabs and comparison stage.
+ * Full-screen unified single-icon studio reusing the canonical shared `DiyStudioContent`
+ * and dual-icon comparison stage.
  */
 @Composable
 internal fun SingleIconStudioPage(
@@ -57,7 +49,6 @@ internal fun SingleIconStudioPage(
     val colors = OrangeTheme.colors
     val useTwoPane = OrangeTheme.windowInfo.useTwoPaneLayout
     val hasBackdrop = Product.BACKDROP
-    val layerTabs = if (hasBackdrop) listOf("预设", "底板", "本体", "上层") else listOf("预设", "调色", "本体", "上层")
 
     val existingFull = state.toneProfile.styleOverrides[target.key]
     val existingTone = state.toneProfile.overrides[target.key]
@@ -87,15 +78,12 @@ internal fun SingleIconStudioPage(
     var deltaMode by remember(target.key) { mutableStateOf(existingFull == null) }
     var draftDelta by remember(target.key) { mutableStateOf(existingTone ?: IconTone.DEFAULT) }
     var customized by remember(target.key) { mutableStateOf(existingFull != null || existingTone != null) }
-    var tabIndex by remember(target.key) { mutableIntStateOf(0) }
-    var glassCategory by remember(target.key) { mutableStateOf(GlassLookCategory.ALL) }
-    var toneCategory by remember(target.key) { mutableStateOf(ToneLookCategory.ALL) }
     var darkBg by remember { mutableStateOf(hasBackdrop) }
 
     val refCandidates = remember(state.library, state.apps, target.key) {
         state.singleToneReferenceKeys(target.key)
     }
-    var refIndex by remember(target.key) { mutableIntStateOf(0) }
+    var refIndex by remember(target.key) { mutableStateOf(0) }
     val refKey = refCandidates[refIndex % refCandidates.size]
     val canCycleRef = refCandidates.size > 1
 
@@ -129,8 +117,12 @@ internal fun SingleIconStudioPage(
         state.saveSingleStyleLive(target.key, sanitizedBd, nextTone)
     }
 
-    val previewBackdrop = if (deltaMode) baseGlobalBdForTarget else if (customized) draftBackdrop.takeIf { if (hasBackdrop) it.isEnabled else it.hasOverlay() } else state.effectiveBackdropFor(target.key)
-    val previewTone = if (deltaMode) baseGlobalToneForTarget.applyPreProcessDelta(draftDelta) else if (customized) draftTone else state.effectiveToneFor(target.key)
+    val previewBackdrop = if (deltaMode) baseGlobalBdForTarget
+    else if (customized) draftBackdrop.takeIf { if (hasBackdrop) it.isEnabled else it.hasOverlay() }
+    else state.effectiveBackdropFor(target.key)
+    val previewTone = if (deltaMode) baseGlobalToneForTarget.applyPreProcessDelta(draftDelta)
+    else if (customized) draftTone
+    else state.effectiveToneFor(target.key)
     val hasCuratedTuning = remember(target.key, state.glassIconTuning) {
         state.glassIconTuning.entryForKey(target.key) != null
     }
@@ -142,27 +134,42 @@ internal fun SingleIconStudioPage(
         else -> "跟随全局"
     }
 
-    val allGlassPresets = remember(hasBackdrop) { if (hasBackdrop) activeBackdropPresets() else emptyList() }
-    val glassCategories = remember(allGlassPresets) {
-        if (!hasBackdrop) emptyList()
-        else listOf(GlassLookCategory.ALL) + GlassLookCategory.entries.filter { cat ->
-            cat != GlassLookCategory.ALL && allGlassPresets.any { it.category == cat }
+    var sampleBitmap by remember(target.key) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(target.key) {
+        sampleBitmap = withContext(Dispatchers.IO) {
+            state.iconLoader.loadBaseThumbnailSync(target.key, 160)
         }
     }
-    val filteredGlassPresets = remember(hasBackdrop, glassCategory, allGlassPresets) {
-        if (!hasBackdrop) emptyList()
-        else if (glassCategory == GlassLookCategory.ALL) allGlassPresets
-        else allGlassPresets.filter { it.category == glassCategory }
+    val brandHint = remember(target.key, state.brandColors) {
+        if (!state.brandColors.isEmpty) state.brandColors.colorForKey(target.key) else 0
     }
-
-    val allTonePresets = remember(hasBackdrop) { if (hasBackdrop) emptyList() else activeUniversalTonePresets() }
-    val toneCategories = remember(hasBackdrop) {
-        if (hasBackdrop) emptyList() else activeToneCategories()
-    }
-    val filteredTonePresets = remember(hasBackdrop, toneCategory, allTonePresets) {
-        if (hasBackdrop) emptyList()
-        else if (toneCategory == ToneLookCategory.ALL) allTonePresets
-        else allTonePresets.filter { it.category == toneCategory }
+    val sampleRenderer = remember(target.key, sampleBitmap, state.glassIconTuning, state.brandColors, brandHint) {
+        val src = sampleBitmap
+        DiySampleRenderer(
+            cacheScopeKey = if (src == null || src.isRecycled) "" else "${target.key}|${System.identityHashCode(src)}|$brandHint",
+            fallbackBitmap = src,
+            render = { bd, tn, outputSize ->
+                val bmp = src
+                if (bmp == null || bmp.isRecycled) {
+                    null
+                } else {
+                    val activeBd = bd.takeIf { if (hasBackdrop) it.isEnabled else it.hasOverlay() }
+                    val tuningActive = !state.glassIconTuning.isEmpty && (activeBd != null || !tn.isDefault)
+                    val tunedBd = run {
+                        val baseBd = if (activeBd != null && tuningActive) state.glassIconTuning.applyBackdrop(target.key, activeBd)
+                        else activeBd
+                        if (baseBd != null && baseBd.tintOverride == 0 && brandHint != 0) baseBd.withTintOverride(brandHint)
+                        else baseBd
+                    }
+                    val baseTone = tn.copy(scale = IconTone.DEFAULT_SCALE)
+                    val tunedTone = run {
+                        val t = if (tuningActive) state.glassIconTuning.applyTone(target.key, baseTone, tunedBd) ?: baseTone else baseTone
+                        if (t.brandHint == 0 && brandHint != 0) t.withBrandHint(brandHint) else t
+                    }
+                    IconTone.applyBitmap(bmp, tunedTone, tunedBd ?: IconBackdrop.NONE, outputSize)
+                }
+            },
+        )
     }
 
     val compareStage: @Composable () -> Unit = {
@@ -181,6 +188,68 @@ internal fun SingleIconStudioPage(
             darkBg = darkBg,
             iconSize = if (useTwoPane) 82 else 68,
         )
+    }
+
+    val deltaCard: @Composable () -> Unit = {
+        OrangeCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OrangeText(
+                    text = "微调偏移（切换全局预设仍保留）",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                )
+                val sliderScale = draftDelta.scale.coerceIn(IconTone.MIN_SCALE, IconTone.USER_MAX_SCALE)
+                DiyResettableSlider(
+                    label = "大小",
+                    valueText = "${sliderScale}%",
+                    value = sliderScale,
+                    defaultValue = IconTone.DEFAULT_SCALE,
+                    range = IconTone.MIN_SCALE..IconTone.USER_MAX_SCALE,
+                    onChange = { applyDelta(draftDelta.copy(scale = it)) },
+                )
+                DiyResettableSlider(
+                    label = "暗部提亮",
+                    valueText = "${if (draftDelta.preShadows > 0) "+" else ""}${draftDelta.preShadows}",
+                    value = draftDelta.preShadows,
+                    defaultValue = 0,
+                    range = -50..50,
+                    onChange = { applyDelta(draftDelta.copy(preShadows = it)) },
+                )
+                DiyResettableSlider(
+                    label = "亮度",
+                    valueText = "${if (draftDelta.brightness > 0) "+" else ""}${draftDelta.brightness}",
+                    value = draftDelta.brightness,
+                    defaultValue = 0,
+                    range = -30..30,
+                    onChange = { applyDelta(draftDelta.copy(brightness = it)) },
+                )
+                DiyResettableSlider(
+                    label = "冷暖",
+                    valueText = if (draftDelta.warmth == 0) "0" else if (draftDelta.warmth < 0) "冷 ${-draftDelta.warmth}" else "暖 ${draftDelta.warmth}",
+                    value = draftDelta.warmth,
+                    defaultValue = 0,
+                    range = -40..40,
+                    onChange = { applyDelta(draftDelta.copy(warmth = it)) },
+                )
+                DiyResettableSlider(
+                    label = "饱和度",
+                    valueText = "${draftDelta.saturation}%",
+                    value = draftDelta.saturation,
+                    defaultValue = 100,
+                    range = 0..160,
+                    onChange = { applyDelta(draftDelta.copy(saturation = it)) },
+                )
+                DiyResettableSlider(
+                    label = "对比度",
+                    valueText = "${if (draftDelta.contrast > 0) "+" else ""}${draftDelta.contrast}",
+                    value = draftDelta.contrast,
+                    defaultValue = 0,
+                    range = -30..30,
+                    onChange = { applyDelta(draftDelta.copy(contrast = it)) },
+                )
+            }
+        }
     }
 
     val controlsPane: @Composable () -> Unit = {
@@ -212,190 +281,36 @@ internal fun SingleIconStudioPage(
                         .orangeOverScroll()
                         .padding(bottom = 16.dp),
                 ) {
-                    StudioSectionTitle("微调偏移（切换全局预设仍保留）")
-                    ToneColorSliders(tone = draftDelta, includeScale = true) { next ->
-                        applyDelta(next)
-                    }
+                    deltaCard()
                 }
             } else {
-                OrangeSegmentedTabRow(
-                    tabs = layerTabs,
-                    selectedIndex = tabIndex,
-                    onTabSelected = { tabIndex = it },
-                    height = UiHeight.SegmentedTab,
-                    cornerRadius = UiRadius.Card,
-                )
-                Spacer(Modifier.height(8.dp))
-
-                when (tabIndex) {
-                    0 -> Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        val catRowState = rememberLazyListState()
-                        LazyRow(
-                            state = catRowState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .orangeEdgeFade(
-                                    fadeStart = catRowState.canScrollBackward,
-                                    fadeEnd = catRowState.canScrollForward,
-                                    fadeWidth = 20.dp,
-                                ),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (hasBackdrop) {
-                                items(glassCategories, key = { it.name }) { cat ->
-                                    OrangeChip(
-                                        label = cat.label,
-                                        selected = glassCategory == cat,
-                                        minHeight = UiHeight.ChipCompact,
-                                        onClick = { glassCategory = cat },
-                                    )
-                                }
-                            } else {
-                                items(toneCategories, key = { it.name }) { cat ->
-                                    OrangeChip(
-                                        label = cat.label,
-                                        selected = toneCategory == cat,
-                                        minHeight = UiHeight.ChipCompact,
-                                        onClick = { toneCategory = cat },
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 104.dp),
-                            modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
-                            contentPadding = PaddingValues(bottom = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            if (hasBackdrop) {
-                                items(filteredGlassPresets, key = { it.id }) { preset ->
-                                    val (tunedBd, tunedTn) = remember(preset.id, target.key, state.glassIconTuning) {
-                                        preset.tunedFor(target.key, state.glassIconTuning)
-                                    }
-                                    StudioPresetGridCard(
-                                        loader = state.iconLoader,
-                                        sampleKey = target.key,
-                                        label = preset.name,
-                                        backdrop = tunedBd,
-                                        tone = tunedTn,
-                                        brandColors = state.brandColors,
-                                        darkStage = preset.darkCardStage,
-                                        selected = customized && preset.matches(draftBackdrop, draftTone),
-                                        onClick = { applyStyle(tunedBd, tunedTn) },
-                                    )
-                                }
-                            } else {
-                                items(filteredTonePresets, key = { it.id }) { preset ->
-                                    val ovBd = if (preset.overlay != IconBackdrop.OVERLAY_NONE) {
-                                        IconBackdrop.NONE.withOverlay(preset.overlay, preset.overlayStrength)
-                                    } else null
-                                    StudioPresetGridCard(
-                                        loader = state.iconLoader,
-                                        sampleKey = target.key,
-                                        label = preset.name,
-                                        backdrop = ovBd,
-                                        tone = preset.tone,
-                                        darkStage = preset.darkCardStage,
-                                        selected = customized && preset.matches(draftTone, draftBackdrop),
-                                        onClick = {
-                                            applyStyle(
-                                                preset.applyOverlayTo(draftBackdrop),
-                                                preset.applyTo(draftTone),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    1 -> Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .orangeOverScroll()
-                            .padding(bottom = 16.dp),
-                    ) {
-                        if (hasBackdrop) {
-                            GlassBackdropLayerTab(
-                                state = state,
-                                sampleKey = target.key,
-                                backdrop = draftBackdrop,
-                                tone = draftTone,
-                                locked = false,
-                                onToggleLock = {},
-                                showLock = false,
-                                onClearBackdrop = {
-                                    applyStyle(
-                                        IconBackdrop.NONE.withOverlay(draftBackdrop.plateOverlay, draftBackdrop.plateOverlayStrength),
-                                        draftTone,
-                                    )
-                                },
-                                onUpdateBackdrop = { applyStyle(it, draftTone) },
-                                onApplyPair = { nb, nt -> applyStyle(nb, nt) },
-                                onPickBackdropImage = onPickBackdropImage,
-                            )
+                DiyStudioContent(
+                    styleId = Product.STYLE,
+                    hasBackdrop = hasBackdrop,
+                    backdrop = draftBackdrop,
+                    tone = draftTone,
+                    renderer = sampleRenderer,
+                    customPlates = state.customBackdropPlates,
+                    onEmit = { nb, nt -> applyStyle(nb, nt) },
+                    onApplyPreset = { presetBd, presetTone, isFilterPreset ->
+                        val mergedBd = if (hasBackdrop && isFilterPreset && draftBackdrop.hasPlate()) {
+                            draftBackdrop.withOverlay(presetBd.plateOverlay, presetBd.plateOverlayStrength)
+                        } else if (hasBackdrop) {
+                            presetBd
                         } else {
-                            StudioColorHarmonyAndPreToneSection(
-                                state = state,
-                                sampleKey = target.key,
-                                tone = draftTone,
-                                showMinimalPalette = true,
-                                showPreToneSection = true,
-                                fallbackUnsupportedToOriginal = true,
-                                onUpdateTone = { applyStyle(draftBackdrop, it) },
-                            )
+                            IconBackdrop.NONE.withOverlay(presetBd.plateOverlay, presetBd.plateOverlayStrength)
                         }
-                    }
-                    2 -> Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .orangeOverScroll()
-                            .padding(bottom = 16.dp),
-                    ) {
-                        GlassBodyLayerTab(
-                            state = state,
-                            sampleKey = target.key,
-                            backdrop = draftBackdrop,
-                            tone = draftTone,
-                            locked = false,
-                            onToggleLock = {},
-                            showLock = false,
-                            showHarmonySection = hasBackdrop,
-                            onUpdateTone = { applyStyle(draftBackdrop, it) },
-                        )
-                    }
-                    else -> Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .orangeOverScroll()
-                            .padding(bottom = 16.dp),
-                    ) {
-                        StudioOverlayLayerTab(
-                            state = state,
-                            sampleKey = target.key,
-                            backdrop = draftBackdrop,
-                            tone = draftTone,
-                            locked = false,
-                            onToggleLock = {},
-                            showLock = false,
-                            onClearOverlay = {
-                                applyStyle(
-                                    if (hasBackdrop) draftBackdrop.withOverlay(IconBackdrop.OVERLAY_NONE, 0) else IconBackdrop.NONE,
-                                    draftTone,
-                                )
-                            },
-                            onUpdateBackdrop = { applyStyle(it, draftTone) },
-                        )
-                    }
-                }
+                        applyStyle(mergedBd, presetTone.copy(scale = draftTone.scale))
+                    },
+                    onPickCustomPlate = onPickBackdropImage,
+                    onDeleteCustomPlate = { key ->
+                        val bareId = key.removePrefix(BackdropImageStore.CUSTOM_KEY_PREFIX)
+                        state.deleteCustomBackdrop(bareId)
+                    },
+                    favoritePresetIds = state.favoritePresetIds,
+                    onToggleFavoritePreset = { state.toggleFavoritePreset(it) },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
             }
         }
     }

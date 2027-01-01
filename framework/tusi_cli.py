@@ -211,10 +211,10 @@ def _cmd_sync(args):
         raise SystemExit(f'以下工作区因未提交改动被跳过：{", ".join(skipped)}')
 
 
-def _cmd_sync_shared(args):
-    mode = '--check' if args.check else '--apply'
+def _cmd_build_app(args):
+    task = 'assembleDebug' if args.mode == 'debug' else 'assembleRelease'
     subprocess.run(
-        [sys.executable, str(ROOT / 'tools/sync_shared.py'), mode, '--target', args.target],
+        [str(ROOT / 'gradlew'), task, '-PtoastMode=online', '--console=plain'],
         cwd=ROOT, check=True,
     )
 
@@ -641,10 +641,9 @@ def build_parser():
     ps.add_argument('targets', nargs='*', default=['all'], help='all / release / developing / 风格键')
     ps.set_defaults(func=_cmd_sync)
 
-    psh = sub.add_parser('sync-shared', help='将 main 同源引擎/UI/素材/iconkit 同步到吐司图标与主题助手')
-    psh.add_argument('--check', action='store_true', help='仅检查漂移不写入')
-    psh.add_argument('--target', choices=('all', 'tusi-app', 'theme-assistant'), default='all')
-    psh.set_defaults(func=_cmd_sync_shared)
+    pba = sub.add_parser('build-app', help='构建在线吐司图标应用（-PtoastMode=online）')
+    pba.add_argument('--mode', choices=('debug', 'release'), default='debug')
+    pba.set_defaults(func=_cmd_build_app)
 
     pb = sub.add_parser('build', help='在对应产品工作区执行构建（支持多目标）')
     pb.add_argument('targets', nargs='+', help='all / release / developing / 风格键')

@@ -1,6 +1,7 @@
 package com.alice.toast
 
 import android.graphics.Bitmap
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orange.core.theme.OrangeTheme
@@ -47,6 +49,7 @@ internal fun AppearanceStudioPage(
     onPickWallpaper: () -> Unit,
     onPickBackdropImage: () -> Unit,
     onBack: () -> Unit,
+    embedded: Boolean = false,
 ) {
     val hasBackdrop = state.hasBackdropStudio
     val mappedInitialTab = remember(initialTab, hasBackdrop) {
@@ -62,14 +65,19 @@ internal fun AppearanceStudioPage(
     }
 
     var lockedTabs by remember { mutableStateOf(emptySet<Int>()) }
+    var compactStageExpanded by remember { mutableStateOf(false) }
 
     val backdrop = state.effectiveBackdrop()
     val tone = state.effectiveGlobalTone()
     val canReset = canResetAppearanceStudio(backdrop, tone, hasBackdrop)
+    val appearanceSummary = remember(backdrop, tone, hasBackdrop) {
+        shortAppearanceSummary(backdrop, tone, hasBackdrop)
+    }
 
     val sampleOptions = remember(state.library) { studioSampleIconOptions(state) }
     val (sampleKey, _) = sampleOptions.first()
     val previewRowIcons = remember(sampleOptions) { sampleOptions.take(5) }
+    val previewExpandedIcons = remember(sampleOptions) { sampleOptions.take(10) }
     val previewGridIcons = remember(sampleOptions) { sampleOptions.take(9) }
 
     var sampleBitmap by remember(sampleKey) { mutableStateOf<Bitmap?>(null) }
@@ -317,39 +325,35 @@ internal fun AppearanceStudioPage(
         )
     }
 
-    FullWidthSubPageScaffold(
-        title = "外观工坊",
-        contentPadding = contentPadding,
-        onBack = onBack,
-        actions = {
-            OrangeIconButton(
-                onClick = { if (state.canUndoAppearance) state.undoAppearanceDraft() },
-                size = UiHeight.ActionButton,
-                useGlass = false,
-            ) {
-                ToastUndoIcon(
-                    size = 16.dp,
-                    tint = if (state.canUndoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
-                )
-            }
-            OrangeIconButton(
-                onClick = { if (state.canRedoAppearance) state.redoAppearanceDraft() },
-                size = UiHeight.ActionButton,
-                useGlass = false,
-            ) {
-                ToastRedoIcon(
-                    size = 16.dp,
-                    tint = if (state.canRedoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
-                )
-            }
-            Spacer(Modifier.width(2.dp))
-            OrangeChip(
-                label = if (state.savedAppearancePresets.isEmpty()) "配方" else "配方 ${state.savedAppearancePresets.size}",
-                minHeight = UiHeight.Chip,
-                onClick = { state.showAppearanceRecipeSheet = true },
+    val toolbarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        OrangeIconButton(
+            onClick = { if (state.canUndoAppearance) state.undoAppearanceDraft() },
+            size = UiHeight.Chip,
+            useGlass = false,
+        ) {
+            ToastUndoIcon(
+                size = 15.dp,
+                tint = if (state.canUndoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
             )
-        },
-    ) {
+        }
+        OrangeIconButton(
+            onClick = { if (state.canRedoAppearance) state.redoAppearanceDraft() },
+            size = UiHeight.Chip,
+            useGlass = false,
+        ) {
+            ToastRedoIcon(
+                size = 15.dp,
+                tint = if (state.canRedoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
+            )
+        }
+        OrangeChip(
+            label = if (state.savedAppearancePresets.isEmpty()) "配方" else "配方 ${state.savedAppearancePresets.size}",
+            minHeight = UiHeight.Chip,
+            onClick = { state.showAppearanceRecipeSheet = true },
+        )
+    }
+
+    val studioBody: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (useTwoPane) {
             OrangeTwoPaneLayout(
                 showDetailOnCompact = false,
@@ -376,6 +380,7 @@ internal fun AppearanceStudioPage(
                             onApplyWallpaperHarmony = onApplyHarmony,
                             onReset = onResetStudio,
                             onToggleCompare = onToggleCompare,
+                            trailingActions = if (embedded) toolbarActions else null,
                         )
                     }
                 },
@@ -396,14 +401,59 @@ internal fun AppearanceStudioPage(
                     .fillMaxWidth()
                     .padding(horizontal = UiSpace.ScreenHorizontal),
             ) {
+                val visibleIcons = if (compactStageExpanded) previewExpandedIcons else previewRowIcons
+                val stageExpanded = compactStageExpanded && previewExpandedIcons.size > 5
                 Spacer(Modifier.height(4.dp))
                 StudioLivePreviewStage(
                     state = state,
-                    icons = previewRowIcons,
+                    icons = visibleIcons,
                     compact = true,
-                    modifier = Modifier.fillMaxWidth().height(122.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
+                        .height(if (stageExpanded) 188.dp else 104.dp),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(5.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(22.dp)
+                        .padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OrangeText(
+                        text = if (state.comparingOriginalAppearance) "原图对比中" else "当前：$appearanceSummary",
+                        fontSize = 11.sp,
+                        color = if (state.comparingOriginalAppearance || canReset) colors.primary else colors.textTertiary,
+                        fontWeight = if (state.comparingOriginalAppearance || canReset) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (previewExpandedIcons.size > 5) {
+                        OrangeText(
+                            text = if (compactStageExpanded) "收起" else "展开",
+                            fontSize = 11.sp,
+                            color = colors.textSecondary,
+                            modifier = Modifier
+                                .clickable { compactStageExpanded = !compactStageExpanded }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                    }
+                    if (canReset) {
+                        OrangeText(
+                            text = "重置",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.primary,
+                            modifier = Modifier
+                                .clickable(onClick = onResetStudio)
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
                 StudioPreviewToolbar(
                     state = state,
                     canReset = canReset,
@@ -413,6 +463,7 @@ internal fun AppearanceStudioPage(
                     onApplyWallpaperHarmony = onApplyHarmony,
                     onReset = onResetStudio,
                     onToggleCompare = onToggleCompare,
+                    trailingActions = if (embedded) toolbarActions else null,
                 )
                 Spacer(Modifier.height(8.dp))
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -420,5 +471,44 @@ internal fun AppearanceStudioPage(
                 }
             }
         }
+    }
+
+    if (embedded) {
+        Column(modifier = Modifier.fillMaxSize(), content = studioBody)
+    } else {
+        FullWidthSubPageScaffold(
+            title = "外观工坊",
+            contentPadding = contentPadding,
+            onBack = onBack,
+            actions = {
+                OrangeIconButton(
+                    onClick = { if (state.canUndoAppearance) state.undoAppearanceDraft() },
+                    size = UiHeight.ActionButton,
+                    useGlass = false,
+                ) {
+                    ToastUndoIcon(
+                        size = 16.dp,
+                        tint = if (state.canUndoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
+                    )
+                }
+                OrangeIconButton(
+                    onClick = { if (state.canRedoAppearance) state.redoAppearanceDraft() },
+                    size = UiHeight.ActionButton,
+                    useGlass = false,
+                ) {
+                    ToastRedoIcon(
+                        size = 16.dp,
+                        tint = if (state.canRedoAppearance) colors.textPrimary else colors.textTertiary.copy(alpha = 0.35f),
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+                OrangeChip(
+                    label = if (state.savedAppearancePresets.isEmpty()) "配方" else "配方 ${state.savedAppearancePresets.size}",
+                    minHeight = UiHeight.Chip,
+                    onClick = { state.showAppearanceRecipeSheet = true },
+                )
+            },
+            content = studioBody,
+        )
     }
 }

@@ -398,12 +398,15 @@ class DynamicStyleStudioTests(unittest.TestCase):
             harness = td / "CheckDynamicStyleStudio.java"
             harness.write_text(JAVA_HARNESS, encoding="utf-8")
 
-            # Compile ALL app-core src/com/alice/toast/*.{java,kt} + framework/src/iconkit/*.java against ANDROID_JAR
+            # Compile ALL app-core shared/src/com/alice/toast/*.{java,kt} + src/com/alice/toast/*.{java,kt} + framework/src/iconkit/*.java against ANDROID_JAR
             # Exclude Compose/AndroidX entrypoints that require Gradle dependencies.
             excluded_kt = {"MainActivity.kt", "PreviewWallpaper.kt"}
+            shared_toast_dir = ROOT / "shared/src/com/alice/toast"
             toast_dir = ROOT / "src/com/alice/toast"
             toast_sources = sorted(
-                p for p in (*toast_dir.glob("*.java"), *toast_dir.glob("*.kt"))
+                p
+                for d in (shared_toast_dir, toast_dir)
+                for p in (*d.glob("*.java"), *d.glob("*.kt"))
                 if p.name not in excluded_kt
             )
             all_sources = [
