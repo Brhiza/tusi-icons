@@ -6976,3 +6976,27 @@ app_rosenii_mafari_e2e55d	com.rosenii.mafari	com.rosenii.mafari.IconDeepBlueV3	m
 app_window_hook_4f0dcb	com.window.hook	android.app.AppDetailsActivity	mailjan01b 可补入口（同包/同造型复用：com.window.hook）
 app_nairain_hook_a54881	love.nairain.hook	android.app.AppDetailsActivity	mailjan01b 可补入口（同包/同造型复用：love.nairain.hook）
 app_feimeng_vip_43b7a5	me.feimeng.vip	android.app.AppDetailsActivity	mailjan01b 可补入口（同包/同造型复用：me.feimeng.vip）
+app_mtd4914251230_t00142_3bb496	com.mtD4914251230.t001425	com.asuka.novel.main.ui.SplashActivity	mailjan01b 反馈 5.0.3，图像 SHA-256 3bb4961f2ee609ce01370c2c9ca6f0fd148c4455d5f00658a6b10fb6d5c07e97；干净符号化重绘
+app_nyrl_rbant_ixejx_269dd1	nyrl.rbant.ixejx	entry.host.MainActivity	mailjan01b 反馈 2.2.11，图像 SHA-256 269dd1744b76efd95a63c41c0edddbc63f72c2d0cca7331911c03858bf7a58ad；干净符号化重绘
+app_gentlemaniac_horizon_59364a	com.GentleManiac.HorizonWalkerErolabs	com.gentlemaniac.horizonwalkercustomactivity.MainActivity	mailjan01b 反馈 1.61.0，图像 SHA-256 59364acc0a8ca033e3cc537549ff1ae289bb293c5e1f4abea7453e848c10ee95；干净符号化重绘
+app_erolabs_kms_muvluvgg_b45be3	com.erolabs.kms.muvluvgg	com.kms.muvluv.UnityPlayerActivityOverride	mailjan01b 反馈 1.0.82，图像 SHA-256 b45be3dcba169002e9c10f6d1d36a49243f81a8e5ce626a65ad34e560bd15a82；干净符号化重绘
+app_erolabs_twinkle_star_db37ef	com.erolabs.twinkle.star.knights.x	com.unity3d.player.UnityPlayerActivity	mailjan01b 反馈 01.00.01，图像 SHA-256 db37ef326a3b543fca87ca03192a4a48131692cd4af70f2d0edc45c1acf49ea0；干净符号化重绘
+app_iwantavnow_android_e48820	com.iwantavnow.android	com.iwantavnow.android.Main	mailjan01b 反馈 8.13.2，图像 SHA-256 e4882070cb5ed94599d94dca3fa1aa573a7af6e888a258213bf4037bdf72a0df；干净符号化重绘
+app_pinkcore_majo_erolab_16d79b	com.pinkcore.majo.erolabs	com.darkwind.majo.MainActivity	mailjan01b 反馈 1.3.0，图像 SHA-256 16d79b43b21479de100edcd8f7d83e8a6ba4cc50bd90b502e0b924466c83a1d7；干净符号化重绘
+app_valofe_laotw_ero_de02cb	com.valofe.laotw.ero	com.unity3d.player.UnityPlayerActivity	mailjan01b 反馈 1.4.6，图像 SHA-256 de02cb6ed8d1acb6c13cc8b1a520ba2b6c5900b9f64be547de480da350bd9f44；干净符号化重绘
+app_blog_reimu_app_bf4749	blog.reimu.app	blog.reimu.app.MainActivity	mailjan01b 反馈 1.0.0，图像 SHA-256 bf4749875f9a742301dfdd733eba34cf8ab0d92c333f44c363cbc2921a446c17；干净符号化重绘
+app_baidu_input_mishivid_c5aafb	com.baidu.input_mishivido	com.tencent.a.SetupInfoActivity	mailjan01b 反馈 9.9.9，图像 SHA-256 c5aafbe9e8010c18e02f817171a45855e91a308744296866198d0ea03df6ad9a；干净符号化重绘
+app_boy0w0_l9lrp_dc2cf1	com.boy0w0.l9lrp	com.seven.movie.splash.mvp.ui.activity.SplashActivity2	mailjan01b 反馈 3.5.54，图像 SHA-256 dc2cf1377ad8ed495cba2b81d36ef072533027c57eccceea403df0e9a1de8a9c；干净符号化重绘
+app_boy0w0_l9lrp_dc2cf1	com.o18zo8.m9u5mun	com.seven.movie.splash.mvp.ui.activity.SplashActivity2	mailjan01b 反馈 3.5.33，图像 SHA-256 1ddc3723a025bd80218f47cb804f7dc480f5c5422b785f685b4e9c3afe8b906e；干净符号化重绘
+app_hjbs_igs_70e3df	com.hjbs.igs	com.zq.douyin.MainActivity	mailjan01b 反馈 4.9.9，图像 SHA-256 70e3dfd926d56ce0033819703319fb45e0c0e2eedce899298a324bf6014db85a；干净符号化重绘
+app_mypg_mypgallery_0104bd	com.mypg.mypgallery	com.mypg.mypgallery.MainActivityFilesNameMyPGallery	mailjan01b 反馈 1.5.8，图像 SHA-256 0104bd3140a8ab0c2aad4b476acbf074ce2c6339ef98afb9424fbbfc7b8db434；干净符号化重绘
+app_pdd_pdd_a103_dd516b	com.pdd.pdd_a103	com.android.s.ui.main.LauncherActivity	mailjan01b 反馈 1.0.3，图像 SHA-256 dd516b5657e45ea9a02065320f76521247a8e497100a91f0267453e5025bf77f；干净符号化重绘
+app_retrievingthepasts3e_1d28e0	com.retrievingthepasts3e6.gg	org.renpy.android.PythonSDLActivity	mailjan01b 反馈 3.6.0，图像 SHA-256 1d28e08e96c017825d4e58c90eab2435d5299120919e650e951c5cb137142620；干净符号化重绘
+app_retrievingthepasts3e_1d28e0	com.rtp.gg	org.renpy.android.PythonSDLActivity	mailjan01b 反馈 1.6.0，图像 SHA-256 1d28e08e96c017825d4e58c90eab2435d5299120919e650e951c5cb137142620；干净符号化重绘
+app_retrievingthepasts3e_1d28e0	com.rtpt.gg	org.renpy.android.PythonSDLActivity	mailjan01b 反馈 2.6.0，图像 SHA-256 1d28e08e96c017825d4e58c90eab2435d5299120919e650e951c5cb137142620；干净符号化重绘
+app_retrievingthepasts3e_1d28e0	com.snyh.xy	org.renpy.android.PythonSDLActivity	mailjan01b 反馈 0.28，图像 SHA-256 1d28e08e96c017825d4e58c90eab2435d5299120919e650e951c5cb137142620；干净符号化重绘
+app_sun_rest_23131a	com.sun.rest	com.sun.rest.activity.LauncherActivity	mailjan01b 反馈 13.0，图像 SHA-256 23131a2368fbc99a85424dd4a01a67b6fcdd672237ff0185025980a1d3c2988b；干净符号化重绘
+app_wg_xvideos_nativeapp_0f471f	com.wg.xvideos.nativeapp.beta	com.wg.xvideos.nativeapp.feature.settings.ui.privacy.fakeActivity.NormalApp	mailjan01b 反馈 1.16-beta，图像 SHA-256 0f471f4df603cc3da341d30c7dc89dfdc04865909b10b9250212a55a99c7051f；干净符号化重绘
+app_cultureshock_hgacg_c_ec7a5a	cultureshock.hgacg.com	org.renpy.android.PythonSDLActivity	mailjan01b 反馈 0.3，图像 SHA-256 ec7a5a8bb8a0afab228d61e35b314e42b3e6bc79856bd037ef0ce874210181af；干净符号化重绘
+app_daisukikaffuchino_ha_f0abf6	io.github.daisukikaffuchino.han1meviewer	io.github.daisukikaffuchino.han1meviewer.LauncherAliasDefault	mailjan01b 反馈 26.5.0，图像 SHA-256 f0abf6837f3728743e72ae014c7c06997a1f80dcfb4c1044e7af85dad0efd4e4；干净符号化重绘
+app_iywmyn_eqswltqatq_wa_da5985	iywmyn.eqswltqatq.wawrxygd.vqjkjki	com.jj.live.audience.MainActivity	mailjan01b 反馈 4.4.0，图像 SHA-256 da5985d699a64cae49a7742c40144645a902f6f997c77591986bc20e22459f67；干净符号化重绘
