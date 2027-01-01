@@ -246,19 +246,50 @@ internal fun UnifiedBottomStepBar(
 /**
  * Pure public-`Build` post-export icon apply guide shown across both offline and online export centers.
  */
-internal fun deviceApplyGuideHint(): String {
+internal fun deviceApplyGuideHint(): String = deviceApplyGuideHintForFormat(
+    extension = "apk",
+    isApk = true,
+    isVendorTheme = false,
+)
+
+internal fun deviceApplyGuideHintForFormat(
+    extension: String,
+    isApk: Boolean,
+    isVendorTheme: Boolean,
+): String {
     val brand = (Build.BRAND ?: "").lowercase(Locale.ROOT)
     val maker = (Build.MANUFACTURER ?: "").lowercase(Locale.ROOT)
     val combined = "$brand $maker"
-    return when {
-        "vivo" in combined || "iqoo" in combined -> "启用路径：设置 → 桌面、锁屏与壁纸 → 图标 → 已下载"
-        "xiaomi" in combined || "redmi" in combined || "poco" in combined || "blackshark" in combined ->
-            "启用路径：主题壁纸 → 我的 → 图标（或混搭 → 图标）"
-        "oppo" in combined || "oneplus" in combined || "realme" in combined || "oplus" in combined ->
-            "启用路径：设置 → 壁纸与个性化 → 图标 → 选择自选包"
-        "honor" in combined || "hihonor" in combined -> "启用路径：主题 → 我的 → 混搭 → 图标"
-        "huawei" in combined -> "启用路径：主题 → 我的 → 混搭 → 图标"
-        else -> "安装完成后，在系统或桌面启动器的图标设置中选择自选包即可生效"
+    if (isApk) {
+        return when {
+            "oppo" in combined || "oneplus" in combined || "realme" in combined || "oplus" in combined ->
+                "启用路径：设置 → 壁纸与个性化 → 图标 → 选择已安装的图标包"
+            "vivo" in combined || "iqoo" in combined ->
+                "启用路径：OriginOS 7 设置 → 桌面、锁屏与壁纸 → 图标（旧版请改用 .itz）"
+            "samsung" in combined ->
+                "启用路径：Good Lock → Theme Park → 图标 → 选择已安装的图标包"
+            "xiaomi" in combined || "redmi" in combined || "poco" in combined || "blackshark" in combined ->
+                "提示：澎湃 / MIUI 系统桌面通常不支持直接选图标包，建议改用 .mtz 主题或第三方桌面"
+            "huawei" in combined ->
+                "提示：鸿蒙 / EMUI 系统桌面通常不支持直接选图标包，建议改用 .hwt 主题"
+            "honor" in combined || "hihonor" in combined ->
+                "提示：MagicOS 系统桌面通常不支持直接选图标包，建议改用 .hnt 主题"
+            else -> "启用路径：在系统或桌面启动器的图标设置中选择已安装的图标包即可生效"
+        }
+    }
+    if (!isVendorTheme) {
+        return when (extension.lowercase(Locale.ROOT)) {
+            "zip" -> "已保存压缩包，按需导入模块管理器或手动选用 PNG"
+            else -> "导出完成，请前往对应工具导入"
+        }
+    }
+    return when (extension.lowercase(Locale.ROOT)) {
+        "hwt" -> "导入步骤：复制到内部存储 Huawei/Themes → 打开「主题」→ 我的 → 混搭 → 图标"
+        "hnt" -> "导入步骤：复制到内部存储 Honor/Themes → 打开「主题」→ 我的 → 混搭 → 图标"
+        "mtz" -> "启用路径：导入第三方 .mtz（需自行查找教程）→ 主题混搭中只勾「图标」"
+        "itz" -> "启用路径：导入第三方 .itz（需自行查找教程）→ 设置 → 桌面、锁屏与壁纸 → 图标"
+        "theme" -> "启用路径：导入第三方 .theme（ColorOS 建议优先使用图标包 APK）"
+        else -> "导出完成，请按对应系统教程导入主题"
     }
 }
 
@@ -269,13 +300,21 @@ internal fun deviceApplyGuideHint(): String {
 internal fun TusiToastOverlay(
     hostState: OrangeSnackbarHostState,
     modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    onDismiss: () -> Unit = {},
 ) {
     val active = hostState.currentData
-    LaunchedEffect(active?.id) {
-        if (active != null && active.duration.durationMs > 0L) {
-            delay(active.duration.durationMs)
-            if (hostState.currentData?.id == active.id) {
-                hostState.dismiss()
+    val hasAction = !actionLabel.isNullOrBlank() && onAction != null
+    LaunchedEffect(active?.id, hasAction) {
+        if (active != null) {
+            val waitMs = if (hasAction) 4_500L else active.duration.durationMs
+            if (waitMs > 0L) {
+                delay(waitMs)
+                if (hostState.currentData?.id == active.id) {
+                    hostState.dismiss()
+                    onDismiss()
+                }
             }
         }
     }
@@ -288,26 +327,48 @@ internal fun TusiToastOverlay(
     ) { data ->
         if (data != null) {
             val shape = G2RoundedCornerShape(14.dp)
-            Box(
+            Row(
                 modifier = Modifier
                     .wrapContentWidth()
-                    .widthIn(max = 320.dp)
+                    .widthIn(max = 340.dp)
                     .clip(shape)
-                    .background(Color(0xC8161920))
+                    .background(Color(0xD8161920))
                     .border(0.75.dp, Color(0x2EFFFFFF), shape)
-                    .clickable { hostState.dismiss() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
+                    .clickable {
+                        hostState.dismiss()
+                        onDismiss()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OrangeText(
                     text = data.message,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFFF5F7FA),
-                    textAlign = TextAlign.Center,
+                    textAlign = if (hasAction) TextAlign.Start else TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (hasAction) {
+                    OrangeText(
+                        text = actionLabel!!,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFFB07C),
+                        modifier = Modifier
+                            .clip(G2RoundedCornerShape(8.dp))
+                            .clickable {
+                                val act = onAction
+                                hostState.dismiss()
+                                onDismiss()
+                                act?.invoke()
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
     }
