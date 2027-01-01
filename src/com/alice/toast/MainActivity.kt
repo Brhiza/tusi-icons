@@ -26,8 +26,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -35,17 +45,34 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
+import com.orange.ui.OrangeButton
+import com.orange.ui.OrangeButtonStyle
+import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeLinearProgressIndicator
 import com.orange.ui.OrangeScaffold
+import com.orange.ui.OrangeText
+import com.orange.ui.OrangeTopAppBar
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
@@ -223,7 +250,7 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     val useTwoPane = OrangeTheme.windowInfo.useTwoPaneLayout
-                    val hasSideDetail = useTwoPane && (
+                    val hasSideDetail = useTwoPane && appState.wizardStep == 0 && (
                         (appState.workbenchView == WorkbenchView.MY_APPS && appState.selectedApp != null) ||
                             (appState.workbenchView == WorkbenchView.LIBRARY && appState.selectedIcon != null) ||
                             (appState.workbenchView == WorkbenchView.COMMUNITY && appState.selectedCommunityIcon != null)
@@ -239,6 +266,7 @@ class MainActivity : ComponentActivity() {
                     BackHandler(
                         enabled = hasSideDetail ||
                             appState.subPageStack.isNotEmpty() ||
+                            appState.wizardStep != 0 ||
                             appState.workbenchView != WorkbenchView.MY_APPS,
                     ) {
                         when {
@@ -250,8 +278,11 @@ class MainActivity : ComponentActivity() {
                             hasSideDetail -> when (appState.workbenchView) {
                                 WorkbenchView.MY_APPS -> appState.selectedApp = null
                                 WorkbenchView.LIBRARY -> appState.selectedIcon = null
+                                WorkbenchView.SERIES -> Unit
                                 WorkbenchView.COMMUNITY -> appState.selectedCommunityIcon = null
                             }
+                            appState.wizardStep == 2 -> appState.openAppearanceStudio(appState.appearanceInitialTab)
+                            appState.wizardStep == 1 -> appState.closeAppearanceStudio()
                             else -> appState.workbenchView = WorkbenchView.MY_APPS
                         }
                     }
@@ -354,60 +385,22 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val useLiveWallpaper by remember { derivedStateOf { appState.liveSystemWallpaperActive } }
-                    var workbenchMasterWidth by remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
+                    val colors = OrangeTheme.colors
+                    val offlineSteps = remember { listOf("替换", "DIY", "导出") }
                     OrangeScaffold(
                         modifier = Modifier.fillMaxSize(),
-                        containerColor = if (useLiveWallpaper) Color.Transparent else OrangeTheme.colors.pageBackground,
-                        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
-                        bottomBar = {
-                            if (appState.activeSubPage == null &&
-                                appState.workbenchView != WorkbenchView.COMMUNITY &&
-                                !appState.myAppsMultiSelect
-                            ) {
-                                val startSafe = systemSafe.calculateStartPadding(layoutDir)
-                                val endSafe = systemSafe.calculateEndPadding(layoutDir)
-                                val bottomSafe = systemSafe.calculateBottomPadding()
-                                val hasSideDetail = useTwoPane && (
-                                    (appState.workbenchView == WorkbenchView.MY_APPS && appState.selectedApp != null) ||
-                                        (appState.workbenchView == WorkbenchView.LIBRARY && appState.selectedIcon != null) ||
-                                        (appState.workbenchView == WorkbenchView.COMMUNITY && appState.selectedCommunityIcon != null)
-                                    )
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = if (hasSideDetail) Alignment.BottomStart else Alignment.BottomCenter,
-                                ) {
-                                    val barModifier = if (hasSideDetail) {
-                                        Modifier.widthIn(max = workbenchMasterWidth ?: UiSpace.WorkbenchMasterWidth)
-                                    } else {
-                                        Modifier
-                                    }
-                                    ExportActionBar(
-                                        state = appState,
-                                        startSafePadding = startSafe,
-                                        endSafePadding = if (hasSideDetail) 0.dp else endSafe,
-                                        endHorizontalPadding = if (hasSideDetail) 12.dp else UiSpace.ScreenHorizontal,
-                                        bottomSafePadding = bottomSafe,
-                                        onOpenSheet = { appState.openExportCenter() },
-                                        onQuickExport = {
-                                            if (appState.preferredExportFormat == ExportDialog.APK) {
-                                                appState.startCustomApkInstall(appState.preferredExportDeviceOnly, launchCustomInstall)
-                                            } else {
-                                                val fmt = appState.resolvedExportFormat()
-                                                requestExportFile(fmt, appState.preferredExportDeviceOnly)
-                                            }
-                                        },
-                                        modifier = barModifier,
-                                    )
-                                }
-                            }
-                        },
-                    ) { rawPadding ->
+                        containerColor = if (useLiveWallpaper) Color.Transparent else colors.pageBackground,
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    ) { _ ->
                         val contentPadding = PaddingValues(
-                            start = maxOf(rawPadding.calculateStartPadding(layoutDir), systemSafe.calculateStartPadding(layoutDir)),
-                            top = maxOf(rawPadding.calculateTopPadding(), systemSafe.calculateTopPadding()),
-                            end = maxOf(rawPadding.calculateEndPadding(layoutDir), systemSafe.calculateEndPadding(layoutDir)),
-                            bottom = maxOf(rawPadding.calculateBottomPadding(), systemSafe.calculateBottomPadding()),
+                            start = systemSafe.calculateStartPadding(layoutDir),
+                            top = systemSafe.calculateTopPadding(),
+                            end = systemSafe.calculateEndPadding(layoutDir),
+                            bottom = systemSafe.calculateBottomPadding(),
                         )
+                        val safeContentInsets = WindowInsets.systemBars
+                            .union(WindowInsets.displayCutout)
+                            .union(WindowInsets.ime)
 
                         when (val subPage = appState.activeSubPage) {
                             is AppSubPage.Feedback -> FeedbackPage(
@@ -469,13 +462,205 @@ class MainActivity : ComponentActivity() {
                                 contentPadding = contentPadding,
                                 onBack = { appState.closeSubPage() },
                             )
-                            null -> WorkbenchScreen(
-                                state = appState,
-                                contentPadding = contentPadding,
-                                onPickImageFile = launchImagePicker,
-                                onQuickUploadLocal = quickUploadLocal,
-                                onMasterWidthChanged = { workbenchMasterWidth = it },
-                            )
+                            null -> {
+                                val step = appState.wizardStep.coerceIn(0, offlineSteps.lastIndex)
+                                val prefer = Product.SMARTISAN && appState.preferOriginals
+                                val pendingCount = remember(appState.apps, prefer, appState.choices) {
+                                    appState.apps?.entries?.count { it.needsAdaptation(it.id in appState.choices, prefer) } ?: 0
+                                }
+                                val feedbackBadge = pendingCount + appState.redrawItems.size
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .windowInsetsPadding(safeContentInsets),
+                                ) {
+                                    OrangeTopAppBar(
+                                        title = Product.NAME,
+                                        compact = true,
+                                        applyStatusBarsPadding = false,
+                                        actions = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(G2RoundedCornerShape(8.dp))
+                                                        .clickable(enabled = !appState.exportBusy) { appState.openFeedback(redrawOnly = false) }
+                                                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    OrangeText(
+                                                        text = if (feedbackBadge > 0) "反馈 $feedbackBadge" else "反馈",
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = if (feedbackBadge > 0) colors.primary else colors.textSecondary,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(G2RoundedCornerShape(8.dp))
+                                                        .clickable { appState.showSponsorSheet = true }
+                                                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    OrangeText(
+                                                        text = "赞赏",
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = colors.textSecondary,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(G2RoundedCornerShape(8.dp))
+                                                        .clickable { appState.openAbout() }
+                                                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    OrangeText(
+                                                        text = "关于",
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = colors.textSecondary,
+                                                        maxLines = 1,
+                                                    )
+                                                    if (appState.hasPendingUpdateReminder) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopEnd)
+                                                                .offset(x = 4.dp, y = (-2).dp)
+                                                                .size(6.dp)
+                                                                .clip(CircleShape)
+                                                                .background(colors.primary),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
+
+                                    if (appState.exportBusy) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            OrangeText(
+                                                text = appState.exportStatus,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = colors.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            OrangeButton(
+                                                text = "取消",
+                                                style = OrangeButtonStyle.Destructive,
+                                                minHeight = 28.dp,
+                                                onClick = { appState.cancelExport() },
+                                            )
+                                        }
+                                        OrangeLinearProgressIndicator(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp),
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                    }
+
+                                    val replaceCount = appState.choices.size + appState.enabledSeries.size
+                                    val diyModified = canResetAppearanceStudio(
+                                        appState.effectiveBackdrop(),
+                                        appState.effectiveGlobalTone(),
+                                        appState.hasBackdropStudio,
+                                    ) || appState.toneProfile.overrideCount() > 0
+
+                                    WizardStepperBar(
+                                        steps = offlineSteps,
+                                        currentStep = step,
+                                        onSelectStep = { targetStep ->
+                                            when (targetStep) {
+                                                0 -> appState.wizardStep = 0
+                                                1 -> appState.openAppearanceStudio(appState.appearanceInitialTab)
+                                                2 -> appState.openExportCenter()
+                                            }
+                                        },
+                                        stepBadges = listOf(replaceCount.takeIf { it > 0 }?.toString(), null, null),
+                                        stepDots = if (diyModified) setOf(1) else emptySet(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp),
+                                    )
+                                    OrangeDivider()
+
+                                    AnimatedContent(
+                                        targetState = step,
+                                        transitionSpec = { wizardStepTransition(initialState, targetState) },
+                                        label = "offline_wizard_step",
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    ) { activeStep ->
+                                        when (activeStep) {
+                                            0 -> Column(modifier = Modifier.fillMaxSize()) {
+                                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                                    WorkbenchScreen(
+                                                        state = appState,
+                                                        contentPadding = PaddingValues(0.dp),
+                                                        onPickImageFile = launchImagePicker,
+                                                        onQuickUploadLocal = quickUploadLocal,
+                                                        embeddedInWizard = true,
+                                                    )
+                                                }
+                                                if (!appState.myAppsMultiSelect) {
+                                                    UnifiedBottomStepBar(
+                                                        prevLabel = null,
+                                                        onPrev = null,
+                                                        nextLabel = "下一步：DIY",
+                                                        onNext = { appState.openAppearanceStudio(appState.appearanceInitialTab) },
+                                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                                    )
+                                                }
+                                            }
+                                            1 -> Column(modifier = Modifier.fillMaxSize()) {
+                                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                                    AppearanceStudioPage(
+                                                        state = appState,
+                                                        initialTab = appState.appearanceInitialTab,
+                                                        contentPadding = PaddingValues(0.dp),
+                                                        onPickWallpaper = launchWallpaperPicker,
+                                                        onPickBackdropImage = launchBackdropImagePicker,
+                                                        onBack = { appState.closeAppearanceStudio() },
+                                                        embedded = true,
+                                                    )
+                                                }
+                                                UnifiedBottomStepBar(
+                                                    prevLabel = "上一步",
+                                                    onPrev = { appState.wizardStep = 0 },
+                                                    nextLabel = "下一步：导出",
+                                                    onNext = { appState.openExportCenter() },
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                                )
+                                            }
+                                            else -> ExportCenterPage(
+                                                state = appState,
+                                                contentPadding = PaddingValues(0.dp),
+                                                onInstallApk = { devOnly -> appState.startCustomApkInstall(devOnly, launchCustomInstall) },
+                                                onExportFile = requestExportFile,
+                                                onUninstallCustomPack = { launchUninstallCustomPack() },
+                                                onBack = { appState.openAppearanceStudio(appState.appearanceInitialTab) },
+                                                embedded = true,
+                                                onPrev = { appState.openAppearanceStudio(appState.appearanceInitialTab) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // Detail bottom sheets (phone / compact screens)
@@ -576,6 +761,8 @@ class MainActivity : ComponentActivity() {
                     .setDataAndType(UpdateProvider.uri(this, apkFile), UpdateProvider.TYPE)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
             )
+            val noticeHead = if (iconCount != null) "已打包 $iconCount 枚图标并唤起系统安装" else "已唤起系统安装器"
+            appState.lastExportNotice = "$noticeHead\n${deviceApplyGuideHint()}"
             if (iconCount != null) appState.toast("已打包 $iconCount 枚图标，正在唤起系统安装…")
         } catch (_: ActivityNotFoundException) {
             appState.exportResult = ExportResultState(

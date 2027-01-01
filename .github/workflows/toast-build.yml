@@ -89,6 +89,9 @@ jobs:
           ET.ElementTree(m).write(stage / 'AndroidManifest.xml', encoding='utf-8', xml_declaration=True)
           PY
           ./gradlew compileReleaseKotlin -PtoastStageDir=/tmp/toast-ci-stage -PtoastAppId=com.alice.toast -PtoastVersionCode=1 -PtoastVersionName=1.0.0
+      - name: 在线应用编译与单测冒烟检查
+        if: hashFiles('pack.json') == '' && !startsWith(github.base_ref || github.ref_name, 'pack/')
+        run: ./gradlew compileDebugKotlin testDebugUnitTest -PtoastMode=online --console=plain
       - name: 创建临时调试签名
         if: hashFiles('pack.json') != '' || startsWith(github.base_ref || github.ref_name, 'pack/')
         run: |

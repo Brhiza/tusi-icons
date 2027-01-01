@@ -40,7 +40,27 @@ public final class PackMapping {
             "com.dragon.read.pages.splash.",
             "com.ss.android.ugc.aweme.splash.",
             "com.alipay.mobile.quinox.",
-            "com.mc10086.cmcc.base."
+            "com.mc10086.cmcc.base.",
+            "com.alice.toast.",
+            "android.app.appdetailsactivity",
+            "com.tencent.gcloud.msdk.",
+            "com.tencent.a.setupinfoactivity",
+            "com.follow.clash.",
+            "com.e4a.runtime.",
+            "io.legado.app.",
+            "com.tencent.wework.launch.",
+            "com.google.firebase.messagingunityplayeractivity",
+            "com.epicgames.ue4.",
+            "com.androlua.",
+            "com.ryanheise.audioservice.",
+            "com.qihoo.util.",
+            "com.lt.app.",
+            "com.baidu.searchbox.splashactivity",
+            "com.alibaba.android.rimet.biz.",
+            "net.fusionapp.",
+            "com.uzmap.pkg.",
+            "com.milu.sdk.",
+            "com.chaozh.ireader."
     };
     private final List<String> scales=new ArrayList<>();
     private String iconBack, iconMask, iconUpon, scaleOverride;
@@ -629,19 +649,29 @@ public final class PackMapping {
         return result;
     }
 
+    /** Return true if name matches a known shared SDK, engine, or multi-app template activity class/prefix. */
+    public static boolean isSharedSdkActivityName(String name) {
+        if(name==null || name.isEmpty()) return false;
+        String low=name.toLowerCase(Locale.ROOT);
+        for(String entry:SHARED_SDK_ACTIVITY_PREFIXES) {
+            if(entry.endsWith(".")) {
+                if(low.startsWith(entry)) return true;
+            } else {
+                if(low.equals(entry)) return true;
+            }
+        }
+        return false;
+    }
+
     /** Return false for short/obfuscated names or known shared SDK/engine activity prefixes. */
     public static boolean isSafeActivityClassName(String fullCls) {
         if(fullCls==null || fullCls.isEmpty() || !VALID_CLASS.matcher(fullCls).matches()) return false;
         int firstDot=fullCls.indexOf('.');
         if(firstDot<=0 || fullCls.indexOf('.',firstDot+1)<=firstDot) return false;
-        String lowCls=fullCls.toLowerCase(Locale.ROOT);
-        for(String prefix:SHARED_SDK_ACTIVITY_PREFIXES) {
-            if(lowCls.startsWith(prefix)) return false;
-        }
-        return true;
+        return !isSharedSdkActivityName(fullCls);
     }
 
-    private static boolean canEmitActivityKey(
+    public static boolean canEmitActivityKey(
             String pkg, String fullCls, String icon,
             Map<String,String> globalClsOwners,
             Map<String,Set<String>> clsDeclarersLower,
