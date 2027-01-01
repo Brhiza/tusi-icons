@@ -28,6 +28,7 @@ fun OriginalDiyStudioContent(
     onPickCustomPlate: () -> Unit,
     onDeleteCustomPlate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    hasBackdrop: Boolean = ToastAppearanceBridge.supportsBackdrop(styleId),
 ) {
     val context = LocalContext.current
     Product.setActiveStyle(styleId)
@@ -62,7 +63,7 @@ fun OriginalDiyStudioContent(
 
     DiyStudioContent(
         styleId = styleId,
-        hasBackdrop = true,
+        hasBackdrop = hasBackdrop,
         backdrop = backdrop,
         tone = tone,
         renderer = renderer,

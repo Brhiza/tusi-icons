@@ -437,6 +437,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         activeHubState?.refreshLocalState()
-        activeHubState?.retryPendingInstallIfPermitted()
+        activeHubState?.onAppResumed()
     }
 }

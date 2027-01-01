@@ -44,6 +44,7 @@ import com.alice.tusi.studio.StudioBackdropPreset
 import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.studio.StudioToneConfig
 import com.alice.tusi.updater.ApkUpdateDownloader
+import com.alice.tusi.updater.BatchUpdateQueue
 import com.alice.tusi.updater.InstallOutcome
 import com.alice.tusi.updater.InstalledArtifactSnapshot
 import com.alice.tusi.updater.InstalledCustomPackInfo
@@ -207,6 +208,9 @@ class HubState(
         private set
     private var downloadCancelFlag = AtomicBoolean(false)
     private var pendingInstallAfterPermission: Pair<File, RemoteArtifactInfo>? = null
+    private val batchQueue = BatchUpdateQueue()
+    var batchUpdate by mutableStateOf(batchQueue.snapshot())
+        private set
     var lastExportNotice by mutableStateOf<String?>(null)
 
     // Storage metrics
@@ -508,7 +512,38 @@ class HubState(
         }
     }
 
+    fun startBatchUpdateAllPacks() {
+        if (activeDownloadArtifactId != null || batchUpdate.active) {
+            toast("已有更新任务进行中，请稍候或先停止")
+            return
+        }
+        val targets = updatablePacks
+        if (targets.isEmpty()) {
+            toast("所有已装离线包均为最新")
+            return
+        }
+        val first = batchQueue.start(targets)
+        batchUpdate = batchQueue.snapshot()
+        if (first != null) {
+            downloadAndInstallArtifact(first, fromBatch = true)
+        }
+    }
+
+    fun cancelBatchUpdate() {
+        downloadCancelFlag.set(true)
+        val wasAwaitingOnly = batchUpdate.active && activeDownloadArtifactId == null
+        batchQueue.cancel()
+        batchUpdate = batchQueue.snapshot()
+        if (wasAwaitingOnly) {
+            toast("已停止全部更新")
+        }
+    }
+
     fun startInAppArtifactUpdate(artifact: RemoteArtifactInfo) {
+        if (batchUpdate.active) {
+            toast("正在批量更新中，请稍候或先停止")
+            return
+        }
         val activeId = activeDownloadArtifactId
         if (activeId != null) {
             if (activeId == artifact.id) {
@@ -518,6 +553,10 @@ class HubState(
             }
             return
         }
+        downloadAndInstallArtifact(artifact, fromBatch = false)
+    }
+
+    private fun downloadAndInstallArtifact(artifact: RemoteArtifactInfo, fromBatch: Boolean) {
         val mirrors = remoteIndex?.mirrors.orEmpty()
         activeDownloadArtifactId = artifact.id
         downloadPercent = 0
@@ -552,6 +591,10 @@ class HubState(
                 when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName)) {
                     is InstallOutcome.SystemPromptLaunched -> {
                         pendingInstallAfterPermission = null
+                        if (fromBatch && batchUpdate.active) {
+                            batchQueue.markAwaitingInstall()
+                            batchUpdate = batchQueue.snapshot()
+                        }
                         toast(outcome.message)
                     }
                     is InstallOutcome.NeedsUnknownSourcePermission -> {
@@ -562,7 +605,12 @@ class HubState(
                     is InstallOutcome.Failed -> {
                         downloadError = outcome.message
                         failedDownloadArtifactId = artifact.id
-                        toast("安装失败：${outcome.message}")
+                        if (fromBatch && batchUpdate.active) {
+                            toast("${artifact.name} 安装失败，继续下一套")
+                            advanceBatchAfterFailure()
+                        } else {
+                            toast("安装失败：${outcome.message}")
+                        }
                     }
                 }
             }.onFailure { err ->
@@ -570,23 +618,73 @@ class HubState(
                     downloadPercent = 0
                     downloadBytesDone = 0L
                     downloadRouteLabel = ""
-                    toast("已取消下载")
+                    if (fromBatch) {
+                        batchQueue.cancel()
+                        batchUpdate = batchQueue.snapshot()
+                        toast("已停止全部更新")
+                    } else {
+                        toast("已取消下载")
+                    }
                 } else {
                     val msg = err.message?.takeIf { it.isNotBlank() } ?: "下载失败，请重试"
                     downloadError = msg
                     failedDownloadArtifactId = artifact.id
-                    toast("下载失败：$msg")
+                    if (fromBatch && batchUpdate.active) {
+                        toast("${artifact.name} 更新失败，继续下一套")
+                        advanceBatchAfterFailure()
+                    } else {
+                        toast("下载失败：$msg")
+                    }
                 }
             }
         }
     }
 
+    private fun advanceBatchAfterFailure() {
+        val next = batchQueue.markCurrentFailedAndAdvance()
+        batchUpdate = batchQueue.snapshot()
+        if (next != null) {
+            downloadAndInstallArtifact(next, fromBatch = true)
+        } else {
+            refreshLocalState(force = true)
+            toast(batchQueue.summaryText())
+        }
+    }
+
     fun cancelArtifactDownload() {
-        downloadCancelFlag.set(true)
+        if (batchUpdate.active) {
+            cancelBatchUpdate()
+        } else {
+            downloadCancelFlag.set(true)
+        }
     }
 
     fun dismissSelfUpdateSheet() {
         showSelfUpdateSheet = false
+    }
+
+    fun onAppResumed() {
+        if (pendingInstallAfterPermission != null) {
+            retryPendingInstallIfPermitted()
+            return
+        }
+        val cur = batchUpdate.current ?: return
+        if (!batchUpdate.active || !batchUpdate.awaitingInstall || activeDownloadArtifactId != null) return
+        scope.launch {
+            val snap = withContext(Dispatchers.IO) { installManager.inspectArtifact(cur) }
+            val updated = LinkedHashMap(installStatusById)
+            updated[cur.id] = snap
+            installStatusById = updated
+
+            val next = batchQueue.completeCurrentInstall(snap.status == PackInstallStatus.UP_TO_DATE)
+            batchUpdate = batchQueue.snapshot()
+            if (next != null) {
+                downloadAndInstallArtifact(next, fromBatch = true)
+            } else {
+                refreshLocalState(force = true)
+                toast(batchQueue.summaryText())
+            }
+        }
     }
 
     fun retryPendingInstallIfPermitted() {
@@ -595,7 +693,13 @@ class HubState(
         pendingInstallAfterPermission = null
         val (file, artifact) = pending
         when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName)) {
-            is InstallOutcome.SystemPromptLaunched -> toast(outcome.message)
+            is InstallOutcome.SystemPromptLaunched -> {
+                if (batchUpdate.active && batchUpdate.current?.id == artifact.id) {
+                    batchQueue.markAwaitingInstall()
+                    batchUpdate = batchQueue.snapshot()
+                }
+                toast(outcome.message)
+            }
             is InstallOutcome.NeedsUnknownSourcePermission -> {
                 pendingInstallAfterPermission = pending
                 needsUnknownSourcePrompt = true
@@ -603,7 +707,12 @@ class HubState(
             is InstallOutcome.Failed -> {
                 downloadError = outcome.message
                 failedDownloadArtifactId = artifact.id
-                toast("安装失败：${outcome.message}")
+                if (batchUpdate.active && batchUpdate.current?.id == artifact.id) {
+                    toast("${artifact.name} 安装失败，继续下一套")
+                    advanceBatchAfterFailure()
+                } else {
+                    toast("安装失败：${outcome.message}")
+                }
             }
         }
     }
@@ -643,10 +752,10 @@ class HubState(
     }
 
     fun setPrimaryStyle(styleId: String) {
-        if (activeRecipe.primaryStyleId == styleId) return
+        if (normalizeStyleId(activeRecipe.primaryStyleId) == normalizeStyleId(styleId)) return
         lastAutoAdaptBackup = null
         ToastAppearanceBridge.setActiveStyle(styleId)
-        updateActiveRecipe { it.copy(primaryStyleId = styleId) }
+        updateActiveRecipe { it.withPrimaryStyle(styleId) }
     }
 
     fun markHandledInPending(flatComponents: Collection<String>) {
@@ -791,12 +900,11 @@ class HubState(
     }
 
     fun updateAppearanceCode(code: String) {
-        updateActiveRecipe { it.copy(appearanceCode = code) }
+        updateActiveRecipe { it.withAppearanceCodeFor(it.primaryStyleId, code.trim()) }
     }
 
-    fun rollRandomAppearance() {
-        val nextCode = ToastAppearanceBridge.rollRandomCode(activeRecipe.primaryStyleId, activeRecipe.appearanceCode)
-        updateAppearanceCode(nextCode)
+    fun updateUnadaptedMask(enabled: Boolean) {
+        updateActiveRecipe { it.withUnadaptedMaskFor(it.primaryStyleId, enabled) }
     }
 
     fun deleteCustomBackdrop(key: String) {

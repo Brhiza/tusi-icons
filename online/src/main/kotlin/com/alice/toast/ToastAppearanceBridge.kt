@@ -49,6 +49,12 @@ object ToastAppearanceBridge {
         Product.setActiveStyle(styleId)
     }
 
+    fun supportsBackdrop(styleId: String): Boolean = when (com.alice.tusi.catalog.normalizeStyleId(styleId)) {
+        "glass", "clear", "line", "dotmatrix", "sketch", "sticker",
+        "mac84", "clearvoxel", "win95", "plush", "origami", -> true
+        else -> false
+    }
+
     internal fun decodePair(appearanceCode: String?): Pair<IconBackdrop, IconTone> {
         if (appearanceCode.isNullOrBlank()) return IconBackdrop.NONE to IconTone.DEFAULT
         return runCatching {
@@ -84,7 +90,7 @@ object ToastAppearanceBridge {
     fun summaryFor(appearanceCode: String?, styleId: String): String {
         setActiveStyle(styleId)
         val (bd, tn) = decodePair(appearanceCode)
-        return shortAppearanceSummary(bd, tn, hasBackdropStudio = true)
+        return shortAppearanceSummary(bd, tn, hasBackdropStudio = supportsBackdrop(styleId))
     }
 
     fun backdropPresetCountForStyle(styleId: String): Int {

@@ -747,23 +747,57 @@ internal fun OfflinePacksPage(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
         ) {
+            val batch = hub.batchUpdate
             OrangeCard(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
                 containerColor = colors.primary.copy(alpha = 0.08f),
                 contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
             ) {
-                OrangeText(
-                    text = buildString {
-                        append("共 ${packs.size} 套离线整包")
-                        if (installedCount > 0) append(" · 已装 $installedCount")
-                        if (updatableCount > 0) append(" · 可更新 $updatableCount")
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OrangeText(
+                        text = if (batch.active) {
+                            buildString {
+                                append("全部更新 ${batch.currentIndex}/${batch.total}")
+                                val short = batch.current?.shortName?.takeIf { it.isNotBlank() }
+                                if (short != null) append(" · $short")
+                                if (batch.awaitingInstall) append(" · 等待安装")
+                            }
+                        } else {
+                            buildString {
+                                append("共 ${packs.size} 套离线整包")
+                                if (installedCount > 0) append(" · 已装 $installedCount")
+                                if (updatableCount > 0) append(" · 可更新 $updatableCount")
+                            }
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (batch.active) {
+                        OrangeButton(
+                            text = "停止",
+                            style = OrangeButtonStyle.Ghost,
+                            minHeight = 28.dp,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            onClick = { hub.cancelBatchUpdate() },
+                        )
+                    } else if (updatableCount > 0 && hub.activeDownloadArtifactId == null) {
+                        OrangeButton(
+                            text = "全部更新",
+                            style = OrangeButtonStyle.Primary,
+                            minHeight = 28.dp,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            onClick = { hub.startBatchUpdateAllPacks() },
+                        )
+                    }
+                }
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 300.dp),
@@ -775,7 +809,9 @@ internal fun OfflinePacksPage(
                 gridItems(packs, key = { it.id }) { pack ->
                     val snap = hub.installStatusById[pack.id]
                     val isDownloading = hub.activeDownloadArtifactId == pack.id
-                    val isOtherDownloading = hub.activeDownloadArtifactId != null && !isDownloading
+                    val isAwaitingInstall = batch.active && batch.awaitingInstall && batch.current?.id == pack.id
+                    val isQueued = batch.active && pack.id in batch.pendingIds
+                    val isOtherDownloading = (hub.activeDownloadArtifactId != null && !isDownloading) || (batch.active && !isDownloading)
                     val isFailed = hub.failedDownloadArtifactId == pack.id && hub.downloadError != null
                     OrangeCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(10.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -802,21 +838,24 @@ internal fun OfflinePacksPage(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        when (snap?.status) {
-                                            PackInstallStatus.UP_TO_DATE -> OrangeTag(text = "已装", tone = OrangeTagTone.Success)
-                                            PackInstallStatus.UPDATE_AVAILABLE -> OrangeTag(text = "可更新", tone = OrangeTagTone.Warning)
+                                        when {
+                                            isQueued -> OrangeTag(text = "排队中", tone = OrangeTagTone.Neutral)
+                                            snap?.status == PackInstallStatus.UP_TO_DATE -> OrangeTag(text = "已装", tone = OrangeTagTone.Success)
+                                            snap?.status == PackInstallStatus.UPDATE_AVAILABLE -> OrangeTag(text = "可更新", tone = OrangeTagTone.Warning)
                                             else -> Unit
                                         }
                                     }
                                     OrangeText(
-                                        text = if (isDownloading) {
-                                            val routeSuffix = hub.downloadRouteLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-                                            "${hub.downloadPercent}% · ${HubState.formatBytes(hub.downloadBytesDone)} / ${HubState.formatBytes(hub.downloadBytesTotal.takeIf { it > 0L } ?: pack.apkSize)}$routeSuffix"
-                                        } else {
-                                            "v${pack.version} · ${HubState.formatBytes(pack.apkSize)}"
+                                        text = when {
+                                            isDownloading -> {
+                                                val routeSuffix = hub.downloadRouteLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                                                "${hub.downloadPercent}% · ${HubState.formatBytes(hub.downloadBytesDone)} / ${HubState.formatBytes(hub.downloadBytesTotal.takeIf { it > 0L } ?: pack.apkSize)}$routeSuffix"
+                                            }
+                                            isAwaitingInstall -> "请在系统安装器中确认更新"
+                                            else -> "v${pack.version} · ${HubState.formatBytes(pack.apkSize)}"
                                         },
                                         fontSize = 11.5.sp,
-                                        color = if (isDownloading) colors.primary else colors.textSecondary,
+                                        color = if (isDownloading || isAwaitingInstall) colors.primary else colors.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -825,11 +864,14 @@ internal fun OfflinePacksPage(
                                 OrangeButton(
                                     text = when {
                                         isDownloading -> "取消"
+                                        isAwaitingInstall -> "等待安装"
+                                        isQueued -> "排队中"
                                         isPackUpd -> "更新"
                                         else -> "下载"
                                     },
                                     style = when {
                                         isDownloading -> OrangeButtonStyle.Ghost
+                                        isAwaitingInstall || isQueued -> OrangeButtonStyle.Secondary
                                         isPackUpd -> OrangeButtonStyle.Primary
                                         else -> OrangeButtonStyle.Secondary
                                     },

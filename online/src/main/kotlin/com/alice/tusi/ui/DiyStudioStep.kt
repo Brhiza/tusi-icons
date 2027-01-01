@@ -111,8 +111,8 @@ internal fun DiyStudioStep(
     var compactStageExpanded by remember { mutableStateOf(false) }
     var showRecipeSheet by remember { mutableStateOf(false) }
 
-    val undoStack = remember { mutableStateListOf<String>() }
-    var lastPushMs by remember { mutableLongStateOf(0L) }
+    val undoStack = remember(recipe.primaryStyleId) { mutableStateListOf<String>() }
+    var lastPushMs by remember(recipe.primaryStyleId) { mutableLongStateOf(0L) }
 
     fun pushUndoImmediate() {
         val current = recipe.appearanceCode
@@ -289,18 +289,6 @@ internal fun DiyStudioStep(
                                 onClick = ::undoAppearance,
                             )
                         }
-                        OrangeChip(
-                            label = "随机",
-                            minHeight = 26.dp,
-                            cornerRadius = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                            modifier = Modifier.height(26.dp),
-                            onClick = {
-                                pushUndoImmediate()
-                                compareOriginal = false
-                                hub.rollRandomAppearance()
-                            },
-                        )
                         OrangeChip(
                             label = "配方",
                             minHeight = 26.dp,
@@ -488,6 +476,8 @@ internal fun DiyStudioStep(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        val styleHasBackdrop = catalog?.packById?.get(com.alice.tusi.catalog.normalizeStyleId(recipe.primaryStyleId))?.isGlass
+            ?: ToastAppearanceBridge.supportsBackdrop(recipe.primaryStyleId)
         if (useTwoPane) {
             OrangeTwoPaneLayout(
                 showDetailOnCompact = false,
@@ -505,6 +495,7 @@ internal fun DiyStudioStep(
                 detailPane = {
                     OriginalDiyStudioContent(
                         styleId = recipe.primaryStyleId,
+                        hasBackdrop = styleHasBackdrop,
                         appearanceCode = recipe.appearanceCode,
                         unadaptedMask = recipe.unadaptedMask,
                         sampleBitmap = sampleBitmap,
@@ -514,7 +505,7 @@ internal fun DiyStudioStep(
                         startPad = 4.dp,
                         endPad = endPad,
                         onAppearanceCodeChange = ::commitAppearanceCode,
-                        onUnadaptedMaskChange = { on -> hub.updateActiveRecipe { it.copy(unadaptedMask = on) } },
+                        onUnadaptedMaskChange = { on -> hub.updateUnadaptedMask(on) },
                         onPickCustomPlate = onPickBackdropImage,
                         onDeleteCustomPlate = { hub.deleteCustomBackdrop(it) },
                         modifier = Modifier.fillMaxSize().padding(top = 8.dp),
@@ -531,6 +522,7 @@ internal fun DiyStudioStep(
             }
             OriginalDiyStudioContent(
                 styleId = recipe.primaryStyleId,
+                hasBackdrop = styleHasBackdrop,
                 appearanceCode = recipe.appearanceCode,
                 unadaptedMask = recipe.unadaptedMask,
                 sampleBitmap = sampleBitmap,
@@ -540,7 +532,7 @@ internal fun DiyStudioStep(
                 startPad = startPad,
                 endPad = endPad,
                 onAppearanceCodeChange = ::commitAppearanceCode,
-                onUnadaptedMaskChange = { on -> hub.updateActiveRecipe { it.copy(unadaptedMask = on) } },
+                onUnadaptedMaskChange = { on -> hub.updateUnadaptedMask(on) },
                 onPickCustomPlate = onPickBackdropImage,
                 onDeleteCustomPlate = { hub.deleteCustomBackdrop(it) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
