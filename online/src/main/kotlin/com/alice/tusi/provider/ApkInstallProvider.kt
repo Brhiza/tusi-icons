@@ -15,7 +15,7 @@ import java.io.FileNotFoundException
  * Exposes verified downloaded APKs and locally synthesized custom-pack APKs
  * strictly via an allowlisted filename set inside cacheDir/updates/.
  */
-class ApkInstallProvider : ContentProvider() {
+open class ApkInstallProvider : ContentProvider() {
     companion object {
         const val MIME_APK = "application/vnd.android.package-archive"
         const val CUSTOM_APK_NAME = "custom_pack.apk"
@@ -27,6 +27,27 @@ class ApkInstallProvider : ContentProvider() {
         fun customApkFile(context: Context): File =
             File(directory(context), CUSTOM_APK_NAME)
 
+        fun verifiedApkFile(context: Context, sha256: String): File {
+            val clean = sha256.trim().lowercase()
+            require(clean.length == 64 && clean.all { it in '0'..'9' || it in 'a'..'f' }) {
+                "无效的 SHA-256 校验值"
+            }
+            return File(directory(context), "$clean.apk")
+        }
+
+        fun cleanupStaleVerifiedApks(context: Context, keepSha256: String? = null) {
+            val keepName = keepSha256?.trim()?.lowercase()?.takeIf { it.length == 64 }?.let { "$it.apk" }
+            val dir = directory(context)
+            dir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val name = file.name
+                if (name == CUSTOM_APK_NAME || name == keepName) return@forEach
+                if (SHA_APK_REGEX.matches(name) || name.endsWith(".part")) {
+                    file.delete()
+                }
+            }
+        }
+
         fun contentUri(context: Context, apkFile: File): Uri =
             Uri.Builder()
                 .scheme("content")
@@ -37,7 +58,7 @@ class ApkInstallProvider : ContentProvider() {
         internal fun isAllowedFileName(name: String?): Boolean {
             if (name.isNullOrBlank()) return false
             if (name.contains('/') || name.contains('\\') || name.contains("..")) return false
-            return name == CUSTOM_APK_NAME
+            return name == CUSTOM_APK_NAME || SHA_APK_REGEX.matches(name)
         }
     }
 
