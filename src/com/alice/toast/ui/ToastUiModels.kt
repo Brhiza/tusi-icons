@@ -11,9 +11,10 @@ val TOAST_COPYRIGHT: String
     get() = Product.ORIGINALS_COPYRIGHT
 
 internal enum class WorkbenchView(val label: String) {
-    MY_APPS("本机应用"),
-    LIBRARY("全部图库"),
-    COMMUNITY("用户上传"),
+    MY_APPS("应用"),
+    LIBRARY("图库"),
+    SERIES("系列"),
+    COMMUNITY("社区"),
 }
 
 internal enum class AppsFilter(val label: String) {

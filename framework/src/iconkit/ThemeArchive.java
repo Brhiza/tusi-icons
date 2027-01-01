@@ -1338,6 +1338,9 @@ public final class ThemeArchive {
             if (!VALID_NAME.matcher(name).matches()) {
                 throw new IOException("无法使用此包名导出主题");
             }
+            if (PackMapping.isSharedSdkActivityName(name)) {
+                continue;
+            }
             if (hitLimit || counters[0] + pending.size() >= maxIcons) {
                 hitLimit = true;
                 counters[2]++;
