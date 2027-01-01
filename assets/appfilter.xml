@@ -14272,4 +14272,28 @@
   <item component="ComponentInfo{com.window.hook/android.app.AppDetailsActivity}" drawable="app_window_hook_4f0dcb" />
   <item component="ComponentInfo{love.nairain.hook/android.app.AppDetailsActivity}" drawable="app_nairain_hook_a54881" />
   <item component="ComponentInfo{me.feimeng.vip/android.app.AppDetailsActivity}" drawable="app_feimeng_vip_43b7a5" />
+  <item component="ComponentInfo{com.mtD4914251230.t001425/com.asuka.novel.main.ui.SplashActivity}" drawable="app_mtd4914251230_t00142_3bb496" />
+  <item component="ComponentInfo{nyrl.rbant.ixejx/entry.host.MainActivity}" drawable="app_nyrl_rbant_ixejx_269dd1" />
+  <item component="ComponentInfo{com.GentleManiac.HorizonWalkerErolabs/com.gentlemaniac.horizonwalkercustomactivity.MainActivity}" drawable="app_gentlemaniac_horizon_59364a" />
+  <item component="ComponentInfo{com.erolabs.kms.muvluvgg/com.kms.muvluv.UnityPlayerActivityOverride}" drawable="app_erolabs_kms_muvluvgg_b45be3" />
+  <item component="ComponentInfo{com.erolabs.twinkle.star.knights.x/com.unity3d.player.UnityPlayerActivity}" drawable="app_erolabs_twinkle_star_db37ef" />
+  <item component="ComponentInfo{com.iwantavnow.android/com.iwantavnow.android.Main}" drawable="app_iwantavnow_android_e48820" />
+  <item component="ComponentInfo{com.pinkcore.majo.erolabs/com.darkwind.majo.MainActivity}" drawable="app_pinkcore_majo_erolab_16d79b" />
+  <item component="ComponentInfo{com.valofe.laotw.ero/com.unity3d.player.UnityPlayerActivity}" drawable="app_valofe_laotw_ero_de02cb" />
+  <item component="ComponentInfo{blog.reimu.app/blog.reimu.app.MainActivity}" drawable="app_blog_reimu_app_bf4749" />
+  <item component="ComponentInfo{com.baidu.input_mishivido/com.tencent.a.SetupInfoActivity}" drawable="app_baidu_input_mishivid_c5aafb" />
+  <item component="ComponentInfo{com.boy0w0.l9lrp/com.seven.movie.splash.mvp.ui.activity.SplashActivity2}" drawable="app_boy0w0_l9lrp_dc2cf1" />
+  <item component="ComponentInfo{com.o18zo8.m9u5mun/com.seven.movie.splash.mvp.ui.activity.SplashActivity2}" drawable="app_boy0w0_l9lrp_dc2cf1" />
+  <item component="ComponentInfo{com.hjbs.igs/com.zq.douyin.MainActivity}" drawable="app_hjbs_igs_70e3df" />
+  <item component="ComponentInfo{com.mypg.mypgallery/com.mypg.mypgallery.MainActivityFilesNameMyPGallery}" drawable="app_mypg_mypgallery_0104bd" />
+  <item component="ComponentInfo{com.pdd.pdd_a103/com.android.s.ui.main.LauncherActivity}" drawable="app_pdd_pdd_a103_dd516b" />
+  <item component="ComponentInfo{com.retrievingthepasts3e6.gg/org.renpy.android.PythonSDLActivity}" drawable="app_retrievingthepasts3e_1d28e0" />
+  <item component="ComponentInfo{com.rtp.gg/org.renpy.android.PythonSDLActivity}" drawable="app_retrievingthepasts3e_1d28e0" />
+  <item component="ComponentInfo{com.rtpt.gg/org.renpy.android.PythonSDLActivity}" drawable="app_retrievingthepasts3e_1d28e0" />
+  <item component="ComponentInfo{com.snyh.xy/org.renpy.android.PythonSDLActivity}" drawable="app_retrievingthepasts3e_1d28e0" />
+  <item component="ComponentInfo{com.sun.rest/com.sun.rest.activity.LauncherActivity}" drawable="app_sun_rest_23131a" />
+  <item component="ComponentInfo{com.wg.xvideos.nativeapp.beta/com.wg.xvideos.nativeapp.feature.settings.ui.privacy.fakeActivity.NormalApp}" drawable="app_wg_xvideos_nativeapp_0f471f" />
+  <item component="ComponentInfo{cultureshock.hgacg.com/org.renpy.android.PythonSDLActivity}" drawable="app_cultureshock_hgacg_c_ec7a5a" />
+  <item component="ComponentInfo{io.github.daisukikaffuchino.han1meviewer/io.github.daisukikaffuchino.han1meviewer.LauncherAliasDefault}" drawable="app_daisukikaffuchino_ha_f0abf6" />
+  <item component="ComponentInfo{iywmyn.eqswltqatq.wawrxygd.vqjkjki/com.jj.live.audience.MainActivity}" drawable="app_iywmyn_eqswltqatq_wa_da5985" />
 </resources>
