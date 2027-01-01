@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.alice.tusi.catalog.CatalogData
@@ -41,13 +42,16 @@ import java.math.BigInteger
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.Certificate
 import java.util.Calendar
 import java.util.Date
+import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.CRC32
 import java.util.zip.Deflater
@@ -64,6 +68,9 @@ data class CustomPackBuildResult(
     val skippedCount: Int,
     val outputBytes: Long,
     val message: String,
+    val overflowCount: Int = 0,
+    val pendingSnapshot: CustomPackSnapshot? = null,
+    val targetPackageName: String = "",
 )
 
 data class CustomPackSnapshot(
@@ -73,6 +80,7 @@ data class CustomPackSnapshot(
     val packedComponents: Set<String>,
     val iconCount: Int,
     val builtAtMs: Long,
+    val overflowComponents: Set<String> = emptySet(),
 )
 
 data class CoreExtraEntry(
@@ -554,6 +562,86 @@ class CustomApkPacker(
             }
         }
 
+        fun writeUnsignedApkMappedFiles(
+            bundle: TemplateBundle,
+            unsignedOut: File,
+            launcherIconPng: ByteArray?,
+            slotFiles: List<File>,
+            componentToSlotIndex: Map<String, Int>,
+            scaleFactor: String = "1.0",
+            appLabel: String? = null,
+            packageName: String? = null,
+            cancelled: AtomicBoolean = AtomicBoolean(false),
+        ): Int {
+            val maxSlots = bundle.placeholderCount
+            val usableSlots = minOf(slotFiles.size, maxSlots)
+            val slotNames = ArrayList<String>(usableSlots)
+            for (i in 0 until usableSlots) {
+                slotNames.add("toast_local_$i")
+            }
+
+            val mappedEntries = componentToSlotIndex.entries
+                .filter { it.value in 0 until usableSlots }
+                .map { it.key to "toast_local_${it.value}" }
+
+            val appfilterText = buildAppFilterText(scaleFactor, mappedEntries)
+            val drawableText = buildDrawableText(slotNames)
+            val appfilterBin = PackMapping(
+                ByteArrayInputStream(appfilterText),
+                emptyMap(),
+                emptyMap(),
+                emptySet(),
+            ).binaryXml()
+            val drawableBin = PackMapping.drawableBinaryXml(slotNames)
+
+            val manifestReplacements = LinkedHashMap<String, String>()
+            if (!packageName.isNullOrBlank() && packageName != TEMPLATE_PACKAGE_NAME) {
+                manifestReplacements[TEMPLATE_PACKAGE_NAME] = packageName.trim()
+            }
+            if (!appLabel.isNullOrBlank()) {
+                manifestReplacements[TEMPLATE_APP_LABEL] = appLabel.trim().take(64)
+            }
+
+            unsignedOut.parentFile?.mkdirs()
+            val counter = CountingOutputStream(BufferedOutputStream(FileOutputStream(unsignedOut), 65536))
+            ZipOutputStream(counter).use { zos ->
+                zos.setLevel(Deflater.DEFAULT_COMPRESSION)
+                for ((name, bytes) in bundle.entries) {
+                    if (cancelled.get()) throw IOException("已取消打包")
+                    val finalBytes = when (name) {
+                        "AndroidManifest.xml" -> if (manifestReplacements.isNotEmpty()) {
+                            patchManifestStrings(bytes, manifestReplacements)
+                        } else {
+                            bytes
+                        }
+                        "resources.arsc" -> if (!packageName.isNullOrBlank() && packageName != TEMPLATE_PACKAGE_NAME) {
+                            patchResourcesPackageName(bytes, TEMPLATE_PACKAGE_NAME, packageName)
+                        } else {
+                            bytes
+                        }
+                        else -> bytes
+                    }
+                    putBytes(zos, counter, name, finalBytes)
+                }
+                putBytes(zos, counter, "assets/appfilter.xml", appfilterText)
+                putBytes(zos, counter, "res/xml/appfilter.xml", appfilterBin)
+                putBytes(zos, counter, "assets/drawable.xml", drawableText)
+                putBytes(zos, counter, "res/xml/drawable.xml", drawableBin)
+
+                zos.setLevel(0)
+                putBytes(zos, counter, "res/mipmap-xxhdpi-v4/ic_launcher.png", launcherIconPng ?: bundle.placeholderPng)
+                putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_mask_back.png", bundle.placeholderPng)
+                putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_mask_cut.png", bundle.placeholderPng)
+                putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_mask_upon.png", bundle.placeholderPng)
+                for (i in 0 until maxSlots) {
+                    if (cancelled.get()) throw IOException("已取消打包")
+                    val bytes = if (i < usableSlots) slotFiles[i].readBytes() else bundle.placeholderPng
+                    putBytes(zos, counter, "${DRAWABLE_PREFIX}toast_local_$i.png", bytes)
+                }
+            }
+            return usableSlots
+        }
+
         fun writeUnsignedApkMapped(
             bundle: TemplateBundle,
             unsignedOut: File,
@@ -778,6 +866,14 @@ class CustomApkPacker(
                     if (v.isNotEmpty()) comps.add(v)
                 }
             }
+            val overflow = LinkedHashSet<String>()
+            val ovArr = obj.optJSONArray("overflowComponents")
+            if (ovArr != null) {
+                for (i in 0 until ovArr.length()) {
+                    val v = ovArr.optString(i).trim()
+                    if (v.isNotEmpty()) overflow.add(v)
+                }
+            }
             CustomPackSnapshot(
                 recipeId = obj.optString("recipeId"),
                 recipeFingerprint = obj.optString("recipeFingerprint"),
@@ -785,6 +881,7 @@ class CustomApkPacker(
                 packedComponents = comps,
                 iconCount = obj.optInt("iconCount", 0),
                 builtAtMs = obj.optLong("builtAtMs", 0L),
+                overflowComponents = overflow,
             )
         }.getOrNull()
     }
@@ -793,15 +890,24 @@ class CustomApkPacker(
         val f = snapshotFileFor(styleId) ?: return
         val arr = JSONArray()
         snap.packedComponents.forEach { arr.put(it) }
+        val ovArr = JSONArray()
+        snap.overflowComponents.forEach { ovArr.put(it) }
         val json = JSONObject()
             .put("recipeId", snap.recipeId)
             .put("recipeFingerprint", snap.recipeFingerprint)
             .put("catalogUpdatedAt", snap.catalogUpdatedAt)
             .put("packedComponents", arr)
+            .put("overflowComponents", ovArr)
             .put("iconCount", snap.iconCount)
             .put("builtAtMs", snap.builtAtMs)
             .toString()
-        f.writeText(json, StandardCharsets.UTF_8)
+        f.parentFile?.mkdirs()
+        val tmp = File(f.parentFile, "${f.name}.tmp")
+        tmp.writeText(json, StandardCharsets.UTF_8)
+        if (!tmp.renameTo(f)) {
+            tmp.copyTo(f, overwrite = true)
+            tmp.delete()
+        }
     }
 
     /**
@@ -816,7 +922,7 @@ class CustomApkPacker(
         val snap = loadSnapshot(recipe.primaryStyleId) ?: return 0
         var delta = 0
         for (app in installedApps) {
-            if (app.flatComponent in snap.packedComponents) continue
+            if (app.flatComponent in snap.packedComponents || app.flatComponent in snap.overflowComponents) continue
             val src = resolveSourceForApp(app, recipe, catalog, mapping)
             if (src is ResolvedIconSource.RemoteAsset ||
                 src is ResolvedIconSource.LocalFile ||
@@ -828,6 +934,43 @@ class CustomApkPacker(
         return delta
     }
 
+    fun currentSigningCertSha256(): String? = runCatching {
+        val store = obtainSigningKeyStore()
+        val cert = store.getCertificate(KEYSTORE_ALIAS) ?: return null
+        sha256Hex(cert.encoded)
+    }.getOrNull()
+
+    @Suppress("DEPRECATION")
+    fun checkInstalledCertMismatch(packageName: String): Boolean {
+        val ctx = context?.applicationContext ?: return false
+        val expectedSha = currentSigningCertSha256() ?: return false
+        val info = runCatching {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            ctx.packageManager.getPackageInfo(packageName, flags)
+        }.getOrNull() ?: return false
+        val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners?.map { sha256Hex(it.toByteArray()) }.orEmpty()
+        } else {
+            info.signatures?.map { sha256Hex(it.toByteArray()) }.orEmpty()
+        }
+        return certs.isNotEmpty() && expectedSha !in certs
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        val hex = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            val v = b.toInt() and 0xFF
+            hex.append("0123456789abcdef"[v ushr 4])
+            hex.append("0123456789abcdef"[v and 0x0F])
+        }
+        return hex.toString()
+    }
+
     suspend fun buildAndSignCustomApk(
         installedApps: List<InstalledAppEntry>,
         recipe: MixRecipe,
@@ -836,14 +979,22 @@ class CustomApkPacker(
         assetStore: HybridIconAssetStore,
         studioRepo: StudioRepository,
         includeCoreApps: Boolean = false,
+        commitSnapshot: Boolean = true,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<CustomPackBuildResult> = withContext(Dispatchers.IO) {
         val ctx = context?.applicationContext
-            ?: return@withContext Result.failure(IllegalStateException("Context unavailable"))
-        runCatching {
-            onProgress("正在读取自选包模板…", 5)
-            val bundle = ctx.assets.open(TEMPLATE_ASSET).use { readTemplateBundle(it) }
+            ?: return@withContext Result.failure(IllegalStateException("应用环境不可用，请重试"))
+        val slotTempDir = Files.createTempDirectory(ctx.cacheDir.toPath(), "apk-slots-").toFile()
+        try {
+            onProgress("正在准备打包环境…", 5)
+            val bundle = try {
+                ctx.assets.open(TEMPLATE_ASSET).use { readTemplateBundle(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                throw IOException("打包组件缺失或已损坏，请更新应用后重试")
+            }
 
             val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val resolvedEntries = ArrayList<Pair<InstalledAppEntry, ResolvedIconSource>>(installedApps.size)
@@ -878,25 +1029,42 @@ class CustomApkPacker(
                 onProgress("正在准备图标 $done / $total", pct)
             }
 
-            val slotPngs = ArrayList<ByteArray>()
+            val slotFiles = ArrayList<File>()
             val componentToSlot = LinkedHashMap<String, Int>()
+            val overflowComponents = LinkedHashSet<String>()
             var skipped = 0
             val totalApps = resolvedEntries.size.coerceAtLeast(1)
 
             fun addInstalledSlot(component: String, png: ByteArray) {
-                if (slotPngs.size >= bundle.placeholderCount) return
-                val slotIdx = slotPngs.size
-                slotPngs.add(png)
+                if (slotFiles.size >= bundle.placeholderCount) {
+                    overflowComponents.add(component)
+                    return
+                }
+                val slotIdx = slotFiles.size
+                val file = File(slotTempDir, "slot_$slotIdx.png")
+                file.writeBytes(png)
+                slotFiles.add(file)
                 componentToSlot[component] = slotIdx
             }
 
             for ((idx, pair) in resolvedEntries.withIndex()) {
                 if (cancelled.get()) throw IOException("已取消打包")
-                if (slotPngs.size >= bundle.placeholderCount) break
                 val (app, src) = pair
                 if (idx % 12 == 0) {
                     val pct = 65 + ((idx * 18f) / totalApps).toInt()
                     onProgress("正在合成图标 ${idx + 1} / ${resolvedEntries.size}", pct)
+                }
+                if (slotFiles.size >= bundle.placeholderCount) {
+                    if (src is ResolvedIconSource.RemoteAsset ||
+                        src is ResolvedIconSource.LocalFile ||
+                        src is ResolvedIconSource.MaskedOriginal ||
+                        (src is ResolvedIconSource.Unadapted && recipe.unadaptedMask)
+                    ) {
+                        overflowComponents.add(app.flatComponent)
+                    } else {
+                        skipped++
+                    }
+                    continue
                 }
                 when (src) {
                     ResolvedIconSource.KeepOriginal -> skipped++
@@ -966,11 +1134,11 @@ class CustomApkPacker(
             }
 
             var coreAddedSlots = 0
-            if (coreExtras.isNotEmpty() && slotPngs.size < bundle.placeholderCount) {
+            if (coreExtras.isNotEmpty() && slotFiles.size < bundle.placeholderCount) {
                 val totalCore = coreExtras.size.coerceAtLeast(1)
                 for ((idx, entry) in coreExtras.withIndex()) {
                     if (cancelled.get()) throw IOException("已取消打包")
-                    if (slotPngs.size >= bundle.placeholderCount) break
+                    if (slotFiles.size >= bundle.placeholderCount) break
                     if (entry.components.isEmpty()) continue
                     if (idx % 16 == 0) {
                         val pct = 83 + ((idx * 8f) / totalCore).toInt()
@@ -990,36 +1158,38 @@ class CustomApkPacker(
                     } else {
                         normalized
                     }
-                    val slotIdx = slotPngs.size
+                    val slotIdx = slotFiles.size
                     var linked = 0
                     for (comp in entry.components) {
                         if (componentToSlot.putIfAbsent(comp, slotIdx) == null) linked++
                     }
                     if (linked > 0) {
-                        slotPngs.add(processed)
+                        val file = File(slotTempDir, "slot_$slotIdx.png")
+                        file.writeBytes(processed)
+                        slotFiles.add(file)
                         coreAddedSlots++
                     }
                 }
             }
 
-            if (slotPngs.isEmpty()) {
+            if (slotFiles.isEmpty()) {
                 throw IOException("当前没有可写入的匹配图标，请先检查网络或切换主风格")
             }
 
             val launcherPng = assetStore.loadBytes(IconAssetKey(recipe.primaryStyleId, IconAssetKind.MAIN, "toast_self"))
                 ?.takeIf { HybridIconAssetStore.looksLikeImageBytes(it) }
 
-            onProgress("正在封装并签名自选 APK…", 92)
+            onProgress("正在封装并签名图标包 APK…", 92)
             val customLabel = resolveCustomAppLabel(recipe, catalog)
             val targetPackage = customPackageNameForStyle(recipe.primaryStyleId)
             val tmpUnsigned = File.createTempFile("custom_unsigned_", ".apk", ctx.cacheDir)
             val outputFile = ApkInstallProvider.customApkFile(ctx)
             try {
-                val written = writeUnsignedApkMapped(
+                val written = writeUnsignedApkMappedFiles(
                     bundle = bundle,
                     unsignedOut = tmpUnsigned,
                     launcherIconPng = launcherPng,
-                    slotPngs = slotPngs,
+                    slotFiles = slotFiles,
                     componentToSlotIndex = componentToSlot,
                     appLabel = customLabel,
                     packageName = targetPackage,
@@ -1029,35 +1199,45 @@ class CustomApkPacker(
                 val priv = store.getKey(KEYSTORE_ALIAS, null) as PrivateKey
                 val cert = store.getCertificate(KEYSTORE_ALIAS).encoded
                 signApk(tmpUnsigned, outputFile, priv, cert, cancelled)
-                saveSnapshot(
-                    recipe.primaryStyleId,
-                    CustomPackSnapshot(
-                        recipeId = recipe.id,
-                        recipeFingerprint = recipe.fingerprint(),
-                        catalogUpdatedAt = catalog.updatedAt,
-                        packedComponents = componentToSlot.keys.toSet(),
-                        iconCount = written,
-                        builtAtMs = System.currentTimeMillis(),
-                    ),
+                val snapshot = CustomPackSnapshot(
+                    recipeId = recipe.id,
+                    recipeFingerprint = recipe.fingerprint(),
+                    catalogUpdatedAt = catalog.updatedAt,
+                    packedComponents = componentToSlot.keys.toSet(),
+                    iconCount = written,
+                    builtAtMs = System.currentTimeMillis(),
+                    overflowComponents = overflowComponents.toSet(),
                 )
+                if (commitSnapshot) {
+                    saveSnapshot(recipe.primaryStyleId, snapshot)
+                }
                 onProgress("打包完成", 100)
                 val sizeMb = String.format("%.1f", outputFile.length() / 1048576.0)
-                val msg = if (coreAddedSlots > 0) {
-                    "已打包 $written 枚图标（含常用 $coreAddedSlots 枚，$sizeMb MB）"
-                } else {
-                    "已打包 $written 枚图标（$sizeMb MB）"
-                }
-                CustomPackBuildResult(
-                    ok = true,
-                    outputFile = outputFile,
-                    iconCount = written,
-                    skippedCount = skipped,
-                    outputBytes = outputFile.length(),
-                    message = msg,
+                val corePart = if (coreAddedSlots > 0) "含常用 $coreAddedSlots 枚，" else ""
+                val overflowPart = if (overflowComponents.isNotEmpty()) "，超出上限 ${overflowComponents.size} 款未写入" else ""
+                val msg = "已打包 $written 枚图标（${corePart}$sizeMb MB$overflowPart）"
+                Result.success(
+                    CustomPackBuildResult(
+                        ok = true,
+                        outputFile = outputFile,
+                        iconCount = written,
+                        skippedCount = skipped,
+                        outputBytes = outputFile.length(),
+                        message = msg,
+                        overflowCount = overflowComponents.size,
+                        pendingSnapshot = snapshot,
+                        targetPackageName = targetPackage,
+                    ),
                 )
             } finally {
                 tmpUnsigned.delete()
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        } finally {
+            slotTempDir.deleteRecursively()
         }
     }
 
@@ -1114,7 +1294,7 @@ class CustomApkPacker(
         val key = store.getKey(KEYSTORE_ALIAS, null)
         val cert: Certificate? = store.getCertificate(KEYSTORE_ALIAS)
         if (key !is PrivateKey || cert == null) {
-            throw IOException("本机自选包签名密钥不可用，请在系统设置清除应用数据后重试")
+            throw IOException("本机图标包签名密钥不可用，请在系统设置清除应用数据后重试")
         }
         return store
     }

@@ -14,7 +14,7 @@ import java.io.FileNotFoundException
 /**
  * Exposes explicitly generated feedback ZIP archives strictly from cacheDir/feedback/.
  */
-class FeedbackFileProvider : ContentProvider() {
+open class FeedbackFileProvider : ContentProvider() {
     companion object {
         const val MIME_ZIP = "application/zip"
         private val FEEDBACK_FILE_REGEX = Regex("^(feedback-[A-Za-z0-9_-]+\\.zip|online_mix_[A-Za-z0-9_-]+\\.itz)$")
@@ -70,9 +70,14 @@ class FeedbackFileProvider : ContentProvider() {
             val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
             val cursor = MatrixCursor(cols)
             val row = cursor.newRow()
+            val displayName = when {
+                file.name.endsWith(".itz") -> "toast-theme.itz"
+                file.name.startsWith("feedback-") && file.name.endsWith(".zip") -> "toast-feedback.zip"
+                else -> file.name
+            }
             for (col in cols) {
                 when (col) {
-                    OpenableColumns.DISPLAY_NAME -> row.add("toast-feedback.zip")
+                    OpenableColumns.DISPLAY_NAME -> row.add(displayName)
                     OpenableColumns.SIZE -> row.add(file.length())
                     else -> row.add(null)
                 }

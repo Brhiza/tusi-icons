@@ -168,6 +168,10 @@ public final class PackMapping {
             this.calendars=Collections.unmodifiableMap(calendars);
             this.calendarPackages=Collections.unmodifiableMap(calendarPackages);
         }
+
+        public Map<String,String> itemsMap() { return items; }
+        public Map<String,String> packagesMap() { return packages; }
+        public Map<String,String> calendarsMap() { return calendars; }
     }
 
     /** Stream-parse appfilter.xml once without DOM allocation or external entity resolution. */
