@@ -14241,4 +14241,35 @@
   <item component="ComponentInfo{app.smartisanmusic.revived/com.smartisanos.music.MainActivity}" drawable="iconeb4af34d" />
   <item component="ComponentInfo{com.mapp/com.mapp.hclauncher.HCLauncherActivity}" drawable="icon4b7d25d6" />
   <item component="ComponentInfo{com.monetcarlos.monetsu/com.monetcarlos.monetsu.manager.MainActivity}" drawable="app_monetcarlos_monetsu" />
+  <item component="ComponentInfo{com.dc.heijian.m.main/com.dc.heijian.m.main.LaunchActivity}" drawable="app_dc_heijian_m_main_8c360d" />
+  <item component="ComponentInfo{com.lenovo.lfh.smartscanner/com.lenovo.lfh.smartscanner.MainActivity}" drawable="app_lenovo_lfh_smartscan_61745f" />
+  <item component="ComponentInfo{com.lenovo.octopus/com.octopus.activity.SplashActivity}" drawable="app_lenovo_octopus_da862e" />
+  <item component="ComponentInfo{com.lenovo.xbb/com.lenovo.xbb.SplashActivityAlias}" drawable="app_lenovo_xbb_c80f55" />
+  <item component="ComponentInfo{com.lenovoimage.MotoZXPrint/com.gb.print.dbprint.WelcomeActivity}" drawable="app_lenovoimage_motozxpr_a2c3ba" />
+  <item component="ComponentInfo{com.mike.changtu/com.mike.changtu.SplashActivity}" drawable="app_mike_changtu_a20868" />
+  <item component="ComponentInfo{com.moto.redteamobile.roaming/com.redteamobile.roaming.activity.SplashActivity}" drawable="app_moto_redteamobile_ro_9d44a7" />
+  <item component="ComponentInfo{com.motorola.aitranslation/com.motorola.aitranslation.BottomNavActivity}" drawable="app_motorola_aitranslati_e2404c" />
+  <item component="ComponentInfo{com.motorola.callassistantui/com.motorola.callassistantui.activities.CallAssistantWelcomActivity}" drawable="app_motorola_callassista_798051" />
+  <item component="ComponentInfo{com.motorola.createwithai/com.motorola.createwithai.dashboard.presentation.onboard.ui.OnBoardingRouterActivity}" drawable="app_motorola_createwitha_62fa6d" />
+  <item component="ComponentInfo{com.motorola.deviceshield/com.motorola.deviceshield.activity.MainActivity}" drawable="app_motorola_deviceshiel_d0c991" />
+  <item component="ComponentInfo{com.motorola.dolby.dolbyui/com.motorola.dolby.dolbyui.ui.LauncherActivity}" drawable="app_motorola_dolby_dolby_2bd3c0" />
+  <item component="ComponentInfo{com.motorola.myfavorite/com.motorola.myfavorite.activity.MainActivity}" drawable="app_motorola_myfavorite_a2a597" />
+  <item component="ComponentInfo{com.motorola.stylus/com.motorola.stylus.manager.NoteManagerActivity}" drawable="app_motorola_stylus_0325be" />
+  <item component="ComponentInfo{com.shoujiduoduo.dj/com.duoduo.dj.MainActivity}" drawable="app_shoujiduoduo_dj_e99247" />
+  <item component="ComponentInfo{vpn.free.southvpn.netvpn.org/vpn.free.southvpn.netvpn.org.ui.splash.SplashActivity}" drawable="app_vpn_free_southvpn_ne_16cbd4" />
+  <item component="ComponentInfo{com.motorola.timeweatherwidget/com.motorola.commandcenter.MainActivity}" drawable="app_motorola_timeweather_507c34" />
+  <item component="ComponentInfo{io.github.pzhown.hyperos4swipegate/android.app.AppDetailsActivity}" drawable="app_pzhown_hyperos4swipe_c8e709" />
+  <item component="ComponentInfo{io.github.wiredroid.opentelevip/com.my.televip.ui.LauncherAlias}" drawable="app_wiredroid_opentelevi_67ebb2" />
+  <item component="ComponentInfo{tech.summerly.thanatos/android.app.AppDetailsActivity}" drawable="app_tech_summerly_thanat_921d60" />
+  <item component="ComponentInfo{com.csii.mobilebank/com.bank.mbank.function.launch.LaunchActivity}" drawable="app_csii_mobilebank_92350b" />
+  <item component="ComponentInfo{com.lenovo.menu_assistant/com.lenovo.menu_assistant.LauncherAlias}" drawable="app_lenovo_menu_assistan_cee0c7" />
+  <item component="ComponentInfo{cn.ommiao.iconpacktemplate/cn.ommiao.iconpacktemplate.MainActivity}" drawable="app_ommiao_iconpacktempl_50fca2" />
+  <item component="ComponentInfo{com.kugou.android.lite/ink.trantor.coneplayer.StyleWhiteAlias}" drawable="app_kugou_android_lite_21158b" />
+  <item component="ComponentInfo{com.sukisu.ultra/com.sukisu.ultra.ui.jeksggvxarxActivityAliasDefaultStatic}" drawable="app_sukisu_ultra_307b05" />
+  <item component="ComponentInfo{com.wengui.hook/android.app.AppDetailsActivity}" drawable="app_wengui_hook_66b5a4" />
+  <item component="ComponentInfo{com.cxapk.viphelper/android.app.AppDetailsActivity}" drawable="app_cxapk_viphelper" />
+  <item component="ComponentInfo{com.rosenii.mafari/com.rosenii.mafari.IconDeepBlueV3}" drawable="app_rosenii_mafari_e2e55d" />
+  <item component="ComponentInfo{com.window.hook/android.app.AppDetailsActivity}" drawable="app_window_hook_4f0dcb" />
+  <item component="ComponentInfo{love.nairain.hook/android.app.AppDetailsActivity}" drawable="app_nairain_hook_a54881" />
+  <item component="ComponentInfo{me.feimeng.vip/android.app.AppDetailsActivity}" drawable="app_feimeng_vip_43b7a5" />
 </resources>
