@@ -346,6 +346,66 @@ class CheckThemes {
                 && !singleSdkRes.containsKey("com.dragon.read.pages.splash.SplashActivity"),
                 "稀疏单包共享 SDK/引擎前缀启动类不应输出: " + singleSdkRes);
 
+        // Verify Douyin + DouShengSheng (aweme SplashActivity) stay isolated under manual override & sparse tables,
+        // and verify ThemeArchive.write drops shared SDK activity keys as the final safety net.
+        String awemeXml = "<resources>"
+                + "<item component='ComponentInfo{com.ss.android.ugc.aweme/com.ss.android.ugc.aweme.splash.SplashActivity}' drawable='cn_douyin'/>"
+                + "<item component='ComponentInfo{com.ss.android.ugc.lifeservices/com.ss.android.ugc.aweme.splash.SplashActivity}' drawable='icon5e408534'/>"
+                + "</resources>";
+        Set<String> awemeVis = Set.of(
+                "com.ss.android.ugc.aweme/com.ss.android.ugc.aweme.splash.SplashActivity",
+                "com.ss.android.ugc.lifeservices/com.ss.android.ugc.aweme.splash.SplashActivity");
+        PackMapping awemeRules = new PackMapping(
+                new ByteArrayInputStream(awemeXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(),
+                Map.of("com.ss.android.ugc.aweme/com.ss.android.ugc.aweme.splash.SplashActivity", "custom_douyin"),
+                awemeVis);
+        Map<String, String> awemeRes = awemeRules.themeEntries(awemeVis, true, new TreeSet<>());
+        check("custom_douyin".equals(awemeRes.get("com.ss.android.ugc.aweme"))
+                && "icon5e408534".equals(awemeRes.get("com.ss.android.ugc.lifeservices"))
+                && !awemeRes.containsKey("com.ss.android.ugc.aweme.splash.SplashActivity"),
+                "抖音与抖省省共享 SplashActivity 在手选覆盖下仍绝不能输出类名键: " + awemeRes);
+
+        Map<String, String> guardInput = new LinkedHashMap<>();
+        guardInput.put("com.ss.android.ugc.aweme", "douyin");
+        guardInput.put("com.ss.android.ugc.lifeservices", "dss");
+        guardInput.put("com.ss.android.ugc.aweme.splash.SplashActivity", "douyin");
+        guardInput.put("com.dragon.read.pages.splash.SplashActivity", "fanqie");
+        guardInput.put("com.unity3d.player.UnityPlayerActivity", "game");
+        guardInput.put("com.alice.toast.MainActivity", "self");
+        guardInput.put("android.app.AppDetailsActivity", "details");
+        ThemeArchive.Renderer guardRenderer = new ThemeArchive.Renderer() {
+            @Override public void icon(String key, OutputStream out) throws IOException {
+                out.write(new byte[]{1, 2, 3, 4, 5, 6, 7, 8});
+            }
+            @Override public void preview(int offset, int cols, int rows, int w, int h, boolean png, OutputStream out) throws IOException {
+                out.write(new byte[]{9, 10, 11, 12});
+            }
+        };
+        ByteArrayOutputStream itzGuardOut = new ByteArrayOutputStream();
+        ThemeArchive.write(itzGuardOut, ThemeArchive.Format.ITZ, "Guard", "Guard", "Brhiza", "1.0.0", guardInput, guardRenderer, null);
+        Set<String> itzGuardNames = entries(itzGuardOut.toByteArray(), "ITZ_GUARD").keySet();
+        check(itzGuardNames.contains("icons/com.ss.android.ugc.aweme.png")
+                && itzGuardNames.contains("icons/com.ss.android.ugc.lifeservices.png")
+                && !itzGuardNames.contains("icons/com.ss.android.ugc.aweme.splash.SplashActivity.png")
+                && !itzGuardNames.contains("icons/com.dragon.read.pages.splash.SplashActivity.png")
+                && !itzGuardNames.contains("icons/com.unity3d.player.UnityPlayerActivity.png")
+                && !itzGuardNames.contains("icons/com.alice.toast.MainActivity.png")
+                && !itzGuardNames.contains("icons/android.app.AppDetailsActivity.png"),
+                "ThemeArchive.write ITZ 兜底未拦截共享 SDK/引擎类名");
+        ByteArrayOutputStream mtzGuardOut = new ByteArrayOutputStream();
+        ThemeArchive.write(mtzGuardOut, ThemeArchive.Format.MTZ, "Guard", "Guard", "Brhiza", "1.0.0", guardInput, guardRenderer, null);
+        Map<String, byte[]> mtzGuardOuter = entries(mtzGuardOut.toByteArray(), "MTZ_GUARD_OUTER");
+        check(mtzGuardOuter.containsKey("icons"), "MTZ 缺少 icons");
+        Set<String> mtzGuardIcons = entries(mtzGuardOuter.get("icons"), "MTZ_GUARD_ICONS").keySet();
+        check(mtzGuardIcons.contains("res/drawable-xxhdpi/com.ss.android.ugc.aweme.png")
+                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.ss.android.ugc.aweme.splash.SplashActivity.png")
+                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.dragon.read.pages.splash.SplashActivity.png")
+                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.unity3d.player.UnityPlayerActivity.png")
+                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.alice.toast.MainActivity.png")
+                && !mtzGuardIcons.contains("res/drawable-xxhdpi/android.app.AppDetailsActivity.png"),
+                "ThemeArchive.write MTZ 兜底未拦截共享 SDK/引擎类名");
+
         // Verify camera packet shortcut never steals package-level fallback from stock camera.
         String cameraPacketXml = "<resources>"
                 + "<item component='ComponentInfo{com.android.camera/com.android.camera.packet.CameraPacketShortcutActivity}' drawable='app_vivo_camera_packet'/>"
