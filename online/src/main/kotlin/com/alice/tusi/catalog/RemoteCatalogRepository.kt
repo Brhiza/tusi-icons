@@ -16,6 +16,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.text.Collator
+import java.util.Locale
 
 /**
  * Result of a conditional HTTP fetch supporting ETag / 304 Not Modified.
@@ -108,6 +110,14 @@ class RemoteCatalogRepository(
                 mappingHashedUrl = root.optString("mappingHashedUrl").trim().takeIf { it.startsWith("https://") }.orEmpty(),
                 deltas = deltas,
             )
+        }
+
+        fun parseSingleLatestManifest(jsonText: String): RemoteArtifactInfo? {
+            val obj = runCatching { JSONObject(jsonText) }.getOrNull() ?: return null
+            val id = obj.optString("id").trim().ifEmpty { obj.optString("appId").trim() }
+            if (id.isEmpty()) return null
+            obj.put("id", id)
+            return parseArtifact(obj)
         }
 
         private fun parseArtifact(obj: JSONObject): RemoteArtifactInfo? {
@@ -1058,7 +1068,13 @@ class RemoteCatalogRepository(
             }
         }
 
-        map.values.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+        val collator = Collator.getInstance(Locale.CHINA).apply {
+            strength = Collator.SECONDARY
+        }
+        map.values.sortedWith(
+            compareBy<InstalledAppEntry, String>(collator) { it.label }
+                .thenBy { it.flatComponent },
+        )
     }
 
     private fun readCached(file: File): String? {
@@ -1088,6 +1104,22 @@ class RemoteCatalogRepository(
             tmp.copyTo(dest, overwrite = true)
             tmp.delete()
         }
+    }
+
+    suspend fun fetchLatestArtifact(appId: String): RemoteArtifactInfo? = withContext(Dispatchers.IO) {
+        val cleanId = appId.trim()
+        if (cleanId.isEmpty()) return@withContext null
+        val endpoints = listOf(
+            "https://download.tusi.cc/apps/$cleanId/android/latest.json",
+            "https://tusi.cc/apps/$cleanId/android/latest.json",
+        )
+        for (url in endpoints) {
+            val resp = runCatching { httpGetConditional(url, cachedEtag = null) }.getOrNull()
+            if (resp is HttpConditionalResponse.Modified) {
+                parseSingleLatestManifest(resp.body)?.let { return@withContext it }
+            }
+        }
+        null
     }
 
     private fun httpGetConditional(urlStr: String, cachedEtag: String?): HttpConditionalResponse {

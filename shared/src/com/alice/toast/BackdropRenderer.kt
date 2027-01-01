@@ -186,7 +186,8 @@ class BackdropRenderer private constructor() {
                 return true
             }
             if (b.isGlass()) {
-                return !(b.glassTint == IconBackdrop.GLASS_TINT_FROST && b.fillOpacity >= 45)
+                return !(b.glassTint == IconBackdrop.GLASS_TINT_FROST &&
+                    (b.fillOpacity >= 45 || b.plateOverlay == IconBackdrop.OVERLAY_CRYSTAL_BUBBLE))
             }
             if (b.style == IconBackdrop.STYLE_BRAND && b.brandMode == IconBackdrop.BRAND_MODE_CUSTOM) {
                 val lum = if (b.dualColorPlate)
@@ -322,7 +323,8 @@ class BackdropRenderer private constructor() {
                     }
                 }
             }
-            val frostLightPlate = glass && plateCfg.glassTint == IconBackdrop.GLASS_TINT_FROST && plateCfg.fillOpacity >= 45
+            val frostLightPlate = glass && plateCfg.glassTint == IconBackdrop.GLASS_TINT_FROST &&
+                    (plateCfg.fillOpacity >= 45 || plateCfg.plateOverlay == IconBackdrop.OVERLAY_CRYSTAL_BUBBLE)
             val customBrightPlate = plateCfg.style == IconBackdrop.STYLE_BRAND &&
                     plateCfg.brandMode == IconBackdrop.BRAND_MODE_CUSTOM &&
                     (if (plateCfg.dualColorPlate)
@@ -482,7 +484,8 @@ class BackdropRenderer private constructor() {
 
             var lightTone = false
             var lightShadow = false
-            val frostLightPlate = plateCfg.isGlass() && plateCfg.glassTint == IconBackdrop.GLASS_TINT_FROST && plateCfg.fillOpacity >= 45
+            val frostLightPlate = plateCfg.isGlass() && plateCfg.glassTint == IconBackdrop.GLASS_TINT_FROST &&
+                    (plateCfg.fillOpacity >= 45 || plateCfg.plateOverlay == IconBackdrop.OVERLAY_CRYSTAL_BUBBLE)
             val customBrightPlate = plateCfg.style == IconBackdrop.STYLE_BRAND &&
                     plateCfg.brandMode == IconBackdrop.BRAND_MODE_CUSTOM &&
                     (if (plateCfg.dualColorPlate)
@@ -804,9 +807,10 @@ class BackdropRenderer private constructor() {
                         center = scaledAlpha(lifted, 232, warmStrength)
                         bottom = IconForegroundPipeline.mixRgb(warmBot, 0xFFFFC233.toInt(), 0.22f, IconForegroundPipeline.limit(Math.round(240 * warmStrength), 0, 255))
                     } else {
-                        top = IconForegroundPipeline.mixRgb(tint, Color.WHITE, 0.24f, IconForegroundPipeline.limit(Math.round(244 * strength), 0, 255))
-                        center = scaledAlpha(tint, 188, strength)
-                        bottom = IconForegroundPipeline.mixRgb(tint, Color.BLACK, 0.08f, IconForegroundPipeline.limit(Math.round(202 * strength), 0, 255))
+                        val grad = analogousBrandGradient(tint, 0.65f, soft = false)
+                        top = IconForegroundPipeline.withAlpha(grad[0], IconForegroundPipeline.limit(Math.round(238 * strength), 0, 255))
+                        center = scaledAlpha(tint, 192, strength)
+                        bottom = IconForegroundPipeline.withAlpha(grad[1], IconForegroundPipeline.limit(Math.round(214 * strength), 0, 255))
                     }
                 }
                 IconBackdrop.GLASS_TINT_CUSTOM -> {
@@ -824,10 +828,10 @@ class BackdropRenderer private constructor() {
                 }
                 IconBackdrop.GLASS_TINT_AURORA -> {
                     auroraColors = intArrayOf(
-                            scaledAlpha(0x9EEBFF, 224, strength),
-                            scaledAlpha(0xB79CFF, 186, strength),
-                            scaledAlpha(0xF4A8E8, 176, strength),
-                            scaledAlpha(0x7DD8FF, 214, strength),
+                            scaledAlpha(0xB2E6FF, 212, strength),
+                            scaledAlpha(0xC0BFFF, 180, strength),
+                            scaledAlpha(0xF2C6EC, 172, strength),
+                            scaledAlpha(0xB4ECFF, 204, strength),
                     )
                     top = auroraColors[0]
                     center = auroraColors[1]
@@ -835,10 +839,10 @@ class BackdropRenderer private constructor() {
                 }
                 IconBackdrop.GLASS_TINT_ROSE_GOLD -> {
                     auroraColors = intArrayOf(
-                            scaledAlpha(0xFFF1D6, 224, strength),
-                            scaledAlpha(0xF6C89F, 192, strength),
-                            scaledAlpha(0xE8A87C, 182, strength),
-                            scaledAlpha(0xFCE6C2, 214, strength),
+                            scaledAlpha(0xFFF5E2, 218, strength),
+                            scaledAlpha(0xF8D2A4, 186, strength),
+                            scaledAlpha(0xEBB588, 176, strength),
+                            scaledAlpha(0xFCE8C8, 208, strength),
                     )
                     top = auroraColors[0]
                     center = auroraColors[1]
@@ -872,20 +876,12 @@ class BackdropRenderer private constructor() {
                 bottom = IconForegroundPipeline.mixArgb(bottom, center, flat)
             } else if (gradDiff > 0f) {
                 top = IconForegroundPipeline.mixArgb(top, IconForegroundPipeline.withAlpha(Color.WHITE, Color.alpha(top)), gradDiff * 0.24f)
-                val shadowMix = if (warmBrandGlass) 0xFF8A4B00.toInt() else 0x081527
-                bottom = IconForegroundPipeline.mixArgb(bottom, IconForegroundPipeline.withAlpha(shadowMix, Color.alpha(bottom)), gradDiff * (if (warmBrandGlass) 0.18f else 0.28f))
+                val shadowMix = if (warmBrandGlass) 0xFF8A4B00.toInt() else 0x162238
+                bottom = IconForegroundPipeline.mixArgb(bottom, IconForegroundPipeline.withAlpha(shadowMix, Color.alpha(bottom)), gradDiff * (if (warmBrandGlass) 0.18f else 0.14f))
             }
             if (b.glassTint == IconBackdrop.GLASS_TINT_ICE) {
                 paint.setShader(null)
-                paint.setColor(scaledAlpha(0x0B1F42, 68, strength))
-                canvas.drawPath(plate, paint)
-            } else if (b.glassTint == IconBackdrop.GLASS_TINT_AURORA) {
-                paint.setShader(null)
-                paint.setColor(scaledAlpha(0x0B1530, 44, strength))
-                canvas.drawPath(plate, paint)
-            } else if (b.glassTint == IconBackdrop.GLASS_TINT_ROSE_GOLD) {
-                paint.setShader(null)
-                paint.setColor(scaledAlpha(0x1C1108, 36, strength))
+                paint.setColor(scaledAlpha(0x0B1F42, 42, strength))
                 canvas.drawPath(plate, paint)
             } else if (b.glassTint == IconBackdrop.GLASS_TINT_CUSTOM && relativeLuminance(b.customColor) < 0.25) {
                 paint.setShader(null)
@@ -899,6 +895,42 @@ class BackdropRenderer private constructor() {
             }
             canvas.drawPath(plate, paint)
             paint.setShader(null)
+        }
+
+        private fun analogousBrandGradient(baseArgb: Int, gradient: Float, soft: Boolean = false): IntArray {
+            val g = gradient.coerceIn(0f, 1f)
+            val hsv = FloatArray(3)
+            Color.colorToHSV(baseArgb, hsv)
+            val h = hsv[0]
+            val s = if (soft) hsv[1] else hsv[1].coerceIn(0.46f, 0.90f)
+            val v = if (soft) hsv[2] else hsv[2].coerceIn(0.70f, 0.96f)
+            val top = if (soft) {
+                Color.HSVToColor(floatArrayOf(
+                    (h - 8f * g + 360f) % 360f,
+                    (s * (1f - 0.10f * g)).coerceIn(0f, 1f),
+                    (v + 0.10f * g).coerceAtMost(1f),
+                ))
+            } else {
+                Color.HSVToColor(floatArrayOf(
+                    (h - 10f * g + 360f) % 360f,
+                    (s * (1f - 0.16f * g)).coerceAtLeast(0.26f),
+                    (v + 0.14f * g).coerceAtMost(1f),
+                ))
+            }
+            val bottom = if (soft) {
+                Color.HSVToColor(floatArrayOf(
+                    (h + 8f * g) % 360f,
+                    (s * (1f + 0.08f * g)).coerceAtMost(1f),
+                    (v * (1f - 0.16f * g)).coerceAtLeast(0.18f),
+                ))
+            } else {
+                Color.HSVToColor(floatArrayOf(
+                    (h + 14f * g) % 360f,
+                    (s * (1f + 0.12f * g)).coerceAtMost(0.96f),
+                    (v * (1f - 0.22f * g)).coerceAtLeast(0.46f),
+                ))
+            }
+            return intArrayOf(top, bottom)
         }
 
         private fun solidColors(b: IconBackdrop, analysis: IconForegroundPipeline.SourceAnalysis): IntArray {
@@ -917,26 +949,32 @@ class BackdropRenderer private constructor() {
                 return intArrayOf(rgb(top, top, top + 3), rgb(bottom, bottom + 2, bottom + 6), 0)
             }
             if (b.brandMode == IconBackdrop.BRAND_MODE_TINT) {
-                val tint = resolveTintColor(b, analysis)
-                return intArrayOf(IconForegroundPipeline.mixRgb(Color.WHITE, tint, 0.17f - 0.12f * gradient, 255),
-                        IconForegroundPipeline.mixRgb(Color.WHITE, tint, 0.17f + 0.14f * gradient, 255), 0)
+                val hsv = FloatArray(3)
+                Color.colorToHSV(resolveTintColor(b, analysis), hsv)
+                val h = hsv[0]
+                val top = Color.HSVToColor(floatArrayOf(
+                    (h - 6f * gradient + 360f) % 360f,
+                    (0.14f + 0.06f * (1f - gradient)).coerceIn(0.10f, 0.22f),
+                    0.99f,
+                ))
+                val bottom = Color.HSVToColor(floatArrayOf(
+                    (h + 8f * gradient) % 360f,
+                    (0.24f + 0.16f * gradient).coerceIn(0.22f, 0.42f),
+                    (0.95f - 0.04f * gradient).coerceIn(0.90f, 0.96f),
+                ))
+                return intArrayOf(top, bottom, 0)
             }
             if (b.brandMode == IconBackdrop.BRAND_MODE_CUSTOM) {
                 if (b.dualColorPlate) {
                     return intArrayOf(IconForegroundPipeline.withAlpha(b.customColor, 255),
                             IconForegroundPipeline.withAlpha(b.secondaryColor, 255), 1)
                 }
-                val lift = Math.round(12 + gradient * 36)
-                return intArrayOf(shiftRgb(b.customColor, lift), shiftRgb(b.customColor, -Math.round(0.85f * lift)), 1)
+                val grad = analogousBrandGradient(b.customColor, gradient, soft = true)
+                return intArrayOf(grad[0], grad[1], 1)
             }
             if (b.brandMode == IconBackdrop.BRAND_MODE_ALL) {
-                val hsv = FloatArray(3)
-                Color.colorToHSV(resolveTintColor(b, analysis), hsv)
-                hsv[1] = Math.max(0.51f, Math.min(1f, hsv[1] * 1.12f))
-                hsv[2] = Math.max(0.62f, Math.min(0.88f, hsv[2]))
-                val base = Color.HSVToColor(hsv)
-                return intArrayOf(IconForegroundPipeline.mixRgb(base, Color.WHITE, 0.16f * gradient, 255),
-                        IconForegroundPipeline.mixRgb(base, 0xFF081527.toInt(), 0.46f * gradient, 255), 1)
+                val grad = analogousBrandGradient(resolveTintColor(b, analysis), gradient, soft = false)
+                return intArrayOf(grad[0], grad[1], 1)
             }
             val brand = analysis.brandPlate
             val mid = IconForegroundPipeline.mixRgb(brand[1], brand[2], 0.5f, 255)
@@ -956,6 +994,8 @@ class BackdropRenderer private constructor() {
             } else if (b.style == IconBackdrop.STYLE_BRAND) {
                 drawGlow(canvas, card, plate, paint, 0.5f + lv[0] * 0.36f, 0.5f + lv[1] * 0.36f, 0.78f,
                         IconForegroundPipeline.withAlpha(Color.WHITE, 26 + Math.round(46 * gradient)))
+                drawGlow(canvas, card, plate, paint, 0.5f - lv[0] * 0.34f, 0.5f - lv[1] * 0.34f, 0.68f,
+                        IconForegroundPipeline.withAlpha(Color.WHITE, 14 + Math.round(22 * gradient)))
             }
             paint.setShader(null)
         }

@@ -116,9 +116,7 @@ internal fun StyleSelectStep(
     }
 
     val primaryMeta = catalog.packById[recipe.primaryStyleId]
-    var darkWall by remember(recipe.primaryStyleId) {
-        mutableStateOf(primaryMeta?.needsDarkBg == true)
-    }
+    val darkWall = hub.sharedDarkPreview
 
     val wallCount = if (useTwoPane) 40 else 12
     val wallIcons = remember(recipe.primaryStyleId, hub.installedApps, catalog, mapping, wallCount) {
@@ -178,11 +176,11 @@ internal fun StyleSelectStep(
                         OrangeChip(
                             label = if (darkWall) "深底" else "浅底",
                             selected = darkWall,
-                            minHeight = 26.dp,
+                            minHeight = 30.dp,
                             cornerRadius = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
-                            modifier = Modifier.height(26.dp),
-                            onClick = { darkWall = !darkWall },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.height(30.dp),
+                            onClick = { hub.sharedDarkPreview = !hub.sharedDarkPreview },
                         )
                     }
                 }
@@ -257,7 +255,7 @@ internal fun StyleSelectStep(
                                         )
                                         OrangeText(
                                             text = label,
-                                            fontSize = 9.5.sp,
+                                            fontSize = 10.5.sp,
                                             color = if (darkWall) Color(0xFFDDE2EB) else colors.textSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
