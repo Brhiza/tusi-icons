@@ -57,8 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.alice.tusi.BuildConfig
-import com.alice.tusi.R
+import com.alice.toast.ToastAppearanceBridge
 import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.styleOrderIndex
 import com.alice.tusi.feedback.AppAdaptBucket
@@ -100,6 +99,7 @@ internal fun AboutToolsSheet(
     val colors = OrangeTheme.colors
     val recipe = hub.activeRecipe
     var showNewRecipeDialog by remember { mutableStateOf(false) }
+    var pendingDeleteRecipe by remember { mutableStateOf<com.alice.tusi.studio.MixRecipe?>(null) }
     var newRecipeName by remember { mutableStateOf("") }
     var expandedSteps by remember { mutableStateOf(emptySet<Int>()) }
 
@@ -136,21 +136,13 @@ internal fun AboutToolsSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     OrangeText(
-                        text = "吐司图标",
+                        text = hub.config.appTitle,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
                     )
-                    OrangeTag(text = "v${BuildConfig.VERSION_NAME}", tone = OrangeTagTone.Neutral)
+                    OrangeTag(text = "v${hub.appVersionName}", tone = OrangeTagTone.Neutral)
                     Box(modifier = Modifier.weight(1f))
-                    OrangeChip(
-                        label = "赞赏",
-                        minHeight = 25.dp,
-                        onClick = {
-                            hub.showAboutSheet = false
-                            hub.showSponsorSheet = true
-                        },
-                    )
                     val selfUpd = hub.selfUpdate
                     OrangeChip(
                         label = if (selfUpd != null) "更新 v${selfUpd.version}" else "检查更新",
@@ -168,11 +160,10 @@ internal fun AboutToolsSheet(
                 }
             }
 
-            // 2. Compact 2-column quick link grid
+            // 2. Compact 2-column quick link grid (no duplicate sponsor links)
             val linkRows = listOf(
-                ("赞赏支持" to "全部捐赠国内公益") to ("公益与赞赏名单" to "lk.sydf.cc · 捐赠公示与名单"),
-                ("反馈邮箱" to FEEDBACK_EMAIL) to ("官网" to "tusi.cc"),
-                ("酷安 @吃饭没" to "coolapk.com/u/813779") to ("开源仓库" to "Brhiza/tusi-icons · MIT"),
+                ("官网" to "tusi.cc") to ("酷安 @吃饭没" to "coolapk.com/u/813779"),
+                ("反馈邮箱" to FEEDBACK_EMAIL) to ("开源仓库" to "Brhiza/tusi-icons · MIT"),
             )
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 linkRows.forEachIndexed { rIdx, (left, right) ->
@@ -186,12 +177,8 @@ internal fun AboutToolsSheet(
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 when (rIdx) {
-                                    0 -> {
-                                        hub.showAboutSheet = false
-                                        hub.showSponsorSheet = true
-                                    }
-                                    1 -> hub.copyText("反馈邮箱", FEEDBACK_EMAIL, "已复制 $FEEDBACK_EMAIL")
-                                    else -> hub.openExternalUrl(AUTHOR_COOLAPK_URL)
+                                    0 -> hub.openExternalUrl("https://tusi.cc/")
+                                    else -> hub.copyText("反馈邮箱", FEEDBACK_EMAIL, "已复制 $FEEDBACK_EMAIL")
                                 }
                             },
                         )
@@ -201,8 +188,7 @@ internal fun AboutToolsSheet(
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 when (rIdx) {
-                                    0 -> hub.openExternalUrl(AUTHOR_SITE_URL)
-                                    1 -> hub.openExternalUrl("https://tusi.cc/")
+                                    0 -> hub.openExternalUrl(AUTHOR_COOLAPK_URL)
                                     else -> hub.openExternalUrl(AUTHOR_REPO_URL)
                                 }
                             },
@@ -211,7 +197,33 @@ internal fun AboutToolsSheet(
                 }
             }
 
-            // 3. Collapsible compact usage guide tailored for 吐司图标
+            // 3. Collapsible usage guide synced with current unified 4-step / 3-step UI
+            val guideItems = remember(hub.config.isOfflinePack) {
+                buildList {
+                    if (!hub.config.isOfflinePack) {
+                        add(
+                            "选风格与在线缓存" to
+                                "· 顶部实时预览本机应用，支持切换全系列风格并按需云端缓存。\n· 已装离线整包时优先零流量直读；右上角「离线版」可集中安装与更新整包。",
+                        )
+                    }
+                    add(
+                        "替换、系列与社区" to
+                            "· 应用：未适配支持一键补齐（自动匹配并统一底板）、选通用/图库/相册图片或保留原标。\n· 系列：把银行、地图等同类应用统一成一套造型，支持整组开关、单独选和地区铭牌；拟物/轻拟物支持锤子原版，水晶支持 iOS 6 原版。\n· 社区：有可用社区图标时自动显示，点选即可套用到指定应用。",
+                    )
+                    add(
+                        "DIY 外观" to
+                            "· 顶部两行实时预览，支持浅底/深底/壁纸切换、原图对比、撤销、外观码与重置。\n· 下方按风格精简为「风格预设 / 底板 / 微调」（纯色风格为「风格预设 / 微调」），支持上传自定义底板，导出效果与预览一致。",
+                    )
+                    add(
+                        "导出与生效" to
+                            "· 系统桌面支持图标包时优先用「图标包 APK」（纯资源无代码、各风格可共存），涵盖 ColorOS（OPPO / 一加 / 真我）、OriginOS 7（vivo / iQOO）、三星 One UI 及第三方桌面；小米 / 华为 / 荣耀默认推荐对应主题文件。\n· 厂商主题：华为 / 荣耀复制到 Huawei/Themes 或 Honor/Themes 后在系统主题混搭中只勾「图标」；ColorOS 建议优先用图标包 APK；小米 / 旧版 OriginOS 导入第三方主题需自行查找对应系统教程。\n· 另支持 Magisk 模块与透明 PNG 包。",
+                    )
+                    add(
+                        "反馈、方案与常见问题" to
+                            "· 缺图可点下方「提交反馈」打包发送至 $FEEDBACK_EMAIL，已提交应用会自动记入等待清单。\n· 下方「方案管理」支持新建多套配置，导出为包含本地图片的 ZIP 压缩包（同时兼容旧版 JSON 导入）。\n· 安装图标包 APK 如遇签名冲突，先卸载旧包即可。",
+                    )
+                }
+            }
             OrangeCard(contentPadding = PaddingValues(0.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     OrangeText(
@@ -221,83 +233,105 @@ internal fun AboutToolsSheet(
                         color = colors.textSecondary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
-                    OrangePreferenceDivider()
-                    CompactGuideRow(
-                        step = 1,
-                        title = "选风格与在线加载",
-                        detail = "按需云端拉取图标并自动缓存（已装离线整包时优先零流量直读）；第 1 步可切换全系列风格，顶部实时预览本机应用效果。",
-                        expanded = 1 in expandedSteps,
-                        onToggle = { toggleStep(1) },
-                    )
-                    OrangePreferenceDivider()
-                    CompactGuideRow(
-                        step = 2,
-                        title = "替换、原版、系列与社区",
-                        detail = "待适配可申请适配、智能匹配，或选通用/图库/相册/遮罩（处理后原地留驻对比，支持重选与撤销）；拟物/轻拟物支持锤子原版，水晶支持 iOS 6 原版；系列与地区铭牌支持整组开关或点开单选，社区图标也可一键套用，各风格替换独立保存。",
-                        expanded = 2 in expandedSteps,
-                        onToggle = { toggleStep(2) },
-                    )
-                    OrangePreferenceDivider()
-                    CompactGuideRow(
-                        step = 3,
-                        title = "DIY 外观工坊",
-                        detail = "内置完整原版渲染引擎，含预设 / 底板 / 本体 / 上层 / 调色五大区与 53 张实拍材质（支持上传自定义底板）；顶部实时预览支持浅底/深底/壁纸、对比原图、随机与重置，导出像素与预览一致。",
-                        expanded = 3 in expandedSteps,
-                        onToggle = { toggleStep(3) },
-                    )
-                    OrangePreferenceDivider()
-                    CompactGuideRow(
-                        step = 4,
-                        title = "导出与生效方式",
-                        detail = "默认推荐「自选包 APK」（纯资源无代码、仅打包本机已装应用），安装后在桌面图标包设置中选择对应的「吐司风格 · 自选」生效；桌面不支持图标包时可选 ITZ / MTZ / HWT / HNT / THEME 并在主题混搭中只勾「图标」，另支持 Magisk 模块与透明 PNG 包。",
-                        expanded = 4 in expandedSteps,
-                        onToggle = { toggleStep(4) },
-                    )
-                    OrangePreferenceDivider()
-                    CompactGuideRow(
-                        step = 5,
-                        title = "反馈、方案备份与冲突处理",
-                        detail = "缺图可一键打包发至 $FEEDBACK_EMAIL，已提交应用会记入等待清单并在同步时自动追踪；多套配方支持 JSON 导入导出；若安装报签名冲突，在导出页卸载旧自选包后再装即可。",
-                        expanded = 5 in expandedSteps,
-                        onToggle = { toggleStep(5) },
-                    )
+                    guideItems.forEachIndexed { idx, (title, detail) ->
+                        val stepNum = idx + 1
+                        OrangePreferenceDivider()
+                        CompactGuideRow(
+                            step = stepNum,
+                            title = title,
+                            detail = detail,
+                            expanded = stepNum in expandedSteps,
+                            onToggle = { toggleStep(stepNum) },
+                        )
+                    }
                 }
             }
 
-            // 4. Compact recipe management
-            OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // 4. Clean row-based recipe management
+            OrangeCard(contentPadding = PaddingValues(0.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        OrangeText("方案", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                        OrangeText(
+                            text = "方案管理（${hub.recipes.size}）",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textSecondary,
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            OrangeChip(label = "新建", minHeight = 23.dp, onClick = { showNewRecipeDialog = true })
-                            OrangeChip(label = "导入", minHeight = 23.dp, onClick = onImportRecipe)
-                            OrangeChip(
-                                label = "导出",
-                                minHeight = 23.dp,
-                                onClick = { onExportRecipe("tusi-recipe-${recipe.primaryStyleId}.json") },
-                            )
-                            if (hub.recipes.size > 1) {
-                                OrangeChip(label = "删除", minHeight = 23.dp, onClick = { hub.deleteRecipe(recipe.id) })
-                            }
+                            OrangeChip(label = "新建", minHeight = 24.dp, onClick = { showNewRecipeDialog = true })
+                            OrangeChip(label = "导入", minHeight = 24.dp, onClick = onImportRecipe)
                         }
                     }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        hub.recipes.forEach { item ->
-                            OrangeChip(
-                                label = item.name,
-                                selected = item.id == recipe.id,
-                                minHeight = 25.dp,
-                                onClick = { hub.selectRecipe(item.id) },
-                            )
+                    hub.recipes.forEach { item ->
+                        val isActive = item.id == recipe.id
+                        val ovCnt = item.overridesFor(item.primaryStyleId).size
+                        val serCnt = item.enabledSeriesFor(item.primaryStyleId).size
+                        val hasDiy = !ToastAppearanceBridge.isDefaultAppearance(item.appearanceCode)
+                        val summary = buildList {
+                            if (ovCnt > 0) add("替换 $ovCnt")
+                            if (serCnt > 0) add("系列 $serCnt")
+                            if (hasDiy) add("已 DIY")
+                        }.joinToString(" · ").ifEmpty { "默认配置" }
+                        OrangePreferenceDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (isActive) colors.primary.copy(alpha = 0.06f) else Color.Transparent)
+                                .clickable { hub.selectRecipe(item.id) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    OrangeText(
+                                        text = item.name,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isActive) colors.primary else colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (isActive) {
+                                        OrangeTag(text = "当前", tone = OrangeTagTone.Primary)
+                                    }
+                                }
+                                OrangeText(
+                                    text = summary,
+                                    fontSize = 11.sp,
+                                    color = colors.textTertiary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                if (isActive) {
+                                    OrangeChip(
+                                        label = "导出",
+                                        minHeight = 32.dp,
+                                        onClick = { onExportRecipe("tusi-recipe-${item.primaryStyleId}.zip") },
+                                    )
+                                }
+                                if (hub.recipes.size > 1) {
+                                    OrangeChip(
+                                        label = "删除",
+                                        minHeight = 32.dp,
+                                        onClick = { pendingDeleteRecipe = item },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -328,33 +362,35 @@ internal fun AboutToolsSheet(
                             },
                         )
                     }
-                    OrangePreferenceDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        OrangeText(
-                            text = "缓存 ${HubState.formatBytes(hub.iconCacheBytes)}",
-                            fontSize = 11.5.sp,
-                            color = colors.textSecondary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        val packUpdateCount = hub.updatablePacks.size
-                        OrangeChip(
-                            label = if (packUpdateCount > 0) "离线整包 · $packUpdateCount 可更新" else "离线整包",
-                            selected = packUpdateCount > 0,
-                            minHeight = 24.dp,
-                            onClick = {
-                                hub.showAboutSheet = false
-                                hub.showOfflinePacksSheet = true
-                            },
-                        )
-                        OrangeChip(
-                            label = "清理",
-                            minHeight = 24.dp,
-                            onClick = { hub.clearIconCache() },
-                        )
+                    if (!hub.config.isOfflinePack) {
+                        OrangePreferenceDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            OrangeText(
+                                text = "缓存 ${HubState.formatBytes(hub.iconCacheBytes)}",
+                                fontSize = 11.5.sp,
+                                color = colors.textSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            val packUpdateCount = hub.updatablePacks.size
+                            OrangeChip(
+                                label = if (packUpdateCount > 0) "离线整包 · $packUpdateCount 可更新" else "离线整包",
+                                selected = packUpdateCount > 0,
+                                minHeight = 24.dp,
+                                onClick = {
+                                    hub.showAboutSheet = false
+                                    hub.showOfflinePacksSheet = true
+                                },
+                            )
+                            OrangeChip(
+                                label = "清理",
+                                minHeight = 24.dp,
+                                onClick = { hub.clearIconCache() },
+                            )
+                        }
                     }
                 }
             }
@@ -442,6 +478,34 @@ internal fun AboutToolsSheet(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    val deleteTarget = pendingDeleteRecipe
+    OrangeDialog(
+        visible = deleteTarget != null,
+        onDismissRequest = { pendingDeleteRecipe = null },
+        title = "删除方案",
+        confirmText = "删除",
+        dismissText = "取消",
+        onConfirm = {
+            val target = deleteTarget
+            pendingDeleteRecipe = null
+            if (target != null) hub.deleteRecipe(target.id)
+        },
+        onDismiss = { pendingDeleteRecipe = null },
+    ) {
+        if (deleteTarget != null) {
+            val ovCnt = deleteTarget.overridesFor(deleteTarget.primaryStyleId).size
+            val hasDiy = !ToastAppearanceBridge.isDefaultAppearance(deleteTarget.appearanceCode)
+            val details = buildList {
+                if (ovCnt > 0) add("替换 $ovCnt 项")
+                if (hasDiy) add("DIY 外观设置")
+            }.joinToString("、").ifEmpty { "默认配置" }
+            OrangeText(
+                text = "确定删除「${deleteTarget.name}」吗？（包含 $details，删除后可点提示条撤销）",
+                color = colors.textSecondary,
+            )
+        }
+    }
 }
 
 @Composable
@@ -521,6 +585,7 @@ private fun CompactGuideRow(
             OrangeText(
                 text = detail,
                 fontSize = 11.sp,
+                lineHeight = 16.sp,
                 color = colors.textSecondary,
                 modifier = Modifier.fillMaxWidth().padding(start = 36.dp, end = 10.dp, bottom = 7.dp),
             )
@@ -539,7 +604,7 @@ internal fun SponsorSheet(hub: HubState) {
     val qrBitmap by produceState<Bitmap?>(initialValue = null) {
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
-                ctx.resources.openRawResource(R.raw.reward_qr).use { BitmapFactory.decodeStream(it) }
+                openRewardQrStream(ctx)?.use { BitmapFactory.decodeStream(it) }
             }.getOrNull()
         }
         qrLoadFailed = loaded == null
@@ -556,7 +621,8 @@ internal fun SponsorSheet(hub: HubState) {
                 runCatching {
                     val out = ctx.contentResolver.openOutputStream(uri) ?: error("无法写入")
                     out.use { dest ->
-                        ctx.resources.openRawResource(R.raw.reward_qr).use { src -> src.copyTo(dest) }
+                        val src = openRewardQrStream(ctx) ?: error("未找到赞赏码")
+                        src.use { it.copyTo(dest) }
                     }
                     true
                 }.getOrDefault(false)
@@ -583,7 +649,8 @@ internal fun SponsorSheet(hub: HubState) {
                     runCatching {
                         val out = resolver.openOutputStream(uri) ?: error("无法写入")
                         out.use { dest ->
-                            ctx.resources.openRawResource(R.raw.reward_qr).use { src -> src.copyTo(dest) }
+                            val src = openRewardQrStream(ctx) ?: error("未找到赞赏码")
+                            src.use { it.copyTo(dest) }
                         }
                         values.clear()
                         values.put(MediaStore.Images.Media.IS_PENDING, 0)
@@ -671,25 +738,13 @@ internal fun SponsorSheet(hub: HubState) {
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { saveRewardQr() },
             )
-            Row(
+            OrangeButton(
+                text = "公益与赞赏名单",
+                style = OrangeButtonStyle.Secondary,
+                minHeight = 34.dp,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OrangeButton(
-                    text = "公益与赞赏名单",
-                    style = OrangeButtonStyle.Secondary,
-                    minHeight = 34.dp,
-                    modifier = Modifier.weight(1f),
-                    onClick = { hub.openExternalUrl(AUTHOR_SITE_URL) },
-                )
-                OrangeButton(
-                    text = "酷安 @吃饭没",
-                    style = OrangeButtonStyle.Secondary,
-                    minHeight = 34.dp,
-                    modifier = Modifier.weight(1f),
-                    onClick = { hub.openExternalUrl(AUTHOR_COOLAPK_URL) },
-                )
-            }
+                onClick = { hub.openExternalUrl(AUTHOR_SITE_URL) },
+            )
         }
     }
 }
@@ -948,7 +1003,7 @@ internal fun SelfUpdateSheet(hub: HubState) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         OrangeText(
-                            text = "v${BuildConfig.VERSION_NAME} → v${artifact.version}",
+                            text = "v${hub.appVersionName} → v${artifact.version}",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,

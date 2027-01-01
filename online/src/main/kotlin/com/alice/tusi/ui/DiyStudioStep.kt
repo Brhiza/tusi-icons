@@ -1,8 +1,6 @@
 package com.alice.tusi.ui
 
 import android.graphics.Bitmap
-import android.os.SystemClock
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +21,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,9 +53,6 @@ import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeSegmentedTabRow
 import com.orange.ui.OrangeText
-
-private const val MAX_UNDO_ENTRIES = 20
-private const val UNDO_COALESCE_MS = 900L
 
 private enum class DiyStageMode(val shortLabel: String) {
     LIGHT("浅"),
@@ -106,49 +99,33 @@ internal fun DiyStudioStep(
     val mapping = hub.mappingBundle
     val recipe = hub.activeRecipe
 
-    var stageMode by remember { mutableStateOf(DiyStageMode.LIGHT) }
+    var stageMode by remember {
+        mutableStateOf(if (hub.sharedDarkPreview) DiyStageMode.DARK else DiyStageMode.LIGHT)
+    }
     var compareOriginal by remember { mutableStateOf(false) }
-    var compactStageExpanded by remember { mutableStateOf(false) }
     var showRecipeSheet by remember { mutableStateOf(false) }
 
-    val undoStack = remember(recipe.primaryStyleId) { mutableStateListOf<String>() }
-    var lastPushMs by remember(recipe.primaryStyleId) { mutableLongStateOf(0L) }
-
     fun pushUndoImmediate() {
-        val current = recipe.appearanceCode
-        if (undoStack.lastOrNull() != current) {
-            if (undoStack.size >= MAX_UNDO_ENTRIES) undoStack.removeAt(0)
-            undoStack.add(current)
-        }
-        lastPushMs = SystemClock.elapsedRealtime()
+        hub.pushDiyUndoImmediate()
     }
 
     fun commitAppearanceCode(nextCode: String) {
-        val current = recipe.appearanceCode
-        if (nextCode == current) return
-        val now = SystemClock.elapsedRealtime()
-        if (undoStack.isEmpty() || now - lastPushMs > UNDO_COALESCE_MS) {
-            if (undoStack.size >= MAX_UNDO_ENTRIES) undoStack.removeAt(0)
-            undoStack.add(current)
-        }
-        lastPushMs = now
+        if (nextCode == recipe.appearanceCode) return
         compareOriginal = false
-        hub.updateAppearanceCode(nextCode)
+        hub.commitDiyAppearanceCode(nextCode)
     }
 
     fun undoAppearance() {
-        if (undoStack.isEmpty()) return
-        val prev = undoStack.removeAt(undoStack.lastIndex)
-        compareOriginal = false
-        lastPushMs = 0L
-        hub.updateAppearanceCode(prev)
+        if (hub.undoDiyAppearance()) {
+            compareOriginal = false
+        }
     }
 
     val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
     val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
     val targetPreviewCount = if (useTwoPane) 40 else 12
     val previewCols = if (useTwoPane) 4 else 6
-    val compactIconSize = if (compactStageExpanded) 36.dp else 40.dp
+    val compactIconSize = 38.dp
 
     val previewEntries = remember(hub.installedApps, recipe, catalog, mapping, targetPreviewCount) {
         if (catalog == null || mapping == null) {
@@ -260,11 +237,16 @@ internal fun DiyStudioStep(
                     OrangeSegmentedTabRow(
                         tabs = DiyStageMode.entries.map { it.shortLabel },
                         selectedIndex = stageMode.ordinal,
-                        onTabSelected = { stageMode = DiyStageMode.entries[it] },
+                        onTabSelected = {
+                            val next = DiyStageMode.entries[it]
+                            stageMode = next
+                            if (next == DiyStageMode.LIGHT) hub.sharedDarkPreview = false
+                            else if (next == DiyStageMode.DARK) hub.sharedDarkPreview = true
+                        },
                         accentSelected = false,
-                        height = 26.dp,
+                        height = 28.dp,
                         cornerRadius = 8.dp,
-                        modifier = Modifier.width(96.dp),
+                        modifier = Modifier.width(100.dp),
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -273,28 +255,28 @@ internal fun DiyStudioStep(
                         OrangeChip(
                             label = "对比",
                             selected = compareOriginal,
-                            minHeight = 26.dp,
+                            minHeight = 28.dp,
                             cornerRadius = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                            modifier = Modifier.height(26.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(30.dp),
                             onClick = { compareOriginal = !compareOriginal },
                         )
-                        if (undoStack.isNotEmpty()) {
+                        if (hub.canUndoDiy) {
                             OrangeChip(
                                 label = "撤销",
-                                minHeight = 26.dp,
+                                minHeight = 28.dp,
                                 cornerRadius = 8.dp,
-                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                                modifier = Modifier.height(26.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.height(30.dp),
                                 onClick = ::undoAppearance,
                             )
                         }
                         OrangeChip(
-                            label = "配方",
-                            minHeight = 26.dp,
+                            label = "外观码",
+                            minHeight = 28.dp,
                             cornerRadius = 8.dp,
-                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp),
-                            modifier = Modifier.height(26.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(30.dp),
                             onClick = { showRecipeSheet = true },
                         )
                     }
@@ -360,17 +342,15 @@ internal fun DiyStudioStep(
                         }
                     }
                 } else {
-                    val visibleEntries = if (compactStageExpanded) previewEntries else previewEntries.take(previewCols)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(G2RoundedCornerShape(12.dp))
                             .background(brush)
-                            .animateContentSize()
                             .padding(horizontal = 6.dp, vertical = 7.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            visibleEntries.chunked(previewCols).forEach { row ->
+                            previewEntries.chunked(previewCols).forEach { row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -407,7 +387,7 @@ internal fun DiyStudioStep(
                                             }
                                             OrangeText(
                                                 text = entry.label,
-                                                fontSize = 9.sp,
+                                                fontSize = 10.sp,
                                                 color = if (darkText) Color(0xFF475569) else Color(0xFFE2E8F0),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -425,49 +405,38 @@ internal fun DiyStudioStep(
                     }
                 }
 
-                // Footer strip: active summary + expand/collapse + reset
+                // Footer strip: active summary + reset
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(22.dp)
+                        .height(28.dp)
                         .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OrangeText(
                         text = if (compareOriginal) "原图对比中" else "当前：$appearanceSummary",
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         color = if (compareOriginal || !isDefault) colors.primary else colors.textTertiary,
                         fontWeight = if (compareOriginal || !isDefault) FontWeight.Medium else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (!useTwoPane && previewEntries.size > previewCols) {
-                        OrangeText(
-                            text = if (compactStageExpanded) "收起" else "展开 12",
-                            fontSize = 11.sp,
-                            color = colors.textSecondary,
-                            modifier = Modifier
-                                .clip(G2RoundedCornerShape(6.dp))
-                                .clickable { compactStageExpanded = !compactStageExpanded }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                        )
-                    }
                     if (!isDefault) {
                         OrangeText(
                             text = "重置",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = colors.primary,
                             modifier = Modifier
-                                .clip(G2RoundedCornerShape(6.dp))
+                                .clip(G2RoundedCornerShape(8.dp))
                                 .clickable {
                                     pushUndoImmediate()
                                     compareOriginal = false
                                     hub.updateAppearanceCode("")
                                 }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -497,7 +466,6 @@ internal fun DiyStudioStep(
                         styleId = recipe.primaryStyleId,
                         hasBackdrop = styleHasBackdrop,
                         appearanceCode = recipe.appearanceCode,
-                        unadaptedMask = recipe.unadaptedMask,
                         sampleBitmap = sampleBitmap,
                         sampleIconId = sampleEntry?.iconId,
                         sampleBrandHex = sampleEntry?.brandHex,
@@ -505,7 +473,6 @@ internal fun DiyStudioStep(
                         startPad = 4.dp,
                         endPad = endPad,
                         onAppearanceCodeChange = ::commitAppearanceCode,
-                        onUnadaptedMaskChange = { on -> hub.updateUnadaptedMask(on) },
                         onPickCustomPlate = onPickBackdropImage,
                         onDeleteCustomPlate = { hub.deleteCustomBackdrop(it) },
                         modifier = Modifier.fillMaxSize().padding(top = 8.dp),
@@ -524,7 +491,6 @@ internal fun DiyStudioStep(
                 styleId = recipe.primaryStyleId,
                 hasBackdrop = styleHasBackdrop,
                 appearanceCode = recipe.appearanceCode,
-                unadaptedMask = recipe.unadaptedMask,
                 sampleBitmap = sampleBitmap,
                 sampleIconId = sampleEntry?.iconId,
                 sampleBrandHex = sampleEntry?.brandHex,
@@ -532,7 +498,6 @@ internal fun DiyStudioStep(
                 startPad = startPad,
                 endPad = endPad,
                 onAppearanceCodeChange = ::commitAppearanceCode,
-                onUnadaptedMaskChange = { on -> hub.updateUnadaptedMask(on) },
                 onPickCustomPlate = onPickBackdropImage,
                 onDeleteCustomPlate = { hub.deleteCustomBackdrop(it) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),

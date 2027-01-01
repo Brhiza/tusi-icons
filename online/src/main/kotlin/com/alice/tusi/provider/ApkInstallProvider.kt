@@ -15,7 +15,7 @@ import java.io.FileNotFoundException
  * Exposes verified downloaded APKs and locally synthesized custom-pack APKs
  * strictly via an allowlisted filename set inside cacheDir/updates/.
  */
-class ApkInstallProvider : ContentProvider() {
+open class ApkInstallProvider : ContentProvider() {
     companion object {
         const val MIME_APK = "application/vnd.android.package-archive"
         const val CUSTOM_APK_NAME = "custom_pack.apk"

@@ -3,13 +3,15 @@ package com.alice.tusi.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
+import android.provider.DocumentsContract
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import com.alice.toast.ToastAppearanceBridge
-import com.alice.toast.deviceApplyGuideHint
-import com.alice.tusi.BuildConfig
+import com.alice.toast.deviceApplyGuideHintForFormat
 import com.alice.tusi.catalog.CatalogData
 import com.alice.tusi.catalog.CommunityCatalog
 import com.alice.tusi.catalog.CommunityCatalogRepository
@@ -20,10 +22,11 @@ import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
 import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.PackCoverageStats
-import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.catalog.RemoteArtifactInfo
 import com.alice.tusi.catalog.RemoteCatalogRepository
 import com.alice.tusi.catalog.RemoteIndex
+import com.alice.tusi.catalog.SyncMode
+import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.feedback.AppAdaptBucket
 import com.alice.tusi.feedback.ScannedAppFeedbackRow
 import com.alice.tusi.feedback.UnifiedFeedbackManager
@@ -32,6 +35,7 @@ import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.CustomPackSnapshot
 import com.alice.tusi.packer.OnlineThemeExporter
 import com.alice.tusi.packer.PngBundleExporter
+import com.alice.tusi.packer.ResolvedIconSource
 import com.alice.tusi.packer.ThemeExportOptions
 import com.alice.tusi.packer.ThemeExportTarget
 import com.alice.tusi.provider.FeedbackFileProvider
@@ -40,7 +44,6 @@ import com.alice.tusi.studio.MixRecipe
 import com.alice.tusi.studio.OneClickAdaptEngine
 import com.alice.tusi.studio.StudioAssetsStore
 import com.alice.tusi.studio.StudioBackdropConfig
-import com.alice.tusi.studio.StudioBackdropPreset
 import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.studio.StudioToneConfig
 import com.alice.tusi.updater.ApkUpdateDownloader
@@ -50,31 +53,75 @@ import com.alice.tusi.updater.InstalledArtifactSnapshot
 import com.alice.tusi.updater.InstalledCustomPackInfo
 import com.alice.tusi.updater.PackInstallManager
 import com.alice.tusi.updater.PackInstallStatus
+import com.orange.ui.OrangeSnackbarDuration
 import com.orange.ui.OrangeSnackbarHostState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 private const val THEME_ASSISTANT_PKG = "com.alice.toast.assistant"
+private const val MAX_DIY_UNDO_ENTRIES = 20
+private const val DIY_UNDO_COALESCE_MS = 900L
+private const val RECIPE_SAVE_DEBOUNCE_MS = 300L
+
+data class AutoAdaptBackup(
+    val recipeId: String,
+    val styleId: String,
+    val prevOverrides: Map<String, IconOverride>,
+)
+
+data class ExportCompletionState(
+    val target: ThemeExportTarget,
+    val message: String,
+    val guideHint: String,
+    val verifiedInstalled: Boolean = false,
+    val installedPackageName: String? = null,
+)
+
+private data class PendingInstallVerify(
+    val packageName: String,
+    val beforeUpdateTimeMs: Long,
+    val target: ThemeExportTarget,
+    val summaryMessage: String,
+    val styleId: String,
+    val snapshotToCommit: CustomPackSnapshot?,
+)
+
+private data class PendingCustomApkPermission(
+    val apkFile: File,
+    val packageName: String,
+    val summaryMessage: String,
+    val styleId: String,
+    val snapshotToCommit: CustomPackSnapshot?,
+)
 
 /**
- * Central state holder for the lightweight Tusi online icon hub:
- * remote catalog, desktop workbench, cross-style overrides,
- * multi-vendor theme file export (primary), optional custom APK & PNG export,
- * and unified feedback / waitlist tracking.
+ * Central state holder for the unified Tusi icon-pack framework (`tusi-app` & offline icon packs).
+ * Hosted in a ViewModel so long-running jobs survive config changes and pending picker targets
+ * survive process death via SavedStateHandle.
  */
 class HubState(
     context: Context,
     private val scope: CoroutineScope,
-    val snackbarHostState: OrangeSnackbarHostState,
+    var snackbarHostState: OrangeSnackbarHostState,
+    val config: AppShellConfig = AppShellConfig(),
+    private val savedStateHandle: SavedStateHandle? = null,
 ) {
     private val appContext = context.applicationContext
+    private val versionInfo = readAppVersionInfo(appContext)
+    val appVersionName: String = versionInfo.first
+    val appVersionCode: Long = versionInfo.second
     private val exportPrefs = appContext.getSharedPreferences("tusi_export_prefs", Context.MODE_PRIVATE)
 
     val catalogRepo = RemoteCatalogRepository(appContext)
@@ -83,21 +130,42 @@ class HubState(
     val installManager = PackInstallManager(appContext)
     val feedbackManager = UnifiedFeedbackManager(appContext)
     val customPacker = CustomApkPacker(appContext)
-    // Remote data (load index first so assetStore preserves cached mirrors & memory cache across refreshes)
-    var remoteIndex by mutableStateOf<RemoteIndex?>(catalogRepo.loadCachedIndex())
+
+    private val refreshMutex = Mutex()
+    private val recipeSaveLock = Any()
+    private var recipeSaveJob: Job? = null
+    private val pendingRecipeSaves = LinkedHashMap<String, MixRecipe>()
+    private val recipeRevision = AtomicLong(0L)
+    private val packingTaskToken = AtomicLong(0L)
+    @Volatile
+    private var lastLocalRefreshAtMs: Long = 0L
+
+    var remoteIndex by mutableStateOf<RemoteIndex?>(
+        if (config.useLocalAssetsOnly) null else catalogRepo.loadCachedIndex(),
+    )
         private set
     private var activeImageBaseUrl: String =
         remoteIndex?.imageBaseUrl ?: RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL
     private var activeMirrorPrefixes: List<String> =
         remoteIndex?.mirrors?.map { it.prefix }?.ifEmpty { HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES }
             ?: HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES
-    var assetStore by mutableStateOf(HybridIconAssetStore(appContext, activeImageBaseUrl, activeMirrorPrefixes))
+    var assetStore by mutableStateOf(
+        HybridIconAssetStore(
+            context = appContext,
+            imageBaseUrl = activeImageBaseUrl,
+            mirrorPrefixes = activeMirrorPrefixes,
+            localOnly = config.useLocalAssetsOnly,
+        ),
+    )
         private set
-    private var lastLocalRefreshAtMs: Long = 0L
 
-    var catalogData by mutableStateOf<CatalogData?>(catalogRepo.loadCachedCatalog())
+    var catalogData by mutableStateOf<CatalogData?>(
+        if (config.useLocalAssetsOnly) null else catalogRepo.loadCachedCatalog(),
+    )
         private set
-    var mappingBundle by mutableStateOf<MappingBundle?>(catalogRepo.loadCachedMapping())
+    var mappingBundle by mutableStateOf<MappingBundle?>(
+        if (config.useLocalAssetsOnly) null else catalogRepo.loadCachedMapping(),
+    )
         private set
     var communityCatalog by mutableStateOf<CommunityCatalog>(communityRepo.loadCachedCatalog())
         private set
@@ -131,16 +199,31 @@ class HubState(
     var pendingRefreshAppsCount by mutableIntStateOf(0)
         private set
 
-    // Studio recipes
-    var recipes by mutableStateOf<List<MixRecipe>>(studioRepo.listRecipes())
+    // Studio recipes (enforced through normalizeForShell)
+    var recipes by mutableStateOf<List<MixRecipe>>(studioRepo.listRecipes().map(::normalizeForShell))
         private set
     var activeRecipe by mutableStateOf(
-        recipes.firstOrNull { it.id == studioRepo.getActiveRecipeId() } ?: recipes.first(),
+        normalizeForShell(
+            recipes.firstOrNull { it.id == studioRepo.getActiveRecipeId() } ?: recipes.first(),
+        ),
     )
         private set
 
-    // Export preferences (defaults to custom APK)
-    var selectedExportTarget by mutableStateOf(ThemeExportTarget.CUSTOM_APK)
+    // Device-aware default export target (persisted in SavedStateHandle)
+    private var _selectedExportTarget by mutableStateOf(
+        run {
+            val savedName = savedStateHandle?.get<String>("selected_export_target")
+            savedName?.let { n -> ThemeExportTarget.entries.firstOrNull { it.name == n } }
+                ?: OnlineThemeExporter.defaultExportTargetForDevice()
+        },
+    )
+    var selectedExportTarget: ThemeExportTarget
+        get() = _selectedExportTarget
+        set(value) {
+            _selectedExportTarget = value
+            savedStateHandle?.set("selected_export_target", value.name)
+        }
+
     var includeCoreApps by mutableStateOf(exportPrefs.getBoolean("include_core_apps", false))
         private set
     var vivoCompat192 by mutableStateOf(false)
@@ -158,8 +241,21 @@ class HubState(
     val arrivedWaitlistCount: Int
         get() = waitlist.count { it.arrived }
 
-    // UI transient state (4-step wizard: 0=风格, 1=替换, 2=DIY, 3=导出)
-    var currentStep by mutableIntStateOf(0)
+    // Shared UI transient state (persisted across steps & process death where appropriate)
+    private val minStep: Int = if (config.showStyleSelectStep) 0 else 1
+    private var _currentStep by mutableIntStateOf(
+        (savedStateHandle?.get<Int>("current_step") ?: minStep).coerceIn(minStep, 3),
+    )
+    var currentStep: Int
+        get() = _currentStep
+        set(value) {
+            val clamped = value.coerceIn(minStep, 3)
+            _currentStep = clamped
+            savedStateHandle?.set("current_step", clamped)
+        }
+
+    var sharedDarkPreview by mutableStateOf(false)
+    var replaceModeTab by mutableIntStateOf(0)
     var refreshing by mutableStateOf(false)
         private set
     var lastError by mutableStateOf<String?>(null)
@@ -174,15 +270,42 @@ class HubState(
     private var packingCancelFlag = AtomicBoolean(false)
 
     var needsUnknownSourcePrompt by mutableStateOf(false)
+    var certMismatchPackage by mutableStateOf<String?>(null)
     var pendingCompareApp by mutableStateOf<InstalledAppEntry?>(null)
     var pendingReplaceInitialTab by mutableIntStateOf(-1)
-    var pendingLocalIconTarget by mutableStateOf<InstalledAppEntry?>(null)
-    var pendingSingleExportIcon by mutableStateOf<Triple<String, String, IconAssetKind>?>(null)
     var pendingCommunityApply by mutableStateOf<CommunityIconEntry?>(null)
-    var lastAutoAdaptBackup by mutableStateOf<MixRecipe?>(null)
+
+    var pendingLocalIconTarget: InstalledAppEntry? = null
+        set(value) {
+            field = value
+            savedStateHandle?.set("pending_local_icon_comp", value?.flatComponent)
+        }
+    var pendingSingleExportIcon: Triple<String, String, IconAssetKind>? = null
+        set(value) {
+            field = value
+            val encoded = value?.let { "${it.first}|${it.second}|${it.third.name}" }
+            savedStateHandle?.set("pending_single_export", encoded)
+        }
+    var pendingThemeTargetName: String?
+        get() = savedStateHandle?.get<String>("pending_theme_target")
+        set(value) {
+            savedStateHandle?.set("pending_theme_target", value)
+        }
+
+    var lastAutoAdaptBackup by mutableStateOf<AutoAdaptBackup?>(null)
         private set
+
+    // Keyed by "${recipeId}|${styleId}" so handled markers never leak across recipes.
     var sessionHandledPending by mutableStateOf<Map<String, Set<String>>>(emptyMap())
         private set
+
+    // Per-recipe DIY undo stacks keyed by "${recipeId}|${styleId}".
+    private var diyUndoByKey by mutableStateOf<Map<String, List<String>>>(emptyMap())
+    private var lastDiyUndoPushByKey = HashMap<String, Long>()
+
+    val canUndoDiy: Boolean
+        get() = diyUndoByKey[diyUndoKey()].orEmpty().isNotEmpty()
+
     var customPlateVersion by mutableIntStateOf(0)
         private set
     var customBackdropIds by mutableStateOf<List<String>>(studioRepo.listCustomBackdropIds())
@@ -192,6 +315,13 @@ class HubState(
     var showFeedbackSheet by mutableStateOf(false)
     var showOfflinePacksSheet by mutableStateOf(false)
     var showSelfUpdateSheet by mutableStateOf(false)
+
+    // Toast undo action pill
+    var toastActionLabel by mutableStateOf<String?>(null)
+        private set
+    var toastActionCallback by mutableStateOf<(() -> Unit)?>(null)
+        private set
+
     var activeDownloadArtifactId by mutableStateOf<String?>(null)
         private set
     var downloadPercent by mutableIntStateOf(0)
@@ -208,10 +338,19 @@ class HubState(
         private set
     private var downloadCancelFlag = AtomicBoolean(false)
     private var pendingInstallAfterPermission: Pair<File, RemoteArtifactInfo>? = null
+    private var pendingCustomApkPermission: PendingCustomApkPermission? = null
+    private var pendingInstallVerify: PendingInstallVerify? = null
     private val batchQueue = BatchUpdateQueue()
     var batchUpdate by mutableStateOf(batchQueue.snapshot())
         private set
-    var lastExportNotice by mutableStateOf<String?>(null)
+
+    var exportCompletion by mutableStateOf<ExportCompletionState?>(null)
+        private set
+    var lastExportNotice: String?
+        get() = exportCompletion?.let { "${it.message}\n${it.guideHint}" }
+        set(value) {
+            if (value == null) exportCompletion = null
+        }
 
     // Storage metrics
     var iconCacheBytes by mutableStateOf(0L)
@@ -236,12 +375,55 @@ class HubState(
         ToastAppearanceBridge.init(appContext)
         OriginalsCatalogStore.init(appContext)
         StudioAssetsStore.init(appContext, studioRepo)
-        assetStore.syncOfficialPackVersions(remoteIndex)
-        assetStore.syncCatalogRevisions(catalogData)
-        refreshAll(forceRemote = true, quiet = true)
+        ToastAppearanceBridge.setActiveStyle(activeRecipe.primaryStyleId)
+
+        val fixed = config.fixedStyleId?.let(::normalizeStyleId)
+        if (fixed != null) {
+            val rawActive = recipes.firstOrNull { it.id == studioRepo.getActiveRecipeId() } ?: recipes.first()
+            if (normalizeStyleId(rawActive.primaryStyleId) != fixed) {
+                enqueueRecipeSave(activeRecipe)
+                flushPendingRecipeSaveSync()
+            }
+        }
+
+        val corruptCount = studioRepo.consumeCorruptRecipeWarning()
+        if (corruptCount > 0) {
+            toast("检测到 $corruptCount 份损坏方案，已备份为 .corrupt")
+        }
+
+        if (!config.useLocalAssetsOnly) {
+            assetStore.syncOfficialPackVersions(remoteIndex)
+            assetStore.syncCatalogRevisions(catalogData)
+        }
+
+        // Cleanup unreferenced local icons off the main thread.
+        scope.launch(Dispatchers.IO) {
+            runCatching { studioRepo.cleanupOrphanLocalIcons(recipes) }
+        }
+
+        refreshAll(forceRemote = !config.useLocalAssetsOnly, quiet = true)
     }
 
+    private fun normalizeForShell(recipe: MixRecipe): MixRecipe {
+        val fixed = config.fixedStyleId?.let(::normalizeStyleId) ?: return recipe
+        return if (normalizeStyleId(recipe.primaryStyleId) != fixed) {
+            recipe.withPrimaryStyle(fixed)
+        } else {
+            recipe
+        }
+    }
+
+    private fun sessionKey(recipeId: String = activeRecipe.id, styleId: String = activeRecipe.primaryStyleId): String =
+        "$recipeId|${normalizeStyleId(styleId)}"
+
+    private fun diyUndoKey(recipeId: String = activeRecipe.id, styleId: String = activeRecipe.primaryStyleId): String =
+        "$recipeId|${normalizeStyleId(styleId)}"
+
+    fun sessionHandledFor(styleId: String = activeRecipe.primaryStyleId): Set<String> =
+        sessionHandledPending[sessionKey(activeRecipe.id, styleId)].orEmpty()
+
     private fun syncAssetStore(idx: RemoteIndex) {
+        if (config.useLocalAssetsOnly) return
         val nextBase = idx.imageBaseUrl.ifBlank { RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL }
         val nextMirrors = idx.mirrors.map { it.prefix }.ifEmpty { HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES }
         if (nextBase != activeImageBaseUrl || nextMirrors != activeMirrorPrefixes) {
@@ -268,7 +450,35 @@ class HubState(
     }
 
     fun toast(msg: String) {
-        scope.launch { snackbarHostState.showSnackbar(msg) }
+        toastActionLabel = null
+        toastActionCallback = null
+        scope.launch {
+            snackbarHostState.showSnackbar(msg, duration = OrangeSnackbarDuration.Short)
+        }
+    }
+
+    fun showUndoToast(msg: String, actionLabel: String = "撤销", onUndo: () -> Unit) {
+        toastActionLabel = actionLabel
+        toastActionCallback = onUndo
+        scope.launch {
+            snackbarHostState.showSnackbar(msg, duration = OrangeSnackbarDuration.Long)
+        }
+    }
+
+    fun clearToastAction() {
+        toastActionLabel = null
+        toastActionCallback = null
+    }
+
+    fun clearExportCompletion() {
+        exportCompletion = null
+    }
+
+    fun openApplySettingsForLastExport() {
+        val target = exportCompletion?.target ?: selectedExportTarget
+        if (!installManager.tryOpenApplySettings(target)) {
+            toast("请按下方文字路径手动打开设置启用")
+        }
     }
 
     private fun checkThemeAssistantInstalled(): Boolean = runCatching {
@@ -276,47 +486,46 @@ class HubState(
         true
     }.getOrDefault(false)
 
+    // --- Unified Refresh Pipeline (Mutex + try/finally + revision guard) ---
+
     fun refreshLocalState(force: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!force && installedApps.isNotEmpty() && (refreshing || now - lastLocalRefreshAtMs < 2_000L)) {
             return
         }
-        scope.launch(Dispatchers.IO) {
-            assetStore.invalidateInstalledApkCache()
-            val apps = catalogRepo.scanInstalledLauncherApps()
-            val idx = remoteIndex
-            val statuses = LinkedHashMap<String, InstalledArtifactSnapshot>()
-            idx?.packs?.forEach { p ->
-                statuses[p.id] = installManager.inspectArtifact(p)
-            }
-            val foundSelfUpdate = listOfNotNull(idx?.tusiApp, idx?.assistant).firstOrNull {
-                it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
-            }
-            val customPacks = installManager.inspectAllInstalledCustomPacks()
-            val assistantInstalled = checkThemeAssistantInstalled()
-            val cat = catalogData
-            val map = mappingBundle
-            val cov = if (cat != null && map != null) {
-                RemoteCatalogRepository.computeCoverage(apps, cat, map)
-            } else {
-                emptyMap()
-            }
-            val pendingRefresh = if (cat != null && map != null) {
-                customPacker.countPendingRefreshApps(apps, activeRecipe, cat, map)
-            } else {
-                0
-            }
-            val buildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
-            lastLocalRefreshAtMs = System.currentTimeMillis()
-            withContext(Dispatchers.Main) {
-                installedApps = apps
-                installStatusById = statuses
-                selfUpdate = foundSelfUpdate
-                installedCustomPacks = customPacks
-                isThemeAssistantInstalled = assistantInstalled
-                coverageByStyle = cov
-                lastCustomBuildMeta = buildMeta
-                pendingRefreshAppsCount = pendingRefresh
+        scope.launch {
+            if (!force && !refreshMutex.tryLock()) return@launch
+            if (force) refreshMutex.lock()
+            try {
+                val recipeSnap = activeRecipe
+                val revSnap = recipeRevision.get()
+                val idx = remoteIndex
+                val cat = catalogData
+                val map = mappingBundle
+                val local = withContext(Dispatchers.IO) {
+                    assetStore.invalidateInstalledApkCache()
+                    val apps = catalogRepo.scanInstalledLauncherApps()
+                    computeLocalSnapshot(apps, idx, cat, map, recipeSnap)
+                }
+                installedApps = local.apps
+                installStatusById = local.statuses
+                if (local.selfUpdate != null || !config.isOfflinePack) {
+                    selfUpdate = local.selfUpdate
+                }
+                installedCustomPacks = local.customPacks
+                isThemeAssistantInstalled = local.assistantInstalled
+                coverageByStyle = local.coverage
+                if (recipeRevision.get() == revSnap) {
+                    lastCustomBuildMeta = local.buildMeta
+                    pendingRefreshAppsCount = local.pendingRefresh
+                }
+                lastLocalRefreshAtMs = System.currentTimeMillis()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Keep previous state intact on transient local scan failures.
+            } finally {
+                refreshMutex.unlock()
             }
         }
     }
@@ -325,149 +534,230 @@ class HubState(
         if (refreshing) return
         refreshing = true
         lastError = null
-        // Community catalog is detached so 404/fallback never blocks core sync.
+        // Community catalog is detached so offline/404 never blocks core sync.
         refreshCommunity(force = forceRemote, silent = true)
         scope.launch {
-            val prevIndex = remoteIndex
-            val prevCatalog = catalogData
-            val prevMapping = mappingBundle
-            val hadApps = installedApps.isNotEmpty()
+            refreshMutex.withLock {
+                try {
+                    val revSnap = recipeRevision.get()
+                    val recipeSnap = activeRecipe
+                    val prevIndex = remoteIndex
+                    val prevCatalog = catalogData
+                    val prevMapping = mappingBundle
+                    val hadApps = installedApps.isNotEmpty()
 
-            val apps: List<InstalledAppEntry>
-            val indexRes: Result<com.alice.tusi.catalog.ConditionalFetch<RemoteIndex>>
-            val idx: RemoteIndex?
-            val syncRes: Result<com.alice.tusi.catalog.DataSyncResult>
+                    val apps: List<InstalledAppEntry>
+                    var idx: RemoteIndex? = prevIndex
+                    var cat: CatalogData? = prevCatalog
+                    var map: MappingBundle? = prevMapping
+                    var errMsg: String? = null
+                    var dataUpdated = false
+                    var indexUpdated = false
+                    var deltaMode = false
 
-            coroutineScope {
-                val appsDeferred = async { catalogRepo.scanInstalledLauncherApps() }
-                val indexDeferred = async {
-                    catalogRepo.fetchIndexConditional(
-                        cachedInMemory = prevIndex,
-                        forceRefresh = forceRemote,
-                    )
-                }
-                if (!hadApps) {
-                    launch {
-                        val quickApps = appsDeferred.await()
-                        val quickCov = if (prevCatalog != null && prevMapping != null) {
-                            withContext(Dispatchers.Default) {
-                                RemoteCatalogRepository.computeCoverage(quickApps, prevCatalog, prevMapping)
-                            }
-                        } else {
-                            emptyMap()
+                    if (config.localCatalogLoader != null) {
+                        val loaded = withContext(Dispatchers.IO) {
+                            val pair = runCatching { config.localCatalogLoader.invoke(appContext) }.getOrNull()
+                            val scannedApps = catalogRepo.scanInstalledLauncherApps()
+                            pair to scannedApps
                         }
-                        if (installedApps.isEmpty()) {
-                            installedApps = quickApps
-                            if (quickCov.isNotEmpty()) coverageByStyle = quickCov
+                        loaded.first?.let { (c, m) ->
+                            cat = c
+                            map = m
+                            catalogData = c
+                            mappingBundle = m
+                        }
+                        apps = loaded.second
+                    } else {
+                        val indexRes: Result<com.alice.tusi.catalog.ConditionalFetch<RemoteIndex>>
+                        val syncRes: Result<com.alice.tusi.catalog.DataSyncResult>
+                        coroutineScope {
+                            val appsDeferred = async { catalogRepo.scanInstalledLauncherApps() }
+                            val indexDeferred = async {
+                                catalogRepo.fetchIndexConditional(
+                                    cachedInMemory = prevIndex,
+                                    forceRefresh = forceRemote,
+                                )
+                            }
+                            if (!hadApps) {
+                                launch {
+                                    val quickApps = appsDeferred.await()
+                                    val quickCov = if (prevCatalog != null && prevMapping != null) {
+                                        withContext(Dispatchers.Default) {
+                                            RemoteCatalogRepository.computeCoverage(quickApps, prevCatalog, prevMapping)
+                                        }
+                                    } else {
+                                        emptyMap()
+                                    }
+                                    if (installedApps.isEmpty()) {
+                                        installedApps = quickApps
+                                        if (quickCov.isNotEmpty()) coverageByStyle = quickCov
+                                    }
+                                }
+                            }
+                            indexRes = indexDeferred.await()
+                            idx = indexRes.getOrNull()?.value ?: prevIndex
+                            if (idx != null) {
+                                remoteIndex = idx
+                                syncAssetStore(idx!!)
+                            } else {
+                                assetStore.invalidateInstalledApkCache()
+                            }
+                            val dataDeferred = async {
+                                catalogRepo.syncDataBundle(
+                                    index = idx,
+                                    cachedCatalog = prevCatalog,
+                                    cachedMapping = prevMapping,
+                                    forceRefresh = forceRemote,
+                                )
+                            }
+                            apps = appsDeferred.await()
+                            syncRes = dataDeferred.await()
+                        }
+                        val synced = syncRes.getOrNull()
+                        cat = synced?.catalog ?: prevCatalog
+                        map = synced?.mapping ?: prevMapping
+                        if (cat != null) {
+                            catalogData = cat
+                            assetStore.syncCatalogRevisions(cat)
+                        }
+                        if (idx != null) {
+                            assetStore.syncOfficialPackVersions(idx)
+                        }
+                        if (map != null) mappingBundle = map
+                        errMsg = listOfNotNull(
+                            indexRes.exceptionOrNull()?.message,
+                            syncRes.exceptionOrNull()?.message,
+                        ).firstOrNull()
+                        dataUpdated = synced != null && !synced.notModified
+                        indexUpdated = indexRes.getOrNull()?.notModified == false
+                        deltaMode = synced?.mode == SyncMode.DELTA
+                    }
+
+                    val local = withContext(Dispatchers.Default) {
+                        val snap = computeLocalSnapshot(apps, idx, cat, map, recipeSnap)
+                        val reconciled = if (cat != null && map != null) {
+                            feedbackManager.reconcileAndSaveWaitlist(cat!!, map!!)
+                        } else {
+                            feedbackManager.loadWaitlist()
+                        }
+                        snap to reconciled
+                    }
+                    val (snap, reconciled) = local
+                    installedApps = snap.apps
+                    coverageByStyle = snap.coverage
+                    installStatusById = snap.statuses
+                    if (!config.isOfflinePack) {
+                        selfUpdate = snap.selfUpdate
+                        maybeAutoPromptSelfUpdate(snap.selfUpdate)
+                    }
+                    installedCustomPacks = snap.customPacks
+                    isThemeAssistantInstalled = snap.assistantInstalled
+                    waitlist = reconciled
+                    if (recipeRevision.get() == revSnap) {
+                        lastCustomBuildMeta = snap.buildMeta
+                        pendingRefreshAppsCount = snap.pendingRefresh
+                    }
+                    lastLocalRefreshAtMs = System.currentTimeMillis()
+                    lastError = errMsg
+
+                    if (!quiet) {
+                        when {
+                            config.localCatalogLoader != null -> toast("已刷新本地图库")
+                            errMsg != null -> toast("同步失败：$errMsg")
+                            dataUpdated && deltaMode -> toast("已增量同步最新图库")
+                            dataUpdated || indexUpdated -> toast("已同步最新图库")
+                            else -> toast("已是最新")
                         }
                     }
-                }
 
-                indexRes = indexDeferred.await()
-                idx = indexRes.getOrNull()?.value ?: prevIndex
-                if (idx != null) {
-                    remoteIndex = idx
-                    syncAssetStore(idx)
-                } else {
-                    assetStore.invalidateInstalledApkCache()
-                }
-                val dataDeferred = async {
-                    catalogRepo.syncDataBundle(
-                        index = idx,
-                        cachedCatalog = prevCatalog,
-                        cachedMapping = prevMapping,
-                        forceRefresh = forceRemote,
-                    )
-                }
-                apps = appsDeferred.await()
-                syncRes = dataDeferred.await()
-            }
-
-            val synced = syncRes.getOrNull()
-            val cat = synced?.catalog ?: prevCatalog
-            val map = synced?.mapping ?: prevMapping
-            if (cat != null) {
-                catalogData = cat
-                assetStore.syncCatalogRevisions(cat)
-            }
-            if (idx != null) {
-                assetStore.syncOfficialPackVersions(idx)
-            }
-            if (map != null) mappingBundle = map
-
-            val computed = withContext(Dispatchers.Default) {
-                val cov = if (cat != null && map != null) {
-                    RemoteCatalogRepository.computeCoverage(apps, cat, map)
-                } else {
-                    emptyMap()
-                }
-                val statuses = LinkedHashMap<String, InstalledArtifactSnapshot>()
-                idx?.packs?.forEach { p ->
-                    statuses[p.id] = installManager.inspectArtifact(p)
-                }
-                val foundSelfUpdate = listOfNotNull(idx?.tusiApp, idx?.assistant).firstOrNull {
-                    it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
-                }
-                val customPacks = installManager.inspectAllInstalledCustomPacks()
-                val assistantInstalled = checkThemeAssistantInstalled()
-                val reconciled = if (cat != null && map != null && waitlist.isNotEmpty()) {
-                    val updated = UnifiedFeedbackManager.reconcileWaitlist(waitlist, cat, map)
-                    feedbackManager.saveWaitlist(updated)
-                    updated
-                } else {
-                    waitlist
-                }
-                val pendingRefresh = if (cat != null && map != null) {
-                    customPacker.countPendingRefreshApps(apps, activeRecipe, cat, map)
-                } else {
-                    0
-                }
-                Triple(
-                    Triple(cov, statuses, foundSelfUpdate),
-                    Triple(customPacks, assistantInstalled, reconciled),
-                    pendingRefresh,
-                )
-            }
-
-            val (cov, statuses, foundSelfUpdate) = computed.first
-            val (customPacks, assistantInstalled, reconciled) = computed.second
-            val pendingRefresh = computed.third
-
-            installedApps = apps
-            coverageByStyle = cov
-            installStatusById = statuses
-            selfUpdate = foundSelfUpdate
-            if (foundSelfUpdate != null) {
-                val lastPrompted = exportPrefs.getLong("auto_prompted_self_vc", 0L)
-                if (foundSelfUpdate.versionCode > lastPrompted) {
-                    exportPrefs.edit().putLong("auto_prompted_self_vc", foundSelfUpdate.versionCode).apply()
-                    showSelfUpdateSheet = true
-                }
-            }
-            installedCustomPacks = customPacks
-            isThemeAssistantInstalled = assistantInstalled
-            waitlist = reconciled
-            lastCustomBuildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
-            pendingRefreshAppsCount = pendingRefresh
-            lastLocalRefreshAtMs = System.currentTimeMillis()
-
-            val err = listOfNotNull(
-                indexRes.exceptionOrNull()?.message,
-                syncRes.exceptionOrNull()?.message,
-            ).firstOrNull()
-            lastError = err
-            refreshing = false
-            if (!quiet) {
-                val dataUpdated = synced != null && !synced.notModified
-                val indexUpdated = indexRes.getOrNull()?.notModified == false
-                when {
-                    err != null -> toast("同步失败：$err")
-                    dataUpdated && synced?.mode == com.alice.tusi.catalog.SyncMode.DELTA -> toast("已增量同步最新图库")
-                    dataUpdated || indexUpdated -> toast("已同步最新图库")
-                    else -> toast("已是最新")
+                    // Quiet self-update check for bundled offline packs (non-blocking, outside refreshing gate)
+                    if (config.isOfflinePack && config.updateAppId.isNotBlank()) {
+                        scope.launch {
+                            val found = runCatching {
+                                catalogRepo.fetchLatestArtifact(config.updateAppId)?.takeIf {
+                                    it.packageName == appContext.packageName && it.versionCode > appVersionCode
+                                }
+                            }.getOrNull()
+                            if (found != null) {
+                                selfUpdate = found
+                                maybeAutoPromptSelfUpdate(found)
+                            }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    lastError = e.message ?: "刷新失败，请重试"
+                    if (!quiet) toast("刷新失败：${lastError}")
+                } finally {
+                    refreshing = false
                 }
             }
         }
+    }
+
+    private fun maybeAutoPromptSelfUpdate(found: RemoteArtifactInfo?) {
+        if (found == null) return
+        val lastPrompted = exportPrefs.getLong("auto_prompted_self_vc", 0L)
+        if (found.versionCode > lastPrompted) {
+            exportPrefs.edit().putLong("auto_prompted_self_vc", found.versionCode).apply()
+            showSelfUpdateSheet = true
+        }
+    }
+
+    private data class LocalSnapshot(
+        val apps: List<InstalledAppEntry>,
+        val coverage: Map<String, PackCoverageStats>,
+        val statuses: Map<String, InstalledArtifactSnapshot>,
+        val selfUpdate: RemoteArtifactInfo?,
+        val customPacks: List<InstalledCustomPackInfo>,
+        val assistantInstalled: Boolean,
+        val buildMeta: CustomPackSnapshot?,
+        val pendingRefresh: Int,
+    )
+
+    private fun computeLocalSnapshot(
+        apps: List<InstalledAppEntry>,
+        idx: RemoteIndex?,
+        cat: CatalogData?,
+        map: MappingBundle?,
+        recipeSnap: MixRecipe,
+    ): LocalSnapshot {
+        val cov = if (cat != null && map != null) {
+            RemoteCatalogRepository.computeCoverage(apps, cat, map)
+        } else {
+            emptyMap()
+        }
+        val statuses = LinkedHashMap<String, InstalledArtifactSnapshot>()
+        idx?.packs?.forEach { p ->
+            statuses[p.id] = installManager.inspectArtifact(p)
+        }
+        val foundSelfUpdate = if (config.isOfflinePack) {
+            selfUpdate
+        } else {
+            listOfNotNull(idx?.tusiApp, idx?.assistant).firstOrNull {
+                it.packageName == appContext.packageName && it.versionCode > appVersionCode
+            }
+        }
+        val customPacks = installManager.inspectAllInstalledCustomPacks()
+        val assistantInstalled = checkThemeAssistantInstalled()
+        val buildMeta = customPacker.loadSnapshot(recipeSnap.primaryStyleId)
+        val pendingRefresh = if (cat != null && map != null) {
+            customPacker.countPendingRefreshApps(apps, recipeSnap, cat, map)
+        } else {
+            0
+        }
+        return LocalSnapshot(
+            apps = apps,
+            coverage = cov,
+            statuses = statuses,
+            selfUpdate = foundSelfUpdate,
+            customPacks = customPacks,
+            assistantInstalled = assistantInstalled,
+            buildMeta = buildMeta,
+            pendingRefresh = pendingRefresh,
+        )
     }
 
     fun openPackDownloadPage(packId: String) {
@@ -483,34 +773,56 @@ class HubState(
         if (refreshing) return
         refreshing = true
         scope.launch {
-            val prevIndex = remoteIndex
-            val res = catalogRepo.fetchIndexConditional(cachedInMemory = prevIndex, forceRefresh = true)
-            refreshing = false
-            val idx = res.getOrNull()?.value
-            if (idx == null) {
-                toast("检查更新失败：${res.exceptionOrNull()?.message ?: "请检查网络"}")
-                return@launch
-            }
-            remoteIndex = idx
-            syncAssetStore(idx)
-            val statuses = withContext(Dispatchers.Default) {
-                LinkedHashMap<String, InstalledArtifactSnapshot>().also { map ->
-                    idx.packs.forEach { p -> map[p.id] = installManager.inspectArtifact(p) }
+            try {
+                if (config.isOfflinePack) {
+                    val found = catalogRepo.fetchLatestArtifact(config.updateAppId)?.takeIf {
+                        it.packageName == appContext.packageName && it.versionCode > appVersionCode
+                    }
+                    selfUpdate = found
+                    if (found != null) {
+                        showAboutSheet = false
+                        showSelfUpdateSheet = true
+                    } else {
+                        toast("已是最新版本 v$appVersionName")
+                    }
+                    return@launch
                 }
-            }
-            installStatusById = statuses
-            val found = listOfNotNull(idx.tusiApp, idx.assistant).firstOrNull {
-                it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
-            }
-            selfUpdate = found
-            if (found != null) {
-                showAboutSheet = false
-                showSelfUpdateSheet = true
-            } else {
-                toast("已是最新版本 v${BuildConfig.VERSION_NAME}")
+                val prevIndex = remoteIndex
+                val res = catalogRepo.fetchIndexConditional(cachedInMemory = prevIndex, forceRefresh = true)
+                val idx = res.getOrNull()?.value
+                if (idx == null) {
+                    toast("检查更新失败：${res.exceptionOrNull()?.message ?: "请检查网络"}")
+                    return@launch
+                }
+                remoteIndex = idx
+                syncAssetStore(idx)
+                val statuses = withContext(Dispatchers.Default) {
+                    LinkedHashMap<String, InstalledArtifactSnapshot>().also { map ->
+                        idx.packs.forEach { p -> map[p.id] = installManager.inspectArtifact(p) }
+                    }
+                }
+                installStatusById = statuses
+                val found = listOfNotNull(idx.tusiApp, idx.assistant).firstOrNull {
+                    it.packageName == appContext.packageName && it.versionCode > appVersionCode
+                }
+                selfUpdate = found
+                if (found != null) {
+                    showAboutSheet = false
+                    showSelfUpdateSheet = true
+                } else {
+                    toast("已是最新版本 v$appVersionName")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast("检查更新失败：${e.message ?: "请检查网络"}")
+            } finally {
+                refreshing = false
             }
         }
     }
+
+    // --- Batch & Artifact Updates ---
 
     fun startBatchUpdateAllPacks() {
         if (activeDownloadArtifactId != null || batchUpdate.active) {
@@ -546,11 +858,7 @@ class HubState(
         }
         val activeId = activeDownloadArtifactId
         if (activeId != null) {
-            if (activeId == artifact.id) {
-                toast("正在下载中，请稍候")
-            } else {
-                toast("已有其他安装包正在下载，请稍候或先取消")
-            }
+            toast(if (activeId == artifact.id) "正在下载中，请稍候" else "已有其他安装包正在下载，请稍候或先取消")
             return
         }
         downloadAndInstallArtifact(artifact, fromBatch = false)
@@ -569,23 +877,30 @@ class HubState(
         downloadCancelFlag = cancelFlag
 
         scope.launch {
-            val res = ApkUpdateDownloader.downloadVerifiedApk(
-                context = appContext,
-                artifact = artifact,
-                mirrors = mirrors,
-                cancelled = cancelFlag,
-                onProgress = { progress ->
-                    scope.launch(Dispatchers.Main) {
-                        if (activeDownloadArtifactId == artifact.id) {
-                            downloadPercent = progress.percent
-                            downloadBytesDone = progress.downloadedBytes
-                            downloadBytesTotal = progress.totalBytes
-                            downloadRouteLabel = progress.routeLabel
+            val res = try {
+                ApkUpdateDownloader.downloadVerifiedApk(
+                    context = appContext,
+                    artifact = artifact,
+                    mirrors = mirrors,
+                    cancelled = cancelFlag,
+                    onProgress = { progress ->
+                        scope.launch(Dispatchers.Main) {
+                            if (activeDownloadArtifactId == artifact.id) {
+                                downloadPercent = progress.percent
+                                downloadBytesDone = progress.downloadedBytes
+                                downloadBytesTotal = progress.totalBytes
+                                downloadRouteLabel = progress.routeLabel
+                            }
                         }
-                    }
-                },
-            )
-            activeDownloadArtifactId = null
+                    },
+                )
+            } catch (e: CancellationException) {
+                activeDownloadArtifactId = null
+                throw e
+            } finally {
+                activeDownloadArtifactId = null
+            }
+
             res.onSuccess { file ->
                 downloadPercent = 100
                 when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName)) {
@@ -652,22 +967,89 @@ class HubState(
     }
 
     fun cancelArtifactDownload() {
-        if (batchUpdate.active) {
-            cancelBatchUpdate()
-        } else {
-            downloadCancelFlag.set(true)
-        }
+        if (batchUpdate.active) cancelBatchUpdate() else downloadCancelFlag.set(true)
     }
 
     fun dismissSelfUpdateSheet() {
         showSelfUpdateSheet = false
     }
 
+    fun onAppPaused() {
+        flushPendingRecipeSaveAsync()
+    }
+
+    fun onCleared() {
+        flushPendingRecipeSaveSync()
+    }
+
     fun onAppResumed() {
+        // 1. Auto-resume custom APK installation once unknown-sources permission is granted.
+        if (pendingCustomApkPermission != null && installManager.canRequestPackageInstalls()) {
+            val pending = pendingCustomApkPermission!!
+            pendingCustomApkPermission = null
+            launchCustomApkInstaller(
+                apkFile = pending.apkFile,
+                targetPkg = pending.packageName,
+                styleId = pending.styleId,
+                summaryMessage = pending.summaryMessage,
+                snapshotToCommit = pending.snapshotToCommit,
+            )
+            return
+        }
+
+        // 2. Auto-resume verified remote APK install once permission is granted.
         if (pendingInstallAfterPermission != null) {
             retryPendingInstallIfPermitted()
             return
         }
+
+        // 3. Verify whether the last launched custom APK installer actually completed.
+        val verify = pendingInstallVerify
+        if (verify != null) {
+            pendingInstallVerify = null
+            scope.launch {
+                val afterTs = withContext(Dispatchers.IO) { installManager.lastUpdateTimeOf(verify.packageName) }
+                val installed = afterTs > 0L && afterTs != verify.beforeUpdateTimeMs
+                if (installed) {
+                    if (verify.snapshotToCommit != null) {
+                        withContext(Dispatchers.IO) {
+                            customPacker.saveSnapshot(verify.styleId, verify.snapshotToCommit)
+                        }
+                        if (normalizeStyleId(activeRecipe.primaryStyleId) == normalizeStyleId(verify.styleId)) {
+                            lastCustomBuildMeta = verify.snapshotToCommit
+                            pendingRefreshAppsCount = 0
+                        }
+                    }
+                    exportCompletion = ExportCompletionState(
+                        target = verify.target,
+                        message = "已安装：${verify.summaryMessage}",
+                        guideHint = deviceApplyGuideHintForFormat(
+                            extension = verify.target.extension,
+                            isApk = verify.target == ThemeExportTarget.CUSTOM_APK,
+                            isVendorTheme = verify.target.isVendorTheme,
+                        ),
+                        verifiedInstalled = true,
+                        installedPackageName = verify.packageName,
+                    )
+                    toast("安装完成，可点底部「去启用」")
+                    refreshLocalState(force = true)
+                } else {
+                    exportCompletion = ExportCompletionState(
+                        target = verify.target,
+                        message = "已生成安装包（未检测到完成安装，可重试）",
+                        guideHint = deviceApplyGuideHintForFormat(
+                            extension = verify.target.extension,
+                            isApk = verify.target == ThemeExportTarget.CUSTOM_APK,
+                            isVendorTheme = verify.target.isVendorTheme,
+                        ),
+                        verifiedInstalled = false,
+                        installedPackageName = verify.packageName,
+                    )
+                }
+            }
+        }
+
+        // 4. Advance batch update queue if awaiting install.
         val cur = batchUpdate.current ?: return
         if (!batchUpdate.active || !batchUpdate.awaitingInstall || activeDownloadArtifactId != null) return
         scope.launch {
@@ -717,92 +1099,227 @@ class HubState(
         }
     }
 
-    // --- Studio Recipes ---
+    // --- Studio Recipes (debounced async persistence + strict shell normalization) ---
+
+    private fun enqueueRecipeSave(recipe: MixRecipe) {
+        val stamped = normalizeForShell(recipe).copy(updatedAtMs = System.currentTimeMillis())
+        synchronized(recipeSaveLock) {
+            pendingRecipeSaves[stamped.id] = stamped
+        }
+        recipeSaveJob?.cancel()
+        recipeSaveJob = scope.launch(Dispatchers.IO) {
+            delay(RECIPE_SAVE_DEBOUNCE_MS)
+            flushPendingRecipeSaveSync()
+        }
+    }
+
+    private fun flushPendingRecipeSaveAsync() {
+        scope.launch(Dispatchers.IO) { flushPendingRecipeSaveSync() }
+    }
+
+    private fun flushPendingRecipeSaveSync() {
+        recipeSaveJob?.cancel()
+        val batch: List<MixRecipe> = synchronized(recipeSaveLock) {
+            if (pendingRecipeSaves.isEmpty()) return
+            pendingRecipeSaves.values.toList().also { pendingRecipeSaves.clear() }
+        }
+        for (r in batch) {
+            runCatching { studioRepo.saveRecipe(r) }
+        }
+    }
 
     fun selectRecipe(recipeId: String) {
-        val target = recipes.firstOrNull { it.id == recipeId } ?: return
+        val raw = recipes.firstOrNull { it.id == recipeId } ?: return
+        val target = normalizeForShell(raw)
+        lastAutoAdaptBackup = null
         studioRepo.setActiveRecipeId(target.id)
         activeRecipe = target
-        refreshPendingDelta()
+        ToastAppearanceBridge.setActiveStyle(target.primaryStyleId)
+        recipeRevision.incrementAndGet()
+        refreshPendingDeltaAsync()
     }
 
     fun createRecipe(name: String, copyCurrent: Boolean = true) {
-        val created = studioRepo.createRecipe(name, if (copyCurrent) activeRecipe else null)
-        recipes = studioRepo.listRecipes()
+        flushPendingRecipeSaveSync()
+        val base = if (copyCurrent) normalizeForShell(activeRecipe) else null
+        val created = normalizeForShell(studioRepo.createRecipe(name, base))
+        lastAutoAdaptBackup = null
+        recipes = listOf(created) + recipes.filterNot { it.id == created.id }
         studioRepo.setActiveRecipeId(created.id)
         activeRecipe = created
-        refreshPendingDelta()
+        ToastAppearanceBridge.setActiveStyle(created.primaryStyleId)
+        recipeRevision.incrementAndGet()
+        refreshPendingDeltaAsync()
     }
 
     fun deleteRecipe(recipeId: String) {
+        flushPendingRecipeSaveSync()
+        val target = recipes.firstOrNull { it.id == recipeId } ?: return
+        if (recipes.size <= 1) {
+            toast("至少保留一套方案")
+            return
+        }
+        val prevActiveId = activeRecipe.id
         if (!studioRepo.deleteRecipe(recipeId)) {
             toast("至少保留一套方案")
             return
         }
-        recipes = studioRepo.listRecipes()
-        activeRecipe = recipes.firstOrNull { it.id == studioRepo.getActiveRecipeId() } ?: recipes.first()
-        refreshPendingDelta()
+        lastAutoAdaptBackup = null
+        diyUndoByKey = diyUndoByKey.filterKeys { !it.startsWith("$recipeId|") }
+        sessionHandledPending = sessionHandledPending.filterKeys { !it.startsWith("$recipeId|") }
+        val nextList = studioRepo.listRecipes().map(::normalizeForShell)
+        recipes = nextList
+        val nextActive = nextList.firstOrNull { it.id == studioRepo.getActiveRecipeId() } ?: nextList.first()
+        activeRecipe = nextActive
+        ToastAppearanceBridge.setActiveStyle(nextActive.primaryStyleId)
+        recipeRevision.incrementAndGet()
+        refreshPendingDeltaAsync()
+
+        showUndoToast("已删除「${target.name}」") {
+            val restored = normalizeForShell(studioRepo.saveRecipe(target))
+            lastAutoAdaptBackup = null
+            recipes = listOf(restored) + recipes.filterNot { it.id == restored.id }
+            if (prevActiveId == restored.id) {
+                studioRepo.setActiveRecipeId(restored.id)
+                activeRecipe = restored
+                ToastAppearanceBridge.setActiveStyle(restored.primaryStyleId)
+            }
+            recipeRevision.incrementAndGet()
+            refreshPendingDeltaAsync()
+        }
     }
 
     fun updateActiveRecipe(transform: (MixRecipe) -> MixRecipe) {
-        val updated = studioRepo.saveRecipe(transform(activeRecipe))
-        activeRecipe = updated
-        recipes = studioRepo.listRecipes()
-        refreshPendingDelta()
+        val next = normalizeForShell(transform(activeRecipe)).copy(updatedAtMs = System.currentTimeMillis())
+        activeRecipe = next
+        recipes = recipes.map { if (it.id == next.id) next else it }
+        recipeRevision.incrementAndGet()
+        enqueueRecipeSave(next)
+        refreshPendingDeltaAsync()
     }
 
     fun setPrimaryStyle(styleId: String) {
+        if (!config.canSwitchStyle) return
         if (normalizeStyleId(activeRecipe.primaryStyleId) == normalizeStyleId(styleId)) return
         lastAutoAdaptBackup = null
         ToastAppearanceBridge.setActiveStyle(styleId)
         updateActiveRecipe { it.withPrimaryStyle(styleId) }
     }
 
+    // --- Per-recipe DIY Undo Stack ---
+
+    fun pushDiyUndoImmediate() {
+        val key = diyUndoKey()
+        val current = activeRecipe.appearanceCode
+        val stack = diyUndoByKey[key].orEmpty().toMutableList()
+        if (stack.lastOrNull() != current) {
+            if (stack.size >= MAX_DIY_UNDO_ENTRIES) stack.removeAt(0)
+            stack.add(current)
+            val nextMap = LinkedHashMap(diyUndoByKey)
+            nextMap[key] = stack
+            diyUndoByKey = nextMap
+        }
+        lastDiyUndoPushByKey[key] = SystemClock.elapsedRealtime()
+    }
+
+    fun commitDiyAppearanceCode(nextCode: String) {
+        val current = activeRecipe.appearanceCode
+        if (nextCode == current) return
+        val key = diyUndoKey()
+        val now = SystemClock.elapsedRealtime()
+        val lastMs = lastDiyUndoPushByKey[key] ?: 0L
+        val stack = diyUndoByKey[key].orEmpty().toMutableList()
+        if (stack.isEmpty() || now - lastMs > DIY_UNDO_COALESCE_MS) {
+            if (stack.size >= MAX_DIY_UNDO_ENTRIES) stack.removeAt(0)
+            stack.add(current)
+            val nextMap = LinkedHashMap(diyUndoByKey)
+            nextMap[key] = stack
+            diyUndoByKey = nextMap
+        }
+        lastDiyUndoPushByKey[key] = now
+        updateAppearanceCode(nextCode)
+    }
+
+    fun undoDiyAppearance(): Boolean {
+        val key = diyUndoKey()
+        val stack = diyUndoByKey[key].orEmpty().toMutableList()
+        if (stack.isEmpty()) return false
+        val prev = stack.removeAt(stack.lastIndex)
+        val nextMap = LinkedHashMap(diyUndoByKey)
+        if (stack.isEmpty()) nextMap.remove(key) else nextMap[key] = stack
+        diyUndoByKey = nextMap
+        lastDiyUndoPushByKey[key] = 0L
+        updateAppearanceCode(prev)
+        return true
+    }
+
+    // --- Pending Session Handled (isolated by recipeId|styleId) ---
+
     fun markHandledInPending(flatComponents: Collection<String>) {
         if (flatComponents.isEmpty()) return
-        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
-        val cur = sessionHandledPending[sid].orEmpty()
+        val key = sessionKey()
+        val cur = sessionHandledPending[key].orEmpty()
         val next = LinkedHashMap(sessionHandledPending)
-        next[sid] = cur + flatComponents
+        next[key] = cur + flatComponents
         sessionHandledPending = next
     }
 
     fun unmarkHandledInPending(flatComponent: String) {
-        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
-        val cur = sessionHandledPending[sid] ?: return
+        val key = sessionKey()
+        val cur = sessionHandledPending[key] ?: return
         if (flatComponent !in cur) return
         val next = LinkedHashMap(sessionHandledPending)
         val reduced = cur - flatComponent
-        if (reduced.isEmpty()) next.remove(sid) else next[sid] = reduced
+        if (reduced.isEmpty()) next.remove(key) else next[key] = reduced
         sessionHandledPending = next
     }
 
     fun clearSessionHandledPending(styleId: String = activeRecipe.primaryStyleId) {
-        val sid = normalizeStyleId(styleId)
-        if (!sessionHandledPending.containsKey(sid)) return
+        val key = sessionKey(activeRecipe.id, styleId)
+        if (!sessionHandledPending.containsKey(key)) return
         val next = LinkedHashMap(sessionHandledPending)
-        next.remove(sid)
+        next.remove(key)
         sessionHandledPending = next
     }
 
-    fun setAppOverride(flatComponent: String, override: IconOverride?, keepInPending: Boolean = false) {
+    fun setAppOverride(
+        flatComponent: String,
+        override: IconOverride?,
+        keepInPending: Boolean = false,
+        showUndo: Boolean = false,
+        appLabel: String? = null,
+    ) {
         val cat = catalogData
         val map = mappingBundle
+        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
+        val prevOverride = activeRecipe.overridesFor(sid)[flatComponent]
         val wasUnadapted = if (override != null && cat != null && map != null) {
             val app = installedApps.firstOrNull { it.flatComponent == flatComponent }
-            app != null && CustomApkPacker.resolveSourceForApp(app, activeRecipe, cat, map) is
-                com.alice.tusi.packer.ResolvedIconSource.Unadapted
+            app != null && CustomApkPacker.resolveSourceForApp(app, activeRecipe, cat, map) is ResolvedIconSource.Unadapted
         } else {
             false
         }
         updateActiveRecipe { r ->
-            val sid = r.primaryStyleId
             val next = LinkedHashMap(r.overridesFor(sid))
             if (override == null) next.remove(flatComponent) else next[flatComponent] = override
             r.withOverridesFor(sid, next)
         }
         if (keepInPending || wasUnadapted) {
             markHandledInPending(listOf(flatComponent))
+        }
+        if (showUndo) {
+            val name = appLabel?.takeIf { it.isNotBlank() } ?: "图标"
+            val verb = if (override == null) "已恢复默认「$name」" else "已替换「$name」"
+            val targetRecipeId = activeRecipe.id
+            showUndoToast(verb) {
+                if (activeRecipe.id != targetRecipeId) return@showUndoToast
+                updateActiveRecipe { r ->
+                    val next = LinkedHashMap(r.overridesFor(sid))
+                    if (prevOverride == null) next.remove(flatComponent) else next[flatComponent] = prevOverride
+                    r.withOverridesFor(sid, next)
+                }
+                if (wasUnadapted) unmarkHandledInPending(flatComponent)
+            }
         }
     }
 
@@ -815,11 +1332,11 @@ class HubState(
         }
     }
 
+    // Decoupled from region badges so toggling series never silently wipes regional settings.
     fun toggleAllSeries(enableAll: Boolean) {
         val allIds = catalogData?.seriesGroups?.map { it.id }.orEmpty().toSet()
         updateActiveRecipe { r ->
             r.withEnabledSeriesFor(r.primaryStyleId, if (enableAll) allIds else emptySet())
-                .withGlobalRegionBadge(enableAll && (mappingBundle?.regionByPackage?.isNotEmpty() == true))
         }
     }
 
@@ -841,8 +1358,7 @@ class HubState(
         val groupEnabled = seriesGroupId in activeRecipe.enabledSeriesFor(primaryStyle)
         val currentlySeries = apps.any { app ->
             val src = CustomApkPacker.resolveSourceForApp(app, activeRecipe, cat, map)
-            src is com.alice.tusi.packer.ResolvedIconSource.RemoteAsset &&
-                src.key.kind == IconAssetKind.SERIES
+            src is ResolvedIconSource.RemoteAsset && src.key.kind == IconAssetKind.SERIES
         }
         updateActiveRecipe { r ->
             val sid = r.primaryStyleId
@@ -883,20 +1399,26 @@ class HubState(
     }
 
     fun applyMaskChoice(app: InstalledAppEntry) {
-        setAppOverride(app.flatComponent, IconOverride.MaskedOriginal, keepInPending = true)
+        setAppOverride(
+            flatComponent = app.flatComponent,
+            override = IconOverride.MaskedOriginal,
+            keepInPending = true,
+            showUndo = true,
+            appLabel = app.label,
+        )
     }
 
     fun applyMaskChoicesBatch(apps: List<InstalledAppEntry>) {
         if (apps.isEmpty()) return
-        lastAutoAdaptBackup = activeRecipe
+        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
+        lastAutoAdaptBackup = AutoAdaptBackup(activeRecipe.id, sid, LinkedHashMap(activeRecipe.overridesFor(sid)))
         updateActiveRecipe { r ->
-            val sid = r.primaryStyleId
             val next = LinkedHashMap(r.overridesFor(sid))
             apps.forEach { next[it.flatComponent] = IconOverride.MaskedOriginal }
             r.withOverridesFor(sid, next)
         }
         markHandledInPending(apps.map { it.flatComponent })
-        toast("已为 ${apps.size} 款套用遮罩")
+        showUndoToast("已为 ${apps.size} 款统一底板") { undoLastAutoAdapt() }
     }
 
     fun updateAppearanceCode(code: String) {
@@ -922,7 +1444,7 @@ class HubState(
                 return@launch
             }
             customPlateVersion++
-            updateAppearanceCode(com.alice.toast.applyCustomImagePlateKey(activeRecipe.appearanceCode, plateKey))
+            commitDiyAppearanceCode(com.alice.toast.applyCustomImagePlateKey(activeRecipe.appearanceCode, plateKey))
         }
     }
 
@@ -930,14 +1452,21 @@ class HubState(
         if (communityLoading) return
         communityLoading = true
         scope.launch {
-            val res = communityRepo.fetchCatalog(forceRefresh = force)
-            communityLoading = false
-            res.onSuccess {
-                communityCatalog = it
-            }.onFailure { e ->
-                if (!silent) {
-                    toast("社区同步失败：${e.message ?: "请检查网络"}")
+            try {
+                val res = communityRepo.fetchCatalog(forceRefresh = force)
+                res.onSuccess {
+                    communityCatalog = it
+                }.onFailure { e ->
+                    if (!silent) {
+                        toast("社区同步失败：${e.message ?: "请检查网络"}")
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (!silent) toast("社区同步失败：${e.message ?: "请检查网络"}")
+            } finally {
+                communityLoading = false
             }
         }
     }
@@ -951,7 +1480,12 @@ class HubState(
             }
             studioRepo.importLocalIconBytes(bytes, prefix = "comm")
                 .onSuccess { fileName ->
-                    setAppOverride(app.flatComponent, IconOverride.LocalImage(fileName))
+                    setAppOverride(
+                        flatComponent = app.flatComponent,
+                        override = IconOverride.LocalImage(fileName),
+                        showUndo = true,
+                        appLabel = app.label,
+                    )
                     pendingCommunityApply = null
                 }
                 .onFailure { e ->
@@ -968,6 +1502,47 @@ class HubState(
         updateActiveRecipe { it.copy(backdrop = backdrop) }
     }
 
+    /**
+     * One-click fill: smart matches everything possible, then applies unified plate to remaining unadapted apps.
+     */
+    fun oneClickFillAllUnadapted() {
+        val cat = catalogData
+        val map = mappingBundle
+        if (cat == null || map == null) {
+            toast("请先同步图库")
+            return
+        }
+        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
+        val prevOverrides = LinkedHashMap(activeRecipe.overridesFor(sid))
+        val plan = OneClickAdaptEngine.planAutoAdapt(installedApps, activeRecipe, cat, map)
+        val merged = LinkedHashMap(prevOverrides)
+        merged.putAll(plan.newOverrides)
+
+        val tempRecipe = activeRecipe.withOverridesFor(sid, merged)
+        val stillUnadapted = installedApps.filter { app ->
+            CustomApkPacker.resolveSourceForApp(app, tempRecipe, cat, map) is ResolvedIconSource.Unadapted
+        }
+        stillUnadapted.forEach { merged[it.flatComponent] = IconOverride.MaskedOriginal }
+
+        val changedKeys = (plan.newOverrides.keys + stillUnadapted.map { it.flatComponent }).toSet()
+        if (changedKeys.isEmpty()) {
+            toast("没有未适配应用需要处理")
+            return
+        }
+        lastAutoAdaptBackup = AutoAdaptBackup(activeRecipe.id, sid, prevOverrides)
+        markHandledInPending(changedKeys)
+        updateActiveRecipe { r -> r.withOverridesFor(sid, merged) }
+
+        val matchedCount = plan.newOverrides.size
+        val plateCount = stillUnadapted.size
+        val msg = when {
+            matchedCount > 0 && plateCount > 0 -> "已补齐 ${changedKeys.size} 款（匹配 $matchedCount · 统一底板 $plateCount）"
+            matchedCount > 0 -> "已智能匹配 $matchedCount 款"
+            else -> "已为 $plateCount 款统一底板"
+        }
+        showUndoToast(msg) { undoLastAutoAdapt() }
+    }
+
     fun oneClickAdaptUnadapted() {
         val cat = catalogData
         val map = mappingBundle
@@ -975,16 +1550,16 @@ class HubState(
             toast("请先同步图库")
             return
         }
-        val backup = activeRecipe
-        val plan = OneClickAdaptEngine.planAutoAdapt(installedApps, backup, cat, map)
+        val sid = normalizeStyleId(activeRecipe.primaryStyleId)
+        val prevOverrides = LinkedHashMap(activeRecipe.overridesFor(sid))
+        val plan = OneClickAdaptEngine.planAutoAdapt(installedApps, activeRecipe, cat, map)
         if (plan.newOverrides.isEmpty()) {
-            toast("暂无可自动匹配项，建议申请适配或在「通用 / 图库」挑选")
+            toast("暂无可自动匹配项，建议申请适配或点「一键补齐」")
             return
         }
-        lastAutoAdaptBackup = backup
+        lastAutoAdaptBackup = AutoAdaptBackup(activeRecipe.id, sid, prevOverrides)
         markHandledInPending(plan.newOverrides.keys)
         updateActiveRecipe { r ->
-            val sid = r.primaryStyleId
             val merged = LinkedHashMap(r.overridesFor(sid))
             merged.putAll(plan.newOverrides)
             r.withOverridesFor(sid, merged)
@@ -996,26 +1571,39 @@ class HubState(
             if (plan.categoryMatchCount > 0) add("分类 ${plan.categoryMatchCount}")
         }
         val tail = if (plan.remainingUnadaptedCount > 0) " · 剩 ${plan.remainingUnadaptedCount} 款" else ""
-        toast("已匹配：${parts.joinToString(" · ")}$tail")
+        showUndoToast("已匹配：${parts.joinToString(" · ")}$tail") { undoLastAutoAdapt() }
     }
 
     fun undoLastAutoAdapt() {
         val backup = lastAutoAdaptBackup ?: return
         lastAutoAdaptBackup = null
-        val restored = studioRepo.saveRecipe(backup)
-        activeRecipe = restored
-        recipes = studioRepo.listRecipes()
-        refreshPendingDelta()
-        toast("已撤销")
+        if (backup.recipeId != activeRecipe.id) {
+            toast("方案已切换，无法撤销上次批量操作")
+            return
+        }
+        // Delta-only restore: keeps any subsequent DIY appearance or other-style edits intact.
+        updateActiveRecipe { r -> r.withOverridesFor(backup.styleId, backup.prevOverrides) }
+        toast("已撤销上次批量操作")
     }
 
     fun importLocalIconForTarget(uri: Uri) {
-        val target = pendingLocalIconTarget ?: return
+        val restoredComp = savedStateHandle?.get<String>("pending_local_icon_comp")
+        val target = pendingLocalIconTarget
+            ?: restoredComp?.let { comp -> installedApps.firstOrNull { it.flatComponent == comp } }
         pendingLocalIconTarget = null
+        if (target == null) {
+            toast("未找到待替换应用，请重试")
+            return
+        }
         scope.launch {
             studioRepo.importLocalIconFromUri(uri)
                 .onSuccess { fileName ->
-                    setAppOverride(target.flatComponent, IconOverride.LocalImage(fileName))
+                    setAppOverride(
+                        flatComponent = target.flatComponent,
+                        override = IconOverride.LocalImage(fileName),
+                        showUndo = true,
+                        appLabel = target.label,
+                    )
                 }
                 .onFailure { e ->
                     toast("导入失败：${e.message ?: "请检查图片"}")
@@ -1024,49 +1612,87 @@ class HubState(
     }
 
     fun exportActiveRecipeToUri(uri: Uri) {
+        flushPendingRecipeSaveSync()
+        val snapshot = activeRecipe
         scope.launch(Dispatchers.IO) {
-            runCatching {
+            val res = runCatching {
                 appContext.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                    out.write(studioRepo.exportRecipeJson(activeRecipe).toByteArray(Charsets.UTF_8))
+                    studioRepo.exportRecipeZip(snapshot, out)
                 } ?: error("无法写入保存位置")
-            }.onSuccess {
-                withContext(Dispatchers.Main) { toast("已导出方案「${activeRecipe.name}」") }
-            }.onFailure { e ->
-                withContext(Dispatchers.Main) { toast("导出失败：${e.message}") }
+            }
+            withContext(Dispatchers.Main) {
+                res.onSuccess { toast("已导出方案「${snapshot.name}」") }
+                    .onFailure { e ->
+                        runCatching { DocumentsContract.deleteDocument(appContext.contentResolver, uri) }
+                        toast("导出失败：${e.message ?: "请重试"}")
+                    }
             }
         }
     }
 
     fun importRecipeFromUri(uri: Uri) {
         scope.launch(Dispatchers.IO) {
-            runCatching {
-                val text = appContext.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)
-                    ?.use { it.readText() } ?: error("无法读取方案文件")
-                studioRepo.importRecipeJson(text).getOrThrow()
-            }.onSuccess { imported ->
-                withContext(Dispatchers.Main) {
-                    recipes = studioRepo.listRecipes()
+            val res = runCatching {
+                appContext.contentResolver.openInputStream(uri)?.use { ins ->
+                    studioRepo.importRecipeStream(ins).getOrThrow()
+                } ?: error("无法读取方案文件")
+            }
+            withContext(Dispatchers.Main) {
+                res.onSuccess { rawImported ->
+                    val imported = normalizeForShell(rawImported)
+                    if (imported != rawImported) {
+                        studioRepo.saveRecipe(imported)
+                    }
+                    lastAutoAdaptBackup = null
+                    recipes = listOf(imported) + recipes.filterNot { it.id == imported.id }
                     studioRepo.setActiveRecipeId(imported.id)
                     activeRecipe = imported
+                    ToastAppearanceBridge.setActiveStyle(imported.primaryStyleId)
+                    recipeRevision.incrementAndGet()
+                    refreshPendingDeltaAsync()
                     toast("已导入方案「${imported.name}」")
+                }.onFailure { e ->
+                    toast("导入失败：${e.message ?: "格式无效"}")
                 }
-            }.onFailure { e ->
-                withContext(Dispatchers.Main) { toast("导入失败：${e.message ?: "格式无效"}") }
             }
         }
     }
 
-    private fun refreshPendingDelta() {
-        lastCustomBuildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
-        val cat = catalogData ?: return
-        val map = mappingBundle ?: return
-        pendingRefreshAppsCount = customPacker.countPendingRefreshApps(installedApps, activeRecipe, cat, map)
+    private fun refreshPendingDeltaAsync() {
+        val recipeSnap = activeRecipe
+        val revSnap = recipeRevision.get()
+        val apps = installedApps
+        val cat = catalogData
+        val map = mappingBundle
+        scope.launch(Dispatchers.Default) {
+            val buildMeta = customPacker.loadSnapshot(recipeSnap.primaryStyleId)
+            val delta = if (cat != null && map != null) {
+                customPacker.countPendingRefreshApps(apps, recipeSnap, cat, map)
+            } else {
+                0
+            }
+            withContext(Dispatchers.Main) {
+                if (recipeRevision.get() == revSnap) {
+                    lastCustomBuildMeta = buildMeta
+                    pendingRefreshAppsCount = delta
+                }
+            }
+        }
     }
 
-    // --- Exports ---
+    // --- Exports (try/finally busy guards + token-gated progress + real install verification) ---
 
     fun cancelPacking() {
         packingCancelFlag.set(true)
+    }
+
+    private fun emitPackingProgress(token: Long, phase: String, pct: Int) {
+        scope.launch(Dispatchers.Main) {
+            if (packingBusy && packingTaskToken.get() == token) {
+                packingPhase = phase
+                packingPercent = pct
+            }
+        }
     }
 
     fun exportOnlineTheme(
@@ -1074,6 +1700,7 @@ class HubState(
         destUri: Uri? = null,
         sendToAssistant: Boolean = false,
     ) {
+        flushPendingRecipeSaveSync()
         val cat = catalogData
         val map = mappingBundle
         if (cat == null || map == null) {
@@ -1081,77 +1708,97 @@ class HubState(
             return
         }
         if (packingBusy) return
+        val token = packingTaskToken.incrementAndGet()
         packingBusy = true
         packingPhase = "准备导出 .${target.extension}…"
         packingPercent = 0
-        packingCancelFlag = AtomicBoolean(false)
+        val cancelFlag = AtomicBoolean(false)
+        packingCancelFlag = cancelFlag
         val options = currentExportOptions
+        val recipeSnap = activeRecipe
+        val appsSnap = installedApps
+
         scope.launch {
             val dir = FeedbackFileProvider.directory(appContext)
-            val outFile = File(dir, "online_mix_${activeRecipe.primaryStyleId}_${System.currentTimeMillis()}.${target.extension}")
-            val res = OnlineThemeExporter.exportThemeToFile(
-                context = appContext,
-                target = target,
-                options = options,
-                outputFile = outFile,
-                recipe = activeRecipe,
-                installedApps = installedApps,
-                catalog = cat,
-                mapping = map,
-                assetStore = assetStore,
-                studioRepo = studioRepo,
-                includeCoreApps = includeCoreApps,
-                cancelled = packingCancelFlag,
-                onProgress = { phase, pct ->
-                    scope.launch(Dispatchers.Main) {
-                        packingPhase = phase
-                        packingPercent = pct
+            val outFile = File(dir, "online_mix_${recipeSnap.primaryStyleId}_${System.currentTimeMillis()}.${target.extension}")
+            var keepTempForAssistant = false
+            try {
+                val res = OnlineThemeExporter.exportThemeToFile(
+                    context = appContext,
+                    target = target,
+                    options = options,
+                    outputFile = outFile,
+                    recipe = recipeSnap,
+                    installedApps = appsSnap,
+                    catalog = cat,
+                    mapping = map,
+                    assetStore = assetStore,
+                    studioRepo = studioRepo,
+                    includeCoreApps = includeCoreApps,
+                    cancelled = cancelFlag,
+                    onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
+                )
+                val built = res.getOrElse { e ->
+                    toast("导出失败：${e.message ?: "请重试"}")
+                    return@launch
+                }
+                val guide = deviceApplyGuideHintForFormat(target.extension, isApk = false, isVendorTheme = target.isVendorTheme)
+                if (destUri != null) {
+                    val writeRes = withContext(Dispatchers.IO) {
+                        runCatching {
+                            appContext.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
+                                built.outputFile.inputStream().use { it.copyTo(out) }
+                            } ?: error("无法写入目标位置")
+                        }
                     }
-                },
-            )
-            packingBusy = false
-            packingPhase = ""
-            packingPercent = 0
-
-            val built = res.getOrElse { e ->
-                toast("导出失败：${e.message ?: "请重试"}")
-                return@launch
-            }
-            if (destUri != null) {
-                val writeRes = withContext(Dispatchers.IO) {
+                    writeRes.onSuccess {
+                        val msg = "已导出 ${built.iconCount} 枚图标（${formatBytes(built.outputBytes)}）"
+                        exportCompletion = ExportCompletionState(target, msg, guide)
+                        toast(msg)
+                    }.onFailure { e ->
+                        runCatching { DocumentsContract.deleteDocument(appContext.contentResolver, destUri) }
+                        toast("保存失败：${e.message ?: "请检查存储空间"}")
+                    }
+                } else if (sendToAssistant && isThemeAssistantInstalled && target == ThemeExportTarget.VIVO_ITZ) {
+                    val uri = FeedbackFileProvider.contentUri(appContext, built.outputFile)
+                    val intent = Intent("com.alice.toast.assistant.ACTION_IMPORT_THEME").apply {
+                        setPackage(THEME_ASSISTANT_PKG)
+                        setDataAndType(uri, "application/octet-stream")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                     runCatching {
-                        appContext.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
-                            built.outputFile.inputStream().use { it.copyTo(out) }
-                        } ?: error("无法写入目标位置")
+                        appContext.startActivity(intent)
+                        keepTempForAssistant = true
+                        exportCompletion = ExportCompletionState(
+                            target = target,
+                            message = "已发送 ${built.iconCount} 枚图标到主题助手",
+                            guideHint = "请在主题助手中确认导入",
+                        )
+                        toast("已发送到主题助手")
+                    }.onFailure {
+                        toast("无法拉起主题助手")
                     }
+                } else {
+                    toast("未指定保存位置，已取消导出")
                 }
-                built.outputFile.delete()
-                writeRes.onSuccess {
-                    lastExportNotice = "已导出 ${built.iconCount} 枚图标（${formatBytes(built.outputBytes)}）\n${deviceApplyGuideHint()}"
-                    toast("已导出 ${built.iconCount} 枚图标（${formatBytes(built.outputBytes)}）")
-                }.onFailure { e ->
-                    toast("保存失败：${e.message ?: "请检查存储空间"}")
-                }
-            } else if (sendToAssistant && isThemeAssistantInstalled && target == ThemeExportTarget.VIVO_ITZ) {
-                val uri = FeedbackFileProvider.contentUri(appContext, built.outputFile)
-                val intent = Intent("com.alice.toast.assistant.ACTION_IMPORT_THEME").apply {
-                    setPackage(THEME_ASSISTANT_PKG)
-                    setDataAndType(uri, "application/octet-stream")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching {
-                    appContext.startActivity(intent)
-                    lastExportNotice = "已发送 ${built.iconCount} 枚图标到主题助手"
-                    toast("已发送 ${built.iconCount} 枚图标到主题助手")
-                }.onFailure {
-                    toast("无法拉起主题助手")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast("导出失败：${e.message ?: "请重试"}")
+            } finally {
+                if (!keepTempForAssistant && outFile.exists()) outFile.delete()
+                if (packingTaskToken.get() == token) {
+                    packingBusy = false
+                    packingPhase = ""
+                    packingPercent = 0
                 }
             }
         }
     }
 
     fun buildAndInstallCustomApk(saveCopyUri: Uri? = null) {
+        flushPendingRecipeSaveSync()
         val cat = catalogData
         val map = mappingBundle
         if (cat == null || map == null) {
@@ -1159,65 +1806,138 @@ class HubState(
             return
         }
         if (packingBusy) return
+        val token = packingTaskToken.incrementAndGet()
         packingBusy = true
-        packingPhase = "准备打包 APK…"
+        packingPhase = "准备打包图标包 APK…"
         packingPercent = 0
-        packingCancelFlag = AtomicBoolean(false)
+        val cancelFlag = AtomicBoolean(false)
+        packingCancelFlag = cancelFlag
+        val recipeSnap = activeRecipe
+        val appsSnap = installedApps
+
         scope.launch {
-            val res = customPacker.buildAndSignCustomApk(
-                installedApps = installedApps,
-                recipe = activeRecipe,
-                catalog = cat,
-                mapping = map,
-                assetStore = assetStore,
-                studioRepo = studioRepo,
-                includeCoreApps = includeCoreApps,
-                cancelled = packingCancelFlag,
-                onProgress = { phase, pct ->
-                    scope.launch(Dispatchers.Main) {
-                        packingPhase = phase
-                        packingPercent = pct
-                    }
-                },
-            )
-            packingBusy = false
-            packingPhase = ""
-            packingPercent = 0
-            iconCacheBytes = withContext(Dispatchers.IO) { assetStore.diskCacheSizeBytes() }
+            try {
+                val res = customPacker.buildAndSignCustomApk(
+                    installedApps = appsSnap,
+                    recipe = recipeSnap,
+                    catalog = cat,
+                    mapping = map,
+                    assetStore = assetStore,
+                    studioRepo = studioRepo,
+                    includeCoreApps = includeCoreApps,
+                    commitSnapshot = saveCopyUri != null,
+                    cancelled = cancelFlag,
+                    onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
+                )
+                iconCacheBytes = withContext(Dispatchers.IO) { assetStore.diskCacheSizeBytes() }
 
-            val built = res.getOrElse { e ->
+                val built = res.getOrElse { e ->
+                    toast("打包失败：${e.message ?: "请重试"}")
+                    return@launch
+                }
+
+                if (saveCopyUri != null) {
+                    val copyRes = withContext(Dispatchers.IO) {
+                        runCatching {
+                            appContext.contentResolver.openOutputStream(saveCopyUri, "wt")?.use { out ->
+                                built.outputFile.inputStream().use { it.copyTo(out) }
+                            } ?: error("无法写入目标位置")
+                        }
+                    }
+                    copyRes.onSuccess {
+                        lastCustomBuildMeta = built.pendingSnapshot ?: customPacker.loadSnapshot(recipeSnap.primaryStyleId)
+                        pendingRefreshAppsCount = 0
+                        exportCompletion = ExportCompletionState(
+                            target = ThemeExportTarget.CUSTOM_APK,
+                            message = built.message,
+                            guideHint = deviceApplyGuideHintForFormat("apk", isApk = true, isVendorTheme = false),
+                        )
+                        toast("已保存：${built.message}")
+                    }.onFailure { e ->
+                        runCatching { DocumentsContract.deleteDocument(appContext.contentResolver, saveCopyUri) }
+                        toast("保存失败：${e.message ?: "请检查存储空间"}")
+                    }
+                    return@launch
+                }
+
+                val targetPkg = built.targetPackageName.ifBlank {
+                    CustomApkPacker.customPackageNameForStyle(recipeSnap.primaryStyleId)
+                }
+                launchCustomApkInstaller(
+                    apkFile = built.outputFile,
+                    targetPkg = targetPkg,
+                    styleId = recipeSnap.primaryStyleId,
+                    summaryMessage = built.message,
+                    snapshotToCommit = built.pendingSnapshot,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
                 toast("打包失败：${e.message ?: "请重试"}")
-                return@launch
+            } finally {
+                if (packingTaskToken.get() == token) {
+                    packingBusy = false
+                    packingPhase = ""
+                    packingPercent = 0
+                }
             }
-            lastCustomBuildMeta = customPacker.loadSnapshot(activeRecipe.primaryStyleId)
-            pendingRefreshAppsCount = 0
+        }
+    }
 
-            if (saveCopyUri != null) {
-                withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openOutputStream(saveCopyUri, "wt")?.use { out ->
-                        built.outputFile.inputStream().use { it.copyTo(out) }
-                    }
-                }
-                toast("已保存 APK：${built.message}")
-                lastExportNotice = "${built.message}\n${deviceApplyGuideHint()}"
-                return@launch
+    private fun launchCustomApkInstaller(
+        apkFile: File,
+        targetPkg: String,
+        styleId: String,
+        summaryMessage: String,
+        snapshotToCommit: CustomPackSnapshot?,
+    ) {
+        // Pre-check signing certificate mismatch (e.g. after reinstalling this app with a new AndroidKeyStore key).
+        if (customPacker.checkInstalledCertMismatch(targetPkg)) {
+            pendingCustomApkPermission = PendingCustomApkPermission(
+                apkFile = apkFile,
+                packageName = targetPkg,
+                summaryMessage = summaryMessage,
+                styleId = styleId,
+                snapshotToCommit = snapshotToCommit,
+            )
+            certMismatchPackage = targetPkg
+            toast("旧版图标包签名不一致，请先卸载旧包")
+            return
+        }
+
+        val beforeUpdateTs = installManager.lastUpdateTimeOf(targetPkg)
+        when (val outcome = installManager.installCustomApk(apkFile)) {
+            is InstallOutcome.SystemPromptLaunched -> {
+                pendingCustomApkPermission = null
+                pendingInstallVerify = PendingInstallVerify(
+                    packageName = targetPkg,
+                    beforeUpdateTimeMs = beforeUpdateTs,
+                    target = ThemeExportTarget.CUSTOM_APK,
+                    summaryMessage = summaryMessage,
+                    styleId = styleId,
+                    snapshotToCommit = snapshotToCommit,
+                )
+                toast("已拉起安装器，请确认安装")
             }
-
-            when (val outcome = installManager.installCustomApk(built.outputFile)) {
-                is InstallOutcome.SystemPromptLaunched -> {
-                    lastExportNotice = "${built.message}\n${deviceApplyGuideHint()}"
-                    toast(built.message)
-                }
-                is InstallOutcome.NeedsUnknownSourcePermission -> {
-                    needsUnknownSourcePrompt = true
-                    toast(outcome.message)
-                }
-                is InstallOutcome.Failed -> toast("安装失败：${outcome.message}")
+            is InstallOutcome.NeedsUnknownSourcePermission -> {
+                pendingCustomApkPermission = PendingCustomApkPermission(
+                    apkFile = apkFile,
+                    packageName = targetPkg,
+                    summaryMessage = summaryMessage,
+                    styleId = styleId,
+                    snapshotToCommit = snapshotToCommit,
+                )
+                needsUnknownSourcePrompt = true
+                toast(outcome.message)
+            }
+            is InstallOutcome.Failed -> {
+                toast("安装失败：${outcome.message}")
             }
         }
     }
 
     fun exportPngZipToUri(destUri: Uri) {
+        flushPendingRecipeSaveSync()
         val cat = catalogData
         val map = mappingBundle
         if (cat == null || map == null) {
@@ -1225,43 +1945,64 @@ class HubState(
             return
         }
         if (packingBusy) return
+        val token = packingTaskToken.incrementAndGet()
         packingBusy = true
         packingPhase = "导出透明 PNG…"
         packingPercent = 0
-        packingCancelFlag = AtomicBoolean(false)
+        val cancelFlag = AtomicBoolean(false)
+        packingCancelFlag = cancelFlag
+        val recipeSnap = activeRecipe
+        val appsSnap = installedApps
+
         scope.launch {
-            val res = PngBundleExporter.exportRecipeZip(
-                context = appContext,
-                destUri = destUri,
-                recipe = activeRecipe,
-                installedApps = installedApps,
-                catalog = cat,
-                mapping = map,
-                assetStore = assetStore,
-                studioRepo = studioRepo,
-                includeCoreApps = includeCoreApps,
-                cancelled = packingCancelFlag,
-                onProgress = { phase, pct ->
-                    scope.launch(Dispatchers.Main) {
-                        packingPhase = phase
-                        packingPercent = pct
-                    }
-                },
-            )
-            packingBusy = false
-            packingPhase = ""
-            packingPercent = 0
-            res.onSuccess { count ->
-                lastExportNotice = "已导出 $count 枚透明 PNG"
-                toast("已导出 $count 枚 PNG")
+            try {
+                val res = PngBundleExporter.exportRecipeZip(
+                    context = appContext,
+                    destUri = destUri,
+                    recipe = recipeSnap,
+                    installedApps = appsSnap,
+                    catalog = cat,
+                    mapping = map,
+                    assetStore = assetStore,
+                    studioRepo = studioRepo,
+                    includeCoreApps = includeCoreApps,
+                    cancelled = cancelFlag,
+                    onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
+                )
+                res.onSuccess { count ->
+                    exportCompletion = ExportCompletionState(
+                        target = ThemeExportTarget.PNG_ZIP,
+                        message = "已导出 $count 枚透明 PNG",
+                        guideHint = deviceApplyGuideHintForFormat("zip", isApk = false, isVendorTheme = false),
+                    )
+                    toast("已导出 $count 枚 PNG")
+                }.onFailure { e ->
+                    toast("导出失败：${e.message ?: "请重试"}")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast("导出失败：${e.message ?: "请重试"}")
+            } finally {
+                if (packingTaskToken.get() == token) {
+                    packingBusy = false
+                    packingPhase = ""
+                    packingPercent = 0
+                }
             }
-                .onFailure { e -> toast("导出失败：${e.message ?: "请重试"}") }
         }
     }
 
     fun exportSingleIconToUri(destUri: Uri) {
-        val target = pendingSingleExportIcon ?: return
+        val restoredRaw = savedStateHandle?.get<String>("pending_single_export")
+        val target = pendingSingleExportIcon ?: restoredRaw?.split('|')?.takeIf { it.size == 3 }?.let { parts ->
+            runCatching { Triple(parts[0], parts[1], IconAssetKind.valueOf(parts[2])) }.getOrNull()
+        }
         pendingSingleExportIcon = null
+        if (target == null) {
+            toast("未找到待保存图标，请重试")
+            return
+        }
         scope.launch {
             PngBundleExporter.exportSingleIcon(appContext, destUri, target.first, target.second, target.third, assetStore)
                 .onSuccess { toast("已保存 PNG") }
@@ -1285,14 +2026,14 @@ class HubState(
         val styleId = activeRecipe.primaryStyleId
         val packInfo = remoteIndex?.packs?.firstOrNull { it.styleId == styleId }
         val styleName = packInfo?.name ?: catalogData?.packById?.get(styleId)?.name ?: "吐司图标"
-        val slug = packInfo?.id ?: "tusi-app"
+        val slug = packInfo?.id ?: config.updateAppId.ifBlank { "tusi-app" }
         scope.launch {
             feedbackManager.packFeedbackZip(
                 selectedApps = selectedApps,
                 styleId = styleId,
                 styleDisplayName = styleName,
                 updateSlug = slug,
-                assistantVersion = BuildConfig.VERSION_NAME,
+                assistantVersion = appVersionName,
             ).onSuccess { result ->
                 waitlist = feedbackManager.loadWaitlist()
                 showFeedbackSheet = false

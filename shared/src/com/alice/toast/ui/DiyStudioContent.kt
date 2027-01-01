@@ -1,15 +1,12 @@
 package com.alice.toast
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -22,19 +19,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.orange.core.motion.orangeOverScroll
-import com.orange.core.theme.OrangeTheme
-import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeSegmentedTabRow
-import com.orange.ui.OrangeSwitch
-import com.orange.ui.OrangeText
 
 internal enum class GlassPresetGroup(val label: String) {
     FEATURED("精选"),
@@ -46,7 +36,7 @@ internal enum class GlassPresetGroup(val label: String) {
 }
 
 private val GLASS_FEATURED_SPECS = listOf(
-    "default" to "原味默认",
+    "default" to "无",
     "glass_crystal_bubble" to "水滴晶玻",
     "clear_original" to "清透原彩",
     "frost_glass" to "乳霜磨砂",
@@ -167,7 +157,7 @@ private val GLASS_DARK_SOLID_SPECS = listOf(
 )
 
 private val GLASS_FRAMELESS_SPECS = listOf(
-    "default" to "原味默认",
+    "default" to "无",
     "bare_frosted" to "无底霜白",
     "bare_white" to "无底纯白",
     "bare_charcoal" to "无底深炭",
@@ -177,7 +167,7 @@ private val GLASS_FRAMELESS_SPECS = listOf(
 )
 
 private val CURATED_LINE_SPECS = listOf(
-    "default" to "原味默认",
+    "default" to "无",
     "line_neon_bare" to "霓虹原彩",
     "line_thin_bare" to "极细彩线",
     "line_tube_bare" to "加粗灯管",
@@ -238,7 +228,7 @@ private val CURATED_SKETCH_SPECS = listOf(
 )
 
 private val CURATED_DOTMATRIX_SPECS = listOf(
-    "default" to "原味默认",
+    "default" to "无",
     "dm_lp_neon" to "霓虹彩灯",
     "dm_lp_nothing_red" to "Nothing红白双灯",
     "dm_lp_nothing" to "Nothing白灯",
@@ -350,7 +340,7 @@ private val CURATED_ORIGAMI_SPECS = listOf(
 )
 
 private val CURATED_SOLID_TONE_SPECS = listOf(
-    "tone_default" to "原味默认",
+    "tone_default" to "无",
     "tone_bright" to "明亮通透",
     "tone_cool" to "冷白清冽",
     "tone_film" to "暖阳胶片",
@@ -475,7 +465,7 @@ internal fun curatedPresetSpecsForStyle(styleId: String, hasBackdrop: Boolean): 
         }
     }
     val signature = SOLID_SIGNATURE_SPECS[norm].orEmpty()
-    return (signature + CURATED_SOLID_TONE_SPECS).distinctBy { it.first }
+    return (listOf("tone_default" to "无") + signature + CURATED_SOLID_TONE_SPECS).distinctBy { it.first }
 }
 
 private fun resolveBackdropPresets(styleId: String, specs: List<Pair<String, String>>): List<DiyPresetEntry> {
@@ -567,11 +557,12 @@ internal fun curatedPresetsForStyle(
 ): List<DiyPresetEntry> {
     val norm = styleId.lowercase()
     if (hasBackdrop) {
-        val specs = if (glassGroup != null && (norm == "glass" || norm == "clear")) {
+        val rawSpecs = if (glassGroup != null && (norm == "glass" || norm == "clear")) {
             curatedGlassPresetSpecs(glassGroup)
         } else {
             curatedPresetSpecsForStyle(styleId, hasBackdrop = true)
         }
+        val specs = (listOf("default" to "无") + rawSpecs).distinctBy { it.first }
         return resolveBackdropPresets(styleId, specs)
     }
     return resolveSolidTonePresets(styleId, curatedPresetSpecsForStyle(styleId, hasBackdrop = false))
@@ -597,8 +588,6 @@ internal fun DiyStudioContent(
     endPad: Dp = 0.dp,
     initialTab: Int = 0,
     onApplyPreset: ((IconBackdrop, IconTone, isFilterPreset: Boolean) -> Unit)? = null,
-    unadaptedMask: Boolean? = null,
-    onUnadaptedMaskChange: ((Boolean) -> Unit)? = null,
     onPickCustomPlate: () -> Unit = {},
     onDeleteCustomPlate: (String) -> Unit = {},
     favoritePresetIds: Set<String> = emptySet(),
@@ -626,7 +615,6 @@ internal fun DiyStudioContent(
             glassGroup = if (showGlassGroups) activeGlassGroup else null,
         )
     }
-    val largeIcons = tone.scale >= LiquidGlassQuickModel.LARGE_ICON_SCALE
 
     Column(modifier = modifier.fillMaxSize()) {
         OrangeSegmentedTabRow(
@@ -650,10 +638,7 @@ internal fun DiyStudioContent(
                 onGlassGroupChange = { activeGlassGroup = it },
                 backdrop = backdrop,
                 tone = tone,
-                largeIcons = largeIcons,
                 renderer = renderer,
-                unadaptedMask = unadaptedMask,
-                onUnadaptedMaskChange = onUnadaptedMaskChange,
                 favoritePresetIds = favoritePresetIds,
                 onToggleFavoritePreset = onToggleFavoritePreset,
                 savedPresets = savedPresets,
@@ -668,11 +653,6 @@ internal fun DiyStudioContent(
                 },
                 startPad = startPad,
                 endPad = endPad,
-                onScaleToggle = { isLarge ->
-                    val scale = if (isLarge) LiquidGlassQuickModel.LARGE_ICON_SCALE
-                    else LiquidGlassQuickModel.STANDARD_ICON_SCALE
-                    onEmit(backdrop, tone.copy(scale = scale))
-                },
                 onPresetClick = { p ->
                     if (onApplyPreset != null) {
                         onApplyPreset(p.backdrop, p.tone, p.isFilterPreset)
@@ -725,21 +705,16 @@ private fun DiyCuratedPresetsTab(
     onGlassGroupChange: (GlassPresetGroup) -> Unit,
     backdrop: IconBackdrop,
     tone: IconTone,
-    largeIcons: Boolean,
     renderer: DiySampleRenderer,
-    unadaptedMask: Boolean?,
-    onUnadaptedMaskChange: ((Boolean) -> Unit)?,
     favoritePresetIds: Set<String>,
     onToggleFavoritePreset: ((String) -> Unit)?,
     savedPresets: List<AppearanceRecipe.SavedPreset>,
     onSelectSavedPreset: (AppearanceRecipe.SavedPreset) -> Unit,
     startPad: Dp,
     endPad: Dp,
-    onScaleToggle: (Boolean) -> Unit,
     onPresetClick: (DiyPresetEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = OrangeTheme.colors
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 78.dp),
         modifier = modifier.orangeOverScroll(),
@@ -747,57 +722,6 @@ private fun DiyCuratedPresetsTab(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        item(key = "diy_quick_bar", span = { GridItemSpan(maxLineSpan) }) {
-            OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        OrangeText(
-                            text = "大小",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                        )
-                        OrangeSegmentedTabRow(
-                            tabs = listOf("标准", "大图"),
-                            selectedIndex = if (largeIcons) 1 else 0,
-                            onTabSelected = { idx -> onScaleToggle(idx == 1) },
-                            accentSelected = false,
-                            height = 26.dp,
-                            cornerRadius = 8.dp,
-                            modifier = Modifier.width(100.dp),
-                        )
-                    }
-                    if (unadaptedMask != null && onUnadaptedMaskChange != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.clickable { onUnadaptedMaskChange(!unadaptedMask) },
-                        ) {
-                            OrangeText(
-                                text = "未适配遮罩",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                            )
-                            OrangeSwitch(
-                                checked = unadaptedMask,
-                                onCheckedChange = onUnadaptedMaskChange,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
         if (showGlassGroups) {
             item(key = "diy_glass_groups", span = { GridItemSpan(maxLineSpan) }) {
                 LazyRow(

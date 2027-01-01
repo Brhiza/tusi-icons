@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -42,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,16 +84,14 @@ import com.orange.ui.OrangeText
 import com.orange.ui.OrangeTextField
 
 private enum class AppReplaceFilter(val label: String) {
-    PENDING("待适配"),
+    PENDING("未适配"),
     ALL("全部"),
     REPLACED("已替换"),
 }
 
 private enum class ReplaceSheetTab(val label: String) {
-    CROSS_STYLE("跨风格"),
-    ORIGINALS("原版"),
-    LIBRARY("图库"),
-    GENERIC("通用"),
+    RECOMMENDED("推荐"),
+    LIBRARY("全部图库"),
     COMMUNITY("社区"),
 }
 
@@ -108,7 +109,7 @@ internal fun AppsReplaceTab(
     val origLabel = OriginalsCatalogStore.originalsLabelForStyle(primaryStyle)
     val preferOriginals = recipe.preferOriginalsFor(primaryStyle)
 
-    val sessionHandled = hub.sessionHandledPending[primaryStyle].orEmpty()
+    val sessionHandled = hub.sessionHandledFor(primaryStyle)
 
     val counts = remember(hub.installedApps, recipe, catalog, mapping, primaryStyle, origLabel) {
         val ov = recipe.overridesFor(primaryStyle)
@@ -151,7 +152,7 @@ internal fun AppsReplaceTab(
 
     var showSearch by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    var darkPreview by remember { mutableStateOf(false) }
+    val darkPreview = hub.sharedDarkPreview
 
     val searchIndex = remember(catalog) { IconSearchEngine.buildIndex(catalog) }
 
@@ -229,11 +230,11 @@ internal fun AppsReplaceTab(
                 OrangeChip(
                     label = if (darkPreview) "深底" else "浅底",
                     selected = darkPreview,
-                    minHeight = 28.dp,
+                    minHeight = 30.dp,
                     cornerRadius = 9.dp,
-                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
-                    modifier = Modifier.height(28.dp),
-                    onClick = { darkPreview = !darkPreview },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp),
+                    onClick = { hub.sharedDarkPreview = !hub.sharedDarkPreview },
                 )
             }
             OrangeIconButton(
@@ -241,10 +242,10 @@ internal fun AppsReplaceTab(
                     showSearch = !showSearch
                     if (!showSearch) search = ""
                 },
-                size = 28.dp,
-                modifier = Modifier.size(28.dp),
+                size = 38.dp,
+                modifier = Modifier.size(38.dp).semantics { contentDescription = "搜索应用" },
             ) {
-                SearchIcon(tint = if (showSearch) colors.primary else colors.textPrimary, size = 15.dp)
+                SearchIcon(tint = if (showSearch) colors.primary else colors.textPrimary, size = 16.dp)
             }
         }
 
@@ -345,18 +346,18 @@ internal fun AppsReplaceTab(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 OrangeText(
-                                    text = if (unadaptedCount > 0) "待适配 $unadaptedCount 款" else "已全部处理，可核对效果",
+                                    text = if (unadaptedCount > 0) "未适配 $unadaptedCount 款" else "已全部处理，可核对效果",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.primary,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (hub.lastAutoAdaptBackup != null) {
+                                    if (hub.lastAutoAdaptBackup != null && hub.lastAutoAdaptBackup?.recipeId == recipe.id) {
                                         OrangeButton(
                                             text = "撤销",
                                             style = OrangeButtonStyle.Ghost,
-                                            minHeight = 24.dp,
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            minHeight = 32.dp,
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                             onClick = { hub.undoLastAutoAdapt() },
                                         )
                                     }
@@ -364,8 +365,8 @@ internal fun AppsReplaceTab(
                                         OrangeButton(
                                             text = "完成",
                                             style = OrangeButtonStyle.Ghost,
-                                            minHeight = 24.dp,
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            minHeight = 32.dp,
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                             onClick = {
                                                 hub.clearSessionHandledPending(primaryStyle)
                                                 activeFilter = AppReplaceFilter.ALL
@@ -381,29 +382,29 @@ internal fun AppsReplaceTab(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     OrangeButton(
-                                        text = "申请适配",
-                                        minHeight = 30.dp,
-                                        cornerRadius = 8.dp,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { hub.showFeedbackSheet = true },
+                                        text = "一键补齐",
+                                        minHeight = 36.dp,
+                                        cornerRadius = 9.dp,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                        modifier = Modifier.weight(1.15f),
+                                        onClick = { hub.oneClickFillAllUnadapted() },
                                     )
                                     OrangeButton(
-                                        text = "智能匹配",
+                                        text = "统一底板",
                                         style = OrangeButtonStyle.Secondary,
-                                        minHeight = 30.dp,
-                                        cornerRadius = 8.dp,
+                                        minHeight = 36.dp,
+                                        cornerRadius = 9.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                         modifier = Modifier.weight(1f),
-                                        onClick = { hub.oneClickAdaptUnadapted() },
+                                        onClick = { hub.applyMaskChoicesBatch(remainingApps) },
                                     )
                                     OrangeButton(
-                                        text = "套遮罩",
+                                        text = "申请适配",
                                         style = OrangeButtonStyle.Ghost,
-                                        minHeight = 30.dp,
-                                        cornerRadius = 8.dp,
+                                        minHeight = 36.dp,
+                                        cornerRadius = 9.dp,
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        onClick = { hub.applyMaskChoicesBatch(remainingApps) },
+                                        onClick = { hub.showFeedbackSheet = true },
                                     )
                                 }
                             }
@@ -429,7 +430,7 @@ internal fun AppsReplaceTab(
                         },
                         onApplyMask = { hub.applyMaskChoice(app) },
                         onUndo = {
-                            hub.setAppOverride(app.flatComponent, null)
+                            hub.setAppOverride(app.flatComponent, null, showUndo = true, appLabel = app.label)
                             hub.unmarkHandledInPending(app.flatComponent)
                         },
                         onRowClick = {
@@ -588,27 +589,27 @@ private fun PendingAppRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     val tag = when (resolvedSrc) {
-                        is ResolvedIconSource.MaskedOriginal -> "已套遮罩"
+                        is ResolvedIconSource.MaskedOriginal -> "已统一底板"
                         is ResolvedIconSource.LocalFile -> "自定义图"
                         is ResolvedIconSource.RemoteAsset -> if (resolvedSrc.key.iconId.startsWith("generic_")) "通用图标" else "图库图标"
                         ResolvedIconSource.KeepOriginal -> "保留原标"
                         ResolvedIconSource.Unadapted -> ""
                     }
                     if (tag.isNotEmpty()) {
-                        OrangeText(text = tag, fontSize = 10.sp, color = colors.primary, maxLines = 1)
+                        OrangeText(text = tag, fontSize = 11.sp, color = colors.primary, maxLines = 1)
                     }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     OrangeChip(
                         label = "重选",
                         selected = false,
-                        minHeight = 26.dp,
+                        minHeight = 32.dp,
                         cornerRadius = 8.dp,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(26.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.sizeIn(minHeight = 36.dp),
                         onClick = onRowClick,
                     )
                     OrangeChip(
@@ -617,10 +618,10 @@ private fun PendingAppRow(
                         containerColor = Color.Transparent,
                         contentColor = colors.primary,
                         borderColor = Color.Transparent,
-                        minHeight = 26.dp,
+                        minHeight = 32.dp,
                         cornerRadius = 8.dp,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                        modifier = Modifier.height(26.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.sizeIn(minHeight = 36.dp),
                         onClick = onUndo,
                     )
                 }
@@ -631,7 +632,7 @@ private fun PendingAppRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                SystemAppIconImage(app.packageName, 32.dp)
+                SystemAppIconImage(app.packageName, 34.dp)
                 OrangeText(
                     text = app.label,
                     fontSize = 13.sp,
@@ -643,36 +644,27 @@ private fun PendingAppRow(
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     OrangeChip(
-                        label = "通用",
+                        label = "更换",
                         selected = false,
-                        minHeight = 26.dp,
+                        minHeight = 32.dp,
                         cornerRadius = 8.dp,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(26.dp),
-                        onClick = onOpenGeneric,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.sizeIn(minHeight = 36.dp),
+                        onClick = onRowClick,
                     )
                     OrangeChip(
-                        label = "图库",
-                        selected = false,
-                        minHeight = 26.dp,
-                        cornerRadius = 8.dp,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(26.dp),
-                        onClick = onOpenLibrary,
-                    )
-                    OrangeChip(
-                        label = "遮罩",
+                        label = "统一底板",
                         selected = false,
                         containerColor = Color.Transparent,
                         contentColor = colors.textSecondary,
                         borderColor = Color.Transparent,
-                        minHeight = 26.dp,
+                        minHeight = 32.dp,
                         cornerRadius = 8.dp,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                        modifier = Modifier.height(26.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.sizeIn(minHeight = 36.dp),
                         onClick = onApplyMask,
                     )
                 }
@@ -688,6 +680,38 @@ internal fun AppIconReplaceSheet(
     app: InstalledAppEntry,
     onPickLocalIcon: () -> Unit,
     onSaveSingleIcon: (String) -> Unit,
+) {
+    OrangeBottomSheet(
+        visible = true,
+        onDismissRequest = {
+            hub.pendingReplaceInitialTab = -1
+            hub.pendingCompareApp = null
+        },
+        title = app.label,
+    ) {
+        AppIconReplacePanel(
+            hub = hub,
+            app = app,
+            inlineMode = false,
+            onPickLocalIcon = onPickLocalIcon,
+            onSaveSingleIcon = onSaveSingleIcon,
+            onClose = {
+                hub.pendingReplaceInitialTab = -1
+                hub.pendingCompareApp = null
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AppIconReplacePanel(
+    hub: HubState,
+    app: InstalledAppEntry,
+    inlineMode: Boolean,
+    onPickLocalIcon: () -> Unit,
+    onSaveSingleIcon: (String) -> Unit,
+    onClose: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val catalog = hub.catalogData ?: return
@@ -707,59 +731,65 @@ internal fun AppIconReplaceSheet(
     }
     val currentSrc = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
 
-    val sheetTabs = remember(origLabel) {
-        if (origLabel != null) {
-            listOf(
-                ReplaceSheetTab.CROSS_STYLE,
-                ReplaceSheetTab.ORIGINALS,
-                ReplaceSheetTab.LIBRARY,
-                ReplaceSheetTab.GENERIC,
-                ReplaceSheetTab.COMMUNITY,
-            )
+    val hasMultiStyle = catalog.packs.size > 1
+    val hasCommunity = remember(hub.communityCatalog.icons, hasMultiStyle, primaryStyle) {
+        if (hasMultiStyle) {
+            hub.communityCatalog.icons.isNotEmpty()
         } else {
-            listOf(
-                ReplaceSheetTab.CROSS_STYLE,
-                ReplaceSheetTab.LIBRARY,
-                ReplaceSheetTab.GENERIC,
-                ReplaceSheetTab.COMMUNITY,
-            )
+            hub.communityCatalog.icons.any { normalizeStyleId(it.style) == primaryStyle }
         }
     }
 
-    val initialTab = remember(app.flatComponent, hub.pendingReplaceInitialTab, item != null, isSelfDrawable) {
-        when (hub.pendingReplaceInitialTab) {
-            0 -> ReplaceSheetTab.CROSS_STYLE
-            1 -> ReplaceSheetTab.LIBRARY
-            2 -> ReplaceSheetTab.GENERIC
-            3 -> ReplaceSheetTab.COMMUNITY
-            else -> if (item != null || defaultOrigRef != null || isSelfDrawable) ReplaceSheetTab.CROSS_STYLE else ReplaceSheetTab.GENERIC
+    val sheetTabs = remember(hasCommunity) {
+        buildList {
+            add(ReplaceSheetTab.RECOMMENDED)
+            add(ReplaceSheetTab.LIBRARY)
+            if (hasCommunity) add(ReplaceSheetTab.COMMUNITY)
         }
     }
+
+    val initialTab = remember(app.flatComponent, hub.pendingReplaceInitialTab, sheetTabs) {
+        val requested = when (hub.pendingReplaceInitialTab) {
+            1 -> ReplaceSheetTab.LIBRARY
+            3 -> ReplaceSheetTab.COMMUNITY
+            else -> ReplaceSheetTab.RECOMMENDED
+        }
+        if (requested in sheetTabs) requested else sheetTabs.first()
+    }
     var selectedTab by remember(app.flatComponent, initialTab) { mutableStateOf(initialTab) }
-    val selectedTabIndex = sheetTabs.indexOf(selectedTab).coerceAtLeast(0)
+    val effectiveTab = if (selectedTab in sheetTabs) selectedTab else sheetTabs.first()
+    val selectedTabIndex = sheetTabs.indexOf(effectiveTab).coerceAtLeast(0)
 
     var libraryStyleId by remember(recipe.primaryStyleId) { mutableStateOf(recipe.primaryStyleId) }
     var libraryQuery by remember { mutableStateOf("") }
-    var originalsQuery by remember { mutableStateOf("") }
     var genericQuery by remember { mutableStateOf("") }
     var communityQuery by remember { mutableStateOf("") }
+    var showMoreActions by remember { mutableStateOf(false) }
+    var showAllOriginals by remember(app.flatComponent) { mutableStateOf(false) }
     val orderedPacks = remember(catalog.packs) { catalog.packs.sortedBy { styleOrderIndex(it.id) } }
 
-    OrangeBottomSheet(
-        visible = true,
-        onDismissRequest = {
-            hub.pendingReplaceInitialTab = -1
-            hub.pendingCompareApp = null
-        },
-        title = app.label,
-    ) {
+    fun applyAndMaybeClose(override: IconOverride?) {
+        hub.setAppOverride(
+            flatComponent = app.flatComponent,
+            override = override,
+            showUndo = true,
+            appLabel = app.label,
+        )
+        if (!inlineMode) onClose()
+    }
+
+    val bodyModifier = if (inlineMode) {
+        Modifier.fillMaxSize().padding(bottom = 6.dp)
+    } else {
+        Modifier.fillMaxWidth().heightIn(max = 580.dp).padding(bottom = 12.dp)
+    }
+
+    val content: @Composable () -> Unit = {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 580.dp)
-                .padding(bottom = 12.dp),
+            modifier = bodyModifier,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Header with current preview + actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -771,10 +801,10 @@ internal fun AppIconReplaceSheet(
                         styleId = currentSrc.key.styleId,
                         iconId = currentSrc.key.iconId,
                         kind = currentSrc.key.kind,
-                        size = 52.dp,
+                        size = 50.dp,
                         fallbackText = app.label,
                     )
-                    is ResolvedIconSource.LocalFile -> LocalCustomIconImage(hub.studioRepo, currentSrc.fileName, 52.dp)
+                    is ResolvedIconSource.LocalFile -> LocalCustomIconImage(hub.studioRepo, currentSrc.fileName, 50.dp)
                     is ResolvedIconSource.MaskedOriginal -> MaskedAppPreviewImage(
                         packageName = app.packageName,
                         primaryStyleId = recipe.primaryStyleId,
@@ -783,15 +813,25 @@ internal fun AppIconReplaceSheet(
                     )
                     else -> SystemAppIconImage(app.packageName, 48.dp)
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (inlineMode) {
+                        OrangeText(
+                            text = app.label,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     val tagText = when (currentSrc) {
                         is ResolvedIconSource.RemoteAsset -> when (currentSrc.key.kind) {
-                            IconAssetKind.ORIGINAL -> OriginalsCatalogStore.originalsLabelForStyle(currentSrc.key.styleId) ?: "原版"
+                            IconAssetKind.ORIGINAL -> OriginalsCatalogStore.originalsLabelForStyle(currentSrc.key.styleId) ?: "经典原版"
                             IconAssetKind.SERIES -> "${catalog.packById[currentSrc.key.styleId]?.shortName ?: currentSrc.key.styleId}·系"
                             IconAssetKind.MAIN -> catalog.packById[currentSrc.key.styleId]?.shortName ?: currentSrc.key.styleId
                         }
                         is ResolvedIconSource.LocalFile -> "自定义图片"
-                        is ResolvedIconSource.MaskedOriginal -> "已套遮罩"
+                        is ResolvedIconSource.MaskedOriginal -> "已统一底板"
                         ResolvedIconSource.KeepOriginal -> "保留原标"
                         ResolvedIconSource.Unadapted -> "未适配"
                     }
@@ -800,58 +840,74 @@ internal fun AppIconReplaceSheet(
                         tone = if (currentSrc is ResolvedIconSource.Unadapted) OrangeTagTone.Warning else OrangeTagTone.Primary,
                     )
                 }
+                if (inlineMode) {
+                    OrangeChip(
+                        label = "收起",
+                        minHeight = 32.dp,
+                        onClick = onClose,
+                    )
+                }
             }
 
+            // Compact action strip (primary actions inline, PNG export under "更多")
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OrangeChip(label = "上传图片", minHeight = 32.dp, onClick = onPickLocalIcon)
+                OrangeChip(label = "相册选图", minHeight = 34.dp, onClick = onPickLocalIcon)
                 OrangeChip(
-                    label = "遮罩",
-                    minHeight = 32.dp,
-                    onClick = {
-                        hub.applyMaskChoice(app)
-                        hub.pendingCompareApp = null
-                    },
+                    label = "统一底板",
+                    minHeight = 34.dp,
+                    onClick = { applyAndMaybeClose(IconOverride.MaskedOriginal) },
                 )
                 OrangeChip(
                     label = "保留原标",
-                    minHeight = 32.dp,
-                    onClick = {
-                        hub.setAppOverride(app.flatComponent, IconOverride.KeepOriginal)
-                        hub.pendingCompareApp = null
-                    },
+                    minHeight = 34.dp,
+                    onClick = { applyAndMaybeClose(IconOverride.KeepOriginal) },
                 )
-                if (currentSrc is ResolvedIconSource.RemoteAsset) {
-                    OrangeChip(
-                        label = "存 PNG",
-                        minHeight = 32.dp,
-                        onClick = {
-                            hub.pendingSingleExportIcon = Triple(
-                                currentSrc.key.styleId,
-                                currentSrc.key.iconId,
-                                currentSrc.key.kind,
-                            )
-                            hub.pendingCompareApp = null
-                            onSaveSingleIcon("${currentSrc.key.styleId}_${currentSrc.key.iconId}.png")
-                        },
-                    )
-                }
                 if (recipe.overridesFor(primaryStyle).containsKey(app.flatComponent)) {
                     OrangeChip(
                         label = "恢复默认",
                         selected = true,
-                        minHeight = 32.dp,
-                        onClick = {
-                            hub.setAppOverride(app.flatComponent, null)
-                            hub.pendingCompareApp = null
-                        },
+                        minHeight = 34.dp,
+                        onClick = { applyAndMaybeClose(null) },
+                    )
+                }
+                if (currentSrc is ResolvedIconSource.RemoteAsset) {
+                    OrangeChip(
+                        label = "更多",
+                        selected = showMoreActions,
+                        minHeight = 34.dp,
+                        onClick = { showMoreActions = !showMoreActions },
                     )
                 }
             }
+            AnimatedVisibility(visible = showMoreActions && currentSrc is ResolvedIconSource.RemoteAsset) {
+                if (currentSrc is ResolvedIconSource.RemoteAsset) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OrangeChip(
+                            label = "保存为透明 PNG",
+                            minHeight = 34.dp,
+                            onClick = {
+                                showMoreActions = false
+                                hub.pendingSingleExportIcon = Triple(
+                                    currentSrc.key.styleId,
+                                    currentSrc.key.iconId,
+                                    currentSrc.key.kind,
+                                )
+                                if (!inlineMode) onClose()
+                                onSaveSingleIcon("${currentSrc.key.styleId}_${currentSrc.key.iconId}.png")
+                            },
+                        )
+                    }
+                }
+            }
 
+            // Max 3 crisp tabs: 推荐 / 全部图库 / 社区
             OrangeSegmentedTabRow(
                 tabs = sheetTabs.map { it.label },
                 selectedIndex = selectedTabIndex,
@@ -862,344 +918,263 @@ internal fun AppIconReplaceSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            when (selectedTab) {
-                ReplaceSheetTab.CROSS_STYLE -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp)
-                            .verticalScroll(rememberScrollState())
-                            .orangeOverScroll(),
-                    ) {
-                        if (item == null && defaultOrigRef == null && !isSelfDrawable) {
-                            OrangeText(
-                                text = "当前应用未收录，可在「图库」「通用」「社区」选择或上传图片",
-                                fontSize = 12.5.sp,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(vertical = 20.dp),
-                            )
-                        } else {
-                            val tileShape = G2RoundedCornerShape(12.dp)
-                            val crossTiles = buildList<@Composable () -> Unit> {
-                                if (origLabel != null && defaultOrigRef != null) {
-                                    val isOrigActive = currentSrc is ResolvedIconSource.RemoteAsset &&
-                                        currentSrc.key.kind == IconAssetKind.ORIGINAL &&
-                                        currentSrc.key.iconId == defaultOrigRef
-                                    add {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(tileShape)
-                                                .background(if (isOrigActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
-                                                .border(
-                                                    width = if (isOrigActive) 1.5.dp else 0.dp,
-                                                    color = if (isOrigActive) colors.primary else Color.Transparent,
-                                                    shape = tileShape,
-                                                )
-                                                .clickable {
-                                                    hub.setAppOverride(
-                                                        app.flatComponent,
-                                                        IconOverride.OriginalIcon(primaryStyle, defaultOrigRef),
-                                                    )
-                                                    hub.pendingCompareApp = null
-                                                }
-                                                .padding(horizontal = 3.dp, vertical = 5.dp),
-                                        ) {
-                                            HybridIconImage(
-                                                assetStore = hub.assetStore,
-                                                styleId = primaryStyle,
-                                                iconId = defaultOrigRef,
-                                                kind = IconAssetKind.ORIGINAL,
-                                                size = 46.dp,
-                                                fallbackText = app.label,
-                                            )
-                                            OrangeText(
-                                                text = origLabel,
-                                                fontSize = 10.5.sp,
-                                                color = if (isOrigActive) colors.primary else colors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                        }
-                                    }
-                                }
-                                if (item != null) {
-                                    orderedPacks.forEach { p ->
-                                        if (item.hasMainIn(p.bitIndex)) {
-                                            val isActive = currentSrc is ResolvedIconSource.RemoteAsset &&
-                                                currentSrc.key.styleId == p.id &&
-                                                currentSrc.key.kind == IconAssetKind.MAIN &&
-                                                currentSrc.key.iconId == item.id
-                                            add {
-                                                Column(
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(tileShape)
-                                                        .background(if (isActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
-                                                        .border(
-                                                            width = if (isActive) 1.5.dp else 0.dp,
-                                                            color = if (isActive) colors.primary else Color.Transparent,
-                                                            shape = tileShape,
-                                                        )
-                                                        .clickable {
-                                                            hub.setAppOverride(
-                                                                app.flatComponent,
-                                                                IconOverride.StyleIcon(p.id, item.id, useSeries = false),
-                                                            )
-                                                            hub.pendingCompareApp = null
-                                                        }
-                                                        .padding(horizontal = 3.dp, vertical = 5.dp),
-                                                ) {
-                                                    HybridIconImage(
-                                                        assetStore = hub.assetStore,
-                                                        styleId = p.id,
-                                                        iconId = item.id,
-                                                        size = 46.dp,
-                                                        fallbackText = p.shortName,
-                                                        darkPlate = p.needsDarkBg,
-                                                    )
-                                                    OrangeText(
-                                                        text = p.shortName,
-                                                        fontSize = 10.5.sp,
-                                                        color = if (isActive) colors.primary else colors.textSecondary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        textAlign = TextAlign.Center,
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                    )
-                                                }
-                                            }
-                                            if (item.series != null && item.hasSeriesIn(p.bitIndex)) {
-                                                val isSeriesActive = currentSrc is ResolvedIconSource.RemoteAsset &&
-                                                    currentSrc.key.styleId == p.id &&
-                                                    currentSrc.key.kind == IconAssetKind.SERIES
-                                                add {
-                                                    Column(
-                                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clip(tileShape)
-                                                            .background(if (isSeriesActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
-                                                            .border(
-                                                                width = if (isSeriesActive) 1.5.dp else 0.dp,
-                                                                color = if (isSeriesActive) colors.primary else Color.Transparent,
-                                                                shape = tileShape,
-                                                            )
-                                                            .clickable {
-                                                                hub.setAppOverride(
-                                                                    app.flatComponent,
-                                                                    IconOverride.StyleIcon(p.id, item.id, useSeries = true),
-                                                                )
-                                                                hub.pendingCompareApp = null
-                                                            }
-                                                            .padding(horizontal = 3.dp, vertical = 5.dp),
-                                                    ) {
-                                                        HybridIconImage(
-                                                            assetStore = hub.assetStore,
-                                                            styleId = p.id,
-                                                            iconId = item.series.stem,
-                                                            kind = IconAssetKind.SERIES,
-                                                            size = 46.dp,
-                                                            fallbackText = p.shortName,
-                                                            darkPlate = p.needsDarkBg,
-                                                        )
-                                                        OrangeText(
-                                                            text = "${p.shortName}·系",
-                                                            fontSize = 10.5.sp,
-                                                            color = if (isSeriesActive) colors.primary else colors.textSecondary,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            textAlign = TextAlign.Center,
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else if (isSelfDrawable) {
-                                    orderedPacks.forEach { p ->
-                                        val isActive = currentSrc is ResolvedIconSource.RemoteAsset &&
-                                            currentSrc.key.styleId == p.id &&
-                                            currentSrc.key.kind == IconAssetKind.MAIN &&
-                                            currentSrc.key.iconId == "toast_self"
-                                        add {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(tileShape)
-                                                    .background(if (isActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
-                                                    .border(
-                                                        width = if (isActive) 1.5.dp else 0.dp,
-                                                        color = if (isActive) colors.primary else Color.Transparent,
-                                                        shape = tileShape,
-                                                    )
-                                                    .clickable {
-                                                        hub.setAppOverride(
-                                                            app.flatComponent,
-                                                            IconOverride.StyleIcon(p.id, "toast_self", useSeries = false),
-                                                        )
-                                                        hub.pendingCompareApp = null
-                                                    }
-                                                    .padding(horizontal = 3.dp, vertical = 5.dp),
-                                            ) {
-                                                HybridIconImage(
-                                                    assetStore = hub.assetStore,
-                                                    styleId = p.id,
-                                                    iconId = "toast_self",
-                                                    size = 46.dp,
-                                                    fallbackText = p.shortName,
-                                                    darkPlate = p.needsDarkBg,
-                                                )
-                                                OrangeText(
-                                                    text = p.shortName,
-                                                    fontSize = 10.5.sp,
-                                                    color = if (isActive) colors.primary else colors.textSecondary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    textAlign = TextAlign.Center,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                crossTiles.chunked(4).forEach { row ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        row.forEach { cell ->
-                                            Box(modifier = Modifier.weight(1f)) { cell() }
-                                        }
-                                        repeat((4 - row.size).coerceAtLeast(0)) {
-                                            Box(modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
+            val listModifier = if (inlineMode) {
+                Modifier.fillMaxWidth().weight(1f)
+            } else {
+                Modifier.fillMaxWidth().heightIn(max = 350.dp)
+            }
+
+            when (effectiveTab) {
+                ReplaceSheetTab.RECOMMENDED -> {
+                    val genericIndex = remember(catalog) { IconSearchEngine.buildIndex(catalog) }
+                    val primaryBit = catalog.packBitIndex(primaryStyle)
+                    val hasPrimaryGeneric = remember(catalog, primaryBit) {
+                        catalog.genericItems.any { it.hasMainIn(primaryBit) }
                     }
-                }
-                ReplaceSheetTab.ORIGINALS -> {
-                    val poolItems = remember(primaryStyle) {
-                        OriginalsCatalogStore.allOriginalItemsForStyle(primaryStyle)
-                    }
-                    val matches by produceState(
-                        initialValue = poolItems,
-                        poolItems,
-                        originalsQuery,
-                        defaultOrigRef,
+                    val targetStyle = if (hasPrimaryGeneric) primaryStyle else "toast"
+                    val targetBit = catalog.packBitIndex(targetStyle)
+                    val targetMeta = catalog.packById[targetStyle]
+                    val genericMatches by produceState(
+                        initialValue = emptyList<com.alice.tusi.catalog.CatalogItem>(),
+                        genericIndex,
+                        targetBit,
+                        genericQuery,
+                        app,
+                        targetStyle,
                     ) {
-                        val q = originalsQuery.trim()
+                        val q = genericQuery.trim()
                         if (q.isNotEmpty()) delay(150L)
                         value = withContext(Dispatchers.Default) {
-                            val ranked = IconSearchEngine.searchOriginals(poolItems, q)
-                            if (q.isEmpty() && defaultOrigRef != null) {
-                                val top = ranked.firstOrNull { it.ref == defaultOrigRef }
-                                if (top != null) listOf(top) + ranked.filter { it.ref != defaultOrigRef } else ranked
+                            val base = genericIndex.searchGeneric(q, targetBit)
+                            if (q.isEmpty()) {
+                                val suggested = OneClickAdaptEngine.suggestGenericForApp(app, targetStyle, catalog)
+                                if (suggested != null) listOf(suggested) + base.filter { it.id != suggested.id }
+                                else base
                             } else {
-                                ranked
+                                base
                             }
                         }
                     }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 350.dp),
+
+                    val poolItems = remember(primaryStyle, showAllOriginals) {
+                        if (showAllOriginals) OriginalsCatalogStore.allOriginalItemsForStyle(primaryStyle)
+                        else emptyList()
+                    }
+                    val tileShape = G2RoundedCornerShape(12.dp)
+
+                    val crossTiles = remember(item, isSelfDrawable, origLabel, defaultOrigRef, orderedPacks, currentSrc) {
+                        buildList<Pair<String, Triple<String, String, IconAssetKind>>> {
+                            if (origLabel != null && defaultOrigRef != null) {
+                                add(origLabel to Triple(primaryStyle, defaultOrigRef, IconAssetKind.ORIGINAL))
+                            }
+                            if (item != null) {
+                                orderedPacks.forEach { p ->
+                                    if (item.hasMainIn(p.bitIndex)) {
+                                        add(p.shortName to Triple(p.id, item.id, IconAssetKind.MAIN))
+                                        if (item.series != null && item.hasSeriesIn(p.bitIndex)) {
+                                            add("${p.shortName}·系" to Triple(p.id, item.series.stem, IconAssetKind.SERIES))
+                                        }
+                                    }
+                                }
+                            } else if (isSelfDrawable) {
+                                orderedPacks.forEach { p ->
+                                    add(p.shortName to Triple(p.id, "toast_self", IconAssetKind.MAIN))
+                                }
+                            }
+                        }
+                    }
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 68.dp),
+                        modifier = listModifier.orangeOverScroll(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OrangeTextField(
-                            value = originalsQuery,
-                            onValueChange = { originalsQuery = it },
-                            placeholder = "搜索${origLabel ?: "原版"}（共 ${poolItems.size} 枚）",
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (matches.isEmpty()) {
-                            OrangeEmptyState(title = "无匹配原版图标")
-                        } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = 68.dp),
-                                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).orangeOverScroll(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                items(matches, key = { it.ref }) { orig ->
-                                    val isCurrent = currentSrc is ResolvedIconSource.RemoteAsset &&
-                                        currentSrc.key.kind == IconAssetKind.ORIGINAL &&
-                                        currentSrc.key.iconId == orig.ref
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier
-                                            .clip(G2RoundedCornerShape(10.dp))
-                                            .background(if (isCurrent) colors.primary.copy(alpha = 0.08f) else Color.Transparent)
-                                            .clickable {
-                                                hub.setAppOverride(
-                                                    app.flatComponent,
-                                                    IconOverride.OriginalIcon(primaryStyle, orig.ref),
-                                                )
-                                                hub.pendingCompareApp = null
-                                            }
-                                            .padding(4.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.TopEnd) {
-                                            HybridIconImage(
-                                                assetStore = hub.assetStore,
-                                                styleId = primaryStyle,
-                                                iconId = orig.ref,
-                                                kind = IconAssetKind.ORIGINAL,
-                                                size = 44.dp,
-                                                fallbackText = orig.name,
-                                            )
-                                            if (isCurrent) {
-                                                SelectionCheckBadge(
-                                                    checked = true,
-                                                    borderColor = colors.cardSurface,
-                                                    modifier = Modifier.offset(x = 3.dp, y = (-3).dp),
-                                                    size = 15.dp,
-                                                )
-                                            }
-                                        }
-                                        OrangeText(
-                                            text = orig.name,
-                                            fontSize = 10.5.sp,
-                                            color = if (isCurrent) colors.primary else colors.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center,
+                        if (crossTiles.isNotEmpty() && genericQuery.isBlank()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "rec_style_header") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    OrangeText(
+                                        text = if (hasMultiStyle) "各风格与原版" else "当前可用",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textSecondary,
+                                    )
+                                    if (origLabel != null) {
+                                        OrangeChip(
+                                            label = if (showAllOriginals) "收起全部$origLabel" else "浏览全部$origLabel",
+                                            minHeight = 28.dp,
+                                            onClick = { showAllOriginals = !showAllOriginals },
                                         )
                                     }
                                 }
                             }
+                            items(crossTiles.size, key = { idx -> "rec_cs_$idx" }) { idx ->
+                                val (label, keyTuple) = crossTiles[idx]
+                                val (sid, iconId, kind) = keyTuple
+                                val isActive = currentSrc is ResolvedIconSource.RemoteAsset &&
+                                    currentSrc.key.styleId == sid &&
+                                    currentSrc.key.kind == kind &&
+                                    currentSrc.key.iconId == iconId
+                                val meta = catalog.packById[sid]
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(tileShape)
+                                        .background(if (isActive) colors.primary.copy(alpha = 0.1f) else Color.Transparent)
+                                        .border(
+                                            width = if (isActive) 1.5.dp else 0.dp,
+                                            color = if (isActive) colors.primary else Color.Transparent,
+                                            shape = tileShape,
+                                        )
+                                        .clickable {
+                                            val ov = when (kind) {
+                                                IconAssetKind.ORIGINAL -> IconOverride.OriginalIcon(sid, iconId)
+                                                IconAssetKind.SERIES -> IconOverride.StyleIcon(sid, item?.id ?: iconId, useSeries = true)
+                                                IconAssetKind.MAIN -> IconOverride.StyleIcon(sid, if (isSelfDrawable) "toast_self" else item?.id ?: iconId, useSeries = false)
+                                            }
+                                            applyAndMaybeClose(ov)
+                                        }
+                                        .padding(horizontal = 3.dp, vertical = 5.dp),
+                                ) {
+                                    HybridIconImage(
+                                        assetStore = hub.assetStore,
+                                        styleId = sid,
+                                        iconId = iconId,
+                                        kind = kind,
+                                        size = 46.dp,
+                                        fallbackText = label,
+                                        darkPlate = meta?.needsDarkBg == true && kind != IconAssetKind.ORIGINAL,
+                                    )
+                                    OrangeText(
+                                        text = label,
+                                        fontSize = 10.5.sp,
+                                        color = if (isActive) colors.primary else colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        } else if (origLabel != null && genericQuery.isBlank()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "rec_orig_btn") {
+                                OrangeChip(
+                                    label = if (showAllOriginals) "收起全部$origLabel" else "浏览全部$origLabel",
+                                    minHeight = 32.dp,
+                                    onClick = { showAllOriginals = !showAllOriginals },
+                                )
+                            }
                         }
-                        if (!origCopyright.isNullOrBlank()) {
-                            OrangeText(
-                                text = origCopyright,
-                                fontSize = 10.sp,
-                                color = colors.textTertiary,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+
+                        if (showAllOriginals && poolItems.isNotEmpty() && genericQuery.isBlank()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "rec_all_orig_header") {
+                                OrangeText(
+                                    text = "${origLabel ?: "原版"}（${poolItems.size} 枚）",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            items(poolItems.take(90), key = { "orig:${it.ref}" }) { orig ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier
+                                        .clip(tileShape)
+                                        .clickable { applyAndMaybeClose(IconOverride.OriginalIcon(primaryStyle, orig.ref)) }
+                                        .padding(4.dp),
+                                ) {
+                                    HybridIconImage(
+                                        assetStore = hub.assetStore,
+                                        styleId = primaryStyle,
+                                        iconId = orig.ref,
+                                        kind = IconAssetKind.ORIGINAL,
+                                        size = 44.dp,
+                                        fallbackText = orig.name,
+                                    )
+                                    OrangeText(
+                                        text = orig.name,
+                                        fontSize = 10.5.sp,
+                                        color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                            if (!origCopyright.isNullOrBlank()) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "rec_orig_cr") {
+                                    OrangeText(
+                                        text = origCopyright,
+                                        fontSize = 10.sp,
+                                        color = colors.textTertiary,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "rec_gen_search") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = if (crossTiles.isNotEmpty()) 6.dp else 0.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                OrangeText(
+                                    text = "通用替代图标",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.textSecondary,
+                                )
+                                OrangeTextField(
+                                    value = genericQuery,
+                                    onValueChange = { genericQuery = it },
+                                    placeholder = "搜索通用图标（如浏览器、相机、工具）",
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+
+                        items(genericMatches, key = { "gen:${it.id}" }) { cand ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(G2RoundedCornerShape(10.dp))
+                                    .clickable { applyAndMaybeClose(IconOverride.GenericIcon(targetStyle, cand.id)) }
+                                    .padding(4.dp),
+                            ) {
+                                HybridIconImage(
+                                    assetStore = hub.assetStore,
+                                    styleId = targetStyle,
+                                    iconId = cand.id,
+                                    size = 44.dp,
+                                    fallbackText = cand.name,
+                                    darkPlate = targetMeta?.needsDarkBg == true,
+                                )
+                                OrangeText(
+                                    text = cand.name,
+                                    fontSize = 10.5.sp,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 }
                 ReplaceSheetTab.LIBRARY -> {
                     val libraryIndex = remember(catalog) { IconSearchEngine.buildIndex(catalog) }
                     Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                        modifier = listModifier,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         OrangeTextField(
@@ -1208,23 +1183,26 @@ internal fun AppIconReplaceSheet(
                             placeholder = "搜索名称、别名、拼音或包名",
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(orderedPacks, key = { it.id }) { p ->
-                                OrangeChip(
-                                    label = p.shortName,
-                                    selected = p.id == libraryStyleId,
-                                    minHeight = 28.dp,
-                                    onClick = { libraryStyleId = p.id },
-                                )
+                        if (hasMultiStyle) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(orderedPacks, key = { "lib_st_${it.id}" }) { p ->
+                                    OrangeChip(
+                                        label = p.shortName,
+                                        selected = libraryStyleId == p.id,
+                                        minHeight = 30.dp,
+                                        onClick = { libraryStyleId = p.id },
+                                    )
+                                }
                             }
                         }
                         val chosenBit = catalog.packBitIndex(libraryStyleId)
                         val chosenMeta = catalog.packById[libraryStyleId]
-                        val libResult by produceState(
+                        val searchResult by produceState(
                             initialValue = LibrarySearchResult(emptyList(), emptyList()),
                             libraryIndex,
                             chosenBit,
                             libraryQuery,
+                            libraryStyleId,
                         ) {
                             val q = libraryQuery.trim()
                             if (q.isNotEmpty()) delay(150L)
@@ -1232,14 +1210,15 @@ internal fun AppIconReplaceSheet(
                                 libraryIndex.searchLibrary(
                                     query = q,
                                     chosenBit = chosenBit,
-                                    preferredFallbackStyleId = "toast",
+                                    preferredFallbackStyleId = primaryStyle,
+                                    maxOtherStyle = if (hasMultiStyle) 48 else 0,
                                 )
                             }
                         }
-                        val matches = libResult.inStyle
-                        val otherMatches = libResult.otherStyleMatches
-                        if (matches.isEmpty() && otherMatches.isEmpty() && libraryQuery.isNotBlank()) {
-                            OrangeEmptyState(title = "未找到匹配图标")
+                        val matches = searchResult.inStyle
+                        val otherMatches = searchResult.otherStyleMatches
+                        if (matches.isEmpty() && otherMatches.isEmpty()) {
+                            OrangeEmptyState(title = "无匹配图标")
                         } else {
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(minSize = 68.dp),
@@ -1254,11 +1233,7 @@ internal fun AppIconReplaceSheet(
                                         modifier = Modifier
                                             .clip(G2RoundedCornerShape(10.dp))
                                             .clickable {
-                                                hub.setAppOverride(
-                                                    app.flatComponent,
-                                                    IconOverride.StyleIcon(libraryStyleId, cand.id, useSeries = false),
-                                                )
-                                                hub.pendingCompareApp = null
+                                                applyAndMaybeClose(IconOverride.StyleIcon(libraryStyleId, cand.id, useSeries = false))
                                             }
                                             .padding(4.dp),
                                     ) {
@@ -1302,11 +1277,7 @@ internal fun AppIconReplaceSheet(
                                             modifier = Modifier
                                                 .clip(G2RoundedCornerShape(10.dp))
                                                 .clickable {
-                                                    hub.setAppOverride(
-                                                        app.flatComponent,
-                                                        IconOverride.StyleIcon(cross.fallbackStyleId, cross.item.id, useSeries = false),
-                                                    )
-                                                    hub.pendingCompareApp = null
+                                                    applyAndMaybeClose(IconOverride.StyleIcon(cross.fallbackStyleId, cross.item.id, useSeries = false))
                                                 }
                                                 .padding(4.dp),
                                         ) {
@@ -1328,7 +1299,7 @@ internal fun AppIconReplaceSheet(
                                             )
                                             OrangeText(
                                                 text = cross.fallbackStyleShortName,
-                                                fontSize = 9.5.sp,
+                                                fontSize = 10.sp,
                                                 color = colors.textTertiary,
                                                 maxLines = 1,
                                                 textAlign = TextAlign.Center,
@@ -1340,91 +1311,9 @@ internal fun AppIconReplaceSheet(
                         }
                     }
                 }
-                ReplaceSheetTab.GENERIC -> {
-                    val genericIndex = remember(catalog) { IconSearchEngine.buildIndex(catalog) }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OrangeTextField(
-                            value = genericQuery,
-                            onValueChange = { genericQuery = it },
-                            placeholder = "搜索通用图标、拼音或分类",
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        val primaryBit = catalog.packBitIndex(primaryStyle)
-                        val hasPrimaryGeneric = remember(catalog, primaryBit) {
-                            catalog.genericItems.any { it.hasMainIn(primaryBit) }
-                        }
-                        val targetStyle = if (hasPrimaryGeneric) primaryStyle else "toast"
-                        val targetBit = catalog.packBitIndex(targetStyle)
-                        val targetMeta = catalog.packById[targetStyle]
-                        val matches by produceState(
-                            initialValue = emptyList<com.alice.tusi.catalog.CatalogItem>(),
-                            genericIndex,
-                            targetBit,
-                            genericQuery,
-                            app,
-                            targetStyle,
-                        ) {
-                            val q = genericQuery.trim()
-                            if (q.isNotEmpty()) delay(150L)
-                            value = withContext(Dispatchers.Default) {
-                                val base = genericIndex.searchGeneric(q, targetBit)
-                                if (q.isEmpty()) {
-                                    val suggested = OneClickAdaptEngine.suggestGenericForApp(app, targetStyle, catalog)
-                                    if (suggested != null) listOf(suggested) + base.filter { it.id != suggested.id }
-                                    else base
-                                } else {
-                                    base
-                                }
-                            }
-                        }
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 68.dp),
-                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).orangeOverScroll(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            items(matches, key = { it.id }) { cand ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier
-                                        .clip(G2RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            hub.setAppOverride(
-                                                app.flatComponent,
-                                                IconOverride.GenericIcon(targetStyle, cand.id),
-                                            )
-                                            hub.pendingCompareApp = null
-                                        }
-                                        .padding(4.dp),
-                                ) {
-                                    HybridIconImage(
-                                        assetStore = hub.assetStore,
-                                        styleId = targetStyle,
-                                        iconId = cand.id,
-                                        size = 44.dp,
-                                        fallbackText = cand.name,
-                                        darkPlate = targetMeta?.needsDarkBg == true,
-                                    )
-                                    OrangeText(
-                                        text = cand.name,
-                                        fontSize = 10.5.sp,
-                                        color = colors.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
                 ReplaceSheetTab.COMMUNITY -> {
                     Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                        modifier = listModifier,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         OrangeTextField(
@@ -1433,10 +1322,11 @@ internal fun AppIconReplaceSheet(
                             placeholder = "搜索社区图标",
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        val commMatches = remember(hub.communityCatalog, communityQuery, app) {
+                        val commMatches = remember(hub.communityCatalog, communityQuery, app, hasMultiStyle, primaryStyle) {
                             val q = communityQuery.trim().lowercase()
                             val filtered = hub.communityCatalog.icons.filter { icon ->
-                                q.isEmpty() || icon.searchBlob().contains(q)
+                                (hasMultiStyle || normalizeStyleId(icon.style) == primaryStyle) &&
+                                    (q.isEmpty() || icon.searchBlob().contains(q))
                             }
                             filtered.sortedByDescending { icon ->
                                 (icon.packageName.equals(app.packageName, ignoreCase = true)) ||
@@ -1464,7 +1354,7 @@ internal fun AppIconReplaceSheet(
                                             .clip(G2RoundedCornerShape(10.dp))
                                             .clickable {
                                                 hub.applyCommunityIconToApp(entry, app)
-                                                hub.pendingCompareApp = null
+                                                if (!inlineMode) onClose()
                                             }
                                             .padding(4.dp),
                                     ) {
@@ -1489,5 +1379,16 @@ internal fun AppIconReplaceSheet(
                 }
             }
         }
+    }
+
+    if (inlineMode) {
+        OrangeCard(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp),
+        ) {
+            content()
+        }
+    } else {
+        content()
     }
 }

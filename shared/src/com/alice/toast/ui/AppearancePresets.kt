@@ -145,7 +145,7 @@ private fun universalTone(
 
 internal val UNIVERSAL_TONE_PRESETS = listOf(
     // 滤镜 (9)
-    ToneLookPreset("tone_default", "原味默认", ToneLookCategory.FILTER, IconTone.DEFAULT, darkCardStage = false),
+    ToneLookPreset("tone_default", "无", ToneLookCategory.FILTER, IconTone.DEFAULT, darkCardStage = false),
     ToneLookPreset("tone_bright", "明亮通透", ToneLookCategory.FILTER, universalTone(brightness = 8, warmth = -6, saturation = 108, contrast = 4), darkCardStage = false),
     ToneLookPreset("tone_cool", "冷白清冽", ToneLookCategory.FILTER, universalTone(brightness = 4, warmth = -18, saturation = 98, contrast = 2), darkCardStage = false),
     ToneLookPreset("tone_film", "暖阳胶片", ToneLookCategory.FILTER, universalTone(warmth = 6, colorHarmony = IconTone.HARMONY_FILM, colorHarmonyStrength = 72), darkCardStage = false),
