@@ -184,7 +184,7 @@ internal fun palettesForFg(fgStyle: Int): List<DuotonePalette> = when (fgStyle) 
     else -> emptyList()
 }
 
-private val diySampleRenderCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+private val diySampleRenderCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
     override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
 }
 
@@ -641,9 +641,13 @@ internal fun DiyRenderedSampleCard(
     backdrop: IconBackdrop,
     tone: IconTone,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    previewHeight: Dp = 48.dp,
+    iconSize: Dp = 38.dp,
     stageBrush: Brush? = null,
     favorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val colors = OrangeTheme.colors
     val cacheKey = remember(renderer.cacheScopeKey, backdrop.cacheKey(), tone.cacheKey()) {
@@ -680,8 +684,7 @@ internal fun DiyRenderedSampleCard(
         Modifier.background(if (darkStage) Color(0xFF141820) else Color(0xFFF2F4F8))
     }
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(shape)
             .background(if (selected) colors.primary.copy(alpha = 0.12f) else colors.cardSurface)
             .border(if (selected) 1.5.dp else 0.5.dp, if (selected) colors.primary else colors.divider, shape)
@@ -693,7 +696,7 @@ internal fun DiyRenderedSampleCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(previewHeight)
                 .clip(G2RoundedCornerShape(11.dp))
                 .then(stageBgModifier),
             contentAlignment = Alignment.Center,
@@ -703,7 +706,7 @@ internal fun DiyRenderedSampleCard(
                 Image(
                     bitmap = b.asImageBitmap(),
                     contentDescription = label,
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(iconSize),
                     contentScale = ContentScale.Fit,
                 )
             }
@@ -721,6 +724,25 @@ internal fun DiyRenderedSampleCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     DiyStarIcon(filled = favorite, tint = starTint, size = 12.dp)
+                }
+            } else if (onDelete != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x990F172A))
+                        .clickable(onClick = onDelete),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    OrangeText(
+                        text = "×",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
                 }
             }
         }

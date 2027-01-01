@@ -244,11 +244,70 @@ data class MixRecipe(
     val enableRegionBadge: Boolean = false,
     val regionOverrides: Map<String, Boolean> = emptyMap(),
     val appearanceCode: String = "",
+    val appearanceCodeByStyle: Map<String, String> = emptyMap(),
     val tone: StudioToneConfig = StudioToneConfig(),
     val backdrop: StudioBackdropConfig = StudioBackdropConfig(),
     val unadaptedMask: Boolean = false,
+    val unadaptedMaskByStyle: Map<String, Boolean> = emptyMap(),
     val updatedAtMs: Long = System.currentTimeMillis(),
 ) {
+    fun appearanceCodeFor(styleId: String = primaryStyleId): String {
+        val norm = normalizeStyleId(styleId)
+        val scoped = appearanceCodeByStyle[norm]
+        if (scoped != null) return scoped
+        return if (norm == normalizeStyleId(primaryStyleId)) appearanceCode else ""
+    }
+
+    fun withAppearanceCodeFor(styleId: String, code: String): MixRecipe {
+        val norm = normalizeStyleId(styleId)
+        val clean = code.trim()
+        val nextMap = LinkedHashMap(appearanceCodeByStyle)
+        if (clean.isEmpty()) nextMap.remove(norm) else nextMap[norm] = clean
+        return copy(
+            appearanceCodeByStyle = nextMap,
+            appearanceCode = if (norm == normalizeStyleId(primaryStyleId)) clean else appearanceCode,
+        )
+    }
+
+    fun unadaptedMaskFor(styleId: String = primaryStyleId): Boolean {
+        val norm = normalizeStyleId(styleId)
+        val scoped = unadaptedMaskByStyle[norm]
+        if (scoped != null) return scoped
+        return if (norm == normalizeStyleId(primaryStyleId)) unadaptedMask else false
+    }
+
+    fun withUnadaptedMaskFor(styleId: String, enabled: Boolean): MixRecipe {
+        val norm = normalizeStyleId(styleId)
+        val nextMap = LinkedHashMap(unadaptedMaskByStyle)
+        if (enabled) nextMap[norm] = true else nextMap.remove(norm)
+        return copy(
+            unadaptedMaskByStyle = nextMap,
+            unadaptedMask = if (norm == normalizeStyleId(primaryStyleId)) enabled else unadaptedMask,
+        )
+    }
+
+    fun withPrimaryStyle(styleId: String): MixRecipe {
+        val prevNorm = normalizeStyleId(primaryStyleId)
+        val nextNorm = normalizeStyleId(styleId)
+        if (prevNorm == nextNorm && primaryStyleId == styleId) return this
+
+        val nextAppMap = LinkedHashMap(appearanceCodeByStyle)
+        val prevCode = appearanceCodeFor(prevNorm).trim()
+        if (prevCode.isEmpty()) nextAppMap.remove(prevNorm) else nextAppMap[prevNorm] = prevCode
+
+        val nextMaskMap = LinkedHashMap(unadaptedMaskByStyle)
+        if (unadaptedMaskFor(prevNorm)) nextMaskMap[prevNorm] = true else nextMaskMap.remove(prevNorm)
+
+        val targetCode = nextAppMap[nextNorm].orEmpty()
+        val targetMask = nextMaskMap[nextNorm] == true
+        return copy(
+            primaryStyleId = styleId,
+            appearanceCodeByStyle = nextAppMap,
+            appearanceCode = targetCode,
+            unadaptedMaskByStyle = nextMaskMap,
+            unadaptedMask = targetMask,
+        )
+    }
     fun overridesFor(styleId: String = primaryStyleId): Map<String, IconOverride> {
         val norm = normalizeStyleId(styleId)
         val scoped = overridesByStyle[norm]
@@ -355,6 +414,30 @@ data class MixRecipe(
             if (pkg.isNotBlank()) regionOvObj.put(pkg, enabled)
         }
 
+        val mergedAppByStyle = LinkedHashMap<String, String>()
+        appearanceCodeByStyle.forEach { (k, v) ->
+            val clean = v.trim()
+            if (clean.isNotEmpty()) mergedAppByStyle[normalizeStyleId(k)] = clean
+        }
+        if (!mergedAppByStyle.containsKey(normPrimary) && appearanceCode.isNotBlank()) {
+            mergedAppByStyle[normPrimary] = appearanceCode.trim()
+        }
+        val appByStyleObj = JSONObject()
+        mergedAppByStyle.forEach { (sid, code) -> appByStyleObj.put(sid, code) }
+
+        val mergedMaskByStyle = LinkedHashMap<String, Boolean>()
+        unadaptedMaskByStyle.forEach { (k, v) ->
+            if (v) mergedMaskByStyle[normalizeStyleId(k)] = true
+        }
+        if (!mergedMaskByStyle.containsKey(normPrimary) && unadaptedMask) {
+            mergedMaskByStyle[normPrimary] = true
+        }
+        val maskByStyleObj = JSONObject()
+        mergedMaskByStyle.forEach { (sid, on) -> if (on) maskByStyleObj.put(sid, true) }
+
+        val activeAppCode = appearanceCodeFor(normPrimary)
+        val activeMask = unadaptedMaskFor(normPrimary)
+
         val toneObj = JSONObject()
             .put("scalePercent", tone.scalePercent)
             .put("brightness", tone.brightness)
@@ -391,10 +474,12 @@ data class MixRecipe(
             .put("preferOriginalsByStyle", preferOrigObj)
             .put("enableRegionBadge", enableRegionBadge)
             .put("regionOverrides", regionOvObj)
-            .put("appearanceCode", appearanceCode)
+            .put("appearanceCode", activeAppCode)
+            .put("appearanceCodeByStyle", appByStyleObj)
             .put("tone", toneObj)
             .put("backdrop", bgObj)
-            .put("unadaptedMask", unadaptedMask)
+            .put("unadaptedMask", activeMask)
+            .put("unadaptedMaskByStyle", maskByStyleObj)
             .put("updatedAtMs", updatedAtMs)
             .toString(2)
     }
@@ -404,8 +489,10 @@ data class MixRecipe(
         val sr = enabledSeriesFor(primaryStyleId)
         val po = preferOriginalsFor(primaryStyleId)
         val ro = regionOverrides.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
+        val ac = appearanceCodeFor(primaryStyleId)
+        val um = unadaptedMaskFor(primaryStyleId)
         val raw = "${primaryStyleId}|${ov.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }}|" +
-            "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$appearanceCode|$tone|$backdrop|$unadaptedMask"
+            "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$ac|$tone|$backdrop|$um"
         return raw.hashCode().toString(16)
     }
 
@@ -539,6 +626,37 @@ data class MixRecipe(
             } else {
                 StudioBackdropConfig()
             }
+            val legacyAppCode = obj.optString("appearanceCode", "").trim()
+            val appByStyle = LinkedHashMap<String, String>()
+            val appByStyleObj = obj.optJSONObject("appearanceCodeByStyle")
+            if (appByStyleObj != null) {
+                val aKeys = appByStyleObj.keys()
+                while (aKeys.hasNext()) {
+                    val rawKey = aKeys.next()
+                    val code = appByStyleObj.optString(rawKey, "").trim()
+                    if (code.isNotEmpty()) appByStyle[normalizeStyleId(rawKey)] = code
+                }
+            }
+            if (!appByStyle.containsKey(normPrimary) && legacyAppCode.isNotEmpty()) {
+                appByStyle[normPrimary] = legacyAppCode
+            }
+
+            val legacyMask = obj.optBoolean("unadaptedMask", false)
+            val maskByStyle = LinkedHashMap<String, Boolean>()
+            val maskByStyleObj = obj.optJSONObject("unadaptedMaskByStyle")
+            if (maskByStyleObj != null) {
+                val mKeys = maskByStyleObj.keys()
+                while (mKeys.hasNext()) {
+                    val rawKey = mKeys.next()
+                    if (maskByStyleObj.optBoolean(rawKey, false)) {
+                        maskByStyle[normalizeStyleId(rawKey)] = true
+                    }
+                }
+            }
+            if (!maskByStyle.containsKey(normPrimary) && legacyMask) {
+                maskByStyle[normPrimary] = true
+            }
+
             val id = obj.optString("id").trim().ifEmpty { fallbackId }
                 .replace(Regex("[^a-zA-Z0-9_-]"), "_")
             val name = obj.optString("name").trim().ifEmpty { "默认方案" }
@@ -551,10 +669,12 @@ data class MixRecipe(
                 preferOriginalsByStyle = preferOrigByStyle,
                 enableRegionBadge = obj.optBoolean("enableRegionBadge", false),
                 regionOverrides = parsedRegionOv,
-                appearanceCode = obj.optString("appearanceCode", "").trim(),
+                appearanceCode = appByStyle[normPrimary].orEmpty(),
+                appearanceCodeByStyle = appByStyle,
                 tone = tone,
                 backdrop = bg,
-                unadaptedMask = obj.optBoolean("unadaptedMask", false),
+                unadaptedMask = maskByStyle[normPrimary] == true,
+                unadaptedMaskByStyle = maskByStyle,
                 updatedAtMs = obj.optLong("updatedAtMs", System.currentTimeMillis()),
             )
         }
