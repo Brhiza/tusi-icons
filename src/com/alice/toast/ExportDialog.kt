@@ -41,3 +41,14 @@ enum class ExportDialog(@JvmField val label: String, @JvmField val format: Forma
     fun suggestedFileName(): String =
         if (this == APK) Product.PREFIX + "-custom.apk" else ThemeArchive.suggestedFileName(Product.PREFIX, format)
 }
+
+internal fun ExportDialog.shortTitle(vivoCompat192: Boolean): String = when (this) {
+    ExportDialog.APK -> "个性版 APK"
+    ExportDialog.VIVO, ExportDialog.COMPAT -> if (vivoCompat192) "vivo ITZ (192)" else "vivo ITZ"
+    ExportDialog.HUAWEI -> "华为 HWT"
+    ExportDialog.HONOR -> "荣耀 HNT"
+    ExportDialog.XIAOMI -> "小米 MTZ"
+    ExportDialog.OPPO -> "ColorOS 主题"
+    ExportDialog.MAGISK -> "Magisk 模块"
+    ExportDialog.PNG -> "透明 PNG 包"
+}

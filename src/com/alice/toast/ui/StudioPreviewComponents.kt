@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -182,22 +183,34 @@ internal fun StudioLivePreviewStage(
             .border(1.dp, colors.divider, stageShape),
     ) {
         if (compact) {
-            Row(
+            val rows = remember(icons) { icons.chunked(5) }
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                icons.forEach { (key, label) ->
-                    StudioPreviewIconCell(
-                        state = state,
-                        key = key,
-                        label = label,
-                        darkText = darkText,
-                        iconSize = 46,
-                        modifier = Modifier.weight(1f),
-                    )
+                rows.forEach { rowIcons ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        rowIcons.forEach { (key, label) ->
+                            StudioPreviewIconCell(
+                                state = state,
+                                key = key,
+                                label = label,
+                                darkText = darkText,
+                                iconSize = 46,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat((5 - rowIcons.size).coerceAtLeast(0)) {
+                            Box(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         } else {
@@ -271,6 +284,7 @@ internal fun StudioPreviewToolbar(
     onApplyWallpaperHarmony: () -> Unit,
     onReset: () -> Unit,
     onToggleCompare: () -> Unit,
+    trailingActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     var bgExpanded by remember { mutableStateOf(false) }
     val bgShortLabel = when {
@@ -324,6 +338,7 @@ internal fun StudioPreviewToolbar(
                     onClick = onReset,
                 )
             }
+            trailingActions?.invoke(this)
         }
         if (bgExpanded) {
             Spacer(Modifier.height(6.dp))
@@ -635,4 +650,47 @@ internal fun DualIconCompareStage(
             stageContent()
         }
     }
+}
+
+internal fun defaultBackdropForProduct(): IconBackdrop = when (Product.STYLE) {
+    "glass" -> IconBackdrop.HYPER_GLASS
+    "line" -> IconBackdrop.OBSIDIAN_SQUIRCLE
+    else -> IconBackdrop.NONE
+}
+
+internal fun defaultToneForBackdropProduct(scale: Int = IconTone.DEFAULT_SCALE): IconTone =
+    IconTone.DEFAULT.copy(
+        scale = scale,
+        fgStyle = if ("glass" == Product.STYLE) IconTone.FG_FROSTED_WHITE else IconTone.FG_ORIGINAL,
+    )
+
+private fun canResetBackdropStudio(backdrop: IconBackdrop, tone: IconTone): Boolean {
+    val defaultBd = defaultBackdropForProduct()
+    val defaultFg = if ("glass" == Product.STYLE) IconTone.FG_FROSTED_WHITE else IconTone.FG_ORIGINAL
+    val fgChanged = tone.fgStyle != IconTone.FG_AUTO && tone.fgStyle != defaultFg
+    return !defaultBd.matchesPreset(backdrop) ||
+        fgChanged ||
+        tone.brightness != 0 || tone.warmth != 0 || tone.saturation != 100 || tone.contrast != 0 ||
+        tone.preShadows != 0 || tone.effectMix != IconTone.DEFAULT_EFFECT_MIX ||
+        tone.fgLightAngle != IconTone.DEFAULT_FG_LIGHT_ANGLE ||
+        tone.fgOpacity != IconTone.DEFAULT_FG_OPACITY || tone.fgEmboss != 0 || tone.fgGlow != 0 ||
+        tone.fgShadow != IconTone.FG_SHADOW_AUTO ||
+        tone.colorHarmony != IconTone.HARMONY_NONE || tone.colorHarmonyStrength != 0 ||
+        backdrop.plateTexture != IconBackdrop.TEXTURE_NONE || backdrop.dualColorPlate ||
+        backdrop.plateVariant != IconBackdrop.DEFAULT_PLATE_VARIANT ||
+        backdrop.plateDepth != IconBackdrop.DEFAULT_PLATE_DEPTH ||
+        backdrop.plateImageKey.isNotEmpty() ||
+        backdrop.plateOverlay != IconBackdrop.OVERLAY_NONE ||
+        backdrop.official || tone.official ||
+        backdrop.local || tone.local
+}
+
+internal fun canResetAppearanceStudio(
+    backdrop: IconBackdrop,
+    tone: IconTone,
+    hasBackdropStudio: Boolean,
+): Boolean = tone.scale != IconTone.DEFAULT_SCALE || if (hasBackdropStudio) {
+    canResetBackdropStudio(backdrop, tone)
+} else {
+    tone.hasColorOrFx() || tone.official || tone.local || backdrop.hasOverlay()
 }
