@@ -38,6 +38,56 @@ data class RemoteIndex(
     val assistant: RemoteArtifactInfo?,
     val packs: List<RemoteArtifactInfo>,
     val tusiApp: RemoteArtifactInfo? = null,
+    val dataRev: String = "",
+    val catalogSha: String = "",
+    val mappingSha: String = "",
+    val catalogHashedUrl: String = "",
+    val mappingHashedUrl: String = "",
+    val deltas: Map<String, String> = emptyMap(),
+)
+
+data class CatalogDelta(
+    val packs: List<CatalogPackMeta>,
+    val seriesGroups: List<SeriesGroupMeta>,
+    val categories: List<Pair<String, Int>>,
+    val upsertItems: List<CatalogItem>,
+    val removeItemIds: List<String>,
+)
+
+data class MappingDelta(
+    val schemaVersion: Int,
+    val upsertComponents: List<Pair<String, String>>,
+    val removeComponents: List<String>,
+    val upsertPackages: List<Pair<String, String>>,
+    val removePackages: List<String>,
+    val upsertAliases: Map<String, String>,
+    val removeAliases: List<String>,
+    val upsertRegions: List<RegionSeriesRule>,
+    val removeRegions: List<String>,
+    val upsertBrandColors: Map<String, String>,
+    val removeBrandColors: List<String>,
+)
+
+data class DataDeltaPatch(
+    val schemaVersion: Int,
+    val fromRev: String,
+    val toRev: String,
+    val updatedAt: String,
+    val catalog: CatalogDelta,
+    val mapping: MappingDelta,
+)
+
+enum class SyncMode {
+    CACHE_HIT,
+    DELTA,
+    FULL,
+}
+
+data class DataSyncResult(
+    val catalog: CatalogData,
+    val mapping: MappingBundle,
+    val notModified: Boolean,
+    val mode: SyncMode,
 )
 
 data class CatalogPackMeta(
