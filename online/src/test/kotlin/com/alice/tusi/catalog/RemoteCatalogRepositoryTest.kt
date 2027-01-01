@@ -1,5 +1,6 @@
 package com.alice.tusi.catalog
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -221,6 +222,184 @@ class RemoteCatalogRepositoryTest {
             assertEquals(2, parseCount)
             assertEquals("{\"v\":2}", cacheFile.readText())
             assertEquals("\"etag-v2\"", File(tempDir, "sample.json.etag").readText())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun parsesNewIndexFieldsAndRoundTripsSerializationAndDeltaSyncPaths() = runBlocking {
+        val rev1 = "111111111111"
+        val rev2 = "222222222222"
+        val indexJson = """
+            {
+              "schemaVersion": 1,
+              "generatedAt": "2027-01-01T00:00:00Z",
+              "mirrors": [],
+              "dataRev": "$rev2",
+              "catalogSha": "aaaaaaaaaaaa",
+              "mappingSha": "bbbbbbbbbbbb",
+              "catalogUrl": "https://tusi.cc/preview/data/catalog.json",
+              "mappingUrl": "https://tusi.cc/preview/data/appfilter-bundle.json",
+              "catalogHashedUrl": "https://tusi.cc/preview/data/v/catalog.aaaaaaaaaaaa.json",
+              "mappingHashedUrl": "https://tusi.cc/preview/data/v/appfilter-bundle.bbbbbbbbbbbb.json",
+              "deltas": {
+                "$rev1": "https://tusi.cc/preview/data/deltas/$rev1-$rev2.json"
+              },
+              "imageBaseUrl": "https://tusi.cc/img/v2",
+              "packs": []
+            }
+        """.trimIndent()
+        val index = RemoteCatalogRepository.parseRemoteIndex(indexJson)
+        assertEquals(rev2, index.dataRev)
+        assertEquals("aaaaaaaaaaaa", index.catalogSha)
+        assertEquals("https://tusi.cc/preview/data/v/catalog.aaaaaaaaaaaa.json", index.catalogHashedUrl)
+        assertEquals("https://tusi.cc/preview/data/deltas/$rev1-$rev2.json", index.deltas[rev1])
+
+        val baseCat = RemoteCatalogRepository.parseCatalog(
+            """
+            {
+              "updatedAt": "2026-12-30T00:00:00Z",
+              "packs": [{"id":"toast","name":"吐司拟物","shortName":"拟物","mode":"full","mainCount":2}],
+              "seriesGroups": [{"id":"s1","name":"系列1","count":1}],
+              "categories": [{"name":"社交","count":2}],
+              "items": [
+                {"id":"wechat","n":"微信","c":"社交","p":"com.tencent.mm","t":"T1","a":["vx"],"m":1,"s":["s1","系列1","ser_wc",1],"u":100},
+                {"id":"old_id","n":"旧","c":"其他","p":"com.old","m":1,"u":90}
+              ]
+            }
+            """.trimIndent(),
+        )
+        val baseMap = RemoteCatalogRepository.parseMappingBundle(
+            """
+            {
+              "schemaVersion": 1,
+              "updatedAt": "2026-12-30T00:00:00Z",
+              "components": [["com.tencent.mm/ui.LauncherUI","wechat"],["com.old/Main","old_id"]],
+              "packages": [["com.tencent.mm","wechat"],["com.old","old_id"]],
+              "aliases": {"old_a":"wechat"},
+              "regionSeries": [["com.hk","demo","HK","Demo HK"]],
+              "brandColors": {"wechat":"#07C160","old_id":"#000000"}
+            }
+            """.trimIndent(),
+        )
+
+        // Serialization round-trip
+        val rtCat = RemoteCatalogRepository.parseCatalog(RemoteCatalogRepository.serializeCatalog(baseCat))
+        val rtMap = RemoteCatalogRepository.parseMappingBundle(RemoteCatalogRepository.serializeMappingBundle(baseMap))
+        assertEquals(baseCat.items, rtCat.items)
+        assertEquals(baseMap.componentToDrawable, rtMap.componentToDrawable)
+        assertEquals(baseMap.regionByPackage, rtMap.regionByPackage)
+
+        val deltaJson = """
+            {
+              "schemaVersion": 1,
+              "fromRev": "$rev1",
+              "toRev": "$rev2",
+              "updatedAt": "2027-01-01T00:00:00Z",
+              "catalog": {
+                "packs": [{"id":"toast","name":"吐司拟物","shortName":"拟物","mode":"full","mainCount":2}],
+                "seriesGroups": [{"id":"s1","name":"系列1","count":1}],
+                "categories": [{"name":"社交","count":1}],
+                "upsertItems": [{"id":"douyin","n":"抖音","c":"影音","p":"com.ss.android.ugc.aweme","t":"T1","m":1,"u":200}],
+                "removeItemIds": ["old_id"]
+              },
+              "mapping": {
+                "schemaVersion": 1,
+                "upsertComponents": [["com.ss.android.ugc.aweme/splash.SplashActivity","douyin"]],
+                "removeComponents": ["com.old/Main"],
+                "upsertPackages": [["com.ss.android.ugc.aweme","douyin"]],
+                "removePackages": ["com.old"],
+                "upsertAliases": {"wx":"wechat"},
+                "removeAliases": ["old_a"],
+                "upsertRegions": [["com.hk","demo","HK","Demo 香港"]],
+                "removeRegions": [],
+                "upsertBrandColors": {"douyin":"#FE2C55"},
+                "removeBrandColors": ["old_id"]
+              }
+            }
+        """.trimIndent()
+
+        val tempDir = Files.createTempDirectory("tusi-delta-test").toFile()
+        try {
+            val repo = RemoteCatalogRepository(baseDirOverride = tempDir)
+            File(tempDir, "catalog.json").writeText(RemoteCatalogRepository.serializeCatalog(baseCat))
+            File(tempDir, "appfilter-bundle.json").writeText(RemoteCatalogRepository.serializeMappingBundle(baseMap))
+            File(tempDir, "catalog.json.etag").writeText("\"old-etag\"")
+            File(tempDir, "data.rev").writeText(rev1)
+
+            // 1. DELTA path
+            var fullCalls = 0
+            val deltaRes = repo.syncDataBundleInternal(
+                index = index,
+                cachedCatalog = baseCat,
+                cachedMapping = baseMap,
+                forceRefresh = true,
+                fetchDeltaText = { deltaJson },
+                fetchFullCatalog = {
+                    fullCalls++
+                    Result.success(ConditionalFetch(baseCat, notModified = false))
+                },
+                fetchFullMapping = {
+                    fullCalls++
+                    Result.success(ConditionalFetch(baseMap, notModified = false))
+                },
+            ).getOrThrow()
+            assertEquals(SyncMode.DELTA, deltaRes.mode)
+            assertFalse(deltaRes.notModified)
+            assertEquals(0, fullCalls)
+            assertEquals(rev2, repo.readLocalDataRev())
+            assertFalse(File(tempDir, "catalog.json.etag").exists())
+            assertEquals(listOf("wechat", "douyin"), deltaRes.catalog.items.map { it.id })
+            assertEquals("Demo 香港", deltaRes.mapping.regionByPackage["com.hk"]?.displayName)
+            assertEquals("wechat", deltaRes.mapping.aliases["wx"])
+            assertNull(deltaRes.mapping.aliases["old_a"])
+
+            // 2. CACHE_HIT path (zero remote calls)
+            var deltaCalls = 0
+            val hitRes = repo.syncDataBundleInternal(
+                index = index,
+                cachedCatalog = deltaRes.catalog,
+                cachedMapping = deltaRes.mapping,
+                forceRefresh = true,
+                fetchDeltaText = {
+                    deltaCalls++
+                    error("should not fetch delta")
+                },
+                fetchFullCatalog = {
+                    fullCalls++
+                    error("should not fetch catalog")
+                },
+                fetchFullMapping = {
+                    fullCalls++
+                    error("should not fetch mapping")
+                },
+            ).getOrThrow()
+            assertEquals(SyncMode.CACHE_HIT, hitRes.mode)
+            assertTrue(hitRes.notModified)
+            assertEquals(0, deltaCalls)
+            assertEquals(0, fullCalls)
+
+            // 3. Corrupt delta falls back cleanly to FULL
+            File(tempDir, "data.rev").writeText(rev1)
+            val fallbackRes = repo.syncDataBundleInternal(
+                index = index,
+                cachedCatalog = baseCat,
+                cachedMapping = baseMap,
+                forceRefresh = true,
+                fetchDeltaText = { "{not-valid-json" },
+                fetchFullCatalog = {
+                    fullCalls++
+                    Result.success(ConditionalFetch(deltaRes.catalog, notModified = false))
+                },
+                fetchFullMapping = {
+                    fullCalls++
+                    Result.success(ConditionalFetch(deltaRes.mapping, notModified = false))
+                },
+            ).getOrThrow()
+            assertEquals(SyncMode.FULL, fallbackRes.mode)
+            assertEquals(2, fullCalls)
+            assertEquals(rev2, repo.readLocalDataRev())
         } finally {
             tempDir.deleteRecursively()
         }
