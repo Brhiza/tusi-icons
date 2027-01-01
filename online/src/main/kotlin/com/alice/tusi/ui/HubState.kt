@@ -43,6 +43,7 @@ import com.alice.tusi.studio.StudioBackdropConfig
 import com.alice.tusi.studio.StudioBackdropPreset
 import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.studio.StudioToneConfig
+import com.alice.tusi.updater.ApkUpdateDownloader
 import com.alice.tusi.updater.InstallOutcome
 import com.alice.tusi.updater.InstalledArtifactSnapshot
 import com.alice.tusi.updater.InstalledCustomPackInfo
@@ -56,6 +57,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val THEME_ASSISTANT_PKG = "com.alice.toast.assistant"
@@ -188,6 +190,23 @@ class HubState(
     var showSponsorSheet by mutableStateOf(false)
     var showFeedbackSheet by mutableStateOf(false)
     var showOfflinePacksSheet by mutableStateOf(false)
+    var showSelfUpdateSheet by mutableStateOf(false)
+    var activeDownloadArtifactId by mutableStateOf<String?>(null)
+        private set
+    var downloadPercent by mutableIntStateOf(0)
+        private set
+    var downloadBytesDone by mutableStateOf(0L)
+        private set
+    var downloadBytesTotal by mutableStateOf(0L)
+        private set
+    var downloadRouteLabel by mutableStateOf("")
+        private set
+    var downloadError by mutableStateOf<String?>(null)
+        private set
+    var failedDownloadArtifactId by mutableStateOf<String?>(null)
+        private set
+    private var downloadCancelFlag = AtomicBoolean(false)
+    private var pendingInstallAfterPermission: Pair<File, RemoteArtifactInfo>? = null
     var lastExportNotice by mutableStateOf<String?>(null)
 
     // Storage metrics
@@ -414,6 +433,13 @@ class HubState(
             coverageByStyle = cov
             installStatusById = statuses
             selfUpdate = foundSelfUpdate
+            if (foundSelfUpdate != null) {
+                val lastPrompted = exportPrefs.getLong("auto_prompted_self_vc", 0L)
+                if (foundSelfUpdate.versionCode > lastPrompted) {
+                    exportPrefs.edit().putLong("auto_prompted_self_vc", foundSelfUpdate.versionCode).apply()
+                    showSelfUpdateSheet = true
+                }
+            }
             installedCustomPacks = customPacks
             isThemeAssistantInstalled = assistantInstalled
             waitlist = reconciled
@@ -447,6 +473,139 @@ class HubState(
             return
         }
         openExternalUrl("https://tusi.cc/download/$safeId")
+    }
+
+    fun checkSelfUpdateManually() {
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            val prevIndex = remoteIndex
+            val res = catalogRepo.fetchIndexConditional(cachedInMemory = prevIndex, forceRefresh = true)
+            refreshing = false
+            val idx = res.getOrNull()?.value
+            if (idx == null) {
+                toast("检查更新失败：${res.exceptionOrNull()?.message ?: "请检查网络"}")
+                return@launch
+            }
+            remoteIndex = idx
+            syncAssetStore(idx)
+            val statuses = withContext(Dispatchers.Default) {
+                LinkedHashMap<String, InstalledArtifactSnapshot>().also { map ->
+                    idx.packs.forEach { p -> map[p.id] = installManager.inspectArtifact(p) }
+                }
+            }
+            installStatusById = statuses
+            val found = listOfNotNull(idx.tusiApp, idx.assistant).firstOrNull {
+                it.packageName == appContext.packageName && it.versionCode > BuildConfig.VERSION_CODE.toLong()
+            }
+            selfUpdate = found
+            if (found != null) {
+                showAboutSheet = false
+                showSelfUpdateSheet = true
+            } else {
+                toast("已是最新版本 v${BuildConfig.VERSION_NAME}")
+            }
+        }
+    }
+
+    fun startInAppArtifactUpdate(artifact: RemoteArtifactInfo) {
+        val activeId = activeDownloadArtifactId
+        if (activeId != null) {
+            if (activeId == artifact.id) {
+                toast("正在下载中，请稍候")
+            } else {
+                toast("已有其他安装包正在下载，请稍候或先取消")
+            }
+            return
+        }
+        val mirrors = remoteIndex?.mirrors.orEmpty()
+        activeDownloadArtifactId = artifact.id
+        downloadPercent = 0
+        downloadBytesDone = 0L
+        downloadBytesTotal = artifact.apkSize
+        downloadRouteLabel = ""
+        downloadError = null
+        failedDownloadArtifactId = null
+        val cancelFlag = AtomicBoolean(false)
+        downloadCancelFlag = cancelFlag
+
+        scope.launch {
+            val res = ApkUpdateDownloader.downloadVerifiedApk(
+                context = appContext,
+                artifact = artifact,
+                mirrors = mirrors,
+                cancelled = cancelFlag,
+                onProgress = { progress ->
+                    scope.launch(Dispatchers.Main) {
+                        if (activeDownloadArtifactId == artifact.id) {
+                            downloadPercent = progress.percent
+                            downloadBytesDone = progress.downloadedBytes
+                            downloadBytesTotal = progress.totalBytes
+                            downloadRouteLabel = progress.routeLabel
+                        }
+                    }
+                },
+            )
+            activeDownloadArtifactId = null
+            res.onSuccess { file ->
+                downloadPercent = 100
+                when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName)) {
+                    is InstallOutcome.SystemPromptLaunched -> {
+                        pendingInstallAfterPermission = null
+                        toast(outcome.message)
+                    }
+                    is InstallOutcome.NeedsUnknownSourcePermission -> {
+                        pendingInstallAfterPermission = file to artifact
+                        needsUnknownSourcePrompt = true
+                        toast(outcome.message)
+                    }
+                    is InstallOutcome.Failed -> {
+                        downloadError = outcome.message
+                        failedDownloadArtifactId = artifact.id
+                        toast("安装失败：${outcome.message}")
+                    }
+                }
+            }.onFailure { err ->
+                if (err is CancellationException || cancelFlag.get()) {
+                    downloadPercent = 0
+                    downloadBytesDone = 0L
+                    downloadRouteLabel = ""
+                    toast("已取消下载")
+                } else {
+                    val msg = err.message?.takeIf { it.isNotBlank() } ?: "下载失败，请重试"
+                    downloadError = msg
+                    failedDownloadArtifactId = artifact.id
+                    toast("下载失败：$msg")
+                }
+            }
+        }
+    }
+
+    fun cancelArtifactDownload() {
+        downloadCancelFlag.set(true)
+    }
+
+    fun dismissSelfUpdateSheet() {
+        showSelfUpdateSheet = false
+    }
+
+    fun retryPendingInstallIfPermitted() {
+        val pending = pendingInstallAfterPermission ?: return
+        if (!installManager.canRequestPackageInstalls()) return
+        pendingInstallAfterPermission = null
+        val (file, artifact) = pending
+        when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName)) {
+            is InstallOutcome.SystemPromptLaunched -> toast(outcome.message)
+            is InstallOutcome.NeedsUnknownSourcePermission -> {
+                pendingInstallAfterPermission = pending
+                needsUnknownSourcePrompt = true
+            }
+            is InstallOutcome.Failed -> {
+                downloadError = outcome.message
+                failedDownloadArtifactId = artifact.id
+                toast("安装失败：${outcome.message}")
+            }
+        }
     }
 
     // --- Studio Recipes ---

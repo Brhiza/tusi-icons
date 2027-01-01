@@ -64,6 +64,7 @@ import com.alice.tusi.ui.FeedbackPickerSheet
 import com.alice.tusi.ui.HubState
 import com.alice.tusi.ui.OfflinePacksPage
 import com.alice.tusi.ui.RefreshIcon
+import com.alice.tusi.ui.SelfUpdateSheet
 import com.alice.tusi.ui.SponsorSheet
 import com.alice.tusi.ui.StyleSelectStep
 import com.alice.tusi.ui.TusiThemeShell
@@ -374,6 +375,10 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        if (hubState.showSelfUpdateSheet) {
+                            SelfUpdateSheet(hub = hubState)
+                        }
+
                         if (hubState.showFeedbackSheet) {
                             FeedbackPickerSheet(hub = hubState)
                         }
@@ -395,7 +400,7 @@ class MainActivity : ComponentActivity() {
                         OrangeDialog(
                             visible = hubState.needsUnknownSourcePrompt,
                             onDismissRequest = { hubState.needsUnknownSourcePrompt = false },
-                            title = "允许安装自选包",
+                            title = "允许安装应用",
                             confirmText = "去设置",
                             onConfirm = {
                                 hubState.needsUnknownSourcePrompt = false
@@ -405,7 +410,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { hubState.needsUnknownSourcePrompt = false },
                         ) {
                             OrangeText(
-                                text = "安装本机生成的自选包需要允许安装未知应用。",
+                                text = "安装更新或自选包需要允许「吐司图标」安装未知应用。",
                                 color = colors.textSecondary,
                             )
                         }
@@ -432,5 +437,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         activeHubState?.refreshLocalState()
+        activeHubState?.retryPendingInstallIfPermitted()
     }
 }

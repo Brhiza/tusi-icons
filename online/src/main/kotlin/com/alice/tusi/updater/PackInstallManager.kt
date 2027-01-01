@@ -147,6 +147,37 @@ class PackInstallManager(context: Context) {
         if (!canRequestPackageInstalls()) {
             return InstallOutcome.NeedsUnknownSourcePermission("请先开启「允许安装未知应用」权限后再继续")
         }
+        return launchInstaller(apkFile)
+    }
+
+    fun installVerifiedApk(
+        apkFile: File,
+        expectedSha256: String,
+        expectedPackageName: String? = null,
+    ): InstallOutcome {
+        val cleanSha = expectedSha256.trim().lowercase()
+        val expectedName = "$cleanSha.apk"
+        if (!ApkInstallProvider.isAllowedFileName(expectedName) || apkFile.name != expectedName) {
+            return InstallOutcome.Failed("安装包校验文件名无效")
+        }
+        if (!apkFile.isFile || apkFile.length() <= 1024L) {
+            return InstallOutcome.Failed("安装包文件缺失或已损坏")
+        }
+        if (!expectedPackageName.isNullOrBlank()) {
+            val archivePkg = runCatching {
+                appContext.packageManager.getPackageArchiveInfo(apkFile.path, 0)?.packageName
+            }.getOrNull()
+            if (archivePkg != null && archivePkg != expectedPackageName) {
+                return InstallOutcome.Failed("安装包标识不匹配（期望 $expectedPackageName，实际 $archivePkg）")
+            }
+        }
+        if (!canRequestPackageInstalls()) {
+            return InstallOutcome.NeedsUnknownSourcePermission("请先开启「允许安装未知应用」权限后再继续")
+        }
+        return launchInstaller(apkFile)
+    }
+
+    private fun launchInstaller(apkFile: File): InstallOutcome {
         return runCatching {
             val uri = ApkInstallProvider.contentUri(appContext, apkFile)
             val intent = Intent(Intent.ACTION_VIEW).apply {

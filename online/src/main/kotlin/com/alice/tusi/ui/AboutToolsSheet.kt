@@ -157,8 +157,12 @@ internal fun AboutToolsSheet(
                         selected = selfUpd != null,
                         minHeight = 25.dp,
                         onClick = {
-                            if (selfUpd != null) hub.openPackDownloadPage(selfUpd.id)
-                            else hub.refreshAll(forceRemote = true)
+                            if (selfUpd != null) {
+                                hub.showAboutSheet = false
+                                hub.showSelfUpdateSheet = true
+                            } else {
+                                hub.checkSelfUpdateManually()
+                            }
                         },
                     )
                 }
@@ -770,52 +774,261 @@ internal fun OfflinePacksPage(
             ) {
                 gridItems(packs, key = { it.id }) { pack ->
                     val snap = hub.installStatusById[pack.id]
+                    val isDownloading = hub.activeDownloadArtifactId == pack.id
+                    val isOtherDownloading = hub.activeDownloadArtifactId != null && !isDownloading
+                    val isFailed = hub.failedDownloadArtifactId == pack.id && hub.downloadError != null
                     OrangeCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            RemoteUrlImage(
-                                url = pack.iconUrl,
-                                contentDescription = pack.name,
-                                maxPx = 112,
-                                modifier = Modifier.size(40.dp).clip(G2RoundedCornerShape(10.dp)),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                RemoteUrlImage(
+                                    url = pack.iconUrl,
+                                    contentDescription = pack.name,
+                                    maxPx = 112,
+                                    modifier = Modifier.size(40.dp).clip(G2RoundedCornerShape(10.dp)),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        OrangeText(
+                                            text = pack.name,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        when (snap?.status) {
+                                            PackInstallStatus.UP_TO_DATE -> OrangeTag(text = "已装", tone = OrangeTagTone.Success)
+                                            PackInstallStatus.UPDATE_AVAILABLE -> OrangeTag(text = "可更新", tone = OrangeTagTone.Warning)
+                                            else -> Unit
+                                        }
+                                    }
                                     OrangeText(
-                                        text = pack.name,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        text = if (isDownloading) {
+                                            val routeSuffix = hub.downloadRouteLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                                            "${hub.downloadPercent}% · ${HubState.formatBytes(hub.downloadBytesDone)} / ${HubState.formatBytes(hub.downloadBytesTotal.takeIf { it > 0L } ?: pack.apkSize)}$routeSuffix"
+                                        } else {
+                                            "v${pack.version} · ${HubState.formatBytes(pack.apkSize)}"
+                                        },
+                                        fontSize = 11.5.sp,
+                                        color = if (isDownloading) colors.primary else colors.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    when (snap?.status) {
-                                        PackInstallStatus.UP_TO_DATE -> OrangeTag(text = "已装", tone = OrangeTagTone.Success)
-                                        PackInstallStatus.UPDATE_AVAILABLE -> OrangeTag(text = "可更新", tone = OrangeTagTone.Warning)
-                                        else -> Unit
-                                    }
                                 }
-                                OrangeText(
-                                    text = "v${pack.version} · ${HubState.formatBytes(pack.apkSize)}",
-                                    fontSize = 11.5.sp,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
+                                val isPackUpd = snap?.status == PackInstallStatus.UPDATE_AVAILABLE
+                                OrangeButton(
+                                    text = when {
+                                        isDownloading -> "取消"
+                                        isPackUpd -> "更新"
+                                        else -> "下载"
+                                    },
+                                    style = when {
+                                        isDownloading -> OrangeButtonStyle.Ghost
+                                        isPackUpd -> OrangeButtonStyle.Primary
+                                        else -> OrangeButtonStyle.Secondary
+                                    },
+                                    enabled = !isOtherDownloading,
+                                    minHeight = 34.dp,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    onClick = {
+                                        if (isDownloading) hub.cancelArtifactDownload()
+                                        else hub.startInAppArtifactUpdate(pack)
+                                    },
                                 )
                             }
-                            val isPackUpd = snap?.status == PackInstallStatus.UPDATE_AVAILABLE
-                            OrangeButton(
-                                text = if (isPackUpd) "更新" else "下载",
-                                style = if (isPackUpd) OrangeButtonStyle.Primary else OrangeButtonStyle.Secondary,
-                                minHeight = 34.dp,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                onClick = { hub.openPackDownloadPage(pack.id) },
+                            if (isDownloading) {
+                                OrangeLinearProgressIndicator(
+                                    progress = hub.downloadPercent / 100f,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else if (isFailed) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    OrangeText(
+                                        text = hub.downloadError.orEmpty(),
+                                        fontSize = 11.sp,
+                                        color = colors.destructive,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OrangeButton(
+                                        text = "浏览器下载",
+                                        style = OrangeButtonStyle.Ghost,
+                                        minHeight = 28.dp,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                        onClick = { hub.openPackDownloadPage(pack.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SelfUpdateSheet(hub: HubState) {
+    val colors = OrangeTheme.colors
+    val artifact = hub.selfUpdate ?: return
+    val isDownloading = hub.activeDownloadArtifactId == artifact.id
+    val isFailed = hub.failedDownloadArtifactId == artifact.id && hub.downloadError != null
+    val totalBytes = hub.downloadBytesTotal.takeIf { it > 0L } ?: artifact.apkSize
+
+    OrangeBottomSheet(
+        visible = true,
+        onDismissRequest = { hub.dismissSelfUpdateSheet() },
+        title = "发现新版本",
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .padding(bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OrangeCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OrangeText(
+                            text = "v${BuildConfig.VERSION_NAME} → v${artifact.version}",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                        )
+                        Box(modifier = Modifier.weight(1f))
+                        if (artifact.date.isNotBlank()) {
+                            OrangeText(
+                                text = artifact.date,
+                                fontSize = 11.5.sp,
+                                color = colors.textTertiary,
                             )
                         }
+                    }
+                    OrangeText(
+                        text = "${artifact.name} · ${HubState.formatBytes(artifact.apkSize)}",
+                        fontSize = 12.sp,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+
+            if (artifact.releaseNotes.isNotBlank()) {
+                OrangeCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState())
+                            .orangeOverScroll(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        OrangeText(
+                            text = "更新内容",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textSecondary,
+                        )
+                        OrangeText(
+                            text = artifact.releaseNotes,
+                            fontSize = 12.5.sp,
+                            color = colors.textPrimary,
+                            lineHeight = 19.sp,
+                        )
+                    }
+                }
+            }
+
+            if (isDownloading) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        OrangeText(
+                            text = buildString {
+                                append("正在下载 ${hub.downloadPercent}%")
+                                if (hub.downloadRouteLabel.isNotBlank()) append(" · ${hub.downloadRouteLabel}")
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.primary,
+                        )
+                        OrangeText(
+                            text = "${HubState.formatBytes(hub.downloadBytesDone)} / ${HubState.formatBytes(totalBytes)}",
+                            fontSize = 11.5.sp,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    OrangeLinearProgressIndicator(
+                        progress = hub.downloadPercent / 100f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else if (isFailed) {
+                OrangeText(
+                    text = hub.downloadError.orEmpty(),
+                    fontSize = 12.sp,
+                    color = colors.destructive,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when {
+                    isDownloading -> {
+                        OrangeButton(
+                            text = "取消下载",
+                            style = OrangeButtonStyle.Secondary,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { hub.cancelArtifactDownload() },
+                        )
+                    }
+                    isFailed -> {
+                        OrangeButton(
+                            text = "浏览器下载",
+                            style = OrangeButtonStyle.Secondary,
+                            modifier = Modifier.weight(1f),
+                            onClick = { hub.openPackDownloadPage(artifact.id) },
+                        )
+                        OrangeButton(
+                            text = "重试",
+                            style = OrangeButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
+                            onClick = { hub.startInAppArtifactUpdate(artifact) },
+                        )
+                    }
+                    else -> {
+                        OrangeButton(
+                            text = "稍后",
+                            style = OrangeButtonStyle.Secondary,
+                            modifier = Modifier.weight(1f),
+                            onClick = { hub.dismissSelfUpdateSheet() },
+                        )
+                        OrangeButton(
+                            text = "立即更新",
+                            style = OrangeButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
+                            onClick = { hub.startInAppArtifactUpdate(artifact) },
+                        )
                     }
                 }
             }

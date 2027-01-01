@@ -357,7 +357,6 @@ internal fun AppsReplaceTab(
                                             style = OrangeButtonStyle.Ghost,
                                             minHeight = 24.dp,
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(24.dp),
                                             onClick = { hub.undoLastAutoAdapt() },
                                         )
                                     }
@@ -367,7 +366,6 @@ internal fun AppsReplaceTab(
                                             style = OrangeButtonStyle.Ghost,
                                             minHeight = 24.dp,
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(24.dp),
                                             onClick = {
                                                 hub.clearSessionHandledPending(primaryStyle)
                                                 activeFilter = AppReplaceFilter.ALL
@@ -387,7 +385,7 @@ internal fun AppsReplaceTab(
                                         minHeight = 30.dp,
                                         cornerRadius = 8.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.weight(1f).height(30.dp),
+                                        modifier = Modifier.weight(1f),
                                         onClick = { hub.showFeedbackSheet = true },
                                     )
                                     OrangeButton(
@@ -396,7 +394,7 @@ internal fun AppsReplaceTab(
                                         minHeight = 30.dp,
                                         cornerRadius = 8.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.weight(1f).height(30.dp),
+                                        modifier = Modifier.weight(1f),
                                         onClick = { hub.oneClickAdaptUnadapted() },
                                     )
                                     OrangeButton(
@@ -405,7 +403,6 @@ internal fun AppsReplaceTab(
                                         minHeight = 30.dp,
                                         cornerRadius = 8.dp,
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(30.dp),
                                         onClick = { hub.applyMaskChoicesBatch(remainingApps) },
                                     )
                                 }
