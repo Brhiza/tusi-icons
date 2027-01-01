@@ -211,6 +211,14 @@ def _cmd_sync(args):
         raise SystemExit(f'以下工作区因未提交改动被跳过：{", ".join(skipped)}')
 
 
+def _cmd_build_app(args):
+    task = 'assembleDebug' if args.mode == 'debug' else 'assembleRelease'
+    subprocess.run(
+        [str(ROOT / 'gradlew'), task, '-PtoastMode=online', '--console=plain'],
+        cwd=ROOT, check=True,
+    )
+
+
 def _cmd_build(args):
     targets = _resolve_targets(ROOT, args.targets)
     jobs = max(1, int(getattr(args, 'jobs', 1) or 1))
@@ -632,6 +640,10 @@ def build_parser():
     ps = sub.add_parser('sync', help='将 main 公共改动同步到产品分支')
     ps.add_argument('targets', nargs='*', default=['all'], help='all / release / developing / 风格键')
     ps.set_defaults(func=_cmd_sync)
+
+    pba = sub.add_parser('build-app', help='构建在线吐司图标应用（-PtoastMode=online）')
+    pba.add_argument('--mode', choices=('debug', 'release'), default='debug')
+    pba.set_defaults(func=_cmd_build_app)
 
     pb = sub.add_parser('build', help='在对应产品工作区执行构建（支持多目标）')
     pb.add_argument('targets', nargs='+', help='all / release / developing / 风格键')

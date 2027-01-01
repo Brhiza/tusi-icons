@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.io.File
 
 plugins {
@@ -6,14 +7,52 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
 }
 
+val toastMode = providers.gradleProperty("toastMode").orElse("offline").get()
+if (toastMode != "offline" && toastMode != "online") {
+    throw GradleException("Unsupported toastMode: $toastMode (expected offline or online)")
+}
+val isOnline = toastMode == "online"
+
+val onlineMeta: Map<String, Any> = if (isOnline) {
+    @Suppress("UNCHECKED_CAST")
+    JsonSlurper().parse(file("online/app.json")) as Map<String, Any>
+} else {
+    emptyMap()
+}
+val defaultAppId = if (isOnline) onlineMeta["package"] as String else "com.alice.toast"
+val defaultVersionCode = if (isOnline) (onlineMeta["versionCode"] as Number).toInt() else 1
+val defaultVersionName = if (isOnline) onlineMeta["versionName"] as String else "1.0.0"
+
 val stageDir = file(providers.gradleProperty("toastStageDir").orElse(".gradle-stage").get())
-val toastAppId = providers.gradleProperty("toastAppId").orElse("com.alice.toast").get()
-val toastVersionCode = providers.gradleProperty("toastVersionCode").orElse("1").get().toInt()
-val toastVersionName = providers.gradleProperty("toastVersionName").orElse("1.0.0").get()
-val orangeVersion = "0.5.0-alpha03"
+val toastAppId = providers.gradleProperty("toastAppId").orElse(defaultAppId).get()
+val toastVersionCode = providers.gradleProperty("toastVersionCode").orElse(defaultVersionCode.toString()).get().toInt()
+val toastVersionName = providers.gradleProperty("toastVersionName").orElse(defaultVersionName).get()
+val orangeVersion = "0.5.0-alpha04"
+
+if (isOnline) {
+    configurations.all {
+        exclude(group = "androidx.profileinstaller")
+    }
+}
+
+val onlineAssetsDir = layout.buildDirectory.dir("online-assets")
+val stageOnlineAssets = tasks.register<Sync>("stageOnlineAssets") {
+    description = "Stage canonical shared assets plus online-exclusive assets."
+    into(onlineAssetsDir)
+    from("assets") {
+        include("backdrops/**", "overlays/**", "masks/**", "brand-colors.tsv", "glass-icon-tuning.tsv")
+    }
+    from("online/assets")
+}
+
+if (isOnline) {
+    tasks.matching { it.name == "preBuild" }.configureEach {
+        dependsOn(stageOnlineAssets)
+    }
+}
 
 android {
-    namespace = "com.alice.toast"
+    namespace = if (isOnline) "com.alice.tusi" else "com.alice.toast"
     compileSdk = 36
 
     defaultConfig {
@@ -22,11 +61,20 @@ android {
         targetSdk = 34
         versionCode = toastVersionCode
         versionName = toastVersionName
+
+        if (isOnline) {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
+            androidResources {
+                localeFilters += listOf("zh", "zh-rCN", "en")
+            }
+        }
     }
 
     buildFeatures {
         compose = true
-        buildConfig = false
+        buildConfig = isOnline
     }
 
     compileOptions {
@@ -43,11 +91,16 @@ android {
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
+                if (isOnline) "online/proguard-rules.pro" else "proguard-rules.pro",
             )
-            isShrinkResources = false
-            isCrunchPngs = false
+            isShrinkResources = isOnline
+            isCrunchPngs = isOnline
             signingConfig = null
+            if (isOnline) {
+                vcsInfo {
+                    include = false
+                }
+            }
         }
     }
 
@@ -66,17 +119,30 @@ android {
                 "META-INF/com/android/build/gradle/app-metadata.properties",
                 "META-INF/version-control-info.textproto",
                 "kotlin-tooling-metadata.json",
+                "kotlin/**/*.kotlin_builtins",
                 "DebugProbesKt.bin",
             )
         }
     }
 
     sourceSets {
-        getByName("main") {
-            manifest.srcFile(File(stageDir, "AndroidManifest.xml"))
-            java.setSrcDirs(listOf("framework/src", "src", File(stageDir, "gen")))
-            res.setSrcDirs(listOf(File(stageDir, "res")))
-            assets.setSrcDirs(listOf(File(stageDir, "assets")))
+        if (isOnline) {
+            getByName("main") {
+                manifest.srcFile("online/AndroidManifest.xml")
+                java.setSrcDirs(listOf("framework/src", "shared/src", "online/src/main/java", "online/src/main/kotlin"))
+                res.setSrcDirs(listOf("online/res"))
+                assets.setSrcDirs(listOf(onlineAssetsDir.get().asFile))
+            }
+            getByName("test") {
+                java.setSrcDirs(listOf("online/src/test/kotlin"))
+            }
+        } else {
+            getByName("main") {
+                manifest.srcFile(File(stageDir, "AndroidManifest.xml"))
+                java.setSrcDirs(listOf("framework/src", "shared/src", "src", File(stageDir, "gen")))
+                res.setSrcDirs(listOf(File(stageDir, "res")))
+                assets.setSrcDirs(listOf(File(stageDir, "assets")))
+            }
         }
     }
 }
@@ -93,4 +159,11 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
+
+    if (isOnline) {
+        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+        testImplementation("junit:junit:4.13.2")
+        testImplementation("org.json:json:20240303")
+        testImplementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
+    }
 }
