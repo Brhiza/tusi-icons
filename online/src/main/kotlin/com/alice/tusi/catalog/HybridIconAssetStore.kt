@@ -47,6 +47,7 @@ class HybridIconAssetStore(
     context: Context,
     private val imageBaseUrl: String = RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL,
     private val mirrorPrefixes: List<String> = DEFAULT_MIRROR_PREFIXES,
+    private val localOnly: Boolean = false,
 ) {
     private val appContext = context.applicationContext
     private val diskCacheDir = File(appContext.cacheDir, DISK_CACHE_DIR_NAME).apply { mkdirs() }
@@ -214,6 +215,7 @@ class HybridIconAssetStore(
 
     suspend fun loadBytes(key: IconAssetKey): ByteArray? = withContext(Dispatchers.IO) {
         if (!SAFE_ID_RE.matches(key.iconId)) return@withContext null
+        if (localOnly) return@withContext readFromOwnApk(key)
         cleanupLegacyCacheIfNeeded()
 
         // 1. Installed official APK (zero network).
@@ -303,6 +305,62 @@ class HybridIconAssetStore(
             val len = f.length()
             if (f.delete()) {
                 current -= len
+            }
+        }
+    }
+
+    private fun readFromOwnApk(key: IconAssetKey): ByteArray? {
+        when (key.kind) {
+            IconAssetKind.SERIES -> {
+                for (path in listOf("series/${key.iconId}.webp", "series/${key.iconId}.png")) {
+                    val bytes = runCatching { appContext.assets.open(path).use { it.readBytes() } }.getOrNull()
+                    if (bytes != null && looksLikeImageBytes(bytes)) return bytes
+                }
+                return null
+            }
+            IconAssetKind.ORIGINAL -> {
+                for (path in listOf("smartisan/${key.iconId}.webp", "smartisan/${key.iconId}.png")) {
+                    val bytes = runCatching { appContext.assets.open(path).use { it.readBytes() } }.getOrNull()
+                    if (bytes != null && looksLikeImageBytes(bytes)) return bytes
+                }
+                return null
+            }
+            IconAssetKind.MAIN -> {
+                // Only reached when localOnly = true (offline builds disable isShrinkResources).
+                if (key.iconId != "toast_self") {
+                    val resId = appContext.resources.getIdentifier(key.iconId, "drawable", appContext.packageName)
+                    if (resId != 0) {
+                        val bytes = runCatching { appContext.resources.openRawResource(resId).use { it.readBytes() } }.getOrNull()
+                        if (bytes != null && looksLikeImageBytes(bytes)) return bytes
+                    }
+                }
+                val sourceDir = appContext.applicationInfo?.sourceDir ?: return null
+                val apkFile = File(sourceDir)
+                if (!apkFile.isFile || !apkFile.canRead()) return null
+                val candidates = if (key.iconId == "toast_self") {
+                    listOf(
+                        "res/mipmap-xxhdpi-v4/ic_launcher.png",
+                        "res/mipmap-xxhdpi/ic_launcher.png",
+                        "res/mipmap-xxxhdpi-v4/ic_launcher.png",
+                    )
+                } else {
+                    listOf(
+                        "res/drawable-nodpi-v4/${key.iconId}.webp",
+                        "res/drawable-nodpi-v4/${key.iconId}.png",
+                        "res/drawable-nodpi/${key.iconId}.webp",
+                        "res/drawable-nodpi/${key.iconId}.png",
+                    )
+                }
+                return runCatching {
+                    ZipFile(apkFile).use { zip ->
+                        for (path in candidates) {
+                            val entry = zip.getEntry(path) ?: continue
+                            val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                            if (looksLikeImageBytes(bytes)) return@use bytes
+                        }
+                        null
+                    }
+                }.getOrNull()
             }
         }
     }

@@ -27,7 +27,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.nio.file.Files
 import java.util.Locale
+import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
 
@@ -42,7 +44,7 @@ enum class ThemeExportTarget(
     HUAWEI_HWT("华为", "hwt", "application/octet-stream", true),
     HONOR_HNT("荣耀", "hnt", "application/octet-stream", true),
     COLOR_THEME("OPPO / 一加 / 真我", "theme", "application/octet-stream", true),
-    CUSTOM_APK("个性版 APK", "apk", "application/vnd.android.package-archive", false),
+    CUSTOM_APK("图标包 APK", "apk", "application/vnd.android.package-archive", false),
     MAGISK("Magisk / KernelSU", "zip", "application/zip", false),
     PNG_ZIP("透明 PNG 包", "zip", "application/zip", false);
 
@@ -84,7 +86,21 @@ object OnlineThemeExporter {
             "honor" in combined || "hihonor" in combined -> ThemeExportTarget.HONOR_HNT
             "huawei" in combined -> ThemeExportTarget.HUAWEI_HWT
             "oppo" in combined || "oneplus" in combined || "realme" in combined || "oplus" in combined -> ThemeExportTarget.COLOR_THEME
-            else -> ThemeExportTarget.VIVO_ITZ
+            else -> ThemeExportTarget.CUSTOM_APK
+        }
+    }
+
+    fun isKnownVendorDevice(): Boolean = detectDeviceTarget().isVendorTheme
+
+    fun defaultExportTargetForDevice(
+        brandRaw: String? = Build.BRAND,
+        manufacturerRaw: String? = Build.MANUFACTURER,
+    ): ThemeExportTarget {
+        return when (detectDeviceTarget(brandRaw, manufacturerRaw)) {
+            ThemeExportTarget.XIAOMI_MTZ -> ThemeExportTarget.XIAOMI_MTZ
+            ThemeExportTarget.HUAWEI_HWT -> ThemeExportTarget.HUAWEI_HWT
+            ThemeExportTarget.HONOR_HNT -> ThemeExportTarget.HONOR_HNT
+            else -> ThemeExportTarget.CUSTOM_APK
         }
     }
 
@@ -339,7 +355,9 @@ object OnlineThemeExporter {
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<OnlineThemeResult> = withContext(Dispatchers.IO) {
-        runCatching {
+        val archiveDir = Files.createTempDirectory(context.cacheDir.toPath(), "theme-export-").toFile()
+        val stagedIconsDir = File(archiveDir, "icons").apply { mkdirs() }
+        try {
             val format = resolveArchiveFormat(target, options)
             val canvasSize = format.canvas()
             val supportsActivities = format.supportsActivityNames()
@@ -446,10 +464,17 @@ object OnlineThemeExporter {
             }
             if (cancelled.get()) error("已取消导出")
 
-            val iconBytesByKey = LinkedHashMap<String, ByteArray>()
+            val iconFilesByKey = LinkedHashMap<String, File>()
             val transformedKeys = HashSet<String>()
             val platedKeys = HashSet<String>()
+            var fileSeq = 0
+            fun writeStagedIcon(bytes: ByteArray): File {
+                val f = File(stagedIconsDir, "i_${fileSeq++}.png")
+                f.writeBytes(bytes)
+                return f
+            }
             for ((rKey, src) in sourceByRenderKey) {
+                if (cancelled.get()) error("已取消导出")
                 var wasTransformed = false
                 var wasPlated = false
                 val finalBytes = when (src) {
@@ -501,14 +526,14 @@ object OnlineThemeExporter {
                     }
                     ResolvedIconSource.KeepOriginal -> null
                 } ?: continue
-                iconBytesByKey[rKey] = finalBytes
+                iconFilesByKey[rKey] = writeStagedIcon(finalBytes)
                 if (wasTransformed) transformedKeys.add(rKey)
                 if (wasPlated) platedKeys.add(rKey)
             }
 
             val iconKeys = LinkedHashMap<String, String>(dedupedKeys.size)
             for ((entryName, rKey) in dedupedKeys) {
-                if (rKey in iconBytesByKey) {
+                if (rKey in iconFilesByKey) {
                     iconKeys[entryName] = rKey
                 }
             }
@@ -536,7 +561,7 @@ object OnlineThemeExporter {
                     normalized
                 }
                 val sharedKey = "core_${entry.itemId}"
-                iconBytesByKey[sharedKey] = finalBytes
+                iconFilesByKey[sharedKey] = writeStagedIcon(finalBytes)
                 if (wasTransformed) {
                     transformedKeys.add(sharedKey)
                     if (recipeHasPlate) platedKeys.add(sharedKey)
@@ -557,8 +582,8 @@ object OnlineThemeExporter {
             val orderedKeys = iconKeys.keys.toList()
             val renderer = object : ThemeArchive.Renderer {
                 override fun icon(key: String, out: OutputStream) {
-                    val bytes = iconBytesByKey[key] ?: return
-                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
+                    val file = iconFilesByKey[key] ?: return
+                    val bmp = BitmapFactory.decodeFile(file.path) ?: return
                     val canvasBmp = when (key) {
                         in platedKeys -> IconCanvasNormalizer.renderPlatedThemeBitmap(bmp, format)
                         in transformedKeys -> IconCanvasNormalizer.renderPreStyledThemeBitmap(bmp, format, recipe.primaryStyleId)
@@ -588,8 +613,8 @@ object OnlineThemeExporter {
                             val keyIdx = offset + i
                             if (keyIdx >= orderedKeys.size) break
                             val assetKey = iconKeys[orderedKeys[keyIdx]] ?: continue
-                            val raw = iconBytesByKey[assetKey] ?: continue
-                            val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: continue
+                            val file = iconFilesByKey[assetKey] ?: continue
+                            val bmp = BitmapFactory.decodeFile(file.path) ?: continue
                             val c = i % cols
                             val r = i / cols
                             val cx = padX + c * cellW + cellW / 2f
@@ -614,9 +639,8 @@ object OnlineThemeExporter {
             onProgress("封装 .${target.extension} 文件…", 82)
             outputFile.parentFile?.mkdirs()
             val tmp = File(outputFile.parentFile, "${outputFile.name}.tmp")
-            val archiveDir = File(context.cacheDir, "theme-export-tmp").apply { mkdirs() }
-            try {
-                val res = FileOutputStream(tmp).use { fos ->
+            val res = try {
+                FileOutputStream(tmp).use { fos ->
                     ThemeArchive.write(
                         fos,
                         format,
@@ -636,21 +660,29 @@ object OnlineThemeExporter {
                         options.vivoLegacy1x1ClockHands,
                         options.miuiUiVersion,
                     )
+                }.also {
+                    if (!tmp.renameTo(outputFile)) {
+                        tmp.copyTo(outputFile, overwrite = true)
+                        tmp.delete()
+                    }
                 }
-                if (!tmp.renameTo(outputFile)) {
-                    tmp.copyTo(outputFile, overwrite = true)
-                    tmp.delete()
-                }
-                onProgress("导出完成", 100)
+            } finally {
+                if (tmp.exists()) tmp.delete()
+            }
+            onProgress("导出完成", 100)
+            Result.success(
                 OnlineThemeResult(
                     outputFile = outputFile,
                     iconCount = res.written,
                     outputBytes = outputFile.length(),
-                )
-            } finally {
-                if (tmp.exists()) tmp.delete()
-                archiveDir.deleteRecursively()
-            }
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        } finally {
+            archiveDir.deleteRecursively()
         }
     }
 }

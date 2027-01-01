@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alice.tusi.catalog.CommunityIconEntry
+import com.alice.tusi.catalog.normalizeStyleId
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -43,6 +44,7 @@ import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
 import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeIconButton
+import com.orange.ui.OrangeLinearProgressIndicator
 import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeText
@@ -56,13 +58,20 @@ internal fun CommunityPlazaTab(
 ) {
     val colors = OrangeTheme.colors
     val comm = hub.communityCatalog
+    val singleStyle = hub.catalogData?.packs?.size == 1
+    val lockedStyleId = if (singleStyle) normalizeStyleId(hub.activeRecipe.primaryStyleId) else null
     var styleFilter by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
 
-    val filtered = remember(comm, styleFilter, query) {
+    val styleIcons = remember(comm, lockedStyleId) {
+        if (lockedStyleId == null) comm.icons
+        else comm.icons.filter { normalizeStyleId(it.style) == lockedStyleId }
+    }
+    val effectiveStyleFilter = lockedStyleId ?: styleFilter
+    val filtered = remember(styleIcons, effectiveStyleFilter, query) {
         val q = query.trim().lowercase()
-        comm.icons.filter { icon ->
-            (styleFilter == null || icon.style == styleFilter) &&
+        styleIcons.filter { icon ->
+            (effectiveStyleFilter == null || normalizeStyleId(icon.style) == effectiveStyleFilter) &&
                 (q.isEmpty() || icon.searchBlob().contains(q))
         }.sortedWith(
             compareByDescending<CommunityIconEntry> { it.featured }
@@ -85,14 +94,15 @@ internal fun CommunityPlazaTab(
             )
             OrangeIconButton(
                 onClick = { hub.refreshCommunity(force = true) },
-                size = 34.dp,
-                modifier = Modifier.size(34.dp),
+                enabled = !hub.communityLoading,
+                size = 40.dp,
+                modifier = Modifier.size(40.dp),
             ) {
-                RefreshIcon(tint = if (hub.communityLoading) colors.primary else colors.textPrimary, size = 17.dp)
+                RefreshIcon(tint = if (hub.communityLoading) colors.primary else colors.textPrimary, size = 18.dp)
             }
         }
 
-        if (comm.styles.isNotEmpty()) {
+        if (!singleStyle && comm.styles.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -128,17 +138,32 @@ internal fun CommunityPlazaTab(
 
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                OrangeEmptyState(
-                    title = if (hub.communityLoading) "正在同步社区广场" else if (comm.icons.isEmpty()) "暂无社区图标" else "无匹配结果",
-                    actionText = if (comm.icons.isEmpty()) "同步社区" else "查看全部",
-                    onAction = {
-                        if (comm.icons.isEmpty()) hub.refreshCommunity(force = true)
-                        else {
-                            styleFilter = null
-                            query = ""
-                        }
-                    },
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                ) {
+                    if (hub.communityLoading) {
+                        OrangeLinearProgressIndicator(modifier = Modifier.fillMaxWidth(0.55f))
+                        OrangeText(
+                            text = "正在同步社区广场…",
+                            fontSize = 13.sp,
+                            color = colors.textSecondary,
+                        )
+                    } else {
+                        OrangeEmptyState(
+                            title = if (styleIcons.isEmpty()) "暂无社区图标" else "无匹配结果",
+                            actionText = if (styleIcons.isEmpty()) "同步社区" else "查看全部",
+                            onAction = {
+                                if (styleIcons.isEmpty()) hub.refreshCommunity(force = true)
+                                else {
+                                    styleFilter = null
+                                    query = ""
+                                }
+                            },
+                        )
+                    }
+                }
             }
         } else {
             LazyVerticalGrid(

@@ -143,7 +143,6 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     from icon_resources import pack, WEBP_METHOD_RELEASE, WEBP_METHOD_DEBUG
     method = webp_method if webp_method is not None else (WEBP_METHOD_RELEASE if release else WEBP_METHOD_DEBUG)
     from pack_data import materialize, write_staged_assets
-    from templates import build_templates
     assets = work / 'assets'
     assets.mkdir()
     shutil.copyfile(Path('assets/NOTICE.txt'), assets / 'NOTICE.txt')
@@ -312,7 +311,6 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
                  quality=product.webp_quality, method=method, alpha_quality=product.webp_alpha_quality)
     finally:
         cache.close()
-    build_templates(product, work / 'templates', assets, res / 'drawable-nodpi', BT, JAR, res_dir=res)
     return grade_state, series_grade_state, norm_state
 
 
