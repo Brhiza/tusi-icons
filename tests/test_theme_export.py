@@ -2610,7 +2610,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         if framework_dir not in sys.path:
             sys.path.insert(0, framework_dir)
         from export_themes import (
-            SHARED_SDK_ACTIVITY_PREFIXES,
+            _is_shared_sdk_activity_name,
             parse_mapping,
             resolve_entries,
         )
@@ -2645,7 +2645,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                 if k in all_pkgs or k.lower() in all_pkgs_lower:
                     continue
                 low = k.lower()
-                if k.count(".") < 2 or any(low.startswith(pref) for pref in SHARED_SDK_ACTIVITY_PREFIXES):
+                if k.count(".") < 2 or _is_shared_sdk_activity_name(k):
                     violations.append(f"{label} unsafe cls: {k} -> {v}")
                     continue
                 owners = cls_to_pkgs.get(low, set())

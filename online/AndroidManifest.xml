@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <package android:name="com.alice.tusi.custom" />
+        <package android:name="com.alice.toast.assistant" />
+        <package android:name="com.bbk.theme" />
+        <package android:name="com.huawei.android.thememanager" />
+        <package android:name="com.hihonor.android.thememanager" />
+        <package android:name="com.android.thememanager" />
+        <package android:name="com.miui.themestore" />
+        <package android:name="com.heytap.themestore" />
+        <package android:name="com.nearme.themespace" />
+        <package android:name="com.oplus.themestore" />
+        <package android:name="com.oplus.uxdesign" />
+        <package android:name="com.oppo.launcher" />
+        <package android:name="com.oneplus.launcher" />
+
+        <package android:name="com.alice.toast" />
+        <package android:name="com.alice.toast.sugar" />
+        <package android:name="com.alice.toast.voxel" />
+        <package android:name="com.alice.toast.light" />
+        <package android:name="com.alice.toast.fangwu" />
+        <package android:name="com.alice.toast.glass" />
+        <package android:name="com.alice.toast.liuli" />
+        <package android:name="com.alice.toast.ios6" />
+        <package android:name="com.alice.toast.kcute" />
+        <package android:name="com.alice.toast.dotmatrix" />
+        <package android:name="com.alice.toast.sketch" />
+        <package android:name="com.alice.toast.sticker" />
+        <package android:name="com.alice.toast.blackgold" />
+        <package android:name="com.alice.toast.braun" />
+        <package android:name="com.alice.toast.clear" />
+        <package android:name="com.alice.toast.clearvoxel" />
+        <package android:name="com.alice.toast.crossstitch" />
+        <package android:name="com.alice.toast.doodle" />
+        <package android:name="com.alice.toast.irasutoya" />
+        <package android:name="com.alice.toast.layer" />
+        <package android:name="com.alice.toast.line" />
+        <package android:name="com.alice.toast.mac84" />
+        <package android:name="com.alice.toast.minimal" />
+        <package android:name="com.alice.toast.nook" />
+        <package android:name="com.alice.toast.origami" />
+        <package android:name="com.alice.toast.perler" />
+        <package android:name="com.alice.toast.plush" />
+        <package android:name="com.alice.toast.push" />
+        <package android:name="com.alice.toast.spatial" />
+        <package android:name="com.alice.toast.stainedglass" />
+        <package android:name="com.alice.toast.win95" />
+
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:resizeableActivity="true"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ToastAssistant">
+
+        <provider
+            android:name=".provider.ApkInstallProvider"
+            android:authorities="${applicationId}.updates"
+            android:enabled="true"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <provider
+            android:name=".provider.FeedbackFileProvider"
+            android:authorities="${applicationId}.feedback"
+            android:enabled="true"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale|layoutDirection"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+</manifest>
