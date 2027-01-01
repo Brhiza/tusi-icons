@@ -6,7 +6,10 @@ import android.content.pm.LauncherApps
 import android.os.Process
 import android.os.UserManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -40,6 +43,7 @@ class RemoteCatalogRepository(
     private val indexCacheFile = File(hubDir, "index.json")
     private val catalogCacheFile = File(hubDir, "catalog.json")
     private val mappingCacheFile = File(hubDir, "appfilter-bundle.json")
+    private val dataRevCacheFile = File(hubDir, "data.rev")
 
     companion object {
         const val INDEX_URL = "https://tusi.cc/apps/index.json"
@@ -75,6 +79,18 @@ class RemoteCatalogRepository(
                     packs.add(art)
                 }
             }
+            val deltas = LinkedHashMap<String, String>()
+            val deltasObj = root.optJSONObject("deltas")
+            if (deltasObj != null) {
+                val keys = deltasObj.keys()
+                while (keys.hasNext()) {
+                    val fromRev = keys.next().trim()
+                    val url = deltasObj.optString(fromRev).trim()
+                    if (fromRev.isNotEmpty() && url.startsWith("https://")) {
+                        deltas[fromRev] = url
+                    }
+                }
+            }
             return RemoteIndex(
                 schemaVersion = root.optInt("schemaVersion", 1),
                 generatedAt = root.optString("generatedAt"),
@@ -85,6 +101,12 @@ class RemoteCatalogRepository(
                 assistant = assistant,
                 packs = packs,
                 tusiApp = tusiApp,
+                dataRev = root.optString("dataRev").trim(),
+                catalogSha = root.optString("catalogSha").trim(),
+                mappingSha = root.optString("mappingSha").trim(),
+                catalogHashedUrl = root.optString("catalogHashedUrl").trim().takeIf { it.startsWith("https://") }.orEmpty(),
+                mappingHashedUrl = root.optString("mappingHashedUrl").trim().takeIf { it.startsWith("https://") }.orEmpty(),
+                deltas = deltas,
             )
         }
 
@@ -319,6 +341,364 @@ class RemoteCatalogRepository(
             )
         }
 
+        private fun parseCatalogPacks(packsArr: JSONArray?): List<CatalogPackMeta> {
+            val packs = mutableListOf<CatalogPackMeta>()
+            if (packsArr != null) {
+                for (i in 0 until packsArr.length()) {
+                    val o = packsArr.optJSONObject(i) ?: continue
+                    val id = normalizeStyleId(o.optString("id").trim())
+                    if (id.isEmpty()) continue
+                    packs.add(
+                        CatalogPackMeta(
+                            id = id,
+                            name = o.optString("name", id),
+                            shortName = o.optString("shortName", id),
+                            mode = o.optString("mode", "on_demand"),
+                            mainCount = o.optInt("mainCount", 0),
+                            seriesCount = o.optInt("seriesCount", 0),
+                            expectedSeriesCount = o.optInt("expectedSeriesCount", 0),
+                            version = o.optString("version"),
+                            downloadUrl = o.optString("downloadUrl"),
+                            hasSeries = o.optBoolean("hasSeries", true),
+                            isGlass = o.optBoolean("isGlass", false),
+                            isFangwu = o.optBoolean("isFangwu", false),
+                            needsDarkBg = o.optBoolean("needsDarkBg", false),
+                            bitIndex = i,
+                        ),
+                    )
+                }
+            }
+            return packs
+        }
+
+        private fun parseSeriesGroups(sgArr: JSONArray?): List<SeriesGroupMeta> {
+            val seriesGroups = mutableListOf<SeriesGroupMeta>()
+            if (sgArr != null) {
+                for (i in 0 until sgArr.length()) {
+                    val o = sgArr.optJSONObject(i) ?: continue
+                    val id = o.optString("id").trim()
+                    if (id.isEmpty()) continue
+                    seriesGroups.add(
+                        SeriesGroupMeta(
+                            id = id,
+                            name = o.optString("name", id),
+                            count = o.optInt("count", 0),
+                        ),
+                    )
+                }
+            }
+            return seriesGroups
+        }
+
+        private fun parseCategories(catArr: JSONArray?): List<Pair<String, Int>> {
+            val categories = mutableListOf<Pair<String, Int>>()
+            if (catArr != null) {
+                for (i in 0 until catArr.length()) {
+                    val o = catArr.optJSONObject(i) ?: continue
+                    val name = o.optString("name").trim()
+                    if (name.isNotEmpty()) {
+                        categories.add(name to o.optInt("count", 0))
+                    }
+                }
+            }
+            return categories
+        }
+
+        private fun parseCatalogItems(itemsArr: JSONArray?): List<CatalogItem> {
+            val items = mutableListOf<CatalogItem>()
+            if (itemsArr != null) {
+                for (i in 0 until itemsArr.length()) {
+                    val o = itemsArr.optJSONObject(i) ?: continue
+                    val id = o.optString("id").trim()
+                    if (id.isEmpty()) continue
+                    val pkgStr = o.optString("p").trim()
+                    val pkgs = if (pkgStr.isEmpty()) emptyList() else pkgStr.split(' ').filter { it.isNotBlank() }
+                    val aliases = mutableListOf<String>()
+                    val aliasArr = o.optJSONArray("a")
+                    if (aliasArr != null) {
+                        for (j in 0 until aliasArr.length()) {
+                            val v = aliasArr.optString(j).trim()
+                            if (v.isNotEmpty()) aliases.add(v)
+                        }
+                    }
+                    val seriesArr = o.optJSONArray("s")
+                    val seriesRef = if (seriesArr != null && seriesArr.length() >= 4) {
+                        CatalogSeriesRef(
+                            groupId = seriesArr.optString(0),
+                            groupName = seriesArr.optString(1),
+                            stem = seriesArr.optString(2),
+                            mask = seriesArr.optInt(3, 0),
+                        )
+                    } else {
+                        null
+                    }
+                    items.add(
+                        CatalogItem(
+                            id = id,
+                            name = o.optString("n", id),
+                            category = o.optString("c", "其他"),
+                            packages = pkgs,
+                            tier = o.optString("t"),
+                            aliases = aliases,
+                            mainMask = o.optInt("m", 0),
+                            series = seriesRef,
+                            updatedAtSec = o.optLong("u", 0L),
+                        ),
+                    )
+                }
+            }
+            return items
+        }
+
+        private fun parseStringList(arr: JSONArray?): List<String> {
+            if (arr == null) return emptyList()
+            val out = ArrayList<String>(arr.length())
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i).trim()
+                if (s.isNotEmpty()) out.add(s)
+            }
+            return out
+        }
+
+        private fun parsePairsList(arr: JSONArray?): List<Pair<String, String>> {
+            if (arr == null) return emptyList()
+            val out = ArrayList<Pair<String, String>>(arr.length())
+            for (i in 0 until arr.length()) {
+                val pair = arr.optJSONArray(i) ?: continue
+                if (pair.length() >= 2) {
+                    val k = pair.optString(0).trim()
+                    val v = pair.optString(1).trim()
+                    if (k.isNotEmpty() && v.isNotEmpty()) out.add(k to v)
+                }
+            }
+            return out
+        }
+
+        private fun parseStringMap(obj: JSONObject?, upperValues: Boolean = false): Map<String, String> {
+            if (obj == null) return emptyMap()
+            val out = LinkedHashMap<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val raw = obj.optString(k).trim()
+                val v = if (upperValues) raw.uppercase() else raw
+                if (k.isNotEmpty() && v.isNotEmpty()) out[k] = v
+            }
+            return out
+        }
+
+        private fun parseRegionList(arr: JSONArray?): List<RegionSeriesRule> {
+            if (arr == null) return emptyList()
+            val out = ArrayList<RegionSeriesRule>(arr.length())
+            for (i in 0 until arr.length()) {
+                val row = arr.optJSONArray(i) ?: continue
+                if (row.length() >= 4) {
+                    val pkg = row.optString(0).trim()
+                    val base = row.optString(1).trim()
+                    val badge = row.optString(2).trim()
+                    val name = row.optString(3).trim()
+                    if (pkg.isNotEmpty() && base.isNotEmpty() && badge.isNotEmpty()) {
+                        out.add(RegionSeriesRule(pkg, base, badge, name))
+                    }
+                }
+            }
+            return out
+        }
+
+        fun parseDataDelta(jsonText: String): DataDeltaPatch {
+            val root = JSONObject(jsonText)
+            val catObj = root.getJSONObject("catalog")
+            val mapObj = root.getJSONObject("mapping")
+            return DataDeltaPatch(
+                schemaVersion = root.optInt("schemaVersion", 1),
+                fromRev = root.optString("fromRev").trim(),
+                toRev = root.optString("toRev").trim(),
+                updatedAt = root.optString("updatedAt").trim(),
+                catalog = CatalogDelta(
+                    packs = parseCatalogPacks(catObj.optJSONArray("packs")),
+                    seriesGroups = parseSeriesGroups(catObj.optJSONArray("seriesGroups")),
+                    categories = parseCategories(catObj.optJSONArray("categories")),
+                    upsertItems = parseCatalogItems(catObj.optJSONArray("upsertItems")),
+                    removeItemIds = parseStringList(catObj.optJSONArray("removeItemIds")),
+                ),
+                mapping = MappingDelta(
+                    schemaVersion = mapObj.optInt("schemaVersion", 1),
+                    upsertComponents = parsePairsList(mapObj.optJSONArray("upsertComponents")),
+                    removeComponents = parseStringList(mapObj.optJSONArray("removeComponents")),
+                    upsertPackages = parsePairsList(mapObj.optJSONArray("upsertPackages")),
+                    removePackages = parseStringList(mapObj.optJSONArray("removePackages")),
+                    upsertAliases = parseStringMap(mapObj.optJSONObject("upsertAliases")),
+                    removeAliases = parseStringList(mapObj.optJSONArray("removeAliases")),
+                    upsertRegions = parseRegionList(mapObj.optJSONArray("upsertRegions")),
+                    removeRegions = parseStringList(mapObj.optJSONArray("removeRegions")),
+                    upsertBrandColors = parseStringMap(mapObj.optJSONObject("upsertBrandColors"), upperValues = true)
+                        .filterValues { it.startsWith("#") && it.length == 7 },
+                    removeBrandColors = parseStringList(mapObj.optJSONArray("removeBrandColors")),
+                ),
+            )
+        }
+
+        fun applyDelta(
+            baseCatalog: CatalogData,
+            baseMapping: MappingBundle,
+            patch: DataDeltaPatch,
+        ): Pair<CatalogData, MappingBundle> {
+            val removeItems = patch.catalog.removeItemIds.toHashSet()
+            val upsertItems = LinkedHashMap<String, CatalogItem>(patch.catalog.upsertItems.size)
+            for (item in patch.catalog.upsertItems) {
+                upsertItems[item.id] = item
+            }
+            val nextItems = ArrayList<CatalogItem>(baseCatalog.items.size + upsertItems.size)
+            val seenItems = HashSet<String>(baseCatalog.items.size + upsertItems.size)
+            for (item in baseCatalog.items) {
+                if (item.id in removeItems) continue
+                val replacement = upsertItems[item.id]
+                if (replacement != null) {
+                    if (seenItems.add(item.id)) nextItems.add(replacement)
+                } else {
+                    if (seenItems.add(item.id)) nextItems.add(item)
+                }
+            }
+            for ((id, item) in upsertItems) {
+                if (seenItems.add(id)) nextItems.add(item)
+            }
+            val nextCatalog = CatalogData(
+                updatedAt = patch.updatedAt.ifBlank { baseCatalog.updatedAt },
+                packs = patch.catalog.packs.ifEmpty { baseCatalog.packs },
+                seriesGroups = patch.catalog.seriesGroups.ifEmpty { baseCatalog.seriesGroups },
+                categories = patch.catalog.categories.ifEmpty { baseCatalog.categories },
+                items = nextItems,
+            )
+
+            val nextComps = LinkedHashMap<String, String>(baseMapping.componentToDrawable)
+            patch.mapping.removeComponents.forEach { nextComps.remove(it) }
+            patch.mapping.upsertComponents.forEach { (k, v) -> nextComps[k] = v }
+
+            val nextPkgs = LinkedHashMap<String, String>(baseMapping.packageToDrawable)
+            patch.mapping.removePackages.forEach { nextPkgs.remove(it) }
+            patch.mapping.upsertPackages.forEach { (k, v) -> nextPkgs[k] = v }
+
+            val nextAliases = HashMap<String, String>(baseMapping.aliases)
+            patch.mapping.removeAliases.forEach { nextAliases.remove(it) }
+            nextAliases.putAll(patch.mapping.upsertAliases)
+
+            val nextRegions = LinkedHashMap<String, RegionSeriesRule>(baseMapping.regionByPackage)
+            patch.mapping.removeRegions.forEach { nextRegions.remove(it) }
+            patch.mapping.upsertRegions.forEach { r -> nextRegions[r.packageName] = r }
+
+            val nextBrands = HashMap<String, String>(baseMapping.brandColors)
+            patch.mapping.removeBrandColors.forEach { nextBrands.remove(it) }
+            nextBrands.putAll(patch.mapping.upsertBrandColors)
+
+            val nextMapping = MappingBundle(
+                schemaVersion = patch.mapping.schemaVersion,
+                updatedAt = patch.updatedAt.ifBlank { baseMapping.updatedAt },
+                componentToDrawable = nextComps,
+                packageToDrawable = nextPkgs,
+                aliases = nextAliases,
+                regionByPackage = nextRegions,
+                brandColors = nextBrands,
+            )
+            return nextCatalog to nextMapping
+        }
+
+        fun serializeCatalog(catalog: CatalogData): String {
+            val root = JSONObject()
+            root.put("updatedAt", catalog.updatedAt)
+            val packsArr = JSONArray()
+            for (p in catalog.packs) {
+                val o = JSONObject()
+                o.put("id", p.id)
+                o.put("name", p.name)
+                o.put("shortName", p.shortName)
+                o.put("mode", p.mode)
+                o.put("mainCount", p.mainCount)
+                o.put("seriesCount", p.seriesCount)
+                o.put("expectedSeriesCount", p.expectedSeriesCount)
+                o.put("version", p.version)
+                o.put("downloadUrl", p.downloadUrl)
+                o.put("hasSeries", p.hasSeries)
+                o.put("isGlass", p.isGlass)
+                o.put("isFangwu", p.isFangwu)
+                o.put("needsDarkBg", p.needsDarkBg)
+                packsArr.put(o)
+            }
+            root.put("packs", packsArr)
+            val sgArr = JSONArray()
+            for (sg in catalog.seriesGroups) {
+                val o = JSONObject()
+                o.put("id", sg.id)
+                o.put("name", sg.name)
+                o.put("count", sg.count)
+                sgArr.put(o)
+            }
+            root.put("seriesGroups", sgArr)
+            val catArr = JSONArray()
+            for ((name, count) in catalog.categories) {
+                val o = JSONObject()
+                o.put("name", name)
+                o.put("count", count)
+                catArr.put(o)
+            }
+            root.put("categories", catArr)
+            val itemsArr = JSONArray()
+            for (item in catalog.items) {
+                val o = JSONObject()
+                o.put("id", item.id)
+                o.put("n", item.name)
+                o.put("c", item.category)
+                o.put("p", item.packages.joinToString(" "))
+                o.put("t", item.tier)
+                if (item.aliases.isNotEmpty()) {
+                    val aArr = JSONArray()
+                    for (a in item.aliases) aArr.put(a)
+                    o.put("a", aArr)
+                }
+                o.put("m", item.mainMask)
+                val ser = item.series
+                if (ser != null) {
+                    val sArr = JSONArray()
+                    sArr.put(ser.groupId)
+                    sArr.put(ser.groupName)
+                    sArr.put(ser.stem)
+                    sArr.put(ser.mask)
+                    o.put("s", sArr)
+                }
+                if (item.updatedAtSec > 0L) o.put("u", item.updatedAtSec)
+                itemsArr.put(o)
+            }
+            root.put("items", itemsArr)
+            return root.toString()
+        }
+
+        fun serializeMappingBundle(mapping: MappingBundle): String {
+            val root = JSONObject()
+            root.put("schemaVersion", mapping.schemaVersion)
+            root.put("updatedAt", mapping.updatedAt)
+            val compArr = JSONArray()
+            for ((k, v) in mapping.componentToDrawable) {
+                compArr.put(JSONArray().put(k).put(v))
+            }
+            root.put("components", compArr)
+            val pkgArr = JSONArray()
+            for ((k, v) in mapping.packageToDrawable) {
+                pkgArr.put(JSONArray().put(k).put(v))
+            }
+            root.put("packages", pkgArr)
+            val aliasObj = JSONObject()
+            for ((k, v) in mapping.aliases) aliasObj.put(k, v)
+            root.put("aliases", aliasObj)
+            val regionArr = JSONArray()
+            for (r in mapping.regionByPackage.values) {
+                regionArr.put(JSONArray().put(r.packageName).put(r.baseDrawableId).put(r.badge).put(r.displayName))
+            }
+            root.put("regionSeries", regionArr)
+            val brandObj = JSONObject()
+            for ((k, v) in mapping.brandColors) brandObj.put(k, v)
+            root.put("brandColors", brandObj)
+            return root.toString()
+        }
+
         fun computeCoverage(
             installedApps: List<InstalledAppEntry>,
             catalog: CatalogData,
@@ -414,6 +794,150 @@ class RemoteCatalogRepository(
                 fetchRemote = { etag -> httpGetConditional(catalogUrl, etag) },
             )
         }
+    }
+
+    fun readLocalDataRev(): String = readCached(dataRevCacheFile)?.trim().orEmpty()
+
+    private fun writeLocalDataRev(rev: String) {
+        val clean = rev.trim()
+        if (clean.isEmpty()) {
+            dataRevCacheFile.delete()
+        } else {
+            writeAtomic(dataRevCacheFile, clean)
+        }
+    }
+
+    suspend fun syncDataBundle(
+        index: RemoteIndex?,
+        cachedCatalog: CatalogData?,
+        cachedMapping: MappingBundle?,
+        forceRefresh: Boolean = true,
+    ): Result<DataSyncResult> = withContext(Dispatchers.IO) {
+        val catalogUrl = index?.catalogHashedUrl?.ifBlank { index.catalogUrl } ?: DEFAULT_CATALOG_URL
+        val mappingUrl = index?.mappingHashedUrl?.ifBlank { index.mappingUrl } ?: DEFAULT_MAPPING_URL
+        syncDataBundleInternal(
+            index = index,
+            cachedCatalog = cachedCatalog,
+            cachedMapping = cachedMapping,
+            forceRefresh = forceRefresh,
+            fetchDeltaText = { deltaUrl ->
+                when (val resp = httpGetConditional(deltaUrl, cachedEtag = null)) {
+                    is HttpConditionalResponse.Modified -> resp.body
+                    HttpConditionalResponse.NotModified -> throw IOException("增量补丁响应异常")
+                }
+            },
+            fetchFullCatalog = { force ->
+                fetchCatalogConditional(
+                    catalogUrl = catalogUrl,
+                    cachedInMemory = cachedCatalog,
+                    forceRefresh = force,
+                )
+            },
+            fetchFullMapping = { force ->
+                fetchMappingConditional(
+                    mappingUrl = mappingUrl,
+                    cachedInMemory = cachedMapping,
+                    forceRefresh = force,
+                )
+            },
+        )
+    }
+
+    internal suspend fun syncDataBundleInternal(
+        index: RemoteIndex?,
+        cachedCatalog: CatalogData?,
+        cachedMapping: MappingBundle?,
+        forceRefresh: Boolean,
+        fetchDeltaText: (String) -> String,
+        fetchFullCatalog: suspend (Boolean) -> Result<ConditionalFetch<CatalogData>>,
+        fetchFullMapping: suspend (Boolean) -> Result<ConditionalFetch<MappingBundle>>,
+    ): Result<DataSyncResult> = runCatching {
+        val baseCatalog = cachedCatalog ?: loadCachedCatalog()
+        val baseMapping = cachedMapping ?: loadCachedMapping()
+        val remoteRev = index?.dataRev?.trim().orEmpty()
+        val localRev = readLocalDataRev()
+
+        // 1. Zero-request cache hit when index.dataRev matches local revision.
+        if (
+            remoteRev.isNotEmpty() &&
+            localRev == remoteRev &&
+            baseCatalog != null &&
+            baseMapping != null &&
+            catalogCacheFile.isFile &&
+            mappingCacheFile.isFile
+        ) {
+            return@runCatching DataSyncResult(
+                catalog = baseCatalog,
+                mapping = baseMapping,
+                notModified = true,
+                mode = SyncMode.CACHE_HIT,
+            )
+        }
+
+        // 2. Try single-hop delta patch when local revision is covered by server manifest.
+        val deltaUrl = if (
+            remoteRev.isNotEmpty() &&
+            localRev.isNotEmpty() &&
+            baseCatalog != null &&
+            baseMapping != null
+        ) {
+            index?.deltas?.get(localRev)?.trim()?.takeIf { it.startsWith("https://") }
+        } else {
+            null
+        }
+        if (deltaUrl != null && baseCatalog != null && baseMapping != null) {
+            val appliedRes = runCatching {
+                val deltaText = fetchDeltaText(deltaUrl)
+                val patch = parseDataDelta(deltaText)
+                if (patch.fromRev != localRev || patch.toRev != remoteRev) {
+                    throw IOException("增量补丁版本不匹配")
+                }
+                val (nextCatalog, nextMapping) = applyDelta(baseCatalog, baseMapping, patch)
+                if (nextCatalog.items.isEmpty() || nextCatalog.packs.isEmpty()) {
+                    throw IOException("增量补丁图库结果为空")
+                }
+                if (nextMapping.componentToDrawable.isEmpty()) {
+                    throw IOException("增量补丁映射结果为空")
+                }
+                writeAtomic(catalogCacheFile, serializeCatalog(nextCatalog))
+                writeAtomic(mappingCacheFile, serializeMappingBundle(nextMapping))
+                etagFileFor(catalogCacheFile).delete()
+                etagFileFor(mappingCacheFile).delete()
+                writeLocalDataRev(remoteRev)
+                DataSyncResult(
+                    catalog = nextCatalog,
+                    mapping = nextMapping,
+                    notModified = false,
+                    mode = SyncMode.DELTA,
+                )
+            }
+            val applied = appliedRes.getOrNull()
+            if (applied != null) return@runCatching applied
+        }
+
+        // 3. Fallback to immutable full snapshots in parallel.
+        if (remoteRev.isNotEmpty() && localRev != remoteRev) {
+            // Clear stale ETags when switching to a new hashed snapshot URL.
+            etagFileFor(catalogCacheFile).delete()
+            etagFileFor(mappingCacheFile).delete()
+        }
+        val effectiveForce = forceRefresh || (remoteRev.isNotEmpty() && localRev != remoteRev) || baseCatalog == null || baseMapping == null
+        val (catRes, mapRes) = coroutineScope {
+            val catDef = async { fetchFullCatalog(effectiveForce) }
+            val mapDef = async { fetchFullMapping(effectiveForce) }
+            catDef.await() to mapDef.await()
+        }
+        val catFetch = catRes.getOrElse { throw it }
+        val mapFetch = mapRes.getOrElse { throw it }
+        if (remoteRev.isNotEmpty()) {
+            writeLocalDataRev(remoteRev)
+        }
+        DataSyncResult(
+            catalog = catFetch.value,
+            mapping = mapFetch.value,
+            notModified = catFetch.notModified && mapFetch.notModified,
+            mode = SyncMode.FULL,
+        )
     }
 
     suspend fun fetchMapping(

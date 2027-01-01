@@ -20,12 +20,17 @@ class HybridIconAssetStoreTest {
     }
 
     @Test
-    fun resolveRevisionPrefersItemTimestampAndFallsBackToCatalogTimestamp() {
+    fun resolveRevisionUsesOnlyPerIconTimestampWithoutCatalogFallbackThrash() {
         val catalogSec = HybridIconAssetStore.parseIsoEpochSeconds("2026-12-30T12:51:28.047Z")
+        val nextDaySec = HybridIconAssetStore.parseIsoEpochSeconds("2026-12-31T12:51:28.047Z")
         assertTrue(catalogSec > 1_700_000_000L)
         val revs = mapOf("iconbe3df197" to 1798534400L)
         assertEquals(1798534400L, HybridIconAssetStore.resolveRevision("iconbe3df197", revs, catalogSec))
-        assertEquals(catalogSec, HybridIconAssetStore.resolveRevision("icon_unknown", revs, catalogSec))
+        assertEquals(0L, HybridIconAssetStore.resolveRevision("icon_unknown", revs, catalogSec))
+        assertEquals(
+            HybridIconAssetStore.diskCacheFileName("icon_unknown", HybridIconAssetStore.resolveRevision("icon_unknown", revs, catalogSec)),
+            HybridIconAssetStore.diskCacheFileName("icon_unknown", HybridIconAssetStore.resolveRevision("icon_unknown", revs, nextDaySec)),
+        )
         assertEquals(0L, HybridIconAssetStore.parseIsoEpochSeconds("not-a-timestamp"))
     }
 
