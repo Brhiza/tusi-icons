@@ -130,6 +130,7 @@ internal fun ToastAppState.startExport(uri: Uri, format: ExportDialog, deviceOnl
                 }
                 exportBusy = false
                 clearPendingChanges()
+                lastExportNotice = "$msg\n${deviceApplyGuideHint()}"
                 exportResult = ExportResultState(
                     false,
                     msg,
@@ -148,6 +149,7 @@ internal fun ToastAppState.startExport(uri: Uri, format: ExportDialog, deviceOnl
                 installedCustomPack = conflict
                 exportBusy = false
                 clearPendingChanges()
+                lastExportNotice = "已保存个性版 APK（$iconCount 枚图标）\n${deviceApplyGuideHint()}"
                 val scopeText = if (deviceOnly) "仅本机应用" else "完整图库"
                 val conflictHint = if (conflict != null && conflict.conflict != CustomPack.Conflict.NONE) {
                     "\n\n提示：检测到本机旧个性版签名或版本冲突，安装前请先在导出页卸载旧个性版。"

@@ -55,6 +55,8 @@ internal class ToastAppState(
     }
 
     var workbenchView by mutableStateOf(WorkbenchView.MY_APPS)
+    var wizardStep by mutableIntStateOf(0)
+    var appearanceInitialTab by mutableIntStateOf(0)
     var libraryMode by mutableStateOf(LibraryMode.ORIGINAL)
     var librarySection by mutableStateOf(TOAST_ALL)
     var libraryQuery by mutableStateOf("")
@@ -199,6 +201,7 @@ internal class ToastAppState(
     var browsingPackIcons by mutableStateOf<Pair<String, IconSources.PackIcons>?>(null)
     var localConfirm by mutableStateOf<LocalConfirmState?>(null)
     var exportResult by mutableStateOf<ExportResultState?>(null)
+    var lastExportNotice by mutableStateOf<String?>(null)
     var pendingInstallApk by mutableStateOf<File?>(null)
     var pendingConflictUninstall: Boolean = false
     var installedCustomPack by mutableStateOf<CustomPack.InstalledInfo?>(null)
@@ -915,9 +918,11 @@ internal class ToastAppState(
         selectedCommunityIcon = null
         appearanceSessionBackdrop = toneProfile.backdrop
         appearanceSessionTone = toneProfile.global
+        appearanceInitialTab = initialTab
         comparingOriginalAppearance = false
         clearAppearanceUndoHistory()
-        pushSubPage(AppSubPage.AppearanceStudio(initialTab))
+        subPageStack.clear()
+        wizardStep = 1
     }
 
     fun openSingleIconStudio(target: SingleToneTarget) {
@@ -927,14 +932,23 @@ internal class ToastAppState(
 
     fun openExportCenter() {
         dismissActiveModalSheets()
+        selectedApp = null
+        selectedIcon = null
+        selectedCommunityIcon = null
         refreshInstalledCustomPack()
-        pushSubPage(AppSubPage.ExportCenter)
+        subPageStack.clear()
+        wizardStep = 2
     }
 
     fun openSeriesCenter() {
         dismissActiveModalSheets()
+        selectedApp = null
+        selectedIcon = null
+        selectedCommunityIcon = null
         ensureAppsLoaded()
-        pushSubPage(AppSubPage.SeriesCenter)
+        subPageStack.clear()
+        workbenchView = WorkbenchView.SERIES
+        wizardStep = 0
     }
 
     fun closeAppearanceStudio() {
@@ -942,6 +956,7 @@ internal class ToastAppState(
             popSubPage()
         } else {
             clearAppearanceSession()
+            wizardStep = 0
         }
     }
 
