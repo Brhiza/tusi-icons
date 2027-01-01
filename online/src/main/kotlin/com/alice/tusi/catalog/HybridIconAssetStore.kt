@@ -91,11 +91,8 @@ class HybridIconAssetStore(
         internal fun resolveRevision(
             iconId: String,
             itemRevisions: Map<String, Long>,
-            catalogFallbackRev: Long,
-        ): Long {
-            val itemRev = itemRevisions[iconId] ?: 0L
-            return if (itemRev > 0L) itemRev else catalogFallbackRev.coerceAtLeast(0L)
-        }
+            @Suppress("UNUSED_PARAMETER") catalogFallbackRev: Long = 0L,
+        ): Long = itemRevisions[iconId]?.takeIf { it > 0L } ?: 0L
 
         internal fun buildCdnUrl(
             imageBaseUrl: String,
@@ -151,10 +148,11 @@ class HybridIconAssetStore(
                 }
             }
         }
-        val changed = nextCatalogRev != catalogRevisionSec || nextMap != itemRevisionById
+        val prevMap = itemRevisionById
+        val existingChanged = prevMap.isNotEmpty() && prevMap.any { (id, rev) -> nextMap[id] != rev }
         catalogRevisionSec = nextCatalogRev
         itemRevisionById = nextMap
-        if (changed) {
+        if (existingChanged) {
             bitmapMemCache.evictAll()
         }
     }
