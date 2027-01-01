@@ -1806,6 +1806,9 @@ object StylizedPlateRenderer {
             } else {
                 clipPath = plate
             }
+            if (b.plateOverlay == IconBackdrop.OVERLAY_CRYSTAL_BUBBLE) {
+                drawCrystalBubbleOuterShadow(canvas, bounds, card, clipPath!!, s)
+            }
             val cp = canvas.save()
             canvas.clipPath(clipPath!!)
             try {
@@ -2111,6 +2114,160 @@ object StylizedPlateRenderer {
                 paint.setShader(null)
                 paint.setStyle(Paint.Style.FILL)
             }
+            IconBackdrop.OVERLAY_CRYSTAL_BUBBLE -> drawCrystalBubbleOverlay(canvas, card, b, s)
+        }
+    }
+
+    @JvmStatic
+    private fun drawCrystalBubbleOuterShadow(
+        canvas: Canvas,
+        bounds: RectF,
+        card: RectF,
+        clipPath: Path,
+        s: Float,
+    ) {
+        val half = Math.min(card.width(), card.height()) * 0.5f
+        if (half < 2f || s <= 0.01f) return
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.setStyle(Paint.Style.FILL)
+        val cp = canvas.save()
+        try {
+            canvas.clipRect(bounds)
+            canvas.clipOutPath(clipPath)
+
+            // Directional soft cool-gray contact shadow cast toward down-left
+            val dirShadow = Path(clipPath)
+            dirShadow.offset(-half * 0.052f, half * 0.058f)
+            p.setMaskFilter(BlurMaskFilter(Math.max(0.8f, half * 0.058f), BlurMaskFilter.Blur.NORMAL))
+            p.setColor(IconForegroundPipeline.withAlpha(0x1E202B, Math.round(145 * s)))
+            canvas.drawPath(dirShadow, p)
+
+            // Ultra-subtle ambient halo so the upper-right edge separates gently from white wallpapers
+            val ambient = Path(clipPath)
+            ambient.offset(0f, half * 0.015f)
+            p.setMaskFilter(BlurMaskFilter(Math.max(0.6f, half * 0.045f), BlurMaskFilter.Blur.NORMAL))
+            p.setColor(IconForegroundPipeline.withAlpha(0x1E202B, Math.round(28 * s)))
+            canvas.drawPath(ambient, p)
+        } finally {
+            p.setMaskFilter(null)
+            canvas.restoreToCount(cp)
+        }
+    }
+
+    @JvmStatic
+    private fun buildInnerShadowPath(
+        platePath: Path,
+        card: RectF,
+        half: Float,
+        dx: Float,
+        dy: Float,
+    ): Path {
+        val pad = half * 0.9f
+        val path = Path()
+        path.fillType = Path.FillType.EVEN_ODD
+        path.addRect(card.left - pad, card.top - pad, card.right + pad, card.bottom + pad, Path.Direction.CW)
+        val hole = Path(platePath)
+        hole.offset(dx, dy)
+        path.addPath(hole)
+        return path
+    }
+
+    @JvmStatic
+    private fun drawCrystalBubbleOverlay(
+        canvas: Canvas,
+        card: RectF,
+        b: IconBackdrop,
+        s: Float,
+    ) {
+        val half = Math.min(card.width(), card.height()) * 0.5f
+        if (half < 2f || s <= 0.01f) return
+        val cx = card.centerX()
+        val cy = card.centerY()
+        val cornerPct = if (b.hasPlate()) b.corner else 29
+        val squircle = if (b.hasPlate()) b.squircle else true
+        val platePath = BackdropRenderer.buildPlatePath(card, cornerPct, squircle)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cp = canvas.save()
+        try {
+            canvas.clipPath(platePath)
+
+            // 1) Broad silky top-right dome curvature inner shadow (EVEN_ODD hole shifted down-left)
+            p.setStyle(Paint.Style.FILL)
+            p.setShader(null)
+            p.setMaskFilter(BlurMaskFilter(Math.max(0.8f, half * 0.16f), BlurMaskFilter.Blur.NORMAL))
+            p.setColor(IconForegroundPipeline.withAlpha(0x363A46, Math.round(98 * s)))
+            canvas.drawPath(buildInnerShadowPath(platePath, card, half, -half * 0.055f, half * 0.115f), p)
+
+            // 2) Tight upper-right bevel depth inner shadow
+            p.setMaskFilter(BlurMaskFilter(Math.max(0.6f, half * 0.050f), BlurMaskFilter.Blur.NORMAL))
+            p.setColor(IconForegroundPipeline.withAlpha(0x2A2E3A, Math.round(88 * s)))
+            canvas.drawPath(buildInnerShadowPath(platePath, card, half, -half * 0.025f, half * 0.046f), p)
+
+            // 3) Luminous bottom-left inner white rim glow (total internal reflection)
+            p.setMaskFilter(BlurMaskFilter(Math.max(0.6f, half * 0.052f), BlurMaskFilter.Blur.NORMAL))
+            p.setColor(IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(195 * s)))
+            canvas.drawPath(buildInnerShadowPath(platePath, card, half, half * 0.052f, -half * 0.062f), p)
+
+            // 4) Single signature crisp Top-Right glossy white crescent
+            val specRect = RectF(card)
+            specRect.inset(half * 0.080f, half * 0.080f)
+            val specPath = BackdropRenderer.buildPlatePath(specRect, cornerPct, squircle)
+
+            p.setStyle(Paint.Style.STROKE)
+            p.setStrokeWidth(Math.max(1.5f, half * 0.062f))
+            p.setMaskFilter(BlurMaskFilter(Math.max(0.8f, half * 0.028f), BlurMaskFilter.Blur.NORMAL))
+            BackdropRenderer.setOpaqueShader(p, SweepGradient(
+                cx, cy,
+                intArrayOf(
+                    0x00FFFFFF,
+                    0x00FFFFFF,
+                    IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(135 * s)),
+                    IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(165 * s)),
+                    IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(135 * s)),
+                    0x00FFFFFF,
+                    0x00FFFFFF,
+                ),
+                floatArrayOf(0.00f, 0.78f, 0.840f, 0.875f, 0.915f, 0.960f, 1.00f),
+            ))
+            canvas.drawPath(specPath, p)
+
+            p.setStrokeWidth(Math.max(1.0f, half * 0.032f))
+            p.setMaskFilter(BlurMaskFilter(Math.max(0.5f, half * 0.009f), BlurMaskFilter.Blur.NORMAL))
+            BackdropRenderer.setOpaqueShader(p, SweepGradient(
+                cx, cy,
+                intArrayOf(
+                    0x00FFFFFF,
+                    0x00FFFFFF,
+                    IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(235 * s)),
+                    IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(255 * s)),
+                    IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(235 * s)),
+                    0x00FFFFFF,
+                    0x00FFFFFF,
+                ),
+                floatArrayOf(0.00f, 0.805f, 0.850f, 0.878f, 0.908f, 0.945f, 1.00f),
+            ))
+            canvas.drawPath(specPath, p)
+
+            // 5) Delicate cool-silver hairline glass contour fading to white at bottom-left
+            p.setMaskFilter(null)
+            val rimHair = RectF(card)
+            val hairInset = Math.max(0.5f, half * 0.008f)
+            rimHair.inset(hairInset, hairInset)
+            p.setStrokeWidth(Math.max(0.8f, half * 0.013f))
+            BackdropRenderer.setOpaqueShader(p, LinearGradient(
+                card.right, card.top, card.left, card.bottom,
+                intArrayOf(
+                    IconForegroundPipeline.withAlpha(0x6E7484, Math.round(58 * s)),
+                    IconForegroundPipeline.withAlpha(0xFFFFFF, Math.round(140 * s)),
+                ),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP,
+            ))
+            canvas.drawPath(BackdropRenderer.buildPlatePath(rimHair, cornerPct, squircle), p)
+        } finally {
+            p.setShader(null)
+            p.setMaskFilter(null)
+            canvas.restoreToCount(cp)
         }
     }
 

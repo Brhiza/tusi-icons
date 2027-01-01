@@ -2,6 +2,7 @@ package com.alice.tusi.packer
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.alice.tusi.catalog.CatalogData
 import com.alice.tusi.catalog.HybridIconAssetStore
 import com.alice.tusi.catalog.IconAssetKind
@@ -15,6 +16,7 @@ import com.alice.tusi.studio.StudioRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -55,12 +57,14 @@ object PngBundleExporter {
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<Int> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val resolved = ArrayList<Pair<InstalledAppEntry, ResolvedIconSource>>()
             val installedPkgSet = HashSet<String>(installedApps.size)
+            val seenAppPkgs = HashSet<String>(installedApps.size)
             for (app in installedApps) {
                 installedPkgSet.add(app.packageName)
+                if (!seenAppPkgs.add(app.packageName)) continue
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
                 resolved.add(app to src)
                 if (src is ResolvedIconSource.RemoteAsset) remoteNeeded.add(src.key)
@@ -87,14 +91,22 @@ object PngBundleExporter {
             }
             var count = 0
             val seenNames = HashSet<String>()
+            val renderCache = HashMap<String, ByteArray>()
             context.contentResolver.openOutputStream(destUri, "wt")?.use { rawOut ->
                 ZipOutputStream(rawOut).use { zos ->
                     resolved.forEachIndexed { idx, (app, src) ->
                         if (cancelled.get()) throw IOException("已取消导出")
+                        val entryName = "${app.packageName}.png"
+                        if (entryName in seenNames) return@forEachIndexed
                         if (idx % 10 == 0) {
                             onProgress("正在压缩 ${idx + 1} / ${resolved.size}", 70 + (idx * 28 / resolved.size.coerceAtLeast(1)))
                         }
-                        val bytes = when (src) {
+                        val cacheKey = when (src) {
+                            is ResolvedIconSource.RemoteAsset -> "r|${src.key.cacheKey}|${src.brandHex}|${src.regionBadge}"
+                            is ResolvedIconSource.LocalFile -> "l|${src.fileName}|${src.brandHex}|${src.regionBadge}"
+                            else -> null
+                        }
+                        val bytes = cacheKey?.let { renderCache[it] } ?: when (src) {
                             is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { b ->
                                 val normalized = IconCanvasNormalizer.normalizePngBytesTo288(b)
                                 if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
@@ -143,8 +155,8 @@ object PngBundleExporter {
                             }
                             ResolvedIconSource.KeepOriginal -> null
                         } ?: return@forEachIndexed
-                        val entryName = "${app.packageName}.png"
-                        if (!seenNames.add(entryName)) return@forEachIndexed
+                        if (cacheKey != null) renderCache.putIfAbsent(cacheKey, bytes)
+                        seenNames.add(entryName)
                         zos.putNextEntry(ZipEntry(entryName))
                         zos.write(bytes)
                         zos.closeEntry()
@@ -152,21 +164,24 @@ object PngBundleExporter {
                     }
                     for (entry in coreExtras) {
                         if (cancelled.get()) throw IOException("已取消导出")
-                        val primaryPkg = entry.packages.firstOrNull { "${it}.png" !in seenNames } ?: continue
-                        val raw = fetched[entry.key] ?: continue
-                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                        val bytes = if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
-                            IconTransformEngine.transformPngBytes(
-                                normalized,
-                                recipe.appearanceCode,
-                                entry.key.styleId,
-                                entry.key.iconId,
-                                entry.brandHex,
-                                null,
-                            )
-                        } else {
-                            normalized
-                        }
+                        val primaryPkg = entry.packages.firstOrNull { "$it.png" !in seenNames } ?: continue
+                        val cacheKey = "r|${entry.key.cacheKey}|${entry.brandHex}|null"
+                        val bytes = renderCache[cacheKey] ?: fetched[entry.key]?.let { raw ->
+                            val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
+                            if (IconTransformEngine.needsTransform(recipe.appearanceCode, null)) {
+                                IconTransformEngine.transformPngBytes(
+                                    normalized,
+                                    recipe.appearanceCode,
+                                    entry.key.styleId,
+                                    entry.key.iconId,
+                                    entry.brandHex,
+                                    null,
+                                )
+                            } else {
+                                normalized
+                            }
+                        } ?: continue
+                        renderCache.putIfAbsent(cacheKey, bytes)
                         val entryName = "$primaryPkg.png"
                         if (!seenNames.add(entryName)) continue
                         zos.putNextEntry(ZipEntry(entryName))
@@ -178,7 +193,13 @@ object PngBundleExporter {
             } ?: throw IOException("无法写入保存位置")
             if (count == 0) throw IOException("没有可导出的图标")
             onProgress("导出完成", 100)
-            count
+            Result.success(count)
+        } catch (e: CancellationException) {
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, destUri) }
+            throw e
+        } catch (e: Throwable) {
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, destUri) }
+            Result.failure(e)
         }
     }
 }

@@ -28,8 +28,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alice.toast.UnifiedBottomStepBar
+import com.alice.tusi.catalog.normalizeStyleId
 import com.orange.core.theme.OrangeSpacing
 import com.orange.core.theme.OrangeTheme
+import com.orange.navigation.OrangeTwoPaneLayout
 import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeDivider
@@ -39,8 +41,8 @@ import com.orange.ui.OrangeSegmentedTabRow
 private val REPLACE_MODES = listOf("应用", "系列", "社区")
 
 /**
- * Step 2: Three unified tabs — 应用 (apps + originals toggle + pending cards),
- * 系列 (visualized 14 series + region badges + per-app toggle + diff), and 社区 (online plaza).
+ * Step 2: Unified tabs — 应用 (apps + originals toggle + pending cards),
+ * 系列 (visualized 14 series + region badges + per-app toggle + diff), and 社区 (shown when available).
  */
 @Composable
 internal fun AdaptReplaceStep(
@@ -48,62 +50,133 @@ internal fun AdaptReplaceStep(
     contentPadding: PaddingValues,
     onPickLocalIcon: () -> Unit,
     onSaveSingleIcon: (String) -> Unit,
-    onPrev: () -> Unit,
+    onPrev: (() -> Unit)?,
     onNext: () -> Unit,
 ) {
     val layoutDir = LocalLayoutDirection.current
+    val useTwoPane = OrangeTheme.windowInfo.useTwoPaneLayout
     val catalog = hub.catalogData
     val mapping = hub.mappingBundle
     val startPad = contentPadding.calculateStartPadding(layoutDir) + 12.dp
     val endPad = contentPadding.calculateEndPadding(layoutDir) + 12.dp
-    var modeTab by remember { mutableIntStateOf(0) }
+    val modeTab = hub.replaceModeTab
 
     if (catalog == null || mapping == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            OrangeEmptyState(
-                title = "暂无云端图库",
-                actionText = "立即同步",
-                onAction = { hub.refreshAll(forceRemote = true) },
-            )
+            if (hub.config.isOfflinePack) {
+                OrangeEmptyState(title = "正在加载本地图库...")
+            } else {
+                OrangeEmptyState(
+                    title = "暂无云端图库",
+                    actionText = "立即同步",
+                    onAction = { hub.refreshAll(forceRemote = true) },
+                )
+            }
         }
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        OrangeSegmentedTabRow(
-            tabs = REPLACE_MODES,
-            selectedIndex = modeTab,
-            onTabSelected = { modeTab = it },
-            accentSelected = true,
-            height = 30.dp,
-            cornerRadius = 10.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = startPad, end = endPad, top = 4.dp, bottom = 3.dp),
-        )
+    val singleStyle = catalog.packs.size <= 1
+    val primaryStyle = normalizeStyleId(hub.activeRecipe.primaryStyleId)
+    val hasCommunity = remember(hub.communityCatalog.icons, singleStyle, primaryStyle) {
+        if (singleStyle) {
+            hub.communityCatalog.icons.any { normalizeStyleId(it.style) == primaryStyle }
+        } else {
+            hub.communityCatalog.icons.isNotEmpty()
+        }
+    }
+    val replaceModes = remember(hasCommunity) {
+        if (hasCommunity) REPLACE_MODES else listOf("应用", "系列")
+    }
+    val effectiveModeTab = modeTab.coerceIn(0, replaceModes.lastIndex)
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (modeTab) {
-                0 -> AppsReplaceTab(
-                    hub = hub,
-                    startPad = startPad,
-                    endPad = endPad,
-                )
-                1 -> SeriesVisualTab(
-                    hub = hub,
-                    startPad = startPad,
-                    endPad = endPad,
-                )
-                else -> CommunityPlazaTab(
-                    hub = hub,
-                    startPad = startPad,
-                    endPad = endPad,
-                )
+    val masterContent: @Composable (Dp, Dp) -> Unit = { sPad, ePad ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            OrangeSegmentedTabRow(
+                tabs = replaceModes,
+                selectedIndex = effectiveModeTab,
+                onTabSelected = { hub.replaceModeTab = it },
+                accentSelected = true,
+                height = 32.dp,
+                cornerRadius = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = sPad, end = ePad, top = 4.dp, bottom = 3.dp),
+            )
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (effectiveModeTab) {
+                    0 -> AppsReplaceTab(
+                        hub = hub,
+                        startPad = sPad,
+                        endPad = ePad,
+                    )
+                    1 -> SeriesVisualTab(
+                        hub = hub,
+                        startPad = sPad,
+                        endPad = ePad,
+                    )
+                    else -> CommunityPlazaTab(
+                        hub = hub,
+                        startPad = sPad,
+                        endPad = ePad,
+                    )
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (useTwoPane) {
+            OrangeTwoPaneLayout(
+                showDetailOnCompact = false,
+                maxMasterWidth = 420.dp,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                masterPane = { masterContent(startPad, 6.dp) },
+                detailPane = {
+                    val selectedApp = hub.pendingCompareApp
+                    if (selectedApp != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 6.dp, end = endPad, top = 6.dp, bottom = 4.dp),
+                        ) {
+                            AppIconReplacePanel(
+                                hub = hub,
+                                app = selectedApp,
+                                inlineMode = true,
+                                onPickLocalIcon = {
+                                    hub.pendingLocalIconTarget = selectedApp
+                                    onPickLocalIcon()
+                                },
+                                onSaveSingleIcon = onSaveSingleIcon,
+                                onClose = {
+                                    hub.pendingReplaceInitialTab = -1
+                                    hub.pendingCompareApp = null
+                                },
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(end = endPad),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            OrangeEmptyState(
+                                title = "点选左侧应用更换图标",
+                                description = "展开屏下可直接在右侧对比、搜索与替换",
+                            )
+                        }
+                    }
+                },
+            )
+        } else {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                masterContent(startPad, endPad)
             }
         }
 
         UnifiedBottomStepBar(
-            prevLabel = "上一步",
+            prevLabel = if (onPrev != null) "上一步" else null,
             onPrev = onPrev,
             nextLabel = "下一步：DIY",
             onNext = onNext,
@@ -116,17 +189,19 @@ internal fun AdaptReplaceStep(
         )
     }
 
-    hub.pendingCompareApp?.let { app ->
-        AppIconReplaceSheet(
-            hub = hub,
-            app = app,
-            onPickLocalIcon = {
-                hub.pendingLocalIconTarget = app
-                hub.pendingCompareApp = null
-                onPickLocalIcon()
-            },
-            onSaveSingleIcon = onSaveSingleIcon,
-        )
+    if (!useTwoPane) {
+        hub.pendingCompareApp?.let { app ->
+            AppIconReplaceSheet(
+                hub = hub,
+                app = app,
+                onPickLocalIcon = {
+                    hub.pendingLocalIconTarget = app
+                    hub.pendingCompareApp = null
+                    onPickLocalIcon()
+                },
+                onSaveSingleIcon = onSaveSingleIcon,
+            )
+        }
     }
 
     hub.pendingCommunityApply?.let { entry ->
