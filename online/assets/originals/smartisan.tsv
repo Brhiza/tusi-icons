@@ -1,0 +1,2241 @@
+M	iconbe3df197	s_7c5bef4db09e4f29884bbba9eb28469c	微信	社交
+M	iconc0cc5517	s_2612ee2ce67de846638dda119fefba9e	QQ	社交
+M	icon9b94ba82	s_9277b110a0d00c1add8b01eacf7280ef	支付宝	金融
+M	cn_red	s_0e6f6719efa89454edc50a7a85e46c17	小红书	社交
+M	cn_douyin	s_73269bd32bdb18e09a67845734c714e0	抖音	娱乐
+M	icon2613de68	s_a82786b18bdad7856931e3f7a37814ff	哔哩哔哩	娱乐
+M	cn_meituan	s_1cf2602e42a27365eb896c9682f1a5f1	美团	生活服务
+M	icona992a3d6	s_dd78b6595534b4846940488b968ea8e4	手机淘宝	购物
+M	icon1d00e1bf	s_7d67fe8672aeebc4b083feda56d28edd	京东	购物
+M	icon3bc1d6f1	s_c63ef707bc4a4529accec8af176bd03e	拼多多	购物
+M	icon9748b760	s_d741f81ede8e1a19d614fe6914cce8d7	微博	社交
+M	icona348903a	s_db644dc4149fdc347aaa5e0f6b289ae3	网易云音乐	娱乐
+M	icon23c27238	s_c4b60b01a71a5deed69d1fbe8b1add2e	QQ音乐	娱乐
+M	icon7e584c12	s_ad5baee759b81b5ce773e328b447d3d8	百度	工具
+M	icone350847b	s_8c12e5cdcf44931eca191ef636fa8674	高德地图	出行
+M	iconb2e2fc08	s_60942f1c73a5dfb37778b229764abbc7	Play 商店	应用商店
+M	icon373394cf	s_0064cbd933521cf9dd738e214776af28	Google 地图	出行
+M	icon6f7cb843	s_c943ea8c020254cabcb334062add708e	Google 地球	工具
+M	icon1858fed2	s_a415ff5827599198c5d5683650d1750d	有道翻译官	办公
+M	iconf7872952	s_4feb539eff32262244656466aa3af110	相机	系统
+M	icon1755db2a	s_26f0efa006cc2a2ef84eecf417e3abe7	相册	系统
+M	icon1b207903	s_f9035c7c41d78fd6991e375e95c89a21	时钟	系统
+M	icon34b2a969	s_7f5caee61c626c98198142bcb1e898be	设置	系统
+M	icon55084832	s_80802ea4a7b3ade145160e83b6a17d4c	电话	系统
+M	icon7eaca9fc	s_c9a13d2d19d5542fdc26a88f89707651	信息	系统
+M	iconb3978f8a	s_24bc2cc56727400df00d465af5956325	浏览器	工具
+M	icon10af872e	s_00be622fd69ca8927c8f2a9ef347a3eb	便签	系统
+M	iconf68411cf	s_0e61f4c7bc8868628be51c333f557147	日历	系统
+M	icone913221f	s_5d1df4764f8805cefe41ac9c58bb1f8e	天气	系统
+M	icon8af3ce61	s_10c8ab3f8ff9465ec86c6fc93f7f6720	钱包	系统
+M	icon3c302a2d	s_3ec69c9ce13569cdde087a71ac433e18	计算器	系统
+M	icon4bd10688	s_a43d7e08750093bd2e73d28f6ced8bfa	文件管理	系统
+M	iconf77dd4e4	s_0627f727e12acf10c08137e53669de30	录音	系统
+M	iconcaf18e47	s_92ae9e112e054f71e055a1d939275853	百度地图	出行
+M	icon0dee6e89	s_3a3216eef62e599b0a6ebd8f71a841b4	百度网盘	办公
+M	cn_sf	s_02dc113acf7b0cce12418495bc0ae4ee	顺丰速运	生活服务
+M	cn_dianping	s_bd56553b4e4db708229a6189a7fa9a65	大众点评	生活服务
+M	cn_tencentvideo	s_5fffab490c80cd55e4f1ed63b9b35ece	腾讯视频	娱乐
+M	cn_kuaishou	s_e6e76b8883ff69a1e98c5a9800701910	快手	娱乐
+M	cn_iqiyi	s_c41842649aec8435599f8980518f1dbb	爱奇艺	娱乐
+M	icon64be0cfc	s_aaaf06450b823bc449a35dabaf4d15e1	优酷视频	娱乐
+M	cn_ximalaya	s_5312d3b6dee0d98b7b30a4fefaa0ec51	喜马拉雅	娱乐
+M	iconb9b8465e	s_5c920896f9c2eae6a3edbb82b862293e	知乎	社交
+M	cn_douban	s_20fda7370161f010cb244c40b2c356a6	豆瓣	社交
+M	icon5bda38a0	s_61624d4e6773030ca8f3d95fcd7c7f5f	Telegram	社交
+M	icona8c3af5e	s_ecb5787e5e54c9ae26a2aa3670400a6f	WPS Office	办公
+M	cn_qqmail	s_b4bba81203f709ac0cd5b182226c5ab1	QQ邮箱	办公
+M	cn_dingtalk	s_dc9a969eb19c7cffe66d735a90392a62	钉钉	办公
+M	cn_quark	s_29b48121794a7cbd088e04ab38de642c	夸克	工具
+M	icon776e9063	s_23aa5a0980871a08b8f554831bba6c12	闲鱼	购物
+M	icon2bedef5f	s_62eba19af46384ee72f86ff705c90e75	美图秀秀	摄影
+M	icon56a529ba	s_a831b5ffc832dc114ca371cbd4285efe	手机管家	系统
+M	icon61bf6401	s_32d6362d60413cb12879e8ee5d9dbd64	游戏中心	游戏
+M	icon12cf3b04	s_80802ea4a7b3ade145160e83b6a17d4c	拨号	系统
+M	icon0e585423	s_86ee8e8df443e6dbf85dcfba448e4a52	菜鸟	生活服务
+M	icondcbacc97	s_2b0ab1c47403d06cb6f842f06c420acc	驾考宝典	出行
+M	icon0b5b5de5	s_010898c197694cb6b5d9cc2d56f3f4ed	京东金融	金融
+M	iconc06f9742	s_1765405f8303d3676bf43569c253a5f6	魅族软件商店	应用商店
+M	icon2e75b84c	s_1dd982d6872320639ffa06628aaddc93	语音助手	AI助手
+M	icond6dc66e3	s_d96364056def81f73b435aba2acf6da0	携程旅行	出行
+M	iconeb4af34d	s_34b1c0d6dce20b685b8563b8e3d26b4d	音乐	系统
+M	icon0d90c1fe	s_1276a8b18da6171871fd3deb0a29c1d7	云闪付	金融
+M	iconeeaf469f	s_97b96af876362b92bcff4510d61934ab	Firefox	工具
+M	iconcb2ca534	s_9360733e4f59bf68668cff3f4c233ca7	彩云天气	生活服务
+M	icon2cdf3b19	s_0627f727e12acf10c08137e53669de30	录音	系统
+M	icon2f3b55bc	s_eb2a799ab523049e981d7371a634c2da	淘票票	购物
+M	iconf0a1565f	s_96e867f2cdb665e5d944ca745a749bc0	豆瓣阅读	新闻阅读
+M	iconf161c6a2	s_2451d4140c7c40d42888f616d03633de	星巴克	生活服务
+M	icon767c870b	s_3e944edc1198d98d3d590cf18268997f	掌上公交	出行
+M	iconb800c572	s_73ddbe29171a5664fe9f2f49c3849f00	Chrome	工具
+M	iconb776e7a4	s_e37e4b170e75f0279dda5f8f3e451a53	斗鱼	娱乐
+M	icon26b23381	s_46f78fbaa4d728bd0c20daeec4491663	欢乐斗地主	游戏
+M	iconb489662c	s_fcc9f6236a26ae5937c9347da31564dd	王者荣耀	游戏
+M	icon34c816c3	s_7f040bcd17087c29ace0c87581f7d7fd	UC浏览器	工具
+M	iconbb2b51a9	s_512a2b6e265100ac28c6acd10dfbcc08	酷我音乐	娱乐
+M	icon447e351a	s_0a5e3c41447a9cc437803a2f4d9e9cc8	搜狗输入法	工具
+M	icon56dcfcca	s_383af4611d934fe27781e6d62f81d70f	亚马逊购物	购物
+M	icon7a8d4895	s_7898abf0495cd6c8d46cb647d38a5279	考拉海购	购物
+M	icon77690ba0	s_7fbdf47bdbaf77768ed774411941b2a1	网易新闻	新闻阅读
+M	icon6e39c698	s_121825484ea00850bc3c088cbfb4b7c6	当当	购物
+M	iconbfc1cb81	s_d05ba9c46be589660492e169249ea203	掌阅	新闻阅读
+M	icon82ce6c75	s_fb0a0af018bc8d65de2d8806c4d11ee0	开心消消乐	游戏
+M	icon1a209724	s_940e9c084c5c874e17b4b5aafce028bc	QQ飞车	游戏
+M	icon38ac0b65	s_6ac9ffced651abc0e79000f4ae759710	天天象棋	游戏
+M	icon5333e404	s_9ec30ffb37972db4bae7e35bb236719f	ES文件浏览器	工具
+M	iconbcf8f934	s_d43732eb9c4d51e25eb0d3e411481cff	滴答清单	办公
+M	icon46ffef4e	s_598565ac206d14fba11fbaacc336576b	同程旅行-再出发就同程	出行
+M	icon82131de8	s_4d5170e44bce3805221908b9f72e03c4	Gboard - Google 键盘	工具
+M	icon79c6ccc2	s_37b8c3c7902a138597a80041a87cbadf	南方航空	出行
+M	icon19d62212	s_d0e5e8fa3fc420c03b09b241acb33cf4	航班管家	出行
+M	cn_feichangzhun	s_617713f11e646374ed55282343cc7847	飞常准	出行
+M	cn_dmall	s_6e0153bb17a1b37c6cbcd2cb5f3c2982	多点	购物
+M	cn_jianying	s_1a1b0ac8b38eb0de4cfebf312549405c	剪映	摄影
+M	cn_didi	s_1fd000be0681cf5034d442c8236501e6	滴滴出行	出行
+M	cn_mijia	s_22f4d14d255ce49f622fd7a4e415a013	米家	智能设备
+M	cn_maoyan	s_b5ecfd22fb2ba3a4e3c1c48e0441403c	猫眼	娱乐
+M	cn_damai	s_c0fd547e2c06b2197461c0e7db539746	大麦	娱乐
+M	cn_flash	s_b81b224dd38915736b2e2f1c86f8badb	淘宝闪购	购物
+M	cn_fliggy	s_f2ec6f9f5b6a6166807b7b103c4e0b51	飞猪	出行
+M	cn_wenku	s_0709e4dcf7db883029590ef2470a4602	百度文库	新闻阅读
+M	cn_qqbrowser	s_68385a2cf12ca1b26b3a6857f47e072e	QQ浏览器	工具
+M	icon22c8800c	s_076c404d57fc2a134de791dbe154334d	58同城	生活服务
+M	icone4eb4985	s_e8d1996316ee234723bc06c7e848dae2	百度贴吧	社交
+M	iconcd9b3e0d	s_257687bc5e009e4bc24b6c5e8ec26a5a	锤子便签	生活服务
+M	icondaf68884	s_c9b060153363ccf24c60a2e80773982d	东方财富股票	金融
+M	icone3cdc004	s_60ad2e17218481f89eb0f3b4abcccfcd	古诗词典	办公
+M	icon55edc2c1	s_72dda193534e01c5a0b7a51ebd1361bc	今日头条	新闻阅读
+M	icone9df6b9c	s_5c8a24b9fc090685bee5063d021a874a	酷安	应用商店
+M	icond53611d5	s_29cf4b2a74045ec0b53eacbb157d9c9e	快牙	工具
+M	icon0bc0728c	s_5388d7180becde06b9dabc11c568bfa9	起点读书	新闻阅读
+M	icon590fb00d	s_64fb6bf97fc2e0aeb2496ec9034ec20c	手机天猫	购物
+M	iconb09404db	s_244d5c385d5778f562cc19f9bed9e4f2	腾讯微云	办公
+M	icon18a2dcc0	s_33f4c152a4d2e914f89e62b2c2895d3c	腾讯新闻	新闻阅读
+M	icon4f441870	s_6b78cc00df956a63373af2b4bf2b4d90	同花顺炒股票	金融
+M	icon80b92edb	s_c63b77e1016e2374427299112d2f9c47	微视	娱乐
+M	icon9963183e	s_c14f2a2264e33d49c33c959c695f026c	唯品会	购物
+M	iconee43f5cf	s_41b592fa3eced71513b2f254994a4411	西瓜视频	娱乐
+M	icon891a20f7	s_b6904335831fdec580573252e2fd41de	云服务	办公
+M	iconcafbfaaf	s_2a71643acfe07d62546e2f5b0bc60af9	智行火车票	出行
+M	icon7168d3b6	s_3f8fa55a0df0e35440455a1b861ca982	中国建设银行	金融
+M	icond79aaee0	s_7add94881e0ceafb1ec56fdc50b5fb9d	中国工商银行	金融
+M	icon0a9bfd3b	s_f0dd16a443b5a831b623852c0341b932	IT之家	新闻阅读
+M	iconddb0fb08	s_7ff14d3de773bebb71b0ae379c1b3306	薄荷健康	运动健康
+M	iconf6f00f21	s_b373ce84c0ce1f0826b4e11ce9c7ccb3	美团外卖	生活服务
+M	icona28c69ec	s_b8fd8da35bd4b7341faa3cd0002d947c	什么值得买	购物
+M	iconccd2fdf0	s_bb8edbeff00e983bbad3c552e79b5e99	铁路12306	出行
+M	icon3e617b7c	s_f173dbdfbd0f3d5edcb91867bc68b904	中国移动	生活服务
+M	icon9ca2382d	s_6c58cc9ada830e56fe901ab1ac5f34d0	邮储银行	金融
+M	icon6fcd2fba	s_2bb8e8353e79413a64d472ae48dc72fe	阿里巴巴	购物
+M	icond11cee4c	s_b354a1639dd9c09c1115b106cbc587e1	酷狗	娱乐
+M	icon06863d0a	s_abb8b8c726a1ec05e0c7a03213b87aff	懂车帝	出行
+M	icon1fefd8fa	s_6df1486b2eec8e4d6be26187070befbb	懂球帝	运动健康
+M	icon4ffb4038	s_d0a850a1780b4f127ee68887982e2df5	虎扑	运动健康
+M	icon068e2b93	s_703c754027719f162457703599a6f960	网易严选	购物
+M	iconccbf8b7a	s_01bc7cf39b124ffc009a25c92938f9d2	小米WiFi	智能设备
+M	iconb8d56861	s_b6316ba011aa865fce0af23ff40321fb	讯飞输入法	工具
+M	icon5fb722f8	s_5117d8727b2403c6fbc66c081b85cfdf	中国联通	生活服务
+M	icon1651c3b1	s_a5003b7e9836e44fbce1a27664039109	交管12123	出行
+M	icona9504baa	s_ca67adc31e608490da08c88896a05d15	游戏空间	游戏
+M	icon97fe4ea9	s_85fd5a640616c960574f5e9d0a26230f	分期乐	金融
+M	icon31cfc622	s_f849af236258dec5c0f71f977b985ae6	翼支付	金融
+M	icon51f29e09	s_39d807da1aa5e1d5329aae19a7ed831a	电信营业厅	生活服务
+M	icone658a024	s_46946dd4f3fc2567837c71ae1d3a98f1	肯德基	生活服务
+M	icon8adb1731	s_245d7b6d0f1a21c2a1c9e379215e3753	snapseed	摄影
+M	icon1aff5109	s_9c7f20bad91682fbd211c4a420e09125	下厨房	生活服务
+M	icon0127282f	s_8e54ce0f747cfffe672fe662fa774854	丁香医生	运动健康
+M	icon5daedcb8	s_0654fdb58ff0cd7d867801824679fbab	作业帮	教育
+M	icon289f9089	s_bf65676294fe45c7f7e7d8b62775bc4e	快递100	生活服务
+M	icon0e97b1ea	s_e2b8e7667bb5fcf2069dff8776ea3ae7	全民k歌	娱乐
+M	icon9f630d27	s_27d715378f354705438cb06dad39f823	芒果TV	娱乐
+M	iconb1225f28	s_dbc7910b9fe5804d307cf557e7c783ad	探探	社交
+M	icon5b0ff82a	s_2cc5a5d57c3530d208ed2241fe4b9415	墨迹天气	生活服务
+M	iconbac73522	s_0c3ced725166237660bb24d742b00943	个人所得税	金融
+M	iconeec1d0f5	s_4f6090a480ef14ab81a75339c0246453	MOMO陌陌	社交
+M	iconb077c954	s_164cf766dab3e91649ac3051f4eba0ed	WiFi万能钥匙	工具
+M	iconec37fc1d	s_0f590f1dcea169399116674220e692e9	Keep	运动健康
+M	icon8e547343	s_8455c6b11da2c8f5d4b08e17cdefc663	漫画岛	新闻阅读
+M	iconbfaf3ffc	s_9efb0e2cbbfed9123894b09670a29a80	虎牙直播	娱乐
+M	iconb51708fa	s_e0e1540e9045636ce9de33a834d4b636	央视影音	娱乐
+M	icone1aef1af	s_f720afa9ea65e45a14a49698f292216d	央视新闻	新闻阅读
+M	icona79e2745	s_4bd76a9b8b5d3dae743f91eb3e2ef964	咪咕音乐	娱乐
+M	icon3047ff2c	s_2db719bebddc416a71555e9d27cd20b8	咪咕阅读	新闻阅读
+M	iconad119b99	s_f5a3e782287cd310fab6a7c39a495ea4	咪咕视频	娱乐
+M	icona26cd5e7	s_bc1886a9f006e2f7a70f1e66a8cfa26e	MIX	娱乐
+M	iconb2fe6cf7	s_d8199880326a42d94f6adcdf96a430ae	倒数日	办公
+M	icon9a286a1f	s_079ec69289ec1c68de2bbaea3000cdc0	ZAKER（新闻阅读）	新闻阅读
+M	icon95a27278	s_7f3f4fa7043ff2152989f14943932a82	懒人听书	新闻阅读
+M	iconf2ee135f	s_114ea38334e83be64915a0596f580d9e	网易云课堂	教育
+M	icone107f3be	s_f9cd6b692d7156360d4a54d42f51603f	网易公开课	教育
+M	icon5fc79114	s_45c5525401fc27505f38ea41d952deeb	中国银行	金融
+M	iconf67861eb	s_896a33d4addc7ef579680b82393943ea	平安口袋银行	金融
+M	icon5de87b5e	s_549db7b7c6a76d1590096a427ebc7e1e	中国农业银行	金融
+M	icon0643f5dc	s_51e4a9f505ca839b77e7ed97578024a9	智联招聘	办公
+M	icon1ac5edfc	s_48022525e6dd0d34f60f44eb4f93504a	前程无忧51Job	办公
+M	iconfdf6278c	s_42a7435d17a44a73a234197b36f6fc35	汽车之家	出行
+M	icon26526084	s_67ddbf5e9305c8bba3851dff251edab4	YY	社交
+M	icon929c3bca	s_4be0ab6dc6904aaebc1072bfc12db261	搜狐视频	娱乐
+M	icon7a6c8ee9	s_a3a3baa09e8771505992284c1a3211fd	乐视视频	娱乐
+M	iconb98ad8a5	s_abe8b35ba4f890d3031ca3217729e6c1	多多视频	娱乐
+M	icon7ccf88e7	s_62da958afbd7ecd7912e649b161c1cf3	百度视频	娱乐
+M	iconb62139a3	s_a58386691ae6b6ad6bb6a4c7151f2ab6	爱奇艺极速版	娱乐
+M	icon5186e77d	s_4cd624819eba1a6412331f3da2f84733	好看视频	娱乐
+M	icone11a0c68	s_9cabdd52cdeb4a84c011d36a69906fb9	水印相机	摄影
+M	icon26421401	s_9b88d6d1ff939cc54b1d4ef05508b5e1	天天P图	摄影
+M	icon2dac351f	s_80530d5a3bf78282d1612adc56bc11aa	美颜相机	摄影
+M	icone6c7b150	s_f8fc8966a240253ada84ccfd5d352816	Faceu激萌	摄影
+M	iconbc04e7fb	s_7b68f4fffd2fe524b970c7b04ed6d133	POCO相机	摄影
+M	iconcc299351	s_5a1fd943e523d4a601f56ad0c45d7dff	Blued	社交
+M	icon32197e7f	s_d192aa160b209d5e88f2c2488f9ffef8	百度音乐（千千音乐）	娱乐
+M	icon7f6035cc	s_322b75e9f5026d273d15e695f83545d6	X浏览器	工具
+M	iconb5c3fdc9	s_8626ff48c6a2c4dbda3ae221a586a454	迅雷	娱乐
+M	icon69be7a66	s_622a65c55a80bb3d79d74033572bac74	360云盘	办公
+M	iconbae9662d	s_dfc70c606c578524083fa4b7283997a2	360天气	生活服务
+M	icon96ff26d8	s_cc6ad413037e0f17efa7b9111b485623	360浏览器	工具
+M	icondd3402c2	s_fce2c9a023220c21fe661498e8c4202a	360影视大全	娱乐
+M	icon86a5de7f	s_267169de36c12d340f350cc0fbbfdd66	360手机卫士	工具
+M	icon633a9682	s_7a31b5f7eb78d7801e21e2d087550260	转转	购物
+M	icon2ce32552	s_66cb7c38a13b84f8a2866082aef2e8ab	Nike Training Club - 居家训练和健身计划	运动健康
+M	iconbb4dff92	s_e8b32e3c49b6ef91da610b9b9fe4663f	蘑菇街	购物
+M	icon1844abe8	s_8c21b5069d4ad33d124d0f9ce480bddb	小米商城	购物
+M	icon351a97b8	s_29bd6a3fd587e164a057e5046fd54295	小米运动（Zepp Life）	运动健康
+M	icon0da1e1d5	s_7eb40a511fe937e45c4f94b7215ac69b	书旗小说	新闻阅读
+M	icon6030561f	s_4ccd9caddc1a27cdfd1da91d33aaea17	追书神器	新闻阅读
+M	iconac5a502e	s_37aee11a1f03628df4b667124b5b1721	QQ阅读	新闻阅读
+M	icon77223e9c	s_b464c9a36d32504e42ab55848f009ee2	快看漫画	新闻阅读
+M	iconfd611dc8	s_7f112d431fdcffa5dce8df0202cec6e0	腾讯动漫	娱乐
+M	icon38fa3d03	s_03449026b160b76f09a287653b9705ae	动漫之家	娱乐
+M	iconb7660746	s_9f2d928bdec83f1794b268507a4d198a	掌上穿越火线	游戏
+M	icon997d8ccb	s_782be9f22c3f55b69450e3f6c42a90ff	植物大战僵尸2	游戏
+M	icon2e208b42	s_f8a39c0a0cdf53f2085c6e9076eb7197	掌上英雄联盟	游戏
+M	icon9838c2b9	s_30d3c3273f79c050b46a34e18390b95b	地铁跑酷	游戏
+M	icon026d608b	s_2e3da2261ad1bb528350b3144280a124	部落冲突	游戏
+M	iconb732565e	s_d5056522573e2a7640461ee24d6b560b	神庙逃亡	游戏
+M	icon1b52efce	s_6d1323d5ce402ab387494a0403398faf	神庙逃亡2	游戏
+M	icon85819a47	s_b6610134fef39ebaac635ec74e3e7e8c	皇室战争	游戏
+M	icona467ada0	s_f05db2e5c24f24beaf7efb65c9e26c07	三国杀	游戏
+M	icon9576ff20	s_2ab58358f8c521d0221aa60b8c49a7ec	保卫萝卜	游戏
+M	iconc8416f5a	s_d6dde8fc9044ce1d6c6a2ab461b55e3d	保卫萝卜2	游戏
+M	iconedec5998	s_07fb8183d670956506e1ef063641af81	天天酷跑	游戏
+M	icon08c9a1dd	s_0ac33cd39f6566db16dd4f8e63544178	滑雪大冒险	游戏
+M	iconce201e96	s_9b00919f68d879210338990248ee1805	网易云阅读	新闻阅读
+M	icon20924fda	s_dd344de825035c911ccdca24649bd9f0	乱斗西游2	游戏
+M	icona01a7417	s_f29f3b7b98d11aff88738ee6c5105092	应用宝	应用商店
+M	icon67e78194	s_708ef0a901988597f9a100216b14d0c9	全民飞机大战	出行
+M	icon7fe80cb3	s_0e64f3b3f7de2a725bb22749643dfb7d	节奏大师	游戏
+M	iconb9456567	s_eef6013274cc95c588e55cee360fa690	腾讯地图	出行
+M	icon12c2aa6e	s_5e21bd7a486cb3dee285fe91086d4eea	天天富翁	游戏
+M	icon96ed93e7	s_4f314a6ab6a6495a694d28ecae8a25d2	娱票儿	生活服务
+M	iconbac41c9a	s_ef888d6340d3747ee4e6c623285caae7	NBA	运动健康
+M	iconf1eb1744	s_7bb2a3a8bff95d6d610855effe941735	腾讯自选股	金融
+M	icon39c1d0c0	s_b3387f5c6be59112cd3ecbdb68470a36	腾讯手机管家	工具
+M	icondb41fac5	s_e7334593bed8460a1fa552043ab1a1c9	QQ游戏	游戏
+M	icon7c04ecd5	s_bc0e694fe7f93c9d1f690a4f46723391	QQ输入法	社交
+M	icon56e072d0	s_bd1e6b1c505ddcb65f99176d8c949026	腾讯体育	运动健康
+M	icon426b6c4f	s_0a02ebbf9538b1015862ba73e3d3623f	企鹅FM	娱乐
+M	icon3c4f8e8d	s_0ef79a136fac7618d7cbfe31d199bef1	快报	新闻阅读
+M	icon16c578f3	s_0c60714e9c8b3187859d0673566a5157	QQ影音	娱乐
+M	icon644e958e	s_7f69a604e6bd89d029f9f0c5aa1b7f7c	QQ安全中心	社交
+M	icone89c6a71	s_3eb91188cb5476cd4f8a6677406f6983	企业微信	办公
+M	iconfa0d051b	s_cfd33691dda7ade5243c5ca090384e79	换机助手	工具
+M	icond94c0ccf	s_c69c4a756ea85a7016a5122e2ce9afe1	奇迹暖暖	游戏
+M	icon356d3d26	s_48bc0f9f4a95eaed991eddf5b3cd916a	腾讯课堂	教育
+M	icon2af892a2	s_dfdcd8ec020db2ba7acae5f71bdbe500	天天爱消除	游戏
+M	iconf0896594	s_d13bf094842c8b3039b90dbe7abefb9a	TIM	社交
+M	icon415fc4aa	s_b8148dd81afce4030d5ef702ec49e28b	扫描全能王	办公
+M	iconbd926872	s_fe61d2b9375969155e27cb3199dae36c	识货	购物
+M	icon029f1d27	s_171a35c4e2e191eee94fe1d434d96c2b	最右	社交
+M	icone9049f61	s_a28895073efd2881ab0a2a379f41aef5	安兔兔评测	玩机工具
+M	iconbddf86dd	s_6f0f49b002785fd7d1ca4de195b816b1	百度翻译	办公
+M	iconbf640193	s_b83e87777069794867fbaebcbb08b00c	绿色守护	玩机工具
+M	iconddc03b9e	s_8d7d19ae22020e74db2c2cfe2e28c18f	百度输入法	工具
+M	icon65160541	s_f8a6cc5654120ba4f36fedcdf9681848	网易有道词典	办公
+M	icon5c4ac32d	s_e611d016b6119269eb54d5f586799a66	流利说-英语	教育
+M	icon92891712	s_14f652c86efc2b9eda98dcb5f2e4a031	百词斩	教育
+M	icondfa03de8	s_d7cab5621a5ba3ae3a345c1fca8ded65	每日英语听力	娱乐
+M	icond1a8044b	s_7b48899af4f6dcbe69e72e363c155b28	不背单词	教育
+M	icon1359b9ed	s_f95c2d5e82948dc05ceb88f1f2689586	扇贝单词	教育
+M	icon7b38a424	s_7515cdbd95cd580e426fa90adcda2088	扇贝阅读	新闻阅读
+M	iconafc908c1	s_c045c91863168a5842dc1d435ed56707	金山词霸	教育
+M	iconf42174db	s_b3df5fe499bf6cfde8f9bcdcbe1035f0	桌面搜索	系统
+M	icon83aa8da1	s_1765405f8303d3676bf43569c253a5f6	三星应用商店	应用商店
+M	iconbaa27c5b	s_4957ceba09ad4beb3b3407d0a97bcae7	新浪体育	运动健康
+M	icon92f24f3f	s_e83241bbd3c704e68651d2356a51352d	商业周刊	新闻阅读
+M	icon02cfe401	s_14b27e19b3a2655a9e791c539f1a540b	新浪财经	金融
+M	icon193f9854	s_e60ff262263cf5cff1b284705b658dbd	浦发手机银行	金融
+M	iconb5190087	s_979848cdbb93b196e9b646968dfb3a0b	知米听力	娱乐
+M	iconf91f4891	s_07a9216c525aa214e3fb36cc48fd15fc	知米背单词	教育
+M	icon8d6f9597	s_56c121568c63f3ae0a59d872e3eefd91	布卡漫画	新闻阅读
+M	icon9e67a7ed	s_519ffb702a38442ed8f51f9e55f5dfe1	酷我畅听	娱乐
+M	icona34f64f4	s_956558f73f99fbbcdbcc5b9719191a73	乐动力	运动健康
+M	icon449322fd	s_628b917a1112533c8b55cbbbd8efcff2	百度手机卫士	工具
+M	icon2226e860	s_77ceca1ab034acc9d447cb3b6d6caf4a	图片合成器	摄影
+M	iconc67a5c40	s_73b49f21dff8d0b0963f0d1a7dfc0f19	Adobe AIR	工具
+M	icone1f6e347	s_32293414eac7b434fd7b5892e660fa85	旺信	社交
+M	icon7dd2a64f	s_5309133c7b94cb67f79f975fb075e633	几何天气	生活服务
+M	icon8b999521	s_8ee04bd27824232051fa5570a11d5ce9	苏宁易购	购物
+M	icon1d83b5d6	s_7a74d9e0c6da6a714987fd5e0d512ae8	皮皮虾	社交
+M	iconf90797a2	s_315a6d2f8bfb658294bc731b904dbb18	Boom Beach	游戏
+M	icon6b7fc25f	s_810f2b217f1c4d81bc2fa9c67762c883	口碑	生活服务
+M	icon4807296f	s_8e3da2bbd21beebf4ed13fe5588a457f	去哪儿旅行	出行
+M	icon79ae5ffe	s_86f851717b27d34069206311098d2e61	国家地理	新闻阅读
+M	icon91cbe100	s_f1805d7db7ff7fce69fc813cf9169894	steam	游戏
+M	iconc79473d4	s_24586b0a097eca034788e4359d90430b	圆通速递	生活服务
+M	icone3c6474a	s_0bf6aab67d6c3824966648fc1f2412a2	Flipboard红板报	新闻阅读
+M	icon778176dd	s_66e950260b7b0772243b4d14acee73b8	蜻蜓FM	娱乐
+M	icon1bb74a24	s_ac32d3af9daadabcf13f40f2c8d8ec9b	虾米音乐	娱乐
+M	iconb4c06ee9	s_751157cd094fadebbdbd910bbf84f20b	搜狗浏览器	工具
+M	icon6a95bd10	s_563b9690f774bc75c1ec570031253f31	AcFun	娱乐
+M	iconf6326361	s_e21a7971d4dd4a6f1a13960e41651d0a	360相机	摄影
+M	icon6a331945	s_a382af759ec09d1ac36a7ff39cef77d2	CHINA DAILY - 中国日报	新闻阅读
+M	icon368d88e9	s_8146de752062e8e3441b9cce20fd3717	人民日报	新闻阅读
+M	icon98a4dd96	s_73a88602666d9776b0fb5ffbb03e8694	欢乐麻将全集	游戏
+M	iconfbcc48e2	s_b2252576b921d0f8e466eead651105ff	英雄杀	游戏
+M	iconc6f4589c	s_f3e63c8a5f2c9f44dad1b6e454e6c22a	QQ空间	社交
+M	icon2cbae657	s_05b5289dca4d3bb8b0c852a74ec2cd4d	新浪新闻	新闻阅读
+M	icon5954f651	s_e8572e9b6c295dcb291c1fa259f5de52	微盘	办公
+M	icone4443ff1	s_d138e4b634e87109af9853a49bcf6cce	神州租车	出行
+M	iconac34732f	s_d6859f5d8263363f620746e7234f437f	地铁通	出行
+M	icon84ea1c78	s_187a7ac50d5332eb4f17e103574594b7	车来了	出行
+M	icon169e4f2a	s_42253db5f979d278c164f9b6d745ecff	京东钱包	金融
+M	icon21451347	s_3e8ad4caf1743e7467c3431bc41f1875	音悦台	娱乐
+M	icon01e3b30f	s_c64cf1372c4e7a86d949bf2c2a81b446	阿里小号	社交
+M	icona23cb69e	s_ac51612f6ad93b5545729008d001b166	知乎日报	新闻阅读
+M	icon61fadfa8	s_f1bdf84b0e2fa969232e57e5ec3cb43e	微博国际版	社交
+M	icon1d835ef5	s_6b8302245eb311e27ac73732b0c1c7fc	驾校一点通	出行
+M	icon1a5c9c1d	s_4da638da96db32d7fa2c031be7d86a56	欧路词典	办公
+M	icone2c19836	s_d0b1ed0684f75b6275d720f8774ac8ec	身份验证器	工具
+M	icon5a60f6e0	s_71b312dfc96ea82aff1dcac74c33213f	掌上生活	金融
+M	icon60932335	s_8aee2adba57d57ebffa0583d7cb50df4	招商银行	金融
+M	icon55da12f0	s_9da13a50747652688cf2abc7fa452894	黄油相机	摄影
+M	icon35001e9b	s_cc517ff70ad3dffd9ee0472fa328629d	澎湃新闻	新闻阅读
+M	iconf486fab3	s_f32b24a9de3d3bddf9eb39a08a3d9d59	Kindle阅读	新闻阅读
+M	icona2e28833	s_44c22bca6598c824585eb37f2442bd19	即刻	社交
+M	icon8a96946d	s_02c4bc881522bc8258c965979432a446	铃声多多	个性化
+M	icon93ccd8f1	s_e09bc25c4f6bd72b489a31dd450a8f91	1号会员店	购物
+M	icon44dc5d10	s_02339290ff507adc1dfbb31223469293	粉笔	教育
+M	icon151595ee	s_d92d821f0b25d739fb52874361e04f6d	中信银行	金融
+M	icon58e5150d	s_4223f3e49cfb2354e9cd175ca0c000ee	网易邮箱	办公
+M	icon05171274	s_e51ac62bf4fb39e4380e06a1014dd6ab	爱彼迎	出行
+M	icon217138ee	s_96ea6ca12f83b57fd1ea88de896d9412	一个	新闻阅读
+M	icon97a44d6d	s_96f0b41ef3aec4cdbf5ea65f9339ef33	医鹿	生活服务
+M	iconc1b98ac8	s_5aea172b459be337f9f42b817c1d108f	Forest	生活服务
+M	icon32bef75c	s_658893b70557d572b17411b8da420b80	北京一卡通	生活服务
+M	icon5f5a28e4	s_31b334c2e2a79a03b94bc7c2da960cca	太平洋电脑网	新闻阅读
+M	iconb4c17605	s_afb26d1411700c7893c8be64a2a23d39	海词词典	办公
+M	iconc6f570c1	s_44adb17e82f72ae6c130c17bd8ed78ef	WeCal	生活服务
+M	icon9f660965	s_4302a6cbe714f20119861c5af4b16772	闪送	生活服务
+M	icon8d7a5803	s_4d21a8bb52d1a4b576b6d40859b8baa8	JJ斗地主	游戏
+M	iconf6f95400	s_5c05df305e2ff9889c0bca3b14fbb435	抱抱	社交
+M	icon3ad6371a	s_d6c72e884afd0e9f5a6d31097e94b1b5	简拼	娱乐
+M	iconc73aec62	s_0dac7ef4515af40c28ddf9d391025c85	Joyrun	生活服务
+M	icon524028d4	s_af800d9047cecd995804fb10b856264f	拉勾招聘	办公
+M	icon2993c0af	s_b25764cb198236d9b4c2776e1b09cc0f	大智慧	金融
+M	iconcd62140d	s_e33bd47bf546c240634412527e1bbc1b	36氪	新闻阅读
+M	iconfaddc2cd	s_dd9f20cf17d1a26e3b7ad002290a91bd	安居客	生活服务
+M	icone9e9f280	s_f538690dbc31234f53ba245b563ce393	百度浏览器	工具
+M	icon93af1dd0	s_19aa961a2449434db3bae3df92461d5d	百度新闻	新闻阅读
+M	icon733f4d97	s_c03fe9da3c1a0839e85eb5edca7d291a	贴吧极速版	社交
+M	icon2777d9ac	s_031a465527798e0bacf2e24160a57788	百度阅读	新闻阅读
+M	icon059ae59e	s_bdd62d6b6582fe11b5e509792db3f496	百合婚恋	社交
+M	iconfae23f6d	s_aed706c603e13777e63eb5e75fcc1686	暴走漫画	新闻阅读
+M	icon6fab71bf	s_b0ba19d241d980e4f2065ae9b6b2daaf	NOMO CAM	摄影
+M	icon86e5bcf8	s_72fc0a8b975b7b176baadbcb69164d44	百思不得姐	新闻阅读
+M	iconfaf1125a	s_29e17681eb3d9fd511bdd642559e30c6	财新	新闻阅读
+M	iconf4ec312e	s_08f5a89dfa041857f30f6fe4dfbc5a5f	唱吧	娱乐
+M	icon7496ca17	s_a1deed080a05ef6c889f583499a44abe	猎豹清理大师	工具
+M	icon5f98664c	s_f02ba31984a7e60c3e8df56663131872	MoboPlayer	娱乐
+M	iconb10de8f1	s_464ce44facffc5ef60f9f55e35052510	咕咚	运动健康
+M	iconeba1c501	s_c1e63e09aa873f7cccb91aa4226936e5	触宝输入法	工具
+M	iconc2815bc0	s_34f38ba26dc8aaf7bf40437802fe3913	汽车报价	出行
+M	iconf0d3dc7b	s_1acc17705f9575b93146fbd2ef6fbf6a	嘀嗒出行	出行
+M	iconf9bd23b5	s_c62f5b46c7eebc75a7ef0ef17dd00feb	豆丁书房	新闻阅读
+M	icona415c1ad	s_afbc4e85d0ccb59e87e2ca374cb1c893	逗拍	娱乐
+M	icon83187d63	s_16a4cabc85a5cd521254c0c5adecf47a	豆瓣电影	娱乐
+M	icon58dc9745	s_358f75c68b0b4ee9e00da19c31fb01be	豆瓣FM	娱乐
+M	icondc0179b6	s_996eb770c1baadaf6aba07b99baf4a62	豆果美食	生活服务
+M	icon83ccbfe7	s_e28fa4656e278a8a143692de0741bbd3	艺龙旅行	出行
+M	icondd64a412	s_4bb621e09cd8e997fedd5269e35a4271	堆糖	社交
+M	icon0115b3b6	s_af2a1dde7d86f33d451d92eb6959436b	儿歌多多	教育
+M	icon4a6cbb3f	s_83005d67e17efe14abf4787f4ac6cbb7	万能遥控	智能设备
+M	icon4e2ee2ef	s_c2d9740d911b11188d3e3bd8d54c3212	多看阅读	新闻阅读
+M	iconfccd5eb5	s_18098dbdfe5e6e0500c342d89aa6fe91	猿题库	教育
+M	iconb167d02a	s_977aa29f1acdbcf4dcb61ba84bd3c97c	随身乐队	娱乐
+M	icon4c953195	s_3ec69c9ce13569cdde087a71ac433e18	计算器	系统
+M	icon659a765b	s_f9aa2d982423bc0aacf792d8f7afee27	轻颜相机	摄影
+M	icon35e179d5	s_a12feb5a625e98bbe175743c6be78aea	微医	生活服务
+M	icon0b99317d	s_e17f2e1ce13e22378094b2ada68d2fb0	高铁管家	出行
+M	iconfd0de1a2	s_2037816f1390dfbbe8fb134a16abcbf8	果壳精选	新闻阅读
+M	icon8e1b3ee8	s_15de1667b21826728633da9110e91bb9	好豆菜谱	生活服务
+M	iconbacc0ae3	s_759682c88528233a151d818194a77cc1	一点资讯	新闻阅读
+M	icon0e286d7f	s_6c0430b65baaeddb0b4c48c392af84f0	链家	生活服务
+M	icon69d108c4	s_e95c7391055d087c9437e3442f288a4a	花椒直播	娱乐
+M	icon6e63f757	s_0563cef97907f82ac789c31d221269ad	CCtalk	教育
+M	icon150f4069	s_df070aeba7e632308cb0f60ed83fd8d8	沪江小D词典	办公
+M	icone3fc7b7b	s_d266fc2c528cb81fc8fb0d26736a86a1	沪江网校	教育
+M	iconf7f2e819	s_876bdb388d76d5c4fa6eced0dedd6f81	平安证券	金融
+M	iconc03d5ed8	s_cf58305ce457e265951094f082d3abb7	过日子	生活服务
+M	iconfd10340a	s_51fdd2844a4f790eb2150c0090aa259c	贝贝	生活服务
+M	icon1b1b8edd	s_bd89c0fc0b49ac59595bf6b0ae5527ae	好好住	生活服务
+M	icon0be63a0e	s_dee9a92ac4ec8d75392f504ca8c35fe5	Weather	生活服务
+M	iconbc352750	s_2ab3e5e7702f1d041cfa604c57cc4d86	爱范儿	新闻阅读
+M	icon1c965cb8	s_32aad744971a601a2159ed703f542d12	凤凰新闻	新闻阅读
+M	iconc2802280	s_fb6cc816dfa0080c9359d33ecab232d9	考拉FM电台	娱乐
+M	iconc1461cf6	s_6405743dc8622a0a87ad8475634ae389	BBC英语	教育
+M	iconc1175569	s_06039a8ffa1b6bba8156c3913efdff23	世纪佳缘	社交
+M	icon8f578932	s_1a2555aa1c8814f1f30eb9e1fd6bc508	界面新闻	新闻阅读
+M	icon223fc610	s_175c3038a649d820b20adc280728f3e8	京东到家	购物
+M	iconb9ef10c8	s_62031153d2c5dc7ab9b9b466c59773a6	聚美优品	生活服务
+M	icon5f324182	s_d5b2e649cb5c525492aeb8adb21cfeda	微店	购物
+M	icon99ae701a	s_ddf3fd9400c30d73dcd5ee7f85f51174	猎聘同道	办公
+M	icon01edc7ae	s_a107a099d56516a39bc1956814692053	美柚	运动健康
+M	iconb8988ab1	s_d4cef028a0ba6a1d92d1fd90b9d7a1a5	得到	新闻阅读
+M	iconab7e5dca	s_750cfdb5d3b5e213187ca1c763c9c928	1905电影网	娱乐
+M	iconf1fe666a	s_de7845fb91c74f70c402b6a74ec5299d	映客直播	娱乐
+M	icon2edf404d	s_ecbf341d68aaaebe1825604dc97df08f	MakeupPlus	娱乐
+M	icon25b0311f	s_750b1b89d04be6e01943527a9343025d	马蜂窝旅游	出行
+M	icon3d029fa4	s_927b51f6d2fa9fc57cbecca1677ab6a1	文件管理 File Manager	系统
+M	icon2a900157	s_db92e66783cb71aa7bfb9a13acbb9c93	MYOTee脸萌/FaceQ	娱乐
+M	icon0b293fdd	s_a62c9e8bdedb33b7aa9099c7ae48a5df	Bing	工具
+M	iconee73a6f8	s_08d6467988dae1edf28722bbce8c5170	Office Lens	办公
+M	icon8b541d01	s_3ec69c9ce13569cdde087a71ac433e18	小米计算器	工具
+M	icon6bdfb93c	s_8659238e5a83e76630277274b9829f2e	MONO	新闻阅读
+M	iconb28e8c93	s_8b3aaa0cea91c76d71de38f9d762b4ed	时光网	生活服务
+M	icon6571ff43	s_3262525ed86f43a041ad61a2c186cd2a	MX Player	娱乐
+M	icon3f1ad7a7	s_6f7288b1aa0b96df0467dd89d8c44a68	随手记	金融
+M	iconf447cbf1	s_9966363c1c093f3ea7b07f870db24c0a	CC直播	娱乐
+M	icon56643433	s_b1a6b07e43f6c72c1b8078c09945a175	网易邮箱大师	办公
+M	iconadf20be2	s_166b95d0239bbf4a147d4f24b5a8ea4f	Nice	购物
+M	icon2f644d0e	s_e1a3d251e248af9dd873caf6d6f8d71b	小牛电动	出行
+M	iconee6b7827	s_58b0f4bdfa7357de73a7a4af14643303	百度糯米	生活服务
+M	icon40e7306a	s_e5d393d33d383a55243055e5664a5fb2	生日管家	生活服务
+M	iconb2f78255	s_f44e550fea41ba8ed406ea00b7ab20da	好乐买	生活服务
+M	iconcb19e284	s_44901edd53090828c4a860f29e4db252	向日葵远程控制	办公
+M	icon4004d413	s_8bf389c87e10adb356271dda233d7cd3	坐车网	出行
+M	iconff4d4e3a	s_684646363726cef4a8e4d555511eb85b	平安健康	运动健康
+M	icon819ba521	s_25b8b463ae4d7ab96ff1b0beabec23d4	Pinterest	社交
+M	icon12d9b03b	s_6a2d57ddf5c04a68c4412852d6e2a31d	PP体育	运动健康
+M	icon2e71b41d	s_b8612fddbb1630d14e6807c5bb690e4d	PP视频	娱乐
+M	iconea8b7b2f	s_a465d839c64378a17a8e22b3b74e57c3	百姓网	生活服务
+M	icon277330f6	s_c68cfdbebc2b439aed2412d9841a42e4	VivaVideo	娱乐
+M	icon1b02d42d	s_b11b636c16e69327bcb1eecba4b4d84f	扇贝听力口语	娱乐
+M	icon15c7bc07	s_d91520ec0772d4f1301901e61cd9f0cf	扇贝单词英语版	教育
+M	icon3b888248	s_c529d3c3fecc9d20b83fbc6c2c7e36e1	Skype	社交
+M	icon60fdce53	s_b12a3dcb94dfa1e2a3e556d5ec5a8c63	Bingo - 学习与生活神器	教育
+M	icon7080ece0	s_b192d5ce67dd730f677b8dc1a5afa422	搜狗地图	出行
+M	icon8ad5fb8d	s_7f5a1519976332334f6c30c772e9ba89	搜狗阅读	新闻阅读
+M	icon2f66d713	s_c9a13d2d19d5542fdc26a88f89707651	信息 / Messages	系统
+M	icon71c5c1a6	s_34e222c394b013fdf78f2d99ef35a4b9	搜狐新闻	新闻阅读
+M	icon092372d7	s_699e2c001a4313fdf0ec3900040c13e5	SoundCloud	娱乐
+M	icon1c292474	s_b1d7cf0a4d67c3ba9eeda36b73f5710b	卡通农场 (Hay Day)	游戏
+M	icon64f2dc2e	s_3ff49d41e05269e525469883caa0f779	考研帮	教育
+M	icon464a6c0b	s_810e20f0233da60df7351a6dcbdca0f3	一淘—淘宝官方返利、优惠券、比价客户端	购物
+M	icon02049216	s_fa6eda5ae8caeba4caccdcdbcf0d7042	脉脉	办公
+M	icon7de38993	s_8fb070b7e087e676e3bab0c15ad9d854	QQ国际版	社交
+M	icon30449f7a	s_72b98d7ca43c7bf80960c4b9e9fa061f	微信电话本	社交
+M	icon9cab2704	s_96fd7969f438faec4590bba4127e1241	QQ极速版	社交
+M	iconbdf20961	s_a8eab2e4b910b3045dcab4e394309811	QQ同步助手	社交
+M	iconffad14aa	s_7d647412261b30d412c33ae308030148	折800	生活服务
+M	icona01a5763	s_936ca51e22f76caca032a78bb8c76956	土豆视频	娱乐
+M	icon9a65716e	s_8a560d1fc7037c108132839426df3d91	途牛旅游	出行
+M	icon646b167f	s_16c422aec1bd083812db8b8cbd9efce3	有妖气漫画-镇魂街独家连载	新闻阅读
+M	icon14175855	s_d9baed3b542da4d303c78ca162ca9659	航旅纵横	出行
+M	icon390d20e4	s_08b5694c0e5161692cb98465761010ed	VSCO: 照片编辑和视频编辑器	摄影
+M	iconac827cf0	s_58bd3625cbdb957d774f83be221640b9	万达电影	娱乐
+M	icon45e8d59e	s_6cf4fc3abb5a01d88fe1e67b8834fd00	豌豆荚	应用商店
+M	icon5f4f7452	s_395fd5321f05ae628ecaa2e0f394ca65	FotoRus	娱乐
+M	icon5008bbec	s_8bc9dbf1426560c4d3e06d5ed65e04a0	鲜城	生活服务
+M	icondf84b3fe	s_7205a881bc56222dd981043e54817815	学霸君	教育
+M	iconc2959d00	s_14a6771945d0ce40ea7623bcff9e0e4d	365日历	生活服务
+M	icon2cc7e38c	s_af7a98ac6b62b827c7b2a0adf9713e38	悟空遥控器	智能设备
+M	icona6b7dbb9	s_db6c4b00cdb1ed28cbb9c60802b86228	米聊	社交
+M	icon91f04ed2	s_5ffc416a5d61b7c458c0f04f8c1d06b7	天星金融	金融
+M	icon848a6d98	s_1dd982d6872320639ffa06628aaddc93	小爱同学	AI助手
+M	icone7dd2c44	s_fee65c5f12e641ef820d375a087fec27	荔枝	娱乐
+M	iconc7077ec3	s_999f67371648010eb81c7c1a641e6326	115生活	办公
+M	icon0e9ac167	s_82e47c43e19e2097a987789d11982e02	YohoBuy有货	生活服务
+M	iconfd23cc8b	s_0332bab1ba45fcddb4bf9aef606c75dc	大姨妈	运动健康
+M	icon08080bfa	s_0fee837f6d1ab91f77e4db6c881de227	超级计算器	工具
+M	icon4b6a38f4	s_0ee1b8b357a95508f65febd735938e68	有道云笔记	办公
+M	icon229c8c90	s_0a3e5e6e36563ab3d7884f22e690af7b	万年历	生活服务
+M	icon979e648b	s_f6d614003983c34084f4d5c3f42f1714	站酷	摄影
+M	icon82ba3b7f	s_1cb4d35c2c69cc874d6aec22d18e3f9b	ZDclock	生活服务
+M	icon7fb83e56	s_01e62e3d5bc2eca644f4a8734c0eaf3b	中关村在线	新闻阅读
+M	iconfd6f3c04	s_f8bc800fd077c0578dd1946756a904a3	手机电视	娱乐
+M	icone8c95717	s_2aa38bb27bd387f85dd98b6eea25d1c1	课程格子-小课表，大格局	教育
+M	iconc3947405	s_ae454de4c0df5842ee63132dbe045f91	余音	娱乐
+M	icona4e70cd3	s_113b002d7913c62610333d8467d9364b	行者	出行
+M	icon86c90a76	s_8ff2ae72d044da639847ed3a80529587	LINE	社交
+M	icon89fa4c97	s_c2454e1b48fa7fd353497bc87c472e0e	春雨医生	运动健康
+M	icon3f415ba9	s_5ecef21a960aadcece80033811482f0b	坚果云	办公
+M	icon64d9694d	s_0627f727e12acf10c08137e53669de30	Recorder	系统
+M	icone7677b31	s_2b7e125f4fcef574f56bd061c5526dc7	粉粉日记	办公
+M	icon150fb193	s_be7a54988c5d7e396cfe28b435139a6e	天气通	生活服务
+M	icon5669d29a	s_2f225ae8990a279fa5d82888bf9ad450	一直播	娱乐
+M	iconb0f3fd18	s_b20aa3a74a3146344e028f543566acca	10086	生活服务
+M	iconcc4c5e89	s_63504fca47393172507024d4ba32e393	球球大作战	游戏
+M	icon4cd67cdf	s_fb4ed604fdc1ba6421f3087ebca617f7	小猿搜题	教育
+M	icon197e131a	s_c70f677b6cc4dc0a743c373374ce2b35	猿辅导	教育
+M	iconbd864817	s_d3a2bec389374af191eff195d44b7806	邮件	系统
+M	icona674a50c	s_a51159736dc74d0ffff0e99102b528c5	宝宝记	生活服务
+M	iconbfed4a90	s_a831b5ffc832dc114ca371cbd4285efe	智能管理器	智能设备
+M	icon205eaf4a	s_16b30a9cef5e711b788ad4124d18e7f3	百度知道	生活服务
+M	icon4381dc96	s_c15efc456c3778f931e4e5716af62675	蚂蚁财富	金融
+M	icond42e70ef	s_1765405f8303d3676bf43569c253a5f6	华为应用市场	应用商店
+M	icon89d570ae	s_6d0c9c041d9e12749605ef8c5e97efcc	中国象棋	游戏
+M	iconaafe4572	s_88362b59312933c883bdc652a57e89d1	慢慢买	购物
+M	icond9a08d2a	s_67c42c92bb54a78b119cfd62ef21946f	平安金管家	金融
+M	icon61bc010e	s_063e2fa455fb714a220753c732ce5646	当当云阅读	新闻阅读
+M	icon0fbab886	s_7b55ec8db8eecb65aa7c2f3bc566ec36	数字尾巴	新闻阅读
+M	icon3d87659c	s_9629d9ab771b61b56216d3c802d155fd	好奇心日报	新闻阅读
+M	icon92557b73	s_45e63a89b917e0f8484dac172c45a24e	凯立德导航	出行
+M	iconf78e2dda	s_1b14da1536d3a0bcc8d2a50981079b82	Xender	工具
+M	iconc81a2197	s_250b2e2fd803d43f373e164543e151fa	Artand	生活服务
+M	icon1de1bbd9	s_b89d4b9f4afde367cf0e216a40833806	8684公交	出行
+M	icon7e5bef93	s_6909c2d1d1f6b7f156b7bfe934e9acdd	8684地铁	出行
+M	icon09d22d57	s_d23e5819cf92ad9c19e81b3ac0f2511b	139邮箱	办公
+M	iconcc360a83	s_6231077be9fe55b3df259c4191737048	用药助手	运动健康
+M	iconba50132d	s_5b0f7941187c34f6a51e1abb5ddfacf3	飞信	社交
+M	icon2d24b2b0	s_78e992c1a59891b72a3f31796c339e07	随便走	出行
+M	icon5dab85b2	s_073add1502f0ef63ad86a05b6c60dd2c	有料短视频	娱乐
+M	icona251d163	s_16c255825b5ffa61397a0c9ab8de6f4f	Highing	生活服务
+M	icon9defc9f4	s_1814ccb58b41cffc4de01333b7a47cbb	涂手	社交
+M	icone2eb7263	s_0c4d6aacb273e60f2e4d533376bea5cb	全国违章查询	出行
+M	iconbb42cdab	s_d07bf9aa296aa3e9f68833e65665e874	挑战plank	生活服务
+M	icon2998e682	s_b2b4d04a3dc5f6f63e320bb1c836d251	花熊	社交
+M	icon6d615d8b	s_4c4a50c92beb5d94c25c418bc9c3fe6a	天涯日报	新闻阅读
+M	icon1bec93a8	s_6c8c314b22a33a85409a44af9aad72d8	为知笔记	办公
+M	icon3bd8e07a	s_c34d0e9b448a66850bf9df08cd39f832	活动行	生活服务
+M	iconfb500c94	s_664dc037810af242e1e608fb29ec05a0	本来生活	生活服务
+M	iconca957264	s_ec9c6ef8b5752f5d5a989e21ad231a77	Any.do	办公
+M	icon1dafb97e	s_0d94b37a543f42d27042601f4dec2013	Anyview Reader	新闻阅读
+M	icone56ab12d	s_cc6ace46193b1ca21186569290187b66	艺术头条	新闻阅读
+M	icon678cd102	s_3774d00d425978123bf7a65369b7bf59	百度百科	生活服务
+M	iconc0a79ce7	s_963fc94a2d06191b351661708bc0a437	SpeedX	生活服务
+M	icon5604d503	s_4004f134a5281bf1f80ccc4c5ca21a9c	魔兽助手	工具
+M	iconbeacf220	s_639aa97c612f188e6bb9e168802b4c05	萝卜书摘	社交
+M	icon239b1c85	s_82e3c2bb6eb378481418de7e5e6a840f	Booking全球酒店预订	出行
+M	icon45a4fb99	s_44f6b717175d0826ff38d839d57b25ea	消灭星星经典版	游戏
+M	icon09304aa7	s_8324ef211521a628913d143e1bf80b4f	Beauty-最美创意	娱乐
+M	icon1a0eca63	s_81cd994c37edbe8e7e26924489cd8f76	猫叫模拟器	游戏
+M	iconce859af9	s_f623433eafcf479cd38c144b2fd8773b	生辰	生活服务
+M	icona1859ecb	s_4f2689acaf7f56b574058034e4e9c4e1	BeautyPlus	娱乐
+M	iconc11141e3	s_aab7974db3c4bc7fa69c1326a2236eb4	触宝电话	工具
+M	icon709be0c6	s_fb941af91bbde1d851f2ee33bc2157a8	Cymera	娱乐
+M	icon4954cff0	s_e1d93039aef7b5c221cd25eded90d08e	煎蛋	新闻阅读
+M	iconad78a8a9	s_606c4cdb698365802686ca4ba51a5fe4	Flappy Bird	游戏
+M	icon7d04423c	s_ef64ae7f18b310228c15fa424d1f74bb	豆瓣音乐人	娱乐
+M	icon6f02b1aa	s_29e9510bf1d00e5d63cce1546790b79c	一刻	新闻阅读
+M	icon2fb68564	s_73683098f9d2265ec1d09b2a3783f70a	豆瓣小组	社交
+M	icon2d065ba1	s_01cece189dcd07757452076f3d3d66ff	豆瓣广播	娱乐
+M	iconfa3f0883	s_8553d86df8be14587bd306cfaae7ae92	多玩饭盒	社交
+M	icon61322f65	s_e2ac02f27626bd438db68e09ea44c349	轻账本	金融
+M	icon281e165a	s_47b9d857e2075169227fde9b8664fffa	e袋洗	生活服务
+M	icon4b3967d3	s_e978fc2a0f59f2c7834bf7efb3a02e79	Dehelper	工具
+M	icon6f9209a2	s_9303c4b0d344878a30c8b532dca34e57	Fotor照片编辑器	摄影
+M	icon1ab83520	s_fc9793166419b3f82b861913a8bb99af	Expedia	出行
+M	icon82c76d83	s_02fe8663bf18df3a272084999e5ea403	纷享销客CRM	办公
+M	iconf0944b9b	s_3278525adcac29aea34d3c72bdbdba3d	Banana Kong	游戏
+M	icon3e0a1e5d	s_15a13875b0666eb2d1007ee31b4300c9	Ahorro	金融
+M	iconeb2c80f6	s_5c747498fd0411935d3b7be6073ea212	Flynx	工具
+M	icon9b792ed5	s_8eff90a3c39c49b0271eed02e253dc27	韩熙载夜宴图	教育
+M	icon87159c61	s_f0caf936eb4bfea258963046350915a2	熊猫出行	出行
+M	icon05bab23a	s_7b17e42d697599e2096ce731b3b31b2e	极略三国	游戏
+M	icon1f9aef8c	s_fb08c432ae3df9835018a76ca773b06d	狂野飙车8：极速凌云	游戏
+M	icon75cd2b83	s_dab663897a1a7388da44ab0999fe2d38	神偷奶爸：小黄人快跑	游戏
+M	iconb15ab863	s_8bbd20bc7a8a773b19d2856a61e5da4c	赶集直招	生活服务
+M	iconb9f16ed6	s_887de95ea0a3c4827bbfe73951da966b	国美	购物
+M	icon9e5b42f9	s_bc774bb86370cc00b639d4edfc413b62	掌厨	生活服务
+M	icon38f819a9	s_c725a8ddc8aa49616d866d758467e5b2	GOSKI	生活服务
+M	icone71b4424	s_5300e4d093ccadf1c384bebd518baf34	抽屉新热榜	新闻阅读
+M	icon8d1488dc	s_466d3c0d442fb7fded8bd4d6fda46826	果库	生活服务
+M	icon94e8ea30	s_196ea8a2b2c9433a56e9352b24870fd2	Rainville	娱乐
+M	icone37b79b3	s_92743c4e6c50a6d80fe3b3984bd41a44	公牛炒股	金融
+M	icon993f58f8	s_89fbcce4c8f99ee9691fd61021f27da0	永不言弃!!	游戏
+M	icon51c816a1	s_262ae4ed185458eecfc5f0ef30310f90	史上最坑爹的游戏	游戏
+M	iconf19c0932	s_d8b7e01b1cc72d9321cc8606c04d1f85	Candy Camera	摄影
+M	icon72317822	s_264c578a5d952e3da9fe8e004ad4bbd1	南瓜先生	游戏
+M	icone724751c	s_b807e89234b65b7a9a6d477ecf34c461	Peekaboo	生活服务
+M	icond123e5fd	s_12f40d1a6f1fdf1439e41d8e2230d3a2	爱壁纸	个性化
+M	iconcb28ff7b	s_5291fe73567c0e9e5f779b4d9a0bc971	Smash Hit	游戏
+M	icon4480bd3c	s_43a3fc1972890269abb6f3554b827c12	旅行翻译官	办公
+M	icon3e2e5d5c	s_f8e0b362af4e5bbfadcebf8ee9e0393b	Being With You	游戏
+M	iconedcb27e9	s_0086a93d0220013ed895e3e2294997be	MeiTuGIF	娱乐
+M	icon63776a4d	s_8541d347e69fec8c2a39deb9f04cf875	mx5	工具
+M	icon931edfd3	s_67beec9f15b7fd625fe19e6a8523cb39	熊猫看书	新闻阅读
+M	icon813b09da	s_e12efd1903eec8419ed55512c16792d8	熊猫直播	娱乐
+M	icone3e8f3d1	s_85d0125688dc6c68249460cb364032df	标准日本语	教育
+M	icon38c5ff09	s_20043a774103cdbe8fc4c56c805951c3	iweekly	新闻阅读
+M	icon95e27fcc	s_bdb918f246114378a3a815c4fbf89a0f	犀牛故事	新闻阅读
+M	icon7b623dd3	s_de6861ddd9df049f1e5cd99203e0f529	TTPod	娱乐
+M	iconfe960ac8	s_a756afda1bcd10a5cc02dadc606fc830	美团开店宝	生活服务
+M	iconaa0e497d	s_425be2a9dd7a8f2ab15821b6fce3d21d	全民突击	游戏
+M	icon203927e8	s_f860698c53b3d1f6b5dd57cd6292ff7b	UCamera	摄影
+M	iconfa00697d	s_fe28e82549e84aedf3cd28db2b5c7c3a	银联手机支付服务	金融
+M	icon2e120694	s_b08c409052298a37b666ff59b8d64583	优衣库	购物
+M	icon5edea543	s_5db50a220e4b4c63131e8c01d86cddfc	时空猎人	游戏
+M	iconbf8138a3	s_fbe9a44f96498599e6c8e4348041208e	浙江联通	生活服务
+M	icon8a8fb520	s_42394817f8759df385d353dba5d68b56	念	社交
+M	icona929d419	s_26ad117b1fa09a9245890cbb8ac9dad2	Love Live!	游戏
+M	icon62039870	s_1765405f8303d3676bf43569c253a5f6	应用商店 · 通用	应用商店
+M	icon619105a4	s_b3df5fe499bf6cfde8f9bcdcbe1035f0	搜索	工具
+M	icon13f4007a	s_d3a2bec389374af191eff195d44b7806	电子邮件	办公
+M	iconb1252bc1	s_a1f1daaa85a2336531648ddef875f797	屏幕录制	系统
+M	icon22d60825	s_d5ae467dbb2b768d96d035402987315a	雪球	金融
+M	iconcf62607b	s_7b5cac68fd4bf94ed299de7a9b6dac8f	易车	出行
+M	iconc7c9fedc	s_c115d8fa271dde25b7a5620db1086a72	直播吧	运动健康
+M	iconcba82d85	s_92ce417118e099ca74a2164c331ce957	多邻国	教育
+M	icone3c86a75	s_b061df52f6dd7e2e7cfd866c40a0862d	简书	社交
+M	icon2393bd03	s_4dd6a745c400b0b56669befdaf6ae1fb	开眼	娱乐
+M	icon7e783db3	s_f9035c7c41d78fd6991e375e95c89a21	锤子时钟	系统
+M	iconeb40c105	s_5a8455a66f8118b5b9c6c54a3c105b0c	动卡空间	金融
+M	icon90f754cf	s_e5647d5e4118b7ef949419c4fdcbce7f	东方航空	出行
+M	icone40c8ceb	s_7878b13f5daa955fb8ecbf0eab349695	中国国航	出行
+M	icon63c307f0	s_6c9b46ed6d9da2d08f23fa02f2356f37	华住会	出行
+M	iconfd37cdcc	s_f5ee4e1fe8ef03f1c47443559bedd536	安吉星	出行
+M	icond86ccd2f	s_359ac7f23fb43ddac91cf26a261e2dcb	蜂鸟众包	生活服务
+M	iconaea2b6c6	s_d95db16c7852e0181dc53d51d4b51ad9	自如	生活服务
+M	iconae5b7afd	s_97a90ceb3fbe335e48abdd35ffeed0ef	达达快送	生活服务
+M	iconefeb6394	s_aec1f9c45fd4212ec886dd8920545ffd	达达骑士版	生活服务
+M	iconb7805c24	s_2c848542a74fce1053210e9ab241f8be	e代驾	出行
+M	icona0807e70	s_b286dbd39ba9de08184e7b32daf56ff8	路路通	出行
+M	icona2a9d337	s_a47b6506d1b50efca7c420694f5ba03c	狼人杀	游戏
+M	iconb09b6e0c	s_72d57d6b2c4f24d2b74d06f3f20652c8	天天果园	生活服务
+M	icona13b1295	s_a6d439a6ad87862b96d755b41e7c3f85	千牛	社交
+M	icon4e486016	s_3cd88d24df9c2e55f73d1d4566024c1c	每日优鲜	购物
+M	icond3ec45b7	s_f8dd2e143947ea83b8315c4ba8400f28	齐家装修	生活服务
+M	icon3d3c5c81	s_97b5dabf192fff0f330f8a70461365b7	极简汇率	出行
+M	icona28086c7	s_d974499cc866d3b616b378c1a18bfb59	名片全能王	办公
+M	icon50e7edb6	s_3fb0be320f4b183d43616dce7d9c8f68	汽车报价大全	出行
+M	iconfe909574	s_ca67adc31e608490da08c88896a05d15	游戏助手	游戏
+M	z_linkedin	s_8c64713db5bc4bdf43439c7a9eee579a	LinkedIn	办公
+M	z_medium	s_5f3f678923b29ac8c0150d28107e2f14	Medium	新闻阅读
+M	z_shazam	s_16308122ab827a044751a396cc57aada	Shazam	娱乐
+M	z_vlcmediaplayer	s_7bd1c1cacc8e469c9b3a279e4fe19c7b	VLC	娱乐
+M	rank_7b74310014	s_99653d881860f0faa7814b3bdc591bf9	网易LOFTER	新闻阅读
+M	rank_716ab9b77d	s_4e67d8e76f06b1e2a33da135e4200512	他趣	社交
+M	rank_dcc4a4fb94	s_08b466da60a1e854560168cf070b92e0	崽崽ZEPETO	社交
+M	rank_368f58eee6	s_b6c6d4d654f4a0df0d4ded552bd8e75e	配音秀	娱乐
+M	rank_1d175d9531	s_5e304770a54d53ebc1337ae09a318136	完美钢琴	娱乐
+M	rank_13b3e0e18e	s_97f3076e6a4e3169c15b64f65e5a716d	房天下	生活服务
+M	rank_4ce975c9d1	s_19a3f64e0fb0c6dcaa3bba345065a557	咪咕游戏	游戏
+M	rank_16eb7def12	s_26cc8cdd7dc65a9bbb91e18a1ea021c0	最美证件照	摄影
+M	rank_92f8c98e5c	s_bc29ac473effea354fb2459b5995403b	每日瑜伽	运动健康
+M	os_manager	s_a831b5ffc832dc114ca371cbd4285efe	vivo 手机管家	系统
+M	iconfe8ae709	s_c4b6bbd312c33bd0ca339a9148a28b9a	下载管理	系统
+M	iconc0a3f582	s_f580a5726b1f5a20c7ce9759e75ce297	锤子桌面	个性化
+M	icon081967b2	s_457c3e96c9bd524709b3a61779805194	锤子远程协助	办公
+M	toast13_1_01	s_1765405f8303d3676bf43569c253a5f6	vivo 应用商店	应用商店
+M	toast13_1_02	s_1765405f8303d3676bf43569c253a5f6	小米应用商店	应用商店
+M	toast13_1_03	s_1765405f8303d3676bf43569c253a5f6	荣耀应用市场	应用商店
+M	toast13_1_04	s_1765405f8303d3676bf43569c253a5f6	OPPO 软件商店	应用商店
+M	toast13_1_05	s_1765405f8303d3676bf43569c253a5f6	一加应用商店	应用商店
+M	toast13_1_06	s_1765405f8303d3676bf43569c253a5f6	联想应用商店	应用商店
+M	toast13_1_07	s_1765405f8303d3676bf43569c253a5f6	努比亚应用中心	应用商店
+M	toast13_1_08	s_1765405f8303d3676bf43569c253a5f6	锤子应用商店	应用商店
+M	toast13_1_18	s_32d6362d60413cb12879e8ee5d9dbd64	vivo 游戏中心	游戏
+M	toast13_1_19	s_32d6362d60413cb12879e8ee5d9dbd64	小米游戏中心	游戏
+M	toast13_1_20	s_32d6362d60413cb12879e8ee5d9dbd64	华为游戏中心	游戏
+M	toast13_1_21	s_32d6362d60413cb12879e8ee5d9dbd64	荣耀游戏中心	游戏
+M	toast13_1_22	s_32d6362d60413cb12879e8ee5d9dbd64	OPPO 游戏中心	游戏
+M	toast13_1_23	s_32d6362d60413cb12879e8ee5d9dbd64	三星游戏中心	游戏
+M	toast13_1_24	s_32d6362d60413cb12879e8ee5d9dbd64	魅族游戏中心	游戏
+M	toast13_6_04	s_1765405f8303d3676bf43569c253a5f6	索尼应用商店	应用商店
+M	toast_huawei_notes	s_00be622fd69ca8927c8f2a9ef347a3eb	华为笔记	办公
+M	toast_honor_wallet	s_10c8ab3f8ff9465ec86c6fc93f7f6720	荣耀钱包	金融
+M	toast_petal_mail	s_d3a2bec389374af191eff195d44b7806	花瓣邮箱	办公
+M	toast_honor_yoyo	s_1dd982d6872320639ffa06628aaddc93	YOYO智能体	AI助手
+M	toast_smart_news	s_d9b1806866196a2b7b13bcbf75abb164	珍新闻	新闻阅读
+M	toast_oplus_notes	s_00be622fd69ca8927c8f2a9ef347a3eb	一加笔记	办公
+M	toast_feedback_gameboost	s_ca67adc31e608490da08c88896a05d15	游戏助推器+	游戏
+M	icon9b94ba82_1cfa875	s_9277b110a0d00c1add8b01eacf7280ef	支付宝	金融
+M	icon2613de68_7071365	s_a82786b18bdad7856931e3f7a37814ff	哔哩哔哩	娱乐
+M	icon9748b760_84347f9	s_d741f81ede8e1a19d614fe6914cce8d7	微博	社交
+M	icona348903a_f10ca59	s_db644dc4149fdc347aaa5e0f6b289ae3	网易云音乐	娱乐
+M	iconf68411cf_5784875	s_0e7754343a3a070f51c5489124cf75ac	日历	系统
+M	icon4bd10688_9f712ae	s_927b51f6d2fa9fc57cbecca1677ab6a1	文件管理	系统
+M	icon0dee6e89_e2ba76d	s_3a3216eef62e599b0a6ebd8f71a841b4	百度网盘	办公
+M	icon5bda38a0_5589f54	s_61624d4e6773030ca8f3d95fcd7c7f5f	Telegram	社交
+M	icona8c3af5e_c132f41	s_ecb5787e5e54c9ae26a2aa3670400a6f	WPS Office	办公
+M	iconeeaf469f_9e32756	s_97b96af876362b92bcff4510d61934ab	Firefox	工具
+M	iconb800c572_5bcd4f6	s_73ddbe29171a5664fe9f2f49c3849f00	Chrome	工具
+M	icon9f630d27_2bf1ad2	s_27d715378f354705438cb06dad39f823	芒果TV	娱乐
+M	icon34c816c3_308285f	s_7f040bcd17087c29ace0c87581f7d7fd	UC浏览器	工具
+M	iconbfaf3ffc_2acecf8	s_9efb0e2cbbfed9123894b09670a29a80	虎牙直播	娱乐
+M	icon3047ff2c_45ca57b	s_2db719bebddc416a71555e9d27cd20b8	咪咕阅读	新闻阅读
+M	icon447e351a_e2b6669	s_0a5e3c41447a9cc437803a2f4d9e9cc8	搜狗输入法	工具
+M	icone107f3be_e4c18df	s_f9cd6b692d7156360d4a54d42f51603f	网易公开课	教育
+M	icon77690ba0_034e336	s_7fbdf47bdbaf77768ed774411941b2a1	网易新闻	新闻阅读
+M	iconb62139a3_05a7e9e	s_a58386691ae6b6ad6bb6a4c7151f2ab6	爱奇艺极速版	娱乐
+M	icon7f6035cc_8806b04	s_322b75e9f5026d273d15e695f83545d6	X浏览器	工具
+M	icon82ce6c75_b02eb87	s_fb0a0af018bc8d65de2d8806c4d11ee0	开心消消乐	游戏
+M	icon997d8ccb_2c12ded	s_782be9f22c3f55b69450e3f6c42a90ff	植物大战僵尸2	游戏
+M	icon997d8ccb_a06f5d7	s_782be9f22c3f55b69450e3f6c42a90ff	植物大战僵尸2	游戏
+M	icon85819a47_25613a9	s_b6610134fef39ebaac635ec74e3e7e8c	皇室战争	游戏
+M	icon39c1d0c0_d8fccf2	s_b3387f5c6be59112cd3ecbdb68470a36	腾讯手机管家	工具
+M	icon029f1d27_62098a9	s_171a35c4e2e191eee94fe1d434d96c2b	最右	社交
+M	iconbf640193_43719dd	s_b83e87777069794867fbaebcbb08b00c	绿色守护	玩机工具
+M	iconbcf8f934_839a297	s_d43732eb9c4d51e25eb0d3e411481cff	滴答清单	办公
+M	icon65160541_ecff21a	s_f8a6cc5654120ba4f36fedcdf9681848	网易有道词典	办公
+M	icond1a8044b_11d14e1	s_7b48899af4f6dcbe69e72e363c155b28	不背单词	教育
+M	iconf90797a2_8bd2193	s_315a6d2f8bfb658294bc731b904dbb18	Boom Beach	游戏
+M	icon46ffef4e_dda5825	s_598565ac206d14fba11fbaacc336576b	同程旅行-再出发就同程	出行
+M	icon61fadfa8_58c188f	s_f1bdf84b0e2fa969232e57e5ec3cb43e	微博国际版	社交
+M	icon1a5c9c1d_bbee502	s_4da638da96db32d7fa2c031be7d86a56	欧路词典	办公
+M	icon8d7a5803_cb39068	s_4d21a8bb52d1a4b576b6d40859b8baa8	JJ斗地主	游戏
+M	icon6fab71bf_0adccd4	s_b0ba19d241d980e4f2065ae9b6b2daaf	NOMO CAM	摄影
+M	icon5f98664c_31c4cbd	s_f02ba31984a7e60c3e8df56663131872	MoboPlayer	娱乐
+M	icon4a6cbb3f_9adeff6	s_83005d67e17efe14abf4787f4ac6cbb7	万能遥控	智能设备
+M	icon373394cf_c075a1f	s_0064cbd933521cf9dd738e214776af28	Google 地图	出行
+M	icon150f4069_9728e07	s_df070aeba7e632308cb0f60ed83fd8d8	沪江小D词典	办公
+M	iconb28e8c93_0a415bf	s_8b3aaa0cea91c76d71de38f9d762b4ed	时光网	生活服务
+M	icon2f644d0e_720f192	s_e1a3d251e248af9dd873caf6d6f8d71b	小牛电动	出行
+M	icon2e71b41d_d3e7a26	s_b8612fddbb1630d14e6807c5bb690e4d	PP视频	娱乐
+M	icon277330f6_6d5a6ae	s_c68cfdbebc2b439aed2412d9841a42e4	VivaVideo	娱乐
+M	icon2cc7e38c_e470f30	s_af7a98ac6b62b827c7b2a0adf9713e38	悟空遥控器	智能设备
+M	icon229c8c90_5d0c162	s_0a3e5e6e36563ab3d7884f22e690af7b	万年历	生活服务
+M	icon1f9aef8c_cbe3aec	s_fb08c432ae3df9835018a76ca773b06d	狂野飙车8：极速凌云	游戏
+M	icon72317822_7f4e9a0	s_264c578a5d952e3da9fe8e004ad4bbd1	南瓜先生	游戏
+M	z_shazam_f0ea0b3	s_16308122ab827a044751a396cc57aada	Shazam	娱乐
+M	iconb489662c_intl	s_fcc9f6236a26ae5937c9347da31564dd	王者荣耀	游戏
+M	icon9838c2b9_intl	s_30d3c3273f79c050b46a34e18390b95b	地铁跑酷	游戏
+M	icon026d608b_intl	s_2e3da2261ad1bb528350b3144280a124	部落冲突	游戏
+M	icona467ada0_intl	s_f05db2e5c24f24beaf7efb65c9e26c07	三国杀	游戏
+M	icon1b52efce_intl	s_6d1323d5ce402ab387494a0403398faf	神庙逃亡2	游戏
+M	iconc8416f5a_intl	s_d6dde8fc9044ce1d6c6a2ab461b55e3d	保卫萝卜2	游戏
+M	iconcaf18e47_region	s_92ae9e112e054f71e055a1d939275853	百度地图	出行
+M	icon7e584c12_region	s_ad5baee759b81b5ce773e328b447d3d8	百度	工具
+M	icon733f4d97_region	s_c03fe9da3c1a0839e85eb5edca7d291a	贴吧极速版	社交
+M	icone4eb4985_region	s_e8d1996316ee234723bc06c7e848dae2	百度贴吧	社交
+M	cn_dingtalk_region	s_dc9a969eb19c7cffe66d735a90392a62	钉钉	办公
+M	cn_iqiyi_pad	s_c41842649aec8435599f8980518f1dbb	爱奇艺	娱乐
+M	cn_tencentvideo_region	s_5fffab490c80cd55e4f1ed63b9b35ece	腾讯视频	娱乐
+M	icon776e9063_region	s_23aa5a0980871a08b8f554831bba6c12	闲鱼	购物
+M	iconf486fab3_region	s_f32b24a9de3d3bddf9eb39a08a3d9d59	Kindle阅读	新闻阅读
+M	icon1844abe8_region	s_8c21b5069d4ad33d124d0f9ce480bddb	小米商城	购物
+M	iconddc03b9e_oem	s_8d7d19ae22020e74db2c2cfe2e28c18f	百度输入法	工具
+M	iconb8d56861_oem	s_b6316ba011aa865fce0af23ff40321fb	讯飞输入法	工具
+M	icone350847b_auto	s_8c12e5cdcf44931eca191ef636fa8674	高德地图	出行
+M	iconccd2fdf0_global	s_bb8edbeff00e983bbad3c552e79b5e99	铁路12306	出行
+M	toast_mail_4424b15a55_leica	s_80530d5a3bf78282d1612adc56bc11aa	徕卡一瞬	摄影
+M	toast_mail_960bb560f6	s_a82786b18bdad7856931e3f7a37814ff	哔哩哔哩	娱乐
+M	icone391791f	s_73269bd32bdb18e09a67845734c714e0	抖音	娱乐
+M	toast_mail_2c4ab5741e	s_3a3216eef62e599b0a6ebd8f71a841b4	百度网盘	办公
+M	icond1969c1e	s_5fffab490c80cd55e4f1ed63b9b35ece	腾讯视频	娱乐
+M	toast_mail_323c7b0f70	s_96ea6ca12f83b57fd1ea88de896d9412	一个	新闻阅读
+M	icon6153414c	s_d13bf094842c8b3039b90dbe7abefb9a	TIM	社交
+M	icond447b229	s_315a6d2f8bfb658294bc731b904dbb18	Boom Beach	游戏
+M	iconaba732c4	s_4cd624819eba1a6412331f3da2f84733	好看视频	娱乐
+M	iconfffcb32a	s_63504fca47393172507024d4ba32e393	球球大作战	游戏
+M	icon45e8d59e_alt	s_6cf4fc3abb5a01d88fe1e67b8834fd00	豌豆荚	应用商店
+M	iconbb2b51a9_hd	s_512a2b6e265100ac28c6acd10dfbcc08	酷我音乐	娱乐
+M	icon3a45b501	s_6ebd038b58396db584465a331d09eb96	中国移动	生活服务
+M	cn_red_xhy	s_0e6f6719efa89454edc50a7a85e46c17	小红书	社交
+M	app_wework_enterprise	s_3eb91188cb5476cd4f8a6677406f6983	企业微信	办公
+M	app_mxplayer_ae	s_3262525ed86f43a041ad61a2c186cd2a	MX Player	娱乐
+M	app_gxmobile_ui	s_f173dbdfbd0f3d5edcb91867bc68b904	中国移动	生活服务
+V	InternetRadio.all	s_fe8e660ddd1a4f59571fcf056f70f373	优听电台	历史应用
+V	air.GSMobile	s_06b2e116719de410f30cb24c045b9ab0	猜歌王	历史应用
+V	air.com.adobe.pstouchphone	s_8d4b541a4e3d83d6a59a09d399fa3617	Photoshop手机版汉化版	历史应用
+V	air.com.pinpinteam.pyrojump	s_947076ad2d2c5faaa9b215ef06acf319	小火苗大冒险	历史应用
+V	air.com.tencent.qqpasture	s_82c95c2b55a5f940baaea08471642459	QQ牧场	历史应用
+V	air.com.wuba.bangbang	s_1d005423c018ca61e35404f831608575	58帮帮	历史应用
+V	air.e2applets.ironpants	s_cb333f2f4531fe3787344e99f2318c33	铁裤衩	历史应用
+V	air.fyzb3	s_7769cc9515f1d9ed92d5bdcb80afdb1a	风云直播	历史应用
+V	alicom.palm.android	s_77c2c15c7dfc648649094999240864ec	阿里通信	历史应用
+V	all.parttimeguidesystem	s_9287ede001fa96fa4c903a50a6bc7e55	兼职猫	历史应用
+V	at.markushi.expensemanager	s_fff799af26e74a83b681762d26c44d39	Expense Manager	历史应用
+V	au.com.shiftyjelly.pocketcasts	s_5d007e63a1b87db78078e19b20bdbef0	Pocket Casts	娱乐
+V	bbc.mobile.news.ww	s_6c8c0cc545cc033d1f812f056beeb1d3	BBC News	新闻阅读
+V	bf.sgs.hdexp	s_18652495c9ee158a678b07f4a88eb615	三国杀	游戏
+V	bingdic.android.activity	s_67e8c6d03503b3f3d20039a3e4c289a0	微软必应词典	历史应用
+V	cc.fotoplace.app	s_af6f8c5775054074fa9863d1b02821ce	足记	历史应用
+V	cc.huochaihe.app	s_3b15c5d07c896f1aa5fb301461aa79cb	火柴盒	历史应用
+V	cc.iriding.mobile	s_e63635ff7f5e8878e60d2765b05df7b0	骑记	历史应用
+V	cc.kaipao.dongjia	s_b229c5ff5331fb41e25af5802186e29c	东家	历史应用
+V	cc.linkmob.chedan	s_5ecda821834edcc274027d91f1d3162a	扯蛋	历史应用
+V	cc.lvxingjia.android_app.app	s_2324fcf4fda7d123a00ff9aca45cb4de	旅行加	历史应用
+V	cc.mingyihui.activity	s_8fffd2231185cbe1de1d536ce972ef90	名医汇	历史应用
+V	chuxin.shimo.shimowendang	s_ba64a354830ad649dd6f12d1b78bfc12	石墨文档	办公
+V	cld.navi.mainframe	s_3ccf236aaf6b309624b40e0a1486c926	凯立德导航 · 2015 版	出行
+V	cmb.pb	s_4fcd9978c20299bd70acae2cf8c57f40	招商银行 · 2014 版	金融
+V	cn.Longmaster.PhonePlus.Activity	s_4eb585652e7d9727e46dd1a9c50a9bdb	蜂加	历史应用
+V	cn.anuman.garfieldkart	s_5a62374d8f9c21232ef7b08f4b75333d	加菲猫卡丁车	历史应用
+V	cn.banshenggua.aichang	s_5422e70a9f15e0dd73d4876b38c36e93	爱唱	音乐
+V	cn.bluecrane.calendar	s_9484aa1cb2b6a8403fa6a1e4835053d3	万年历黄历	历史应用
+V	cn.buding.coupon	s_6f366940634118eecbccfeadf078633f	布丁优惠券	历史应用
+V	cn.buding.moviecoupon	s_c959c5c9a0f9e3132bc44d76d6accc0f	布丁电影票	历史应用
+V	cn.cmvideo.isj	s_ab5a6dc939ad8c7a3411c7819f90d266	和视界	历史应用
+V	cn.com.cmbc.mbank	s_4ea16cf8224ba69f6625dea43fcfc19f	民生银行	历史应用
+V	cn.com.haoluo.www	s_eb0130d5cd54495017349bc77b0dfff5	哈罗	历史应用
+V	cn.com.mcdonalds.m4d	s_a85bb7eeb08c1a910a3b4cce5001d55d	麦当劳麦乐送	历史应用
+V	cn.com.mm.ui	s_d66b124c3c4489501eb947bd5898d61a	外滩Daily	历史应用
+V	cn.com.modernmedia.lohas	s_85076a2e079542b214a636137631356b	LOHAS乐活	历史应用
+V	cn.com.modernmedia.tanc	s_135268446c8dc16abf467ad34a65864d	艺术新闻	历史应用
+V	cn.com.mujipassport.android.app	s_22ad74db7fe8d29a25ad7c618c1c4f63	MUJI passport	历史应用
+V	cn.com.open.mooc	s_18c61855c6af97779d0887cb594fe1c9	慕课网	教育
+V	cn.com.tianqu.takeout.main	s_df33ec03869fb6a24511b3efa6fa38b0	8684外卖	历史应用
+V	cn.com.tiros.android.navidog	s_0359c35c754bf4bcb6e45ea52c097060	导航犬	历史应用
+V	cn.com.tiros.android.navidog4x	s_0359c35c754bf4bcb6e45ea52c097060	导航犬离线版	历史应用
+V	cn.dface	s_a7b75b1ced5e1d90168d2555146a80fa	脸脸	历史应用
+V	cn.dxy.android.aspirin	s_6cc88b620f168692c8d5f850aabfe097	丁香医生 · ODIN	固件旧版
+V	cn.dxy.android.aspirin	s_d5991461b5b5eb4b8a1d634dfefde4e2	丁香医生 · M1	固件旧版
+V	cn.dxy.medtime	s_526adbeee953b6e748d4d114fa98bce1	医学时间	历史应用
+V	cn.eclicks.drivingtest	s_eb06b9360bdda796909f2c76367765f4	车轮驾考通-找驾校考驾照	历史应用
+V	cn.ecook	s_38a18db2fd3fc32293264c01544fc844	网上厨房厨艺软件	历史应用
+V	cn.emagsoftware.gamehall	s_8bdcade48db00ba0c3ddb15dfa647a49	咪咕游戏 · 2015 版	游戏
+V	cn.emoney.level2	s_7f66e21750206bb0bb5eef3f396a932a	益盟经典版	历史应用
+V	cn.etouch.ecalendar.ladies	s_ce7aa5eb7dbddb7e6915364398a8034d	美荔姐妹聊	历史应用
+V	cn.etouch.taoyouhui	s_e5079304ed35398db1591331991c5477	洋米购物	历史应用
+V	cn.htjyb.reader	s_cc4faca7bdb30574256b0313fe51f494	快读免费小说	历史应用
+V	cn.ikamobile.trainfinder	s_e2778e8b940641810d2a3a398b833c1b	火车票达人	历史应用
+V	cn.jingling.motu.photowonder	s_e1ab3711edca62303d06b52fbbbffbda	魔图精灵	历史应用
+V	cn.konami.contraevo	s_74cb59739d0e47dc888291d62d9b3937	魂斗罗进化革命	历史应用
+V	cn.koogame.Fighter	s_df5564ddf00cacbd78ee3370b0c6dcf9	雷电2012HD	历史应用
+V	cn.kuwo.player	s_e2ac515fb66aeea5a7db15dd49531772	酷我音乐 · 2015 版	娱乐
+V	cn.lieche.main	s_81561d4f0ff16b2ce2aa1369b80cbb7d	8684火车	历史应用
+V	cn.longmaster.pengpeng	s_cd6d3de1e214aace591d1dc83116b665	语玩	历史应用
+V	cn.m15.app.daozher	s_c1efbb690f9c413afcb0774bd7ba5040	到这儿	历史应用
+V	cn.maketion.activity	s_d549ccc6492b5acb506069a151a795c7	脉可寻名片	历史应用
+V	cn.mama.activity	s_61228598dc01e9d7f9d437971af246dc	妈妈圈	历史应用
+V	cn.mdict	s_44e0493d11f50fed1ade884509f245c7	MDict	历史应用
+V	cn.ninegame.gamemanager	s_c8d95e84a503ea9cee4163bb007271cf	九游	游戏
+V	cn.pocdoc.BurnFat	s_591d561bac7ddea649a4053e46e3e4a3	燃脂君	历史应用
+V	cn.pocdoc.majiaxian	s_8103417cc0a2d2c9afb027d4c8e616db	马甲线	历史应用
+V	cn.raventech.musicflow	s_0649085ff04c9376055d158ed616fc1f	乐流	历史应用
+V	cn.safetrip.edog	s_cfe68cf356e5de7d3589bcb8441f2c50	车托帮	历史应用
+V	cn.tagux.wood_joints	s_d672f74e11e5c1ab60834167918e4d6f	榫卯	历史应用
+V	cn.tianqu.coach.main	s_ddbd34c826b8312c1a5e687fe464fb12	8684长途	历史应用
+V	cn.trackview.findphone	s_dfefdea54819951a592c361c701f2b37	踪视通手机卫士	历史应用
+V	cn.trackview.shentan	s_dfefdea54819951a592c361c701f2b37	踪视通手机神探	历史应用
+V	cn.wecook.app	s_68cee7a5748229669af96c8582652202	味库美食视频	历史应用
+V	cn.whonow.whonow	s_0e88f1597ae3cecc363837aec71cec1e	湖南卫视呼啦	历史应用
+V	cn.wps.moffice_eng	s_599346a1a2e437abdd146b4cc7331d97	WPS Office · 2015 版	办公
+V	cn.wps.moffice_eng	s_bed665544ff8bb1460914d8e184dd17b	WPS Office · T1	固件旧版
+V	cn.wps.moffice_i18n	s_0e6fa75c72d57b196c57f25a12aa8cc8	WPS Office Lite	历史应用
+V	cn.xiaochuankeji.tieba	s_a35b9016e91e54b43186de42fa81943a	最右 · 2017 版	社交
+V	cn.zhimawu	s_a519ab65793b2cbaa92108d9ab66c8c0	河狸家	历史应用
+V	co.vine.android	s_002368a0202b392e5116be49549c0dc4	Vine短视频分享	历史应用
+V	com.Android56	s_0af1c75e25fe6d94ae58d3fa062e7dc6	56视频	历史应用
+V	com.GOGN.EFAndroid	s_16a9bb027b9b1b8540942c07f04d6801	极限方程式	历史应用
+V	com.JoyReading	s_0059adb46ac6fbe1df6c20b761f0cebc	九月读书	历史应用
+V	com.MoScreen	s_7a5f50314cc85cc4b784d56f94449b2d	漫画魔屏	历史应用
+V	com.MobileTicket	s_2b3966b57842e65d9750d1c3c5b82501	铁路12306 · 2014 版	出行
+V	com.UCMobile	s_bc2569c0622fda5c6215d48c3880b0a2	UC浏览器 · 2014 版	工具
+V	com.UCMobile.intl	s_bc2569c0622fda5c6215d48c3880b0a2	UC Browser	历史应用
+V	com.abercrombie.hollister	s_abc7d78a2db872655b33897284561728	Hollister	历史应用
+V	com.acp.main	s_3862b23f612ddbe194dd8b2cf443a650	新浪彩票	历史应用
+V	com.active.aps.pbk	s_649a781edb3c6967dea188e2890fb7c3	跑步控	历史应用
+V	com.addinghome.tonyalarm	s_ceb5b6921b2004ea2cc9db79d9df375f	TONY闹钟	历史应用
+V	com.adobe.reader	s_8bb88199e3223d9c42264c5774a778cc	Adobe Acrobat Reader: Edit PDF	办公
+V	com.adsafe	s_41572c3eb3a134c07e55c688124e5d21	ADSafe	历史应用
+V	com.agilebits.onepassword	s_c5b312dc34b8c7e15b8f8b012076335b	1Password	工具
+V	com.aibang.abbus.bus	s_bc3e1aab894d2469effc9c7fe1e21d8d	爱帮公交	历史应用
+V	com.airbnb.android	s_1d7ad4431d37df7c11980de1ae5280bf	爱彼迎 · 2016 版	出行
+V	com.airbnb.android	s_dd27d51fc1fe7b41cbe9aef667a5dfe3	爱彼迎 · 2019 版	出行
+V	com.aizheke.goldcoupon	s_cb1aedaf7bf0c22e84885cf125b58af0	爱美味	历史应用
+V	com.aizheke.goldcoupon	s_dda63cb95371e08ec9d0435853e573f0	爱美味 · 2014 版	历史应用
+V	com.ajnsnewmedia.kitchenstories	s_a59e81f6ba276c991e5be17da53c99e2	Kitchen Stories	历史应用
+V	com.alensw.PicFolder	s_c933b45cf94660946c4d5d7ed1035dcc	快图浏览	历史应用
+V	com.ali.money.shield	s_82b9f4a35a32bdb750e188356b35e150	阿里钱盾 · 2017 版	历史应用
+V	com.ali.money.shield	s_bc1ff1a193933c61e301cad0214e3cce	阿里钱盾	历史应用
+V	com.alibaba.android.babylon	s_caf0159b045d643eb0982420c9bccd92	来往	历史应用
+V	com.alibaba.icbu.app.seller	s_846a6153035eea894d98ef2843285372	阿里卖家	办公
+V	com.alibaba.intl.android.apps.poseidon	s_2bb8e8353e79413a64d472ae48dc72fe	Alibaba.com	购物
+V	com.amazon.kindle	s_60604f35ad43d70172e9fef3d466095f	Kindle阅读	新闻阅读
+V	com.amazon.mShop.android	s_383af4611d934fe27781e6d62f81d70f	亚马逊购物	历史应用
+V	com.amazon.mShop.android.shopping	s_9392bf232712f79e8df6e7f70975c609	Amazon Shopping	购物
+V	com.amazon.venezia	s_7259c9e075542b2efeaec3bd3169d156	Amazon Appstore	应用商店
+V	com.ancientec.himacau	s_6ec5997c022e064e39cdcb1752054c3a	Hi澳門	历史应用
+V	com.and.colourmedia.ewifi.nanjing	s_2bdd50ba68fbaaaeb455bc423c9d218c	16WiFi	历史应用
+V	com.android.calendar	s_08d7b2b3b519b73d622ff9cffc653746	日历 · ODIN	锤子系统
+V	com.android.calendar	s_6cafc167917dc68f5b2dbd09acf6992b	日历 · M1	锤子系统
+V	com.android.camera2	s_8f1229c97b05d220011b304cc91e581b	相机 · T1	锤子系统
+V	com.android.camera2	s_b23d0791ce1bad9ee61eaedc682ce2e6	相机 · ODIN	锤子系统
+V	com.android.cheyooh	s_e694d8ebf59bb3a640438b38f5fcde78	全国违章查询	历史应用
+V	com.android.chrome	s_4b9ca6f66accec1211887ce3fc2be457	Chrome · 2019 版	工具
+V	com.android.contacts	s_80802ea4a7b3ade145160e83b6a17d4c	电话 · ODIN	锤子系统
+V	com.android.contacts	s_950100dea7a209f11816fd2c0f29070c	电话 · M1	锤子系统
+V	com.android.coolwind	s_c3aca429741d1aa188ccaa3baa85d638	酷云	历史应用
+V	com.android.ctrip.gs	s_4bc2160d545fb55455299b6423a2c62e	携程攻略	历史应用
+V	com.android.ctrip.gs	s_c2cb1bab12d7ed3721d094de545a39a9	携程攻略 · 2015 版	历史应用
+V	com.android.dazhihui.classic	s_b25764cb198236d9b4c2776e1b09cc0f	大智慧经典版	历史应用
+V	com.android.email	s_74c0d6c3e5c1338aacb38fa272ae105a	邮件 · ODIN	锤子系统
+V	com.android.email	s_932f6babaea504e6804a4b30867b3e3f	邮件 · M1	锤子系统
+V	com.android.gallery3d	s_15f4ca3146c0ef1c50469f5a690ba141	相册 · ODIN	锤子系统
+V	com.android.gallery3d	s_7317bdefddbe793281caf5561a21d571	相册 · T1	锤子系统
+V	com.android.mms	s_7745874169c50de44aaaa90101c9f55f	短信 · M1	锤子系统
+V	com.android.mms	s_c9a13d2d19d5542fdc26a88f89707651	短信 · ODIN	锤子系统
+V	com.android.mobile.diandao	s_8b82d99bdd30da1cf1f4d6e1f63973bf	点到	历史应用
+V	com.android.stk	s_d4828c01e8c63fd075a5cbd1344d7921	SIM 卡工具包 · M1	锤子系统
+V	com.android.stk	s_e10e2ad8c28db7666f6130ef6f6ec8e6	SIM 卡工具包 · ODIN	锤子系统
+V	com.android.tataufo	s_f3d378bc7a88336b5944177fe165af15	tataUFO	历史应用
+V	com.android.zhixing	s_80bf8fb865504dab8666de88ab52de28	知亦行	历史应用
+V	com.androidesk	s_f3410524169e77d7c360bb28879443fb	安卓壁纸	历史应用
+V	com.anguanjia.safe	s_681285713210085e64bcee51053ddb03	安全管家	历史应用
+V	com.anjuke.android.haozu	s_f24659546fe64493b92efb9ed85828ea	安居客租房	历史应用
+V	com.antfortune.wealth	s_2127f8b9ecc110a5e9c6a220be115b22	蚂蚁财富 · 2017 版	金融
+V	com.antutu.ABenchMark	s_a9af19055d139dc2e92b856bb1bf992b	安兔兔评测 · 2017 版	玩机工具
+V	com.anydo.cal	s_e4cfff0dec51be804c5d35a59436c50a	Cal日历	历史应用
+V	com.apc.browser	s_f3818d3666d676dff0b45413f7d6a55a	APC浏览器	历史应用
+V	com.app.hero.ui	s_751d59299ee670d0089a48fbac728db8	K歌达人-唱歌交友就是这么简单	历史应用
+V	com.appfactory.apps.tootoo	s_a947c5533bc7234370163b43f880bf44	沱沱工社	历史应用
+V	com.apple.movetoios	s_d34ad6c6bc7b6c295b2fb6dc8c03ff6a	Move to iOS	历史应用
+V	com.apricotforest.dossier	s_ab797e233a8aba6dd229f1bc43b86f4d	病历夹经典版	历史应用
+V	com.aquila.bible	s_b9a33f96bcd60d07addd13de20f08036	Wdbible	历史应用
+V	com.asiainfo.android	s_7eef2c749773d3c7daac4f409f69fedc	沃邮箱	历史应用
+V	com.askfm	s_dc3a3d6f18b0839f91996637819bdff6	Ask.fm	历史应用
+V	com.astrill.astrillvpn	s_33a816d2b53146816ca67c00ebccc061	Astrill VPN	历史应用
+V	com.audible.application	s_b50b099141691669661cacd6675cce36	Audible	新闻阅读
+V	com.audioaddict.jr	s_0c4cd0a4ee200539095633b4fc8003a9	爵士乐电台	历史应用
+V	com.audioaddict.sky	s_490e0135c7d5f765eb68cae91dd92b9c	SKY.FM	历史应用
+V	com.autodesk.autocadws	s_ca0ba61bb25468d330706f9daf467271	AutoCAD	历史应用
+V	com.autohome.mycar	s_f10a347b7f4123726973b6b2f33f919c	违章查询助手	历史应用
+V	com.automattic.simplenote	s_2f4230a20ccf330a6576943cf05d234d	Simplenote	历史应用
+V	com.autonavi.cmccmap	s_33d29419b5e61ae002593425fdfcc6b2	和地图	历史应用
+V	com.autonavi.minimap	s_42af5b0acc4bdf0a893d670295b05a14	高德地图 · 2016 版	出行
+V	com.autonavi.minimap	s_b028d2ec8c0558558f95616726ff8752	高德地图 · T1	固件旧版
+V	com.autonavi.xmgd.navigator	s_6614f9ec50477f25a6e7ec23da3dee4a	高德导航	历史应用
+V	com.avast.android.mobilesecurity	s_2a10c0243d20254f665408fb8c461397	Avast Mobile Security	历史应用
+V	com.aws.android	s_e228899627ad4f8d6f8111dae35d2262	WeatherBug	历史应用
+V	com.ayibang.ayb	s_58bb33106162319b87d0a3e625fbc571	阿姨帮	历史应用
+V	com.azhibo.zhibo	s_c2de7a477dccaa16518884a40288c8ca	A直播	历史应用
+V	com.babytree.apps.pregnancy	s_b6b4b1d614ab19ad3ca3aefd04421ad3	宝宝树孕育	历史应用
+V	com.badoo.mobile	s_162d2fde01cfbb6c1e0e2b94cb24d3ff	Badoo	历史应用
+V	com.baidu.BaiduMap	s_719c2888f72dbcaf3d8599c5b6d92214	百度地图 · 2014 版	出行
+V	com.baidu.appsearch	s_1cdfeea51347fc4068d80b3a6cf3215c	百度手机助手	应用商店
+V	com.baidu.baiducamera	s_e850b1e651b4036fc43165de80aede26	百度魔拍	历史应用
+V	com.baidu.baidulife	s_c419f315a06c7c9ff0bab35dd45508c4	百度团购	历史应用
+V	com.baidu.blabla	s_e9e1398c5b9d06241326cba60ef1ce22	BlaBla	历史应用
+V	com.baidu.finance	s_cc2f899c0cb2d04ea9457d59f4605220	度小满理财	历史应用
+V	com.baidu.hao123	s_42df46f675f11ecc19abe3167feee004	hao123	历史应用
+V	com.baidu.haokan	s_6e410c3094f1fb3475f1a6444ec254ad	好看视频 · 2019 版	娱乐
+V	com.baidu.homework	s_f0f1b62901f5f8db79af06bf6b39a1f1	作业帮 · 2014 版	教育
+V	com.baidu.image	s_dcb62fae53db9a65e6b0bcfb80bf5f3b	百度图片	历史应用
+V	com.baidu.lbs.waimai	s_66b75ea48a1bec4a1247796ba1bbedfc	百度外卖	历史应用
+V	com.baidu.movie	s_1955d574f060b6cb9cd3cafa4a85296d	百度电影	历史应用
+V	com.baidu.navi	s_bf643e55ea58628b4d4ef6e759b84677	百度导航	历史应用
+V	com.baidu.netdisk	s_37bc6513f8f1c05996df59fd508c4366	百度网盘 · 2014 版	办公
+V	com.baidu.notes	s_dcb0fab1b231b9dee97780f2f19c42f2	涂书笔记	历史应用
+V	com.baidu.tieba	s_104e5f415dd65b6551c84c867fcd82d7	百度贴吧 · 2014 版	社交
+V	com.baidu.travel	s_074c46ef411ee7deefaeafda686dfcd8	百度旅游	历史应用
+V	com.baidu.wallet	s_dd8d7eb6475f860292c2287dde9e7bfb	百度钱包	历史应用
+V	com.baitian.wenta	s_360b8a1ea1d68085c11ce751d0c7d50a	问他作业	历史应用
+V	com.baiwang.PhotoFeeling	s_01776382924c4a00b978beb1f53900a6	Lidow	历史应用
+V	com.bakumens.ALittleWar	s_55fd75733bc040b2eb184756b8d99698	小小群英传	历史应用
+V	com.bankcomm	s_f03f58e03af005b58856b2bec4cea974	交通银行	历史应用
+V	com.baozou.baozou.android	s_67283ef8d04fa00214926b601f4731f0	暴走日报	历史应用
+V	com.baseapp.eyeem	s_2200d2aa7ffecd3dd0a75af3be9a7006	EyeEm	历史应用
+V	com.beautifulreading.ieileen.app	s_a9d3e5f34ad52eb9e73ea82c2c0d140f	张爱玲	历史应用
+V	com.behance.behance	s_bb92544a67b6ffaf6ac890b2d430b601	Behance	历史应用
+V	com.beilou.haigou	s_3fdbdf6217bd12817428819405c9bbc0	蜜淘全球购	历史应用
+V	com.bench.yylc	s_b2464a90369a73b141baecd685ca6502	盈盈金科	历史应用
+V	com.bendi	s_f96efd1d23e97d67d8ce76455199a870	本地	历史应用
+V	com.bestbuy.android	s_18341f993bcf071d8a54169295de33df	BestBuy	历史应用
+V	com.besttone.esearch	s_d796b0d5c7d0eb9ed8ee9893c4328dc8	114	历史应用
+V	com.bet007.mobile.score	s_63cd5ef44c5a6439452caf452196a80d	球探体育比分	历史应用
+V	com.bf.sgs.hdexp.uc	s_f05db2e5c24f24beaf7efb65c9e26c07	三国杀	游戏
+V	com.bianfeng.swear	s_9de0fff9dffe1bec43af1eb3ad554eac	誓友	历史应用
+V	com.bilibili.app.blue	s_2d8946498488c3c334192c6fcc7dff45	哔哩哔哩概念	娱乐
+V	com.bilin.huijiao.activity	s_ec0eb319a4f5e4130fe1b8a39f7c8160	比邻	历史应用
+V	com.bingime.ime	s_8bd0d77d7c788a93605882fa02b88bb5	微软必应输入法	历史应用
+V	com.bizsocialnet	s_32066326a1e9f9fb15cd4913792f1aa1	人脉通	历史应用
+V	com.bjjpsk.jpskb	s_af33bbf6220a4383999c0f3bb64daa85	极品时刻表	历史应用
+V	com.bjzcht.lovebeequick	s_2e164d96082c0809ac6fac5cd9f5eb8f	爱鲜蜂	历史应用
+V	com.blackbean.cnmeach	s_2be88bd37cf9cf9cb66ea74ae508693b	对面	历史应用
+V	com.blink.academy.onetake	s_d382fefcfb5fcc0f017adb82e9734aae	一闪	历史应用
+V	com.blizzard.bma	s_dc1c1c5f646a9ee59c21163647a4d528	Blizzard Authenticator	历史应用
+V	com.blovestorm	s_bf79c2f89e71f8b02eb1c651fdbc6ee5	来电通	历史应用
+V	com.bluefir.GrannySeason	s_6c55e9dc0c2e71a45948bf04d0dfc625	宫爆：老奶奶家族篇	历史应用
+V	com.blueorbit.Muzzik	s_13ea60036797d3991aeee73c08479a5d	Muzzik	历史应用
+V	com.blueshadowgames.naught	s_48fb9ef1b74621f4db5bc192505d2553	零号世界	历史应用
+V	com.boco.nfc.activity	s_94d06759e50665be01f4f271705eca7d	e乐充公交卡	历史应用
+V	com.boohee.food	s_e71ad7a7c159c47203931d58a975845b	食物库	历史应用
+V	com.boohee.light	s_9e0b7ea653c5cc7412e8ae5020b12f44	轻卡减肥	历史应用
+V	com.box.android	s_6938b93a313fa5f9c6ab32bca35170d3	Box	工具
+V	com.boyaa.lordland.sina	s_6a2f78e129bd4d98fb16c542f6f4b91d	博雅斗地主	历史应用
+V	com.boyeah.poet	s_714495783a716bdd15838deaf5b7b8c6	Poet相机	历史应用
+V	com.bozhong.crazy	s_c5677ccebbd3512f7bf5a39020660020	疯狂造人备孕怀孕	历史应用
+V	com.breadtrip	s_37899fc9d0a88580ef1b4b7e050faabf	面包猎人	历史应用
+V	com.brixd.niceapp	s_3d22247d781b5a5d855b92f9589e14d6	最美应用	工具
+V	com.brixd.wallpager	s_af72e69c5840025356bb5a2d9828ca96	最美壁纸	历史应用
+V	com.buak.Link2SD	s_d4ea231ecd4a866e116fc7204dfa10f8	Link2SD	历史应用
+V	com.budejie.mimi	s_e57e2bb668c3fa92e17852683479bc4e	不得姐的秘密	历史应用
+V	com.bugua.fight	s_95bc0b11b8d2509cd9117552825eba98	斗图神器	历史应用
+V	com.businessvalue.android.app	s_ea0c0be34ab6c614747a1d2b3af250c1	钛媒体	历史应用
+V	com.byb.patient	s_cfd967e82bbd9c6702eac7cec94a7577	微糖	历史应用
+V	com.byread.reader	s_63a8762bd9f5faf733514f36ef321fcc	百阅	历史应用
+V	com.caimi.moneymgr	s_4ded8ae075b9a48853b1c23729e12dfd	挖财钱管家	历史应用
+V	com.calendar.UI	s_3eeb556c4d231b9c5b43e7d710f9e24a	黄历天气	历史应用
+V	com.campmobile.android.linedeco	s_33183a6ebdb70c4af7879373f7b41c4c	LINE DECO壁纸	历史应用
+V	com.candl.athena	s_74cc1211b176a7109b7104324af7ac30	计算器	系统
+V	com.cat.twinkle	s_987e2f74487cbbd281dd52402108d3c6	twinkle	历史应用
+V	com.cebbank.bankebb	s_df3772d28d1019d93ddfd466fd726b57	光大银行手机银行	历史应用
+V	com.changba	s_b0d0fea9cdff69cbef6840f4cb7eb6e2	唱吧 · 2019 版	娱乐
+V	com.changba	s_d230e51dc6c9f43cc88a99ad0e5f8f91	唱吧 · 2017 版	娱乐
+V	com.changker.changker	s_a5c93088e16c157b17a034b2ed6ba6f6	常客	历史应用
+V	com.chanyouji.android	s_3f3c30282c74c970df8911b32fffe34c	蝉游记	历史应用
+V	com.chanyouji.pictorials	s_f7fb6a119478fd6fdf6d45067598b0a9	蝉游画报	历史应用
+V	com.chanyouji.wiki	s_4917b5722c0619274e6ab03a7fe30ec6	蝉游攻略	历史应用
+V	com.chaozhuo.browser_phone	s_9f510c49171b0adedaba788d5fdb457e	星尘浏览器	历史应用
+V	com.chartcross.gpstest	s_78ed1e881e18372b2b8e241a8eb61fc7	GPS测试仪 GPS TEST	历史应用
+V	com.chediandian.customer	s_93ff4bc03552b85a22f7ab5d4eb26d49	典典养车	历史应用
+V	com.cheerfulinc.flipagram	s_003667a0f36f3379a641396288d9c923	Flipagram	历史应用
+V	com.chengmi.main	s_503a88a6222dee674bc1108decc30b0c	城觅	历史应用
+V	com.chinaamc.mfbh.amcActivity	s_f0279a9f18ebb62b874671bd3cfec3eb	华夏活期通	历史应用
+V	com.chinabus.square2	s_b3b874c5b780e89bb096d3be71ff4016	8684广场	历史应用
+V	com.chinamobile.cmccwifi	s_d48ac3e9d3b9566c7873a78b02912af2	随e行WLAN	历史应用
+V	com.chlova.kanqiula	s_4d4039411e4844430bdc1392a08da871	看球啦	历史应用
+V	com.chlova.kanqiula	s_aa36b0f361b86cde9daf8a8731d0f471	看球啦 · 2014 版	历史应用
+V	com.chrome.beta	s_39895913d65e8f7ed57c33a56fbbe570	Chrome	工具
+V	com.chrrs.cherrymusic	s_727cd9cc97da4c803a534ccc04334f55	樱桃音乐	历史应用
+V	com.chunfen.brand5	s_a01ab2ebd9cf84e35244361818375768	今日半价	历史应用
+V	com.cib.cibmb	s_0078344aa5c4775c5353def7572c047f	兴业银行	金融
+V	com.cis.nk	s_69cc711f9aa2f2acf92e812f94654a2e	决战喵星	历史应用
+V	com.cleanmaster.mguard_cn	s_e6b2206a62faba20cd196ecaabf1f713	猎豹清理大师 · 2014 版	工具
+V	com.cleanmaster.security	s_8a7d08a32c040ad4a585e877ad9b0bb7	CM Security	历史应用
+V	com.cleanmaster.security_cn	s_9230ddf13f220a63069d266c6e02e9cc	猎豹安全大师	历史应用
+V	com.cleevio.spendee	s_c76511f03623d002b68e653ee17a3d19	Spendee记账	历史应用
+V	com.cmcc.mobilevideo	s_5bedc835f393f924f76965ed0b7611b6	和视频	历史应用
+V	com.cmge.xianjian.UC	s_4a8044bc5b77a69875bb484629be3487	新仙剑奇侠传	历史应用
+V	com.cnn.mobile.android.phone	s_94f5622e4ab0b12bd24df73859e64ae5	CNN	历史应用
+V	com.cntv.activity	s_3e9afcfae95d5f01c64b17f73ae9da93	央视体育	历史应用
+V	com.cnvcs.gomoku	s_ab3cf3a108818c101746f9a977acaf7b	五子棋大师	历史应用
+V	com.codingever.cake	s_1482c96f23e8cd863fe866440f04ea17	蛋糕叔叔	历史应用
+V	com.coldworks.coldjoke	s_f33c63aa4152e73df724dde3fa5e9342	爱讲冷笑话	历史应用
+V	com.colortino.android.chinese	s_daca371dd2d1a72aa0c9c8ecdb8c003c	颜色传说	历史应用
+V	com.comicubepublishing.android.icomiks	s_37c6ca86a93c35b4a33d638a476054b6	漫画盒子	历史应用
+V	com.commez.taptapcomic	s_607475aebe77290d9c87690312053c54	手滑漫画	历史应用
+V	com.cooliris.slateandroid	s_48b1fd9ba242a13a04d06b5c4b1ea692	Cooliris	历史应用
+V	com.coolsnow.screenshot	s_cc3dec2b89e426e3f47ca98daf4b27fa	截屏大师	历史应用
+V	com.coomix.app.bus	s_4e495f7ce97a2fde81b5a80381b45906	酷米客	历史应用
+V	com.covworks.uface	s_42edb1819c50f05b83e371c5f2d3005e	Uface面部素描	历史应用
+V	com.creator.app	s_f1644fdc3cd082499384c6e96f5ecdd6	造物	历史应用
+V	com.cronlygames.hanzi	s_1674c4e306b2103c0fddca756bd37117	我爱汉字	历史应用
+V	com.culiu.tenwords	s_c83fd2e26511ef3e7ef8b36c2f9d4d95	十句话	历史应用
+V	com.customer.taoshijie.com	s_2885c14766bd1fd048a4c28e7e5a5d79	淘世界	历史应用
+V	com.cutt.zhiyue.android.app236492	s_8538f9b3bff5ef8777fc05bfa7818327	参考消息	历史应用
+V	com.cyou.cx.mtlbb.uc	s_667162ec92e7d019af7be7cd90a92cc8	天龙3D	历史应用
+V	com.dajie.toastcorp	s_9a6b9f823fe859b77049ec4818748ba4	吐司	历史应用
+V	com.damuzhi.travel	s_76c2fd0d0941bebf4e850fad7fa2c4a6	大拇指旅行-精品旅游	历史应用
+V	com.daojia	s_e6b167e2c74b83a9e9bf541e6466ae7b	到家美食会	历史应用
+V	com.daomii.daomii	s_552b76ae1c5f2d8ac55f0225dc201909	稻米	历史应用
+V	com.dataviz.docstogo	s_a6df8e1a78bf42ad1abf564b00a938b7	Office办公套件	历史应用
+V	com.dayingjia.stock.activity	s_7bc6b4063b800e0cf2a572b2b17b7164	华股财经	历史应用
+V	com.ddmap.android.compatible	s_64f87899683cf3b15b4892fd2a8c3742	丁丁生活	历史应用
+V	com.ddmap.android.privilege	s_55b9aecc0b3684d552c5ba70e8f73505	丁丁优惠	历史应用
+V	com.dealmoon.android	s_fd029497b4edeaf151bd99757e3328fb	北美省钱快报	历史应用
+V	com.devhd.feedly	s_abdbfba28a739c30bb3234d6aa18e436	Feedly	新闻阅读
+V	com.deviantart.android.damobile	s_8dd91ffdb53792e9a9764d9a19ba21f4	DeviantArt	历史应用
+V	com.dft.hb.app	s_cb6d9aaafec246dddd3b77c25ccaf1db	掌上宝电话	历史应用
+V	com.dhonis.client	s_9a6b64cc60a5362edb6825f80e636eba	时光	历史应用
+V	com.diandian.android	s_fbe76aa3c2d550222ab7635ab044c621	点点轻博客	历史应用
+V	com.dianping.t	s_1f1adc9d0fdc4735cb79666556a10dcc	大众点评团购	历史应用
+V	com.dianping.v1	s_adcee16aaf0fcc723c7f2acd34f27cd4	大众点评 · 2017 版	生活服务
+V	com.dianshijia.tvlive	s_20da0b59e81f7e0dbe8f42187aa4657b	电视家	娱乐
+V	com.dianxing.heloandroid	s_25e9868d3fccdfef1e804a04641e27fb	铂涛会	历史应用
+V	com.dianxinos.dxbb	s_25a8e6c4fe66226e586aaa71397174e7	点心拨号	历史应用
+V	com.dianxinos.optimizer.duplay	s_6f98554bea82030cf1dfe21d1a619e8c	安卓优化大师	历史应用
+V	com.dianxinos.powermanager	s_6a15b3ca3457fa9f7db3060597e850cd	点心省电	历史应用
+V	com.dianxinos.weather	s_2c3a8c4adf5c4ebc11470aba3faaf1a8	点心天气桌面天气时钟软件	历史应用
+V	com.diaox2.android	s_3de93635cbcbcd7c3cd77111c178d69e	有调	历史应用
+V	com.dictionary	s_6876a5621b1767a00a11515592a94ced	Dictionary.com	历史应用
+V	com.dictionary	s_c57cb2a459c04f4e8ccf3b432a10ec32	Dictionary.com · 2015 版	历史应用
+V	com.didi.echo	s_eec6276a12ac9de5e7256a8ca1c05515	优步中国	历史应用
+V	com.digiplex.game	s_0ba0bf0f99b534bf85d844c7c9651c53	2048益智	历史应用
+V	com.diguayouxi	s_55af6a7781297dbdeeb4f483266473c1	当乐	游戏
+V	com.dili360	s_2a2cbc7eb873546f16685b7951ca4852	中国国家地理	历史应用
+V	com.dingding.client	s_da298d4cd183cbb06cc43bf2885bf720	丁丁租房	历史应用
+V	com.disney.chukong.WMW	s_8889f0a53573fc9ed5ab505aca295a7c	顽皮小鳄鱼爱洗澡	历史应用
+V	com.disney.troz	s_7000847b1837c1e9a50ca26b9fae8699	神庙逃亡 魔境仙踪OZ	历史应用
+V	com.dolphin.browser.xf	s_5dbf262403d39daccc18799ae21fc09d	海豚浏览器	历史应用
+V	com.donopo.mary10	s_000036610b7a969d9d032aafb9e37cb6	Mary X	历史应用
+V	com.doraemon.doraemonRepairShop	s_855de84476235ca394c57469788be922	哆啦A梦修理工场	历史应用
+V	com.dotamax.app	s_a4b87783aca74543089c3da9f97cb053	Max+	历史应用
+V	com.dotgears.swing	s_3e21efe13f806c7220cdbfbd9ccbb632	摇摆直升机Swing Copters	历史应用
+V	com.dotoyou.android.koi	s_10785c4f7c1f074db3e6bbde7cd1a7d7	鲤KOI	历史应用
+V	com.douban.artist	s_354c47465dd677c87b3d543fa15f5815	豆瓣音乐人 · 2014 版	娱乐
+V	com.douban.dongxi	s_58531e0af171aee8bac9d17a7de84d05	豆瓣东西	历史应用
+V	com.douban.event	s_6329399199a65915edc06d1d8aba5386	豆瓣同城	历史应用
+V	com.doubleTwist.androidPlayer	s_4133454975ce6c2268ee3328df7323ea	DoubleTwist	历史应用
+V	com.draw.huapipi	s_d3b0095ceb5c2719eebd59baa260e576	嗨皮皮	历史应用
+V	com.droidhen.game.xrunner	s_80ae6c25d5f8b3409d2c788c5ce11c92	X-Runner	历史应用
+V	com.dropbox.android	s_3a6400559d0dcc054298fa635ac7e994	Dropbox: 云存储与同步	办公
+V	com.duoduo.passenger	s_7659f7876a88b342b210d5f3a2f8d027	一号专车	历史应用
+V	com.duoku.coolreader	s_c54da9400c37689481ac1ac4a3136670	百度多酷书城	历史应用
+V	com.duomi.android	s_a9ad6452c356b4cc965e22ed3cf29b75	多米音乐	历史应用
+V	com.duotin.fm	s_dd34e1a6eaea30fafb5719ebe9ee4c84	多听FM	历史应用
+V	com.duowan.kiwi	s_eeae4daba57f11d130fa9a9cbbbcaf4a	虎牙直播 · 2015 版	娱乐
+V	com.durex	s_cdbeb406743cc3241aaa163366c24a6a	杜蕾斯宝贝	历史应用
+V	com.dushe.movie	s_ac8cb918edfac53b9948586d2616b1ea	毒舌影视	娱乐
+V	com.e8tracks	s_2c876b9057aba80898cd89b39fb3d19e	8Tracks	历史应用
+V	com.easou.sdx	s_bf2c9d7ec30e21a258137c74f834f625	我要上大学	历史应用
+V	com.easylife.weather	s_8ef1768b6249e75369559ead9f3d90d6	懒人天气	历史应用
+V	com.easylinky.goform	s_b9c88f907b1c35a222da8b27fdeea4f5	表歌	历史应用
+V	com.ebay.mobile	s_a13579265fae61e25296f535eac09fd2	eBay: The shopping marketplace	购物
+V	com.ecapycsw.onetouchdrawing	s_10bbcaf24f1371974a7985418a96f7ba	一笔画成	历史应用
+V	com.edcsc.wbus	s_31e1055b1dd707ee751fb2b8d0ed6c1f	智能公交	历史应用
+V	com.edgework.mobile	s_9a77f241ef93845c2c29be74984fc55e	小福记账	历史应用
+V	com.edog	s_44701b114b5a23522fe324a0bd3648b0	考拉电子狗	历史应用
+V	com.edooon.gps	s_27820b3827a640c744a4978e5941fa69	益动GPS	历史应用
+V	com.eg.android.AlipayGphone	s_9bae397e410ff51a4837bbda94b29c24	支付宝 · 2015 版	金融
+V	com.eg.android.AlipayGphone	s_9d54e542249818d7566da04bc6e80776	支付宝 · 2015 版	金融
+V	com.eg.android.AlipayGphone	s_ddcc59de4121df5dc1e916031c2fb6ba	支付宝 · 2015 版	金融
+V	com.eico.weico	s_77cdefcae251405b65d1bbb0745bfe1e	Weico	历史应用
+V	com.elinkway.tvlive2	s_20da0b59e81f7e0dbe8f42187aa4657b	电视家	历史应用
+V	com.em.mobile	s_153b7044fa866a8471ee82a428f10b5c	263云通信	历史应用
+V	com.eno.android.cj.page	s_263eb234ad72a7476641af9287a6e5e6	长江e号	历史应用
+V	com.environmentpollution.activity	s_d034a655db450639a19a7d253a2e04d2	蔚蓝地图	历史应用
+V	com.ermiao	s_2d371aa97a074e696ffb2171392899a1	鸸鹋动物园	历史应用
+V	com.escapistgames.starchart	s_5a25430e6407987523a640b4b3c29515	星图	历史应用
+V	com.esvideo	s_877196cb3607e0a22940099de264ad66	看片神器	历史应用
+V	com.etao.kaka	s_5687ee44425125a47a68969976630cf0	一淘火眼	历史应用
+V	com.eusoft.frhelper	s_7f67d505d66005084e9122573ed58c35	法语助手	教育
+V	com.evernote	s_c328ccf5413a0fc2dbda13fe92becb0c	Evernote	历史应用
+V	com.evernote.food	s_ee0edb6c61d0725ef574511510eaa83d	印象笔记·食记	历史应用
+V	com.evernote.hello	s_8f76976853e53f207534a0b057f40225	人脉	历史应用
+V	com.evernote.skitch	s_216a9b22efd78e155519ebf9cf099f03	印象笔记圈点	历史应用
+V	com.example.idachuappone	s_50aaf2c4e5b9a2f64792bb9bd7491670	爱大厨	历史应用
+V	com.example.motherfood	s_730d9e4025ca5fbc6b30b45e29458fd2	妈妈的菜	历史应用
+V	com.example.youti_geren	s_51674c548cec1a8957862ac82fcc6bb3	优体教练	历史应用
+V	com.eyesthegame.eyes	s_a418176ab75da71f0a2fa717b1a1507f	Eyes	历史应用
+V	com.facebook.katana	s_bdf566cfbdaf0ab8df1928af50e843a8	Facebook	社交
+V	com.facebook.orca	s_e1e0682516ddc6a8af961b67421fe385	Messenger	社交
+V	com.fairytale.fortune	s_e30aea2b8eea3a6829b06d926e36e4f2	星座大全	历史应用
+V	com.fanfou.app	s_c751a481be2083072972c9007a4f4adc	饭否	历史应用
+V	com.fanqie.menu	s_7367a351fe3b824872408527a381abc4	番茄快点 - 10秒点出一桌菜	历史应用
+V	com.fart.sound.simulator	s_f613281bf30171f3df5890a7051f3d33	放屁模拟器	历史应用
+V	com.feelingtouch.gnz	s_3c433dc23f396ea535da43c01f9c38d7	暴击僵尸	历史应用
+V	com.feibo.joke	s_00b5976b00a5085f89d725398867df47	冷笑话精选	历史应用
+V	com.feinno.felio	s_c5ad8a09e780fac8ffbff6ad29820afa	飞聊	历史应用
+V	com.fenbi.android.gaokao	s_3937de56d065304ef6d9fbda4a79393c	猿题库高考	历史应用
+V	com.fenbi.android.kyzz	s_bd2caf5b4c0dd6f8d1754e5b4e6b0966	粉笔考研	历史应用
+V	com.fenbi.android.sikao	s_14259c8bb3b0593b47b4fb33e0251e2e	粉笔法考	历史应用
+V	com.fingersoft.cartooncamera	s_15cebee8fc2f29175a272dca01200db3	卡通相机	历史应用
+V	com.firsttouchgames.score	s_3155f41e44bf752253e7114b65ec5073	世界杯进球！	历史应用
+V	com.fitbit.FitbitMobile	s_427d71177427394cd454571505d68b4b	Fitbit	运动健康
+V	com.fittimellc.fittime	s_51b7ec058851e0c115d3b02696fdf73a	FitTime	历史应用
+V	com.fivehundredpx.viewer	s_6d9ffb00fcb9596c862191e2920d2ce6	专业摄影师图片社区 500px	历史应用
+V	com.fivehundredpx.viewer	s_ec16780505a3df4a163e68ccb9ca1544	专业摄影师图片社区 500px · 2017 版	历史应用
+V	com.fivehundredpx.viewer.main	s_46b536fd9a7b4d2deb58202919559f00	500px.me	历史应用
+V	com.flambestudios.picplaypost.china	s_07e69a4200bf42d1093977b33e8b1104	PicPlayPost	历史应用
+V	com.fm.goodnight	s_a246ce2606baba3914bfccb5bc656bcb	晚安电台	历史应用
+V	com.fn.android	s_d4f19e3ff39fd458d658a94e630ed8ee	蜂鸟摄影	历史应用
+V	com.fone.player	s_de823e57c2c8e46127c784ec703f5d76	100tv聚好看	历史应用
+V	com.font	s_b9be291949d4ff5a4f608610f625be5d	写字先生	历史应用
+V	com.forthblue.pool	s_b1486b6cbf9ca4f6b94d19a3d5195278	台球大师专业版	历史应用
+V	com.founder.poetry	s_2a5092fd80dcf6f551e6774d7a50ffb2	诗词中国	历史应用
+V	com.fourdesire.plantnanny	s_3785898204f5e014031ada4e267e6234	Plant Nanny 植物保姆	历史应用
+V	com.foursquare.robin	s_12f52df5ac2260d82131ae42af6f9558	Swarm	历史应用
+V	com.frego.flashlight	s_a2b8e2d81590524d0228b4622c4adb95	精品手电筒	历史应用
+V	com.freshideas.airindex	s_62f3ce26f405d1312818a4dcdb99e737	在意空气	历史应用
+V	com.freshideas.airindex	s_bbb6f5bfd7c74ae95c9c9394c707480a	在意空气 · 2017 版	历史应用
+V	com.ft	s_11ce4b7939fabbfd1a09163983232206	FT中文网	历史应用
+V	com.funcity.taxi.passenger	s_ef9881a136c73f08a313a5f8489baaa9	快的打车	历史应用
+V	com.funshion.video.mobile	s_a7479d249e39230a91b13f7825ed6a2b	风行视频	历史应用
+V	com.g2us.armedwarriors.uc	s_03bad1694671c1621b2760040ec3989c	英雄战魂online	历史应用
+V	com.game.FarmGame2.uc	s_3be78ca6a170a3e7fce9bb9e54434058	阿狸农场	历史应用
+V	com.game.viewcolor	s_1457457403b72a313d75006e441e12ee	柿利眼	历史应用
+V	com.gameabc.zhanqiAndroid	s_2445492c9f9585358863aba66dd58d9a	战旗TV	历史应用
+V	com.gamelion.MonsterShooter	s_e96a089441efba80ca92f7358a339f90	Monster Shooter	历史应用
+V	com.ganhuoche.client.book	s_007ba95de8b08b95f56c325f9c872859	赶火车	历史应用
+V	com.gau.go.launcherex.gowidget.weatherwidget	s_dd8608d7d66fd58a28a750aa82f8d8fb	GO天气EX	历史应用
+V	com.geico.mobile	s_acc7be96da484ba43f6c156bd079a548	GEICO Mobile	历史应用
+V	com.geili.gou	s_71a20a29ea593b0e009b996ba220f625	美丽购	历史应用
+V	com.geili.koudai	s_1ceb936363a4d14dba01c3b452a73afd	口袋购物	历史应用
+V	com.gewara	s_69caa4e6228504c508267f1dba5c3937	格瓦拉生活	历史应用
+V	com.gewarashow	s_746191f4934e907c4e656e4487396ff2	格瓦拉@演出	历史应用
+V	com.gewarasport	s_2625c09ea7d476baadec888482240178	格瓦拉运动	历史应用
+V	com.gift.android	s_496fd302157c52edfd58cf065dd89888	驴妈妈旅游	历史应用
+V	com.gli.cn.me	s_a484e8f464b38e9132c7e9d9b5c61c62	ME	历史应用
+V	com.glu.dino.cncm	s_db8981d41d3806e49502db416eabf975	夺命侏罗纪（完整版）	历史应用
+V	com.goodreads	s_edd2de2e24fb8ad1ffbfe5f63fad8c21	Goodreads	新闻阅读
+V	com.google.android.apps.chromecast.app	s_cceb54937433e9985d1f557bcba4d819	Google Home	智能设备
+V	com.google.android.apps.docs	s_7cd697c8b8c1a23db502c400ae399631	Google 云端硬盘	工具
+V	com.google.android.apps.docs.editors.docs	s_178bf40005d470ace400be2be9667954	Google Docs	办公
+V	com.google.android.apps.docs.editors.sheets	s_7d0978818a81be27338bbc64fa54db03	Google Sheets	办公
+V	com.google.android.apps.docs.editors.slides	s_5d0fd37035c414c5aace9db6789ed6f1	Google Slides	办公
+V	com.google.android.apps.fitness	s_e1cd6ec2f55e0c480bb494d99447832a	Google Fit	运动健康
+V	com.google.android.apps.genie.geniewidget	s_3b8694e4988e70bf2d45b82c6e14c0a4	Google News & Weather · 2017 版	历史应用
+V	com.google.android.apps.genie.geniewidget	s_f2ac15bba99d60d783d56a5cee73f694	Google News & Weather	历史应用
+V	com.google.android.apps.inbox	s_4672bea3b01c923c0bf856ace9108b26	Inbox by Gmail	历史应用
+V	com.google.android.apps.magazines	s_57f499e97c120a19141222b005de34cd	Google 新闻	新闻阅读
+V	com.google.android.apps.magazines	s_6570cdb6388cdc45c6ff10f863bcdbdf	Google 新闻 · 2017 版	新闻阅读
+V	com.google.android.apps.maps	s_1276d80a45be728e1c8149bea86b1c2f	Google 地图 · 2014 版	出行
+V	com.google.android.apps.maps	s_60295344aaca6c931d85b0bd33e054b0	Google 地图 · 2019 版	出行
+V	com.google.android.apps.photos	s_44e426a85b3f5a39a31fb4db885d629b	Google 相册	摄影
+V	com.google.android.apps.plus	s_1f548400b3437308aa363bc1bf47f93b	Google+ · 2017 版	历史应用
+V	com.google.android.apps.plus	s_e090a6cd2652d58cbf89276789a722ac	Google+	历史应用
+V	com.google.android.apps.translate	s_51e33d0d6831640a9985bebd1f2bd710	翻译	办公
+V	com.google.android.apps.translate	s_c5cd8af168840490b638ee4d2e92dd78	翻译 · 2017 版	办公
+V	com.google.android.apps.walletnfcrel	s_4cc5c8ea0d3cc08ee63274f1f9f33324	Google Wallet	金融
+V	com.google.android.apps.walletnfcrel	s_f70aca58c367662ce805678544ab8e80	Google Wallet · 2017 版	金融
+V	com.google.android.calculator	s_d7ff452af70570bc3527fca0edadfa3b	计算器	系统
+V	com.google.android.contacts	s_04ee5ed4b5a55531a0c443c410224a9f	Google 联系人	系统
+V	com.google.android.deskclock	s_c7b3530e462608bf03007276750f9cb1	时钟	系统
+V	com.google.android.dialer	s_b2cbd925597ffd70e823900813b1553d	拨号	系统
+V	com.google.android.email	s_99770a0e5e0f5d815a4c8f702dcb6fd1	电子邮件	历史应用
+V	com.google.android.gm	s_a6c33e9324b2362fc423506e0fcb2337	Gmail	办公
+V	com.google.android.gms	s_0f95b94e221492a9e900c8669ec5ee7e	Unified Nlp · 2015 版	历史应用
+V	com.google.android.gms	s_ac939ff97faa1b932eb534185bd1f0c2	Unified Nlp	历史应用
+V	com.google.android.gms	s_d082ab158af294beb195953f01e4fdb1	Unified Nlp · 2017 版	历史应用
+V	com.google.android.googlequicksearchbox	s_3296938b310ea87201519a7e54f21a62	Google · 2017 版	工具
+V	com.google.android.googlequicksearchbox	s_576d280324e73ca64e9f9ac8aadde13f	Google	工具
+V	com.google.android.inputmethod.japanese	s_b98f6899186d20662e866a376cca29f7	谷歌日文输入法	历史应用
+V	com.google.android.inputmethod.pinyin	s_70db1698451adceb8483a721864b2c9e	Google Pinyin Input · 2017 版	历史应用
+V	com.google.android.inputmethod.pinyin	s_df279e084f5a750bc9e18fa78f37aa67	Google Pinyin Input	历史应用
+V	com.google.android.keep	s_ed1540dbb2d71e9e9df421220b2c273d	Google Keep	办公
+V	com.google.android.launcher	s_dc5a307b62c1f674dd4e75f47fcd4b00	Google Now Launcher	历史应用
+V	com.google.android.marvin.talkback	s_498f725c733d9d3e3aeddc18ef645bd4	TalkBack	历史应用
+V	com.google.android.music	s_c1a2af0ec7570f5237c4eed6b3dc9576	Google Play 音乐 · 2017 版	娱乐
+V	com.google.android.music	s_d2f9926875abd391d8e83c802f01cf59	Google Play 音乐	娱乐
+V	com.google.android.play.games	s_5529294e19d0bfd674f663da17c01ff3	Google Play 游戏	游戏
+V	com.google.android.play.games	s_ea587072be8f0d914550260ba0b4b116	Google Play 游戏 · 2017 版	游戏
+V	com.google.android.street	s_8286cbb367e40937a117c52dade166c3	Street View	历史应用
+V	com.google.android.tts	s_f40c6823a2717c964194fca34a183e3d	Google 文字转语音	历史应用
+V	com.google.android.videos	s_3d664bf0f2bf595e7726fea0af27d60a	Google TV	娱乐
+V	com.google.android.videos	s_ced65ca597cb2cb2c6f172f02dd8ad3a	Google TV · 2017 版	娱乐
+V	com.google.android.voicesearch	s_2540fa8bd92d37895b98ad4e0be59aab	Google 语音搜索	历史应用
+V	com.google.android.youtube	s_56c6e5a7ce7ac67a245348b2ed698041	YouTube · 2015 版	娱乐
+V	com.google.android.youtube	s_8295346eec1cfa51120b105d43f61edf	YouTube	娱乐
+V	com.google.android.youtube	s_a8f7c2fe4b8156e02d6a7183acfb63d4	YouTube · 2015 版	娱乐
+V	com.google.android.youtube	s_f2a4ca89328e7f4eab601f1689f5798e	YouTube · 2015 版	娱乐
+V	com.google.samples.apps.cardboarddemo	s_ac5e2781250fc5ed92dcece196df88c1	Google Cardboard	历史应用
+V	com.google.zxing.client.android	s_3b46eb112ac17beeeee83098593a9eef	Barcode Scanner	历史应用
+V	com.gopro.smarty	s_cff60e003a94f14f78b220536e229e32	GoPro Quik	历史应用
+V	com.gotokeep.keep	s_aea63f1320c19f11a29951cc2bf9c1cb	Keep · 2015 版	运动健康
+V	com.grabtaxi.passenger	s_dab6b09831c2d7edbddebc10f15185f6	Grab	出行
+V	com.greenpoint.android.mc10086.activity	s_4864eedbe279ef7f6157ced98e2e84c1	中国移动 · 2014 版	生活服务
+V	com.groupon	s_1c72f7664885a19c43876a261c7c585d	Groupon	历史应用
+V	com.guokr.mentor	s_e5d3e611708f84ee3e2c3527de89fca4	在行	历史应用
+V	com.guokr.mentor	s_f6fb185fe2bb8ab663830aa315ed6e71	在行 · 2015 版	历史应用
+V	com.guokr.pregnant	s_7e4458859b1f6a3da62c5c6af84639ee	研究生	历史应用
+V	com.guokr.zhixing	s_20c64989ef10b317d9a6d7d7e02a01ae	知性	历史应用
+V	com.gypsii.activity	s_832cdadb437f1b059036b5a7dfe3870c	图钉	历史应用
+V	com.gzrcb.mobilebank	s_e8e0704bb5c6a24e10b7eaff65579f2d	广州农商银行	历史应用
+V	com.haizhi.oa	s_ca563fa99b531217191bdce4f0271718	海致微办公	历史应用
+V	com.halfbrick.fruitninjafree	s_9c0ab25c4ba71a0cf289a539f636e066	Fruit Ninja	历史应用
+V	com.haobao.wardrobe	s_4b995c9eced89e9640154915954fd07d	明星衣橱	历史应用
+V	com.haomee.kandongman	s_b1b1979ad21cd1f372b60f387f83f5f8	猫团动漫	历史应用
+V	com.happyelements.AndroidAnimal	s_bbfe176debe0732a7d9e8390a225af97	开心消消乐	游戏
+V	com.happyelements.AndroidAnimal.qq	s_5f35e7f071ea65e2727efd7f7554a484	开心消消乐	游戏
+V	com.happyelements.AndroidAnimal.qq	s_bbfe176debe0732a7d9e8390a225af97	开心消消乐 · 2015 版	游戏
+V	com.happyjuzi.apps.juzi	s_fbf77dc0ae80789bd31e638a1a67d703	橘子娱乐	历史应用
+V	com.happyteam.dubbingshow	s_d3280a157011f03b22fd14511895b1fe	配音秀 · 2017 版	娱乐
+V	com.heiyan.reader	s_51f0362b80744671fa70b3e09b228a48	黑岩阅读	历史应用
+V	com.hellotalk	s_120e16a88edc83bd29bfdcbc632c7139	HelloTalk	社交
+V	com.hexin.android.bank	s_5b35a1af105bff02eaea64fadfedb09d	同花顺爱基金	历史应用
+V	com.hexun.forex	s_9de56cb96236e7e119b86e2bd180a01f	和讯外汇	历史应用
+V	com.hexun.mobile	s_af7c60ac0c520b2df611f2af967f61ae	和讯股票	历史应用
+V	com.hisunflytone.android	s_ed6bce41f70a4956b31fe2dd91fc4410	和动漫	历史应用
+V	com.hiwifi	s_1002ab5b322d268228249b65fbede276	极路由	历史应用
+V	com.hj.dictation	s_609ce5c0583caa677830625e63d68f60	沪江听力酷	历史应用
+V	com.hj.nce	s_0963f5166dd323fb298575f7cde744e1	新概念英语	历史应用
+V	com.hj.ssn	s_ef8b46bc02aee292f822b41c9a09b182	沪江外语碎 - 刷微博，学外语	历史应用
+V	com.hjenglish.app.dailysentence	s_93c0d19a36716fce2c3baaf63a261e87	每日一句	历史应用
+V	com.hjenglish.app.dailyspeech	s_345596a6196bb01961c23ee767755c50	口语评测	历史应用
+V	com.hjenglish.dailyspeech	s_808750621bdd94b08cea1f8ea36dfe0f	每日一说	历史应用
+V	com.hjwordgames	s_57829ccad7517b45114716668a1dfaf3	沪江开心词场	历史应用
+V	com.hm	s_77b6bfbc5a24777f15ef0a45b14d4e3f	H&M客户端	历史应用
+V	com.hodanet.yanwenzi	s_1c7ad4377f63b95093b92888c2ce00ba	喵呜颜文字	历史应用
+V	com.homelink.android	s_94441dc7840f218e99f70ec96b647655	链家 · 2015 版	生活服务
+V	com.hoodinn.venus	s_7cb60960f302f9f2762c47aecbe19f6e	抬杠	历史应用
+V	com.hortor.songtoword	s_441b87163690ab80870948c51a74db76	疯狂猜歌	历史应用
+V	com.hotelvp.tonight	s_26cc588d6d258a5c4dbcd2178991238d	今夜酒店特价	历史应用
+V	com.hp.mit.atmobile.kfc	s_b481ce38a340fe7eeb44f2b60fa906a4	肯德基宅急送	历史应用
+V	com.htc.Weather	s_2b9291a9fb626f162809ac51e8b67f24	HTC 天气	系统
+V	com.htc.album	s_0fe4bf2cb0cfdd75fd80809f4f22d18a	HTC 相册	历史应用
+V	com.htc.android.mail	s_6359471c8993a6bdee3c0f1fa65a7160	邮件	系统
+V	com.htc.android.worldclock	s_8db3dbea20a3aa26c5d88441f0820538	HTC 时钟	历史应用
+V	com.htc.calendar	s_665fec011326f02703f0aff04cc33608	日历	系统
+V	com.htc.camera	s_7e04500b5f3b84a47562696681bdfa06	HTC 相机	历史应用
+V	com.htc.contacts	s_8ed8b9f5f4bf3ec6acbebce67c8a4c98	HTC 联系人	历史应用
+V	com.htc.fm	s_86eb567f61508946edb68de091af3206	HTC 收音机	历史应用
+V	com.htc.music	s_5ca75fa25977824fedf8fcde350232b3	HTC音乐	历史应用
+V	com.htc.sense.mms	s_3dcf1647e0e258539fb4d37c9db122fe	信息	系统
+V	com.htffund.mobile.ec.ui	s_6546680459c8c072cf1993ba5f9581af	汇添富现金宝	历史应用
+V	com.huaban.android	s_a7b3eead8747a5429f37099961e469d4	花瓣	历史应用
+V	com.hualongxiang	s_9a519a687ee65304c95776c04e7b1b7c	化龙巷	历史应用
+V	com.huawei.KoBackup	s_0a32f537805a2a2d5da719fe119b4a97	AllBackup全备份	历史应用
+V	com.huawei.dsm.mail	s_c2cb2db844538623b29865c51160efd9	Aico Mail邮件	历史应用
+V	com.huawei.hidisk	s_c7fe7f8030e1e26bfd310c3cc107e79c	文件管理	系统
+V	com.huizheng.tcrl	s_3af87673292d35c86a2a32c55c6298ef	同城热恋	历史应用
+V	com.hujiang.news	s_7d97d39210de1d8bd81c91b3756368d9	沪江英语	历史应用
+V	com.hujiang.normandy	s_4c3762a8107d17ffb10faf539b2cd44a	沪江学习	历史应用
+V	com.hulu.plus	s_fd052ac3bf377ca78a291ff2fdc8c08b	Hulu	历史应用
+V	com.huohoubrowser	s_c2ece4dc2bc58ada7ce75d29d0be869a	火猴浏览器	历史应用
+V	com.hupu.joggers	s_9464ddcb3382bd7961792b1dfdfaefb2	虎扑跑步	历史应用
+V	com.husor.mizhe	s_5d6568ab55fbd0a63d69ec9e9e78dd1f	米折	历史应用
+V	com.hy.minifetion	s_53375bfdd928b771bdc4f394d40283b7	迷你飞信	历史应用
+V	com.hyx.maizuo.main	s_568444ae37e64cf4b109099183458353	卖座电影	历史应用
+V	com.iBookStar.activity	s_bdcca6f0f679bb6905a79790c1ee89d8	阅读星	历史应用
+V	com.iblacksun.riding	s_cd58f4b65be1fd779bc7a67b5273e3fc	骑行控	历史应用
+V	com.icarsclub.android	s_c5e5971663460404d58996df6609c228	PP租车	历史应用
+V	com.ichi2.anki	s_afbc133fd8485b758e4f8595b2a16fef	Anki记忆卡	教育
+V	com.icloudoor.bizranking	s_e47796b769478031e25231e5cc163a75	盖得排行	购物
+V	com.icson	s_5c54000cedfdbb80a8e575d3bd4f7427	上海易迅电子商务发展有限公司	历史应用
+V	com.idea.android.eye.protector	s_4e066b5a3f84fa635ca78a893d13fb11	懒人护眼	历史应用
+V	com.ideashower.readitlater.pro	s_6dbd614fa24dcab6f4ff79c030d2c07b	Pocket	历史应用
+V	com.idonoo.shareCar	s_6837eaa0aa84ba2275ebfe291bd247c0	爱拼车	历史应用
+V	com.idothing.zz	s_7bba99dd5ae950d4362185ce7a4d14ef	种子习惯	历史应用
+V	com.ifanr.android	s_599418ebb704a517e53f85bec53eb772	数读	历史应用
+V	com.ifeng.fhdt	s_0e0055a499b5dc3e395f3417aaa07b2e	凤凰FM	历史应用
+V	com.ifeng.newvideo	s_8d6c8a09ac5be7d683fedb6d8f32447f	凤凰视频	历史应用
+V	com.iflytek.cmcc	s_ac43036e5d8015cc4fe4da53374bae40	灵犀语音助手	历史应用
+V	com.iflytek.inputmethod	s_13276865f5cb3e0495b919a8cc4b130a	讯飞输入法 · 2019 版	工具
+V	com.iflytek.inputmethod	s_161916c02030c9df84fb22d72aa59a95	讯飞输入法 · 2017 版	工具
+V	com.iflytek.ringdiyclient	s_088686bd7fe940f3640478bd2dacf96e	酷音铃声	历史应用
+V	com.ifttt.ifttt	s_b591e1c7887c24112c67f90c286d140c	IFTTT	历史应用
+V	com.ijinshan.kbatterydoctor	s_e68901d5fca63b99efc254bd03a52047	金山电池医生	历史应用
+V	com.ijinshan.mguard	s_4648da8e7e9098b7ff5bbd6e62b328d8	金山手机卫士	历史应用
+V	com.ikea.catalogue.android	s_b6a2e6e9fa081f2fb158188ec8099ea2	IKEA产品目录	历史应用
+V	com.ilegendsoft.mercury	s_863c4bcc7f2f010ef2c5fc2fb47dd319	Mercury浏览器	历史应用
+V	com.ilongyuan.deemo.uc	s_e2c49c0b070c86994768da12da80135c	古树旋律	历史应用
+V	com.ilongyuan.implosion.uc	s_bc60135264b98730d6797995aa0c42a7	聚爆Implosion	历史应用
+V	com.imagemetrics.lorealparisandroid	s_c9058795e7042d10e421dbe6cdd79f1f	千妆魔镜	历史应用
+V	com.imdb.mobile	s_37d8db883194df299a206d60d3e058a2	IMDb	历史应用
+V	com.immomo.momo	s_c4244032a2d00654d54ad404b462e8b9	MOMO陌陌 · 2017 版	社交
+V	com.imohoo.favorablecard	s_1059105eb17751efb963f6a601311cbc	卡惠信用卡优惠	历史应用
+V	com.inditex.zara	s_d4a45bfb0865e9290ab1a59c5e0ca777	ZARA	历史应用
+V	com.innorz.venus	s_01707ee5bc6e4987344a1b5c45d09680	脑洞大开	历史应用
+V	com.instagram.android	s_1844789c86d5b59810b0107ded752232	Instagram · 2019 版	社交
+V	com.instagram.android	s_194a4d56b9d91788056982080e178262	Instagram · 2017 版	社交
+V	com.instagram.android	s_dbbdf9b93223b727bea9b8dce5c77b7f	Instagram	社交
+V	com.instagram.boomerang	s_6d27af71003d9d5cff09e10deb55c94b	魔力短片Boomerang	历史应用
+V	com.instagram.layout	s_778473bf9dbcad3b9b8d2259668a46b1	Layout	摄影
+V	com.instamag.activity	s_035737df0e40a2eaefe0b59206782f2f	拼立得	历史应用
+V	com.instapaper.android	s_1071116609b718bc7c51ccbf15dd3ca8	Instapaper	历史应用
+V	com.intsig.BCRLite	s_9f771082f94e0b72dc8ddf3e97242ae6	名片全能王	历史应用
+V	com.intsig.camdict	s_d6cab3df4130727cd20fa1c4e0379320	拍译全能王	历史应用
+V	com.intsig.lic.camscanner	s_b0b721411075d742103300621d0e04cd	全能扫描王密钥	历史应用
+V	com.iorcas.fellow	s_d8ea94a72abefc2088a27200198f57ea	闰土	历史应用
+V	com.ireadercity	s_2d505fbe6692e3237ef50ee143a6f72e	书香云集小说阅读书城	历史应用
+V	com.ironhidegames.android.kingdomrush	s_1786401a774ff3d1012e9cd2bd2d138b	Kingdom Rush	历史应用
+V	com.ironhidegames.android.kingdomrushfrontiers	s_6ba4713a7cab025dd9937c9ffea1a649	Frontiers	历史应用
+V	com.ishuhui.comic	s_1dddba4518fa7ba90b28a1400d76e938	鼠绘动漫	历史应用
+V	com.ismaker.android.simsimi	s_4fcee506d3f87fdf0c4bc890c7e36977	小黄鸡 (SimSimi)	历史应用
+V	com.issuu.android.app	s_fd2fe46eec726eb6d0fa3eec392b3d46	Issuu Mobile	历史应用
+V	com.itaimi.colorrun	s_40ca5620e8ecde780579f315f7b38196	颜色赛跑	历史应用
+V	com.itcode.reader	s_487eaa76c17d5fa1af57508919d1ce61	漫漫漫画	历史应用
+V	com.itpositive.solar	s_c9c39c459e5375d2a87124e75469ee40	Solar天气	历史应用
+V	com.iyd.reader.ReadingJoy	s_62491bdef57eb94c950ebadaca6454d5	爱阅读	历史应用
+V	com.iyuba.voa	s_0e3398de0b23b2dee7da1d90a49414c7	VOA慢速英语	历史应用
+V	com.jb.gokeyboard	s_9c0ff512656bdd0aa227ba45d56ac737	GO输入法(国际版)	历史应用
+V	com.jesson.meishi	s_3c4e1297066f6c965de964b821a28445	美食杰	历史应用
+V	com.jianjian.clock.activity	s_8de9750267d830a0ac009c5f1228efa3	谁叫我起床	历史应用
+V	com.jianlv.chufaba	s_3829c06291911e26aa794c1a1876db3c	出发吧	历史应用
+V	com.jianut.bedworm	s_1a3d716e853dda0fdadfc40273618caa	被窝声次元	历史应用
+V	com.jiashuangkuaizi.huijiachifan	s_4110234f763aec0df4d52a7ad6d53bdf	回家吃饭家厨端	历史应用
+V	com.jiasoft.swreader	s_f1a27dfa48a7bc9b2df2c8ead2be56b2	安卓读书	历史应用
+V	com.jiecao.news.jiecaonews	s_0ae91a575efb8b40f43b6c4f9efac17c	节操精选	历史应用
+V	com.jiemian.news	s_52109475f61c422d97781b91aa625070	界面新闻 · 2017 版	新闻阅读
+V	com.jiepang.android	s_ab409ef34d031a5e3d5272d9f20ee869	街旁	历史应用
+V	com.jiji	s_680cfe99e36fb8642294837fb38be546	记记日记	历史应用
+V	com.jingdong.app.mall	s_4ffdb8d00476fe8ed9a4971c5e1b8691	京东 · 2015 版	购物
+V	com.jingfm	s_649527b5ede8d990a790603452a4ae25	Jing智能电台	历史应用
+V	com.jingoal.mobile.android.jingoal	s_5123b96b70ac5c138e06e0226568622c	今目标	历史应用
+V	com.jingwei.card	s_c673e96322df91071902d3d1c39129ed	经纬名片通	历史应用
+V	com.jiuguo.app	s_8b7860ebe7e6cdd7f87716a3a4ebad55	玖果视频	历史应用
+V	com.jiuyan.infashion	s_9e9b9182d19b6859adeeee680788d469	in	历史应用
+V	com.joelapenna.foursquared	s_be30b965d51f066a0408c679846c71ea	Foursquare	历史应用
+V	com.jsdev.instasize	s_7ad54cefb95c06a6e3badff86ddf1456	InstaSize	历史应用
+V	com.jun.oncolormeasure	s_8ead499994fcb82f1e6da71c2a2113b7	色彩侦探设计助手	历史应用
+V	com.jzyd.BanTang	s_a779aa3eb4c6287740fa05b03c6fc654	半糖	历史应用
+V	com.kaixin001.activity	s_17fa4c842d3bc9350e990c166de95578	开心网	历史应用
+V	com.kakao.talk	s_519b378186b73441b11a23342a814d08	KakaoTalk : 通讯应用	工具
+V	com.kanbox.wp	s_a7c9f184dd1b0e600643bd9817e1e633	酷盘	历史应用
+V	com.kandian.hdtogoapp	s_993dc1917b9b916e31db1cffaf58bf6c	快手下载	历史应用
+V	com.kandian.vodapp	s_db4d5d0244436d4e37b97cbfe05792e9	快手看片	历史应用
+V	com.kanjian.radio	s_8eec1ef30d4fa04a724bba9b938dc317	看见音乐	历史应用
+V	com.kapp.ifont	s_54517b6c32aff503847b9a533f7580b1	爱字体	历史应用
+V	com.kascend.chushou	s_a598d74fc018e02909da6e80789f629c	触手直播	历史应用
+V	com.kascend.video	s_95948d09353d2c1b0a45786e704a68f4	开迅视频	历史应用
+V	com.kayak.android	s_117bef500f7acfcc78634279cc9be6d1	KAYAK	历史应用
+V	com.kekeclient_	s_c648d1779c62ed806c9b5c828db93810	可可英语	历史应用
+V	com.keramidas.TitaniumBackup	s_a3af1cfb78576656410617f3fc65f7e2	钛备份	玩机工具
+V	com.keyloftllc.chinataxi.jnb.cn.sd	s_fef7979c78cd08621c2173d8bd9a592a	疯狂轿夫	历史应用
+V	com.kf.kuaifang	s_d862e4f1ad24e1dec6de21487f997ef3	快方送药	历史应用
+V	com.kibey.echo	s_872883ee077186ebf7ebc693fbec3958	echo回声	历史应用
+V	com.king.candycrushsaga	s_3f08a17314d9e86e0fd8648b06d39327	Candy Crush Saga	游戏
+V	com.kingnez.umasou.app	s_08b85fef1da0482939e4073c0916e0df	食色	历史应用
+V	com.kingreader.framework	s_db767aa54724a435266da1b1b6b90250	开卷小说	历史应用
+V	com.kingroot.kinguser	s_808fd7eea8ab14a442dccfc836d67e5d	KingRoot 授权管理	历史应用
+V	com.kingsoft.email	s_16dba6faeaf940838dc0981fc760ca4b	WPS邮件	历史应用
+V	com.kkeji.client	s_7a902b012afb67395fe1431980070a06	快科技（原驱家新闻）	历史应用
+V	com.klicktock.littlethings2	s_494c64cf756a689c82400a97f2c56cfe	小东西长久远	历史应用
+V	com.kongzhong.kzsecprotect	s_fbb1e53ce44da72a5625da380b7b4d28	口袋密令	历史应用
+V	com.koudai.weishop	s_d3b6d8c38b8dc554b4d2b24d377ad2a8	微店店长版	历史应用
+V	com.kouzoh.mercari	s_3c9cd2c9634d6fba1ccd656cfb75175e	Mercari	购物
+V	com.ksmobile.cb	s_92053483310a12a425f6315503063f56	猎豹浏览器国际版	历史应用
+V	com.ku6.client.ui	s_8f841c754af5fbc40a3b0ddda7af341e	酷6视频	历史应用
+V	com.kuaihuoyun.freight	s_33ede7ce381baaa6da28870a3c9bd349	快货运	历史应用
+V	com.kugou.android	s_c268b70b458f1f038b985ab48120af00	酷狗 · 2015 版	娱乐
+V	com.kugou.android	s_e39d05ac5e3e4e7ac2a1cc83d226a299	酷狗 · 2015 版	娱乐
+V	com.kugou.fm	s_588adfeacfe75a13fecd9bf98264fb45	酷FM	历史应用
+V	com.kunpeng.babyting	s_612aa3d2ecd2928a7b4dcacb7088d4ab	宝贝听听	历史应用
+V	com.kunpo.baba91	s_43cebec76a153d2ce3f34caa4fec3a93	爸爸去哪儿	历史应用
+V	com.kuxun.scliang.huoche	s_ef8312337679d9b6a462618ec3b79fe5	超级火车票	历史应用
+V	com.kuxun.scliang.plane	s_738e7adaaa9cc9843eae8f2a8a51cc30	酷讯机票	历史应用
+V	com.lagooo.office	s_991435ebce6ee77eb3fd4fe81cc77d5c	拉古健身之活力办公室	历史应用
+V	com.lagou.lagouee	s_04b5067f24bcb705e2554667c4bc05dc	拉勾企业版	历史应用
+V	com.lakala.android	s_d5af87e9c2a15a1e50a7c9d749ff0033	拉卡拉	历史应用
+V	com.lanhe.offercal	s_ab47a9142be3a72f179c99960461bfe6	职业笔记	历史应用
+V	com.lanrenzhoumo.weekend	s_a27b2be2bc1b65b200dbda1d0ce0fb8a	懒人周末	历史应用
+V	com.lanteanstudio.compass	s_997291fa3ccbef50b817a326cbfe115e	超级指南针	历史应用
+V	com.lantouzi.app	s_52374c20033205cf7322323236eea55f	懒投资	历史应用
+V	com.lashou.groupurchasing	s_73cd6a72ca17e012c10d4ac5db0db2eb	拉手团购	历史应用
+V	com.lashou.groupurchasing	s_73cd6a72ca17e012c10d4ac5db0db2eb	拉手团购 · 2016 版	历史应用
+V	com.lasoo.android.target	s_9b31fbdfbd52e9d5f297f14540b5b7ed	Target Australia	历史应用
+V	com.lbe.parallel	s_585e8f38fa4f22af99046bc9cfb4cf29	平行空间	历史应用
+V	com.lehe.food	s_8c99133ebc9875b1c47ecc537eb8551d	食神摇摇	历史应用
+V	com.leixun.nvshen	s_6c97681fbf69348fbc5451d5bb3ab76e	醒醒	历史应用
+V	com.lejent.zuoyeshenqi.afanti	s_ac198534fed8d128d219b6282343f6ce	阿凡题搜题	历史应用
+V	com.leju.platform	s_c457fbd55a00f0165cad13186386330f	乐居买房	历史应用
+V	com.lemon.faceu	s_f9d5e1c610ef9e9e5d20e4dcc327b369	Faceu激萌 · 2019 版	摄影
+V	com.lemon.lv	s_5051276ac0db96da354f5738f6c21dae	剪映 · 2019 版	摄影
+V	com.lengtoo.impression	s_d34c23efb6cba1ee5e913d1b030c6c89	冷兔实验室	历史应用
+V	com.lenovo.anyshare	s_85b8b97603272a8842f120b0e7326768	茄子快传 · 2017 版	历史应用
+V	com.lenovo.anyshare	s_fed5409173ff7a9f0730ba8a9e7d2113	茄子快传	历史应用
+V	com.lenovo.leos.cloud.sync	s_108a51710d4f4fde5d9099871adefbec	联想乐云	工具
+V	com.lesports.glivesports	s_075f1da4edba34e38b6fefdad52f4a75	乐视体育	历史应用
+V	com.lesports.glivesports	s_504780e20b573fde53908bfcb887bd12	乐视体育 · 2017 版	历史应用
+V	com.letv.watchball	s_4250e822324a3e323528d735617a59f0	看球	历史应用
+V	com.liangcang	s_0b79bf20d79334cf7c607024a0495a71	良仓	历史应用
+V	com.lianliantech.lianlian	s_7ff3c5324f97d863daaa79e039597612	练练	历史应用
+V	com.liba.android.meet	s_0d418017760296dcd8e2887020fa6597	生活纪录片	历史应用
+V	com.lightricks.facetune	s_d5d779b847ac2b7ea57d7564bddfcc0f	Facetune	历史应用
+V	com.linecorp.b612.android	s_92dd3d83aa694b19bea0b873b85963ed	B612	历史应用
+V	com.linecorp.toss	s_1011c3cf9baf531cbfc9d894e278d0f4	LINE Toss	历史应用
+V	com.lingduo.acorn	s_5a51e048365161be12a7d9c3e4d14e6f	窝牛装修	历史应用
+V	com.linkedin.chitu	s_1f8d683c4560d31a876c85b4b59f3532	赤兔	历史应用
+V	com.liulishuo.engzo	s_ca076aff5003aa3fa4f70bb707a01712	流利说-英语 · 2017 版	教育
+V	com.liwushuo.gifttalk	s_ee2d0d9ec5da8bd677677ede5fef2061	礼物说	历史应用
+V	com.lookout	s_53b01b842bdced520ae6f3c7870a79ba	Kiren by F-Secure	历史应用
+V	com.loonme.ui	s_6e3fed81035f13fff8ca8e65f6faf548	露米记账	历史应用
+V	com.lovinc.radio	s_5d247f87da8ae5ef7ea9c59448164cb7	LavaRadio	历史应用
+V	com.ludashi.benchmark	s_726837c02c156e7ef17ab060a2fee61f	鲁大师	历史应用
+V	com.lufax.android	s_46a519cfc28d5b4a65bfa755e560cbc2	陆金所	历史应用
+V	com.lx.qm	s_96cde81de38068cd4ba6ed16c9424a9b	青梅	历史应用
+V	com.magmamobile.game.UltimateTicTacToe	s_b1cdd177ba357d62c1e6d3931760ff7c	终极井字棋	历史应用
+V	com.mandian.android.dongdong	s_64123cbb1116c54d8fbec944dbb9a2d2	动动计步器	历史应用
+V	com.mandongkeji.comiclover	s_717610e468b83227b8aedaf38a8a9ef6	追追漫画	历史应用
+V	com.mangrove.seedmail	s_b47428768023068f43eccd3278b73b6d	种子邮件	历史应用
+V	com.manle.phone.android.makeup	s_0e734570094ead97f8941e97a2b4d516	化妆宝典	历史应用
+V	com.manle.phone.android.yaodian	s_65bf8a4e40d60580e95a7035c65503d5	掌上药店	历史应用
+V	com.mapbar.android.accompany	s_4c002430b68dca809cbc67dc68e70263	查周边	历史应用
+V	com.mapbar.android.mapbarmap	s_5959b930fe18f78fc2df14912d0addb6	图吧导航	历史应用
+V	com.maxmpz.audioplayer	s_a052271ba56d4c0f317357cf1b1daee3	Poweramp	历史应用
+V	com.mediocre.sprinkle	s_12d6ac620f37a0dfdc7837edf5929dba	超级救火队员	历史应用
+V	com.meile.mobile.scene	s_ef419ab99251d0a27b1093e62254ccd8	美乐时光	历史应用
+V	com.meilishuo	s_f7c8bd614c56c115efbe344afec2e96d	美丽说	历史应用
+V	com.meiriyiwen.app	s_212fcec63929ace1714d9daec5f7968a	每日一文	历史应用
+V	com.meishixing.crazysight	s_ca3da0a6ea0dfe92e7b17ba9e3c037b8	景点特价门票	历史应用
+V	com.meitu.boxxcam	s_c8fe140d997a1b4273c3f8f9d0d447c1	万能相机	历史应用
+V	com.meitu.meipaimv	s_3cc2deb6a2edd7259e1e9bf2958896d3	美拍	历史应用
+V	com.meitu.poster	s_42f33937024f8e7d70c03f0a48c9187a	海报工厂	历史应用
+V	com.meitu.wheecam	s_7e81554144a4a4c79c8240da3fc24826	潮自拍	历史应用
+V	com.meizu.customizecenter	s_9efd4c6d224ab39986085e6415ca5994	主题商店	个性化
+V	com.meizu.filemanager	s_9ea4d1cb55ff9dc762cd39c1ac61638f	文件管理	系统
+V	com.meizu.flyme.calculator	s_cc519fd2ffe30ce7f8bae02f282084a3	计算器	系统
+V	com.meizu.flyme.gamecenter	s_7f6eda9bbf24bb9c46a36ed07869e674	魅族游戏中心	游戏
+V	com.meizu.flyme.launcher	s_07ee8af814e7735d73f6b696ff2d9761	Flyme桌面	历史应用
+V	com.meizu.flyme.toolbox	s_f43aa29bec1d2a64c57a4bcaeb8aa970	魅族工具箱	工具
+V	com.meizu.flyme.update	s_14cf2997f65252ecc7a494b2f0e7b7bd	魅族系统更新	历史应用
+V	com.meizu.flyme.weather	s_9bf0fce51bf13b0f54592ec6c7b59d77	天气	系统
+V	com.meizu.media.camera	s_e60a67fa2fbe544c14390086fd388f03	相机	系统
+V	com.meizu.media.gallery	s_731f0c904ef8030fbab6e6c96a43d7ab	相册	系统
+V	com.meizu.media.life	s_cfbb526233589067ec7690c7ea38b651	Life	历史应用
+V	com.meizu.media.music	s_3887cb5a461756435d3ed0344974a919	音乐	系统
+V	com.meizu.media.reader	s_4943155237314158914c81c71929bc3c	阅读	新闻阅读
+V	com.meizu.media.video	s_a4c3de9b40c4861f11c899b18b5a6997	视频	娱乐
+V	com.meizu.mstore	s_2be2ba31eea4140f5a68a7ad0c2a9e22	魅族软件商店	应用商店
+V	com.meizu.notepaper	s_529db1936ade80643ae7a19e14a816d6	便签	系统
+V	com.meizu.safe	s_775cf3e99af5ec4e3b72bb665e610fff	手机管家	系统
+V	com.meizu.voiceassistant	s_e347c056cfc7f8159640ed11f58bef7a	语音助手	AI助手
+V	com.melodis.midomiMusicIdentifier.freemium	s_79c69c0cdcdc5b1f8f7d20bb606d056c	SoundHound	历史应用
+V	com.memory.me	s_b701c918fd7ade8463b9e0b4a79870b9	英语魔方秀	历史应用
+V	com.merriamwebster	s_0f12dba1e521843f55c27a094c26fcb4	Merriam-Webster Dictionary	历史应用
+V	com.merriamwebster	s_3a9dab3e8882f38298bb5b29682c21c9	Merriam-Webster Dictionary · 2015 版	历史应用
+V	com.metago.astro	s_b00edba66b6b2dcf6e10488f0fd58caa	ASTRO 文件管理器	历史应用
+V	com.metek.zqWeather	s_4a27192fa94741e41c67b88e697d2357	知趣天气	历史应用
+V	com.mfw.mfwapp	s_0b41e3e27105bc503d2fd024110e14bc	蚂蜂窝自由行	历史应用
+V	com.mhealth37.BloodPressure	s_947a923fcdce96024aae5e57e81a4635	血压管家	历史应用
+V	com.mia.miababy	s_b7d94eab4e57e9c5adab2744804fd4b7	蜜芽宝贝母婴特卖	历史应用
+V	com.microsoft.cortana	s_538cc833e9d7544c0ced8794cebdb68f	微软小娜 Cortana	历史应用
+V	com.microsoft.office.officehub	s_8708a9ae97b720f898709cc81945504b	Office	办公
+V	com.microsoft.skydrive	s_fb3af172a49686bf59a079b7f69ff542	OneDrive	办公
+V	com.midea.airquality	s_43c7fa8f92533e998ea6354ac196dd8c	美的空气	历史应用
+V	com.mindoop.apps.brainpk	s_3b3719cb38adab437557e8d8cbcb9e7c	Brain PK	历史应用
+V	com.mingdao	s_31b8fcbfbffd66124db17ef6ad091a79	明道云	历史应用
+V	com.mingzhihuatong.muochi	s_10d9c4c3cb034289730e5977582dc244	墨池书法	历史应用
+V	com.miniclip.plagueinc	s_a1f0bd605b10b312670aa94b70bb256d	Plague Inc.	历史应用
+V	com.mipay.wallet	s_2e76c82a867e65844bcc6976ff59802d	钱包	系统
+V	com.miqu.jufun	s_5385744f1fa6e416ee1305d711988333	多聚	历史应用
+V	com.mishi.android.mainapp	s_8b4abef3c5674ea91a4b4c78b4fcd238	觅食	历史应用
+V	com.miui.bugreport	s_b55e98bb27e4bfc00185faf1fbf3818a	服务与反馈	生活服务
+V	com.miui.compass	s_cda667eb8bf7688e22fcf4f4de1f08ca	指南针	系统
+V	com.miui.fm	s_17aa3ea7fc9f314cced02f05a7894c69	收音机	娱乐
+V	com.miui.gallery	s_e94a5f1ae21d66cc02598033bae4d914	相册	系统
+V	com.miui.home	s_9d65fee981143c62cf869e36b2fe6ae6	小米桌面	历史应用
+V	com.miui.notes	s_12505d192dd734e2ceccd76dfcea8a70	便签	系统
+V	com.miui.player	s_2f222e2424e6c7424bb63a8128af9db8	音乐	系统
+V	com.miui.securitycenter	s_2f5843b8d8a2ff02f2c37ec2d173e5ce	手机管家	系统
+V	com.miui.video	s_b079ba31a8cd5990e0141c410330764d	小米视频	娱乐
+V	com.miui.voiceassist	s_de611143f2a0f490e0d6e2a871ec2d16	小爱同学	AI助手
+V	com.miui.weather2	s_6728e303d890043da0e7a6e8de3397bc	天气	系统
+V	com.mljr.app	s_ab3069dc9d88366a782c817d58f1cbc6	美利金融	历史应用
+V	com.mlog.weather	s_683537ac3f00cc704d0d8404cb38934d	天气家	历史应用
+V	com.mmgame.stickman	s_245c1280694f50d7e2b12f883a4617d8	史上最好玩的火柴人	历史应用
+V	com.mobi.muscle	s_f72f370872cd9e9ae7cb0cb0378d8c90	莫比健身	历史应用
+V	com.mobike.mobikeapp	s_31eeb75aa7225ff6242d3380e528de81	摩拜单车	出行
+V	com.mobile.videonews.li.video	s_3e2984bb27c5b89d2f8e1fc3ed4a58ec	梨视频	娱乐
+V	com.mobilesrepublic.appygeekchina	s_771be54d9413d58124b229739b81bae0	极客快讯 Appy Geek	历史应用
+V	com.mobisystems.office	s_afce192506df52533b29e01c6c2877e5	MobiOffice	办公
+V	com.mobvoi.baiding	s_5d59175823c1c6d5c1084b1519ec1b0e	出门问问	历史应用
+V	com.mobvoi.companion	s_80269da7cd0b29907356353b09e8a2c1	Ticwear助手	历史应用
+V	com.modernsky.istv	s_5f1880a917b1355054f0452fbc7b3b00	正在现场	历史应用
+V	com.mogujie	s_498d487459ce2c1797b8c19fc15d6bdc	蘑菇街 · 2017 版	购物
+V	com.mojang.minecraftpe	s_8c2ad2ed63ce88983a8b1fe7559ac837	我的世界	游戏
+V	com.moji.camera	s_b87e5000d8bee72f429036aa0c1f3d93	墨迹相机	历史应用
+V	com.moji.camera	s_f074ec932ac2718a3815deb0dca4165a	墨迹相机 · 2014 版	历史应用
+V	com.moliplayer.android	s_a2a24b8d00c5feb81e629a764aa635e6	魔力视频播放器	历史应用
+V	com.momihot.colorfill	s_acc3050b8c115387eff6cde3cc2d3632	momi涂色-秘密花园	历史应用
+V	com.mop.activity	s_952b9a846e8e066151428a3ff35dd2e1	猫扑	历史应用
+V	com.moregg.vida	s_e4067656979cc1f12de9c8e2898d9283	Vida微图记	历史应用
+V	com.mosheng	s_911989f6392edcef3cbb35581438bc80	爱聊	历史应用
+V	com.motionone.afterfocus	s_3d43113b501e32c43e94f93371cf2ef4	照片对焦 AfterFocus	历史应用
+V	com.movier.crazy	s_f52676a087412ac9a6f64e24c1e7f323	电影超人	历史应用
+V	com.movier.magicbox	s_b0c2679aeb5c9e99e34acfd0ec91ec1b	魔力盒	历史应用
+V	com.movingstudio.misswind	s_73f2ae927c888cfd02264ac87bb3dab1	风子	历史应用
+V	com.mrocker.cheese	s_a75988d299bee459d5df38be9e80e282	芝士阅读	历史应用
+V	com.mrocker.pogo	s_73933a20d448c9abb4b27dc0a98357dc	Pogo看演出	历史应用
+V	com.msc.sprite	s_749aa99504212d9821243582249e6609	菜谱精灵	历史应用
+V	com.mt.mttt	s_e3aa1b85ab3eb588300033531566f7cc	美图贴贴	历史应用
+V	com.mt.mtxx.mtxx	s_4fc38b95c9cd583ace6960fb596d3bf3	美图秀秀 · 2015 版	摄影
+V	com.muer.tv	s_7af0924a6118b9c77095a184984a522b	百灵FM	历史应用
+V	com.musixmatch.android.lyrify	s_af167cb68f9e5e59d63e7ef61209f990	Musixmatch	历史应用
+V	com.mxtech.videoplayer.ad	s_813c65956b6530435830d7170fe4b01f	MX Player · 2015 版	娱乐
+V	com.mybank.android.phone	s_0a6a9c8e7427e9aee87264dc07173cd6	网商银行	金融
+V	com.mybo.tetris	s_1786325796c7e0a62849292040b16614	俄罗斯方块	历史应用
+V	com.mybook66	s_4a1cad4fee9a123c57847037c700319e	读书巴士	历史应用
+V	com.mybook66	s_82320659cb1807ae9e0df0003ca10c77	读书巴士 · 2015 版	历史应用
+V	com.mydrivers.newsclient	s_df67cf1b5a344a2f39388a87738196b8	驱家新闻	历史应用
+V	com.mymoney.sms	s_638f7313a0b582cec48dc01322bd1224	卡牛信用管家	历史应用
+V	com.myzaker.aplan	s_82c24113f643b0ccb7151879faa2e88e	快乐周末	历史应用
+V	com.mzba.happy.laugh	s_3c8033351d77712cb635709e47cf0baf	Smooth微博客户端	历史应用
+V	com.mzread.mzbook	s_e72e8fbceaf13cbe4020f40497b8e864	拇指阅读	历史应用
+V	com.nandu	s_6235e11f6a3e317b8b099f96695b3080	南方都市报	历史应用
+V	com.nate.android.portalmini	s_9feea1542a11757acecc698327a88c26	Nate	历史应用
+V	com.naver.linewebtoon	s_16ade68d4872ffe2a1cc2d1d6dccb94d	Webtoon	历史应用
+V	com.nds.activity	s_a1fd3a460f793fec117848b97261f54e	虹盘	历史应用
+V	com.nearme.note	s_5b934d2cc2cc820a6646fb9280ac633f	NearMe云笔记 · 2014 版	历史应用
+V	com.nearme.note	s_e847f8450528f1dc227b623458665141	NearMe云笔记	历史应用
+V	com.neihanshe.intention	s_711553414ef7e1a03a839bfa5103ecad	内涵社	历史应用
+V	com.nekki.shadowfight	s_ae6f882916eef6b10f9a1f70c19a74ba	Shadow Fight 2	历史应用
+V	com.nerdyoctopus.gamedots	s_08cc737bbd1770f1fe93f07c2ef9aaa4	Dots	历史应用
+V	com.netease.caipiao	s_612dcd46d5426a780199a5b249670f56	网易彩票	历史应用
+V	com.netease.cloudmusic	s_0dd8d016c8600d8939c946f652f570b6	网易云音乐 · 2017 版	娱乐
+V	com.netease.cloudmusic	s_54d81430202b33305f4dc01bf5673482	网易云音乐 · 2019 版	娱乐
+V	com.netease.huatian	s_0d7e08b2aca1686bf4e17fdbca53eb8d	网易花田	历史应用
+V	com.netease.loftercam.activity	s_e102a3d70509283f07aa597fa81b2b77	LOFTCam	历史应用
+V	com.netease.moneykeeper	s_d34e38cf2e0041377a76def519e309d4	网易有钱记账	历史应用
+V	com.netease.movie	s_03ccc8a61eba487a0b151c68b565e2af	网易电影	历史应用
+V	com.netease.newsreader.activity	s_150f4028d2d2284ca64c30776322f2f5	网易新闻 · M1	固件旧版
+V	com.netease.newsreader.activity	s_7878ccd35ef565cde0bc75ed058130be	网易新闻 · 2017 版	新闻阅读
+V	com.netease.ntespm	s_5ed89001ee6761c1f8c2ea54cbe856e0	网易贵金属	历史应用
+V	com.netease.onmyoji	s_fe658629890f6c9b5e36b15ae3cb5ac2	阴阳师	游戏
+V	com.netease.railwayticket	s_ec8b5f0d5a3a3a27ec8729d622b91c08	网易火车票	历史应用
+V	com.neteaseyx.paopao	s_561f3b5c283e034d34f46faa9efa1871	秀品	历史应用
+V	com.netflix.mediaclient	s_e9043a3789f9cace48797172a41f8124	Netflix	娱乐
+V	com.netigen.metronomedemo	s_50f57dac4d475c299c60f6e7ae8906a3	最好的节拍器	历史应用
+V	com.neuralprisma	s_a27f7ef2b5a7196a965a7482a18fb3f1	Prisma	历史应用
+V	com.neusoft.td.android.wo116114	s_bc878b05e4cf6b2d5aa9b1d6744060e3	116114	历史应用
+V	com.nextdev.alarm	s_cb143918e314c687aa2139c7b1d04ace	闹钟one	历史应用
+V	com.nianticproject.ingress	s_ef247411921698c0883540754c0adca5	Ingress	历史应用
+V	com.nike.ntc	s_18bc11d5647ed6da14b9b5d42c7aaeba	Nike Training Club - 居家训练和健身计划 · 2015 版	运动健康
+V	com.nike.plusgps	s_715ae7964e3107552cbfe22232a4d4fc	Nike Run Club	历史应用
+V	com.nike.plusgps	s_d60426626e9f56c8aa044cf8bb05c030	Nike Run Club · 2014 版	历史应用
+V	com.nike.plusgpschina	s_715ae7964e3107552cbfe22232a4d4fc	Nike+ Run Club	历史应用
+V	com.nike.plusgpschina	s_b0da09cc44106dfb93061c47443d3e9f	Nike+ Run Club · 2015 版	历史应用
+V	com.niksoftware.snapseed	s_3cf16bd1b23f12eaadbbb002522b55aa	snapseed · 2015 版	摄影
+V	com.ninegag.android.app	s_3b2b65a705ee63ad82a46844fd6ac03c	9GAG	历史应用
+V	com.niting.app	s_18b1be3970d90802194ac25f4f2230bd	你听音乐	历史应用
+V	com.nmhai.ideashow	s_01b097814010f03afc326da2e500eff6	快现	历史应用
+V	com.noodlecake.anothercasesolved	s_56ba41702c4d7322af77457d4a03a69d	又一个案子解决了	历史应用
+V	com.noodlecake.rsb	s_2b05db2719c9b8ba22681b1c504a9898	牛仔大决斗 Ready Steady Bang	历史应用
+V	com.noom.walk	s_9377cc2f65b6742d626b25b585adaa6a	Noom Walk	历史应用
+V	com.nuandao.nuandaoapp	s_a4dfd64ac62750b6cad31fd06c3e9bdb	暖岛	历史应用
+V	com.nxnresearch	s_cb21d5647026acfd700e4cfb7365e41c	戒烟军团	历史应用
+V	com.nytimes.android	s_cfe39bae891a5d10d7491007c4ba3dd0	NYTimes	历史应用
+V	com.ohsame.android	s_775f7119ff3c47f88b1138a74a9e56a8	same	历史应用
+V	com.omesoft.firstaid	s_689bdeb8ffdf6b4f9335393a3bfe6216	现场急救指南	历史应用
+V	com.openet.hotel.view	s_3d65df3ca207dc7dac1441dd272c65ad	快捷酒店管家	历史应用
+V	com.openpos.android.openpos	s_58666ecd38799321d2b5bc8ff833d24a	乐刷	历史应用
+V	com.openrice.android	s_6680992e3506836ce0b50c1773a5ae04	OpenRice	历史应用
+V	com.oupeng.browser	s_a09c86e1d83f7f6a8b2c4a3392b62f19	欧朋浏览器	历史应用
+V	com.oupeng.mini.android	s_e989e50871ddf163b70af594588624f9	欧朋浏览器	历史应用
+V	com.outfit7.mytalkingangelafree	s_2ee5099406746362a520e0b7b767dea8	My Talking Angela	历史应用
+V	com.outfit7.talkingben	s_bbbe18bc213702e5763ed8c97a014a3c	会说话的狗狗本	历史应用
+V	com.outfit7.talkingtom2free	s_92d0c9ef8cca13122551189cda99db91	会说话的汤姆猫2	历史应用
+V	com.ovelin.guitartuna	s_a62f6cd15605d552c8a2061ce898c7cd	GuitarTuna	娱乐
+V	com.overlook.android.fing	s_025ef45f6e446c2f457ae8f9434606c8	Fing	历史应用
+V	com.p1.mobile.putong	s_1842f9e4ccf13689812fe2725fd0b4d7	探探 · 2019 版	社交
+V	com.paic.ibankadnroidsmp	s_16eef4de1309dfcb68bb3f99137d0b04	平安橙子银行	历史应用
+V	com.paic.zhifu.wallet.activity	s_cdd7ab0cb62ee529e47c6d92d9e652d7	壹钱包	历史应用
+V	com.paladin.GunStrike	s_42a8e4278b4d6b156878e7adeee703ac	Q版反恐精英	历史应用
+V	com.pamirs.taoBaoLing	s_3d4024dee441d0d47b699ffd45607c53	淘宝安全中心	历史应用
+V	com.pandora.android	s_70b7859b9ad545133e4f0dac8109865c	Pandora	历史应用
+V	com.pastagames.ro1mobile	s_7777df4947d785d45db39a08952a655e	雷曼：丛林探险	历史应用
+V	com.path	s_73f807f2594bb1259690ddfca2d99b38	Path	历史应用
+V	com.paypal.android.p2pmobile	s_52c99e12c8b707e408d8737551d84aa2	PayPal	金融
+V	com.philips.air	s_5a3cfa3b96702b58ed643a4f639ff46d	飞利浦空气净化器	历史应用
+V	com.pianke.client	s_ec150b893c62ced3be2efe38ebeae6f8	片刻	历史应用
+V	com.picsart.studio	s_e75c0369a7e8b8ba14c2aa514574aa37	PicsArt	摄影
+V	com.pindou.snacks	s_d0fb81f0a6fd9de8e3fdd055d1ff95db	拼豆夜宵外卖	历史应用
+V	com.pingan.caipiao	s_7b8870fa3b978a5c5d260a73085392cf	平安彩票	历史应用
+V	com.pingan.wanlitong	s_8a1607bc02365d63faf81f7cd01987f7	万里通	历史应用
+V	com.pinger.pa	s_d5af496899cb10d4a5edc947c01e3fac	Pinger Messenger	历史应用
+V	com.pinguo.edit.sdk	s_58a44359a39c5f83a5fa74ce755860ba	MIX · 2017 版	娱乐
+V	com.pinterest	s_02eb496fc338f76120bb096e7c921b06	Pinterest · 2015 版	社交
+V	com.piriform.ccleaner	s_e461f20821f90e3a7ca87a3f12988c68	CCleaner	工具
+V	com.pixlr.express	s_cbce3b17b194ffbca2c39e3bfbedd8bb	Pixlr	历史应用
+V	com.playcreek.DeathWorm	s_cbd196398e8f3baae04eb9d2f093f8f4	死亡战虫	历史应用
+V	com.playrix.township	s_37bc8a068c4518798973c30621b22fa9	Township	游戏
+V	com.plexapp.android	s_4c78fba5a68c194b9554dcf8619f7287	Plex	娱乐
+V	com.poags.mc	s_b9ba4285f9e123b5b29cebff7f785a78	爆裂方块	历史应用
+V	com.podinns.android	s_1a761d09105e9452af4d336ca8b84342	布丁生活	历史应用
+V	com.pokercity.ddz	s_5b9ddd7f2cbbb67fc29660de7565d385	波克斗地主	历史应用
+V	com.pomotodo	s_f9c212fd8bcc5c51e7b7a4b2dc429c17	Pomotodo	历史应用
+V	com.pplive.androidphone	s_70a631be24b5c158769aba6332f5d46c	PP视频 · 2017 版	娱乐
+V	com.privatekitchen.huijia	s_bfad9af38f39b66ca8d267947fc353eb	回家吃饭	历史应用
+V	com.puntek.calculator	s_e4c52c75a9c7325ac28d4858eeb056d3	算你狠计算器	历史应用
+V	com.puscene.client	s_6fcb9d4308349a0899c4ab0bc3707c4b	美味不用等	历史应用
+V	com.pushbullet.android	s_c172823d3525705bd9e95531e45960fa	Pushbullet	历史应用
+V	com.putao.live	s_770ed1784e28b361b23a1fd2c3b7ca0e	葡萄生活	历史应用
+V	com.pybeta.daymatter	s_96d914bf11f1dd307ffe61bfb5cf3ba2	记助	历史应用
+V	com.qihoo.antivirus	s_3b0137a8bb42eaacbbc7ec2aaef0af40	360卫士极客版	历史应用
+V	com.qihoo.appstore	s_269ad7f03c82604f6d66a24110a33d17	360手机助手	应用商店
+V	com.qihoo.cleandroid_cn	s_6333219ed6c608658b7ba1919492ef1e	360清理大师	工具
+V	com.qihoo360.contacts	s_f755e347efb00b345ea8019befd5145e	360免费电话	历史应用
+V	com.qingchifan	s_c6fe6aeb7dabe8dac511e26f9f684851	请吃饭	历史应用
+V	com.qiyi.video	s_2049727d667d998f7ad4f94e1ce00386	爱奇艺 · 2014 版	娱乐
+V	com.qq.ac.android	s_267dfc0e165b901b65a7f2bd2d418739	腾讯动漫 · 2017 版	娱乐
+V	com.qq.wifi_transfer	s_6e33a81a292c6669de3337dc7af53f46	我传 wyFire	历史应用
+V	com.qufenqi.android.app	s_27fbded74a6553b84a84676b29b72724	趣分期	历史应用
+V	com.qunar.dangdi	s_b3714762d1e987fd41f2f43d50c376ed	去哪儿当地	历史应用
+V	com.qunar.hotel	s_5a1ef1248e8c46475998c015468654e1	去哪儿酒店	历史应用
+V	com.qunar.travelplan	s_2f740eb00e2084b40ecaa8600bfffc84	去哪儿攻略	历史应用
+V	com.quora.android	s_44bb48f4ad93b084a5a4ab54c91ed243	Quora	社交
+V	com.quora.android	s_ef4b431aedf3dd975c55e612e4ee3d2b	Quora · 2014 版	社交
+V	com.qyer.android.jinnang	s_928accb513e2bfa3b3abc460a784ce3d	穷游锦囊 · 2015 版	历史应用
+V	com.qyer.android.jinnang	s_f776d210ac9e241f0213759e0979edf6	穷游锦囊	历史应用
+V	com.qyer.android.lastminute	s_12da2036bc71dcd20d188013c10fd2c4	穷游折扣	历史应用
+V	com.qyer.android.list	s_8d835e37a13c095c63b5207dda31d26b	穷游清单	历史应用
+V	com.qzone	s_cce72e87129b3455f8120b272ea86eb1	QQ空间 · 2017 版	社交
+V	com.rayark.Cytus.full	s_0c03c1e90a9267091fca5874ce4727fd	Cytus	历史应用
+V	com.rayark.pluto	s_e2c49c0b070c86994768da12da80135c	Deemo	历史应用
+V	com.rebeltwins.crumblezone	s_1d1aa8b90bc6863c61bb7b13a22cd816	崩溃地带	历史应用
+V	com.redatoms.games.beatmasterpad	s_0082a3fea377408a746c9b06f0f30cee	乐动达人中文版	历史应用
+V	com.renren.mimi.android	s_3b88b5150d644c15a0b0d483613de6a2	BiBi	历史应用
+V	com.renren.mobile.android	s_799469741823dd6e32f72abc7da21473	人人	历史应用
+V	com.renren.rrquiz	s_638c1d195b842f5cca9d7ea14f60e828	么么答	历史应用
+V	com.ricebook.activity	s_c1ebd6ff8a864ddfcdd7512252c0dce9	饭本	历史应用
+V	com.ricebook.highgarden	s_f1ff7a7ec03375bc1bf9a32224b22a6d	ENJOY	历史应用
+V	com.rinzz.noonedies	s_e4157b06e33e61b4cf0a5ee13d906342	一个都不能死	历史应用
+V	com.roboo.joke	s_3b1891d795449817bdd16c459999c9c9	儒豹段子	历史应用
+V	com.rocket.alarmclock	s_b71e6bf70d9d640daefbf1ea06e19ae4	火箭闹钟	历史应用
+V	com.rongcai.show	s_9ac79760a95b18cdf78dbf88494f66d2	美咖相机	历史应用
+V	com.rovio.BadPiggies.tw	s_41147d79a92bfd948c50e7f2f3bb65a8	捣蛋猪	历史应用
+V	com.rovio.angrybirds	s_ff821444685e9012856ecc58073ef915	愤怒的小鸟	历史应用
+V	com.rovio.angrybirdsfriends	s_d131cd9fa599661205900095a7c033d4	Angry Birds Friends	历史应用
+V	com.rovio.angrybirdsgo	s_608782402b3676559b5fba3fae98aab0	愤怒的小鸟卡丁车	历史应用
+V	com.rovio.angrybirdsspace.ads	s_03d9e714cfda6f53a86ec3d2c7f89d2f	愤怒的小鸟太空版	历史应用
+V	com.rovio.angrybirdsstarwarsii.ads	s_2d40aab4abe5e2b69814ab9384f503f0	愤怒的小鸟星球大战2	历史应用
+V	com.ruguoapp.jike	s_8e2748f009d53c8847d6e1852d0c5ce2	即刻 · 2017 版	社交
+V	com.rumtel.fm	s_b6e82a31da766072a3f16e6dfb0f0ad2	全球电台	历史应用
+V	com.rumtel.mobiletv	s_1486f19019fd0a0ccd17b7721691651c	WTV电视直播	历史应用
+V	com.rytong.bankps	s_75872b1738c70ed89d317cc5df765eab	邮储银行	历史应用
+V	com.samsung.android.app.memo	s_e5424d875eab0d800a70de756880291d	便签	系统
+V	com.samsung.android.email.ui	s_de13a9327c29d0a843e4f80be2c69a80	邮件	系统
+V	com.samsung.android.sm	s_9d34b1dec0f70f0bd1a4792cacb72590	三星智能管理器	历史应用
+V	com.samsung.android.video	s_d9f20d417d080f73530893c8e53387f2	视频	娱乐
+V	com.samsung.mdl.radio	s_8e458289a945255eab3fa2e7bff1f862	牛奶音乐	历史应用
+V	com.sand.airdroid	s_156de59c60eb2afb430794bef34553a0	AirDroid	历史应用
+V	com.sankuai.hotel	s_657ad653c7e623e0bdde37b53b3b933f	美团酒店	历史应用
+V	com.sankuai.meituan	s_ae5cac0581361b1baad8a4053a38abce	美团 · 2017 版	生活服务
+V	com.sankuai.meituan	s_bb8e3b2a116bde3618acc5d6acdcb226	美团 · 2017 版	生活服务
+V	com.sankuai.meituan.takeoutnew	s_1858f2766de6c70dd19c8b7bfb9e7c29	美团外卖 · 2014 版	生活服务
+V	com.sanlian	s_6aae88d71d73c5544d4da74d5f0ae511	三联生活周刊	历史应用
+V	com.scienvo.activity	s_97c34b75e75f10c437c7627a87200e02	淘在路上社区	历史应用
+V	com.scienvo.app.troadon	s_052b7475576840e62dfb85cabb2b1cae	淘在路上	历史应用
+V	com.sds.android.ttpod	s_22e9ca6cba128ecfb481c0c65cde24a0	TTPod · 2017 版	娱乐
+V	com.sdu.didi.gui	s_01ca4c9ea5d43726877e2a626834a157	滴滴打车司机端	历史应用
+V	com.sdu.didi.psnger	s_3caf24742128bab921b541b3284eabcc	滴滴出行 · 2015 版	出行
+V	com.sdu.didi.psnger	s_d1f2aff55464ef61a7e61059202a4c72	滴滴出行 · 2015 版	出行
+V	com.sdu.didi.psnger	s_e45dfb060271e1c726a94f6562f8c6ef	滴滴出行 · 2015 版	出行
+V	com.sec.android.app.camera	s_aa1d27849aa79e817c9d225c58c0746e	相机	系统
+V	com.sec.android.app.clockpackage	s_d64ec6547de5aa82f73edbfabf9c0cab	时钟	系统
+V	com.sec.android.app.music	s_fa965ce17c8788c09d7dccf74f0ab65f	音乐	系统
+V	com.sec.android.app.myfiles	s_82a35ceec05b8a20c86972522381304b	文件管理	系统
+V	com.sec.android.app.popupcalculator	s_f01830213f60b2524358c709d08ba824	计算器	系统
+V	com.sec.android.app.samsungapps	s_f30c7564791c82c731522187fa846cd9	三星应用商店	应用商店
+V	com.sec.android.app.sbrowser	s_90cfc4c809c561b94f3110f4477f0baa	浏览器	工具
+V	com.sec.android.app.shealth	s_7653cf9f7a1881583ae4300657271847	三星健康	运动健康
+V	com.sec.android.app.voicenote	s_f7e42104f55b5b39758ee63d92820bb5	录音	系统
+V	com.sec.android.gallery3d	s_4362b91e5430df7928fa040045d6b2dc	相册	系统
+V	com.secretlisa.sleep	s_1dc37cdc647f2d16d0580b37fa89b5c2	我要早睡	历史应用
+V	com.secretlisa.xueba	s_35ddfc62d5b881675ad6a789a868c2dc	我要当学霸	历史应用
+V	com.seed.app	s_7317d60af61d7ba01a55afc7dbd0cbc8	Seed	历史应用
+V	com.sevendosoft.tools.everydayaccount	s_26766bf03f5463a199cfcbfb11c249dc	天天记账DailyCost	历史应用
+V	com.sf.activity	s_bd08f1fd33338ed073eaecf97003dd2b	顺丰速运 · 2015 版	生活服务
+V	com.sfbest.mapp	s_f01e95a7c763694c188f22db728204a0	顺丰优选	历史应用
+V	com.sfht.m	s_12601c7286a0883d83211637c885410f	顺丰海淘	历史应用
+V	com.sg.android.EggLinkLink.dandan	s_3357d0f5cfbb8fa38d3e243ca8dce93c	蛋蛋连萌	历史应用
+V	com.sg.android.fish	s_c9bb68dd34fe5477dec90b91c6d979fe	捕鱼之海底捞-致青春	历史应用
+V	com.sg.finditfree	s_8d7ea7b7a1b17413aa7d56ee3c4d3d6b	轻松找不同	历史应用
+V	com.sg.sledog	s_65382607e60a183c9a03a3238bef25b1	搜狗号码通	历史应用
+V	com.sgiggle.production	s_39be030adc415a0510938c753da72a8d	Tango	历史应用
+V	com.sh.cm.busihall	s_8f8f59c41cd0ec3de5f0b56c88704b20	上海移动掌上营业厅	历史应用
+V	com.shanbay.news	s_11a0f331bac2d1785634ebca4316d2a8	扇贝阅读 · 2017 版	新闻阅读
+V	com.shanbay.reader	s_bf59377c3e0cf045cfa42786ef188e47	扇贝读书	历史应用
+V	com.shane.littlecartoonist	s_00940fd26a48f279a376de34375bfc23	人人漫画家	历史应用
+V	com.shangpin	s_e95274b327659abdce4876fc16393279	尚品网	历史应用
+V	com.shazam.android	s_0776b21860b8c6d4b2c076278813ed6b	Shazam · 2015 版	娱乐
+V	com.shazam.android	s_50304ea60f3c7bf0834db4901f9b9298	Shazam · 2015 版	娱乐
+V	com.shijiebang.android.shijiebang	s_cf074ba4923010a2066c6e45ffc33e82	世界邦行程大师	历史应用
+V	com.shmetro	s_e166889188b0f1108a10937225fc3819	上海地铁	历史应用
+V	com.showself.ui	s_759624c0ae97b4c510dab295bcdc50ef	秀色秀场	历史应用
+V	com.shsh.shss_android	s_ceab07fe5217dc96c10f6d25b5d327eb	食事求是	历史应用
+V	com.shuqi.controller	s_48c86556800be239688c6bc13648bb4a	书旗小说 · 2019 版	新闻阅读
+V	com.shuqi.controller	s_77a475aee3b86af529a333006aa10f36	书旗小说 · ODIN	固件旧版
+V	com.shuxin.android	s_73a534c1cf16b2ab2da19175191617c6	熟信	历史应用
+V	com.sina.sinablog	s_1759899ad79f5691fe859497b425828b	新浪博客	历史应用
+V	com.sina.vdun	s_134a4a9a4a770f62a07199c1cc15fd95	新浪微盾	历史应用
+V	com.sina.videocompanion	s_720bdcb20a9e1174f11227758f3593ac	新浪视频	历史应用
+V	com.sina.weibolite	s_cf9fc67c083e42a4cc1ae03c5d366bbf	微博	社交
+V	com.sing.client	s_f199cd37a6b2c6b81fe4de673bacfa75	5sing音乐	娱乐
+V	com.sirma.mobile.bible.android	s_69c62640702d53c64906b0d4d998df07	YouVersion 圣经	历史应用
+V	com.skycarpenter.fantashooting	s_87e982e42e7fb645088c2692d032435d	奇幻射击	历史应用
+V	com.skype.raider	s_c529d3c3fecc9d20b83fbc6c2c7e36e1	Skype	历史应用
+V	com.slanissue.apps.mobile.erge	s_d0385b0f6a01b551f8900c4f8502199a	贝瓦儿歌	历史应用
+V	com.smartdevices	s_af65dbfb1b910a0a8b15f7ab3adb5824	智器阅读	历史应用
+V	com.smartisan.bbs	s_4a768caf6426d478ba77cac8e2e45d55	锤子科技论坛 · ODIN	锤子系统
+V	com.smartisan.bbs	s_570669e8fb39145524b1b47c9e8cd58a	锤子科技论坛	历史应用
+V	com.smartisan.drivingmode	s_21dcb49d3291b70593a6a5e7c29d5112	锤子驾驶模式	历史应用
+V	com.smartisan.mover	s_df856264a3a3de50f8fa7fa1bc05d9b1	换机助手	历史应用
+V	com.smartisan.reader	s_475c37c528adad8d6dcc6be75ae7e8f0	锤子阅读 · ODIN	固件旧版
+V	com.smartisan.reader	s_c1bc14faf91271fdfd3904e5b0a36b4a	锤子阅读	新闻阅读
+V	com.smartisan.reader	s_d9b1806866196a2b7b13bcbf75abb164	锤子阅读 · ODIN	锤子系统
+V	com.smartisanos.appstore	s_1765405f8303d3676bf43569c253a5f6	应用商店 · ODIN	锤子系统
+V	com.smartisanos.appstore	s_f2a1b0e4162430469c0ce3b195de2c8a	应用商店 · M1	锤子系统
+V	com.smartisanos.calculator	s_b8720545b266cbda0eeb006a2d49b897	计算器 · ODIN	锤子系统
+V	com.smartisanos.cleaner	s_0578e294247906e5f9827e1a2dacbe2e	垃圾清理 · M1	锤子系统
+V	com.smartisanos.cleaner	s_b45cfcd36ac4cf407a5656fb93e06c17	垃圾清理 · ODIN	锤子系统
+V	com.smartisanos.clock	s_279f76a452ead56f4bf84ad5f42da9ad	时钟 · ODIN	锤子系统
+V	com.smartisanos.clock	s_f3b88e1224a7023ae4fedddecfd524f0	时钟 · M1	锤子系统
+V	com.smartisanos.cloudsyncshare	s_35015080b62bfb551c0835429776aafe	欢喜云 · ODIN	锤子系统
+V	com.smartisanos.cloudsyncshare	s_3c50f00474c602de12ec125b46f18362	欢喜云 · M1	锤子系统
+V	com.smartisanos.filemanager	s_5c4e9734d841578afaeb25adae6969a3	文件管理器 · ODIN	锤子系统
+V	com.smartisanos.gamestore	s_32d6362d60413cb12879e8ee5d9dbd64	游戏中心 · ODIN	锤子系统
+V	com.smartisanos.gamestore	s_bc6e6f53936f2b97ea8f2a5073a9f7a7	游戏中心 · M1	锤子系统
+V	com.smartisanos.handinhand	s_7d64f49c9ca669c2a7b019fffa260ea7	远程协助 · ODIN	锤子系统
+V	com.smartisanos.ideapills	s_3a039c0740cdcb095d20ec84250202aa	闪念胶囊 · ODIN	锤子系统
+V	com.smartisanos.ideapills	s_3aa50b5f7e05eee8ccb4e84f2fa02bb5	闪念胶囊 · T1	锤子系统
+V	com.smartisanos.launcher	s_77f4b229dbf97ab77e7c6d6a60e4a6bb	锤子桌面 · M1	锤子系统
+V	com.smartisanos.magicflow	s_3a9d574358ff31ba78e9c1ae0b508eeb	快捷桌面 · ODIN	锤子系统
+V	com.smartisanos.music	s_2870950c06babc80075dfa19ff4f890a	音乐 · ODIN	锤子系统
+V	com.smartisanos.notes	s_00be622fd69ca8927c8f2a9ef347a3eb	便签 · ODIN	锤子系统
+V	com.smartisanos.notes	s_23345db2634dab8d6479ba6c9035b445	便签 · M1	锤子系统
+V	com.smartisanos.notes	s_8b3539e9492f8aa90eaad8e42f485226	便签 · T1	锤子系统
+V	com.smartisanos.quicksearch	s_c1455759ca2826022920f95d2b56c058	搜索 · M1	锤子系统
+V	com.smartisanos.quicksearch	s_ebdc4214c945565278c36597e13426c6	搜索 · ODIN	锤子系统
+V	com.smartisanos.recorder	s_1405164896f838ef2bde7356054e9a4c	录音机 · ODIN	锤子系统
+V	com.smartisanos.screenrecorder	s_6b86dfb8aef2e9c2721a706ece8ef424	屏幕录像 · ODIN	锤子系统
+V	com.smartisanos.security	s_575b08b0952429986691df23e7e55dbc	手机管理 · ODIN	锤子系统
+V	com.smartisanos.sidebar	s_2fddca2a63d7f265b1dcb3cb70e4ed96	一步 · M1	锤子系统
+V	com.smartisanos.sidebar	s_e94be19147a2f309816e6b5d6dca86f2	一步 · ODIN	锤子系统
+V	com.smartisanos.sidebar	s_f3abeb3da8b1076783f88c4a635ba6d8	一步 · T1	锤子系统
+V	com.smartisanos.updater	s_56c1fb268f7fe720848eebed8c207724	Smartisan 更新 · ODIN	锤子系统
+V	com.smartisanos.updater	s_702f4ee568d2fc55032839392166147b	Smartisan 更新 · M1	锤子系统
+V	com.smartisanos.weather	s_504acac8f2d81207f9990beee496700d	天气 · M1	锤子系统
+V	com.smartisanos.weather	s_f9211d36cdd516c4ee5ed6962b1913c3	天气 · ODIN	锤子系统
+V	com.smile.gifmaker	s_d3bcb1cd00b271c50b9afa5f075620cf	快手 · 2014 版	娱乐
+V	com.smzdm.client.android	s_6098284b1e9eaeddf1f0e3bf4354391a	什么值得买 · 2015 版	购物
+V	com.snapchat.android	s_f9c8eb1c79597ca683e4f142778e6230	Snapchat	社交
+V	com.snda.cloudary	s_e95c6f799dd2f4b8d1709207f4e50f11	云中书城	历史应用
+V	com.snda.inote	s_4a04fdf0d9d0f5e0836c31f350c3f57f	麦库记事本	历史应用
+V	com.snda.tt	s_20ba1304cb8751f50bd09868a4ba9951	通通免费电话	历史应用
+V	com.snda.wifilocating	s_733ff3a9bca5ec0505145498d9dd0334	WiFi万能钥匙 · 2014 版	工具
+V	com.socialnmobile.dictapps.notepad.color.note	s_659ee391d164f27861ec90aad3610201	ColorNote	历史应用
+V	com.soft.blued	s_ed35507f0b045d27fbbac2ced3d6befb	Blued · 2017 版	社交
+V	com.sogou.map.android.maps	s_8b49de1bb3fc3de48f8af861de20dc5c	搜狗地图 · 2014 版	出行
+V	com.sogou.map.android.sogoubus	s_e695c6535fc5adf450ea9ef28c13ce57	搜狗公交	历史应用
+V	com.sogou.wallpaper	s_07042588a847044c02661fe56124c18b	搜狗壁纸	历史应用
+V	com.sohu.auto.buyauto	s_e9ebc1d121fd40afc3d24de93579c1d7	买车宝	历史应用
+V	com.sohu.auto.helper	s_849867e0407341e9cad0abb3903d35af	违章查询	历史应用
+V	com.sohu.inputmethod.sogou	s_d6d93a6989f39d2ab0721b88edbf3946	搜狗输入法 · 2014 版	工具
+V	com.soku.videostore	s_8b5ab45c0df208c636063b0c237a07d1	搜库视频	历史应用
+V	com.sony.playmemories.mobile	s_d4f72fc31a7e77c60251d8483a453cd6	Imaging Edge Mobile	历史应用
+V	com.sony.store.china	s_2537bafb994d9bdcea5d11e04a894445	索尼中国	历史应用
+V	com.sony.tvsideview.phone	s_33d160c4c770a2f3836b635956c0b51c	Video & TV SideView	历史应用
+V	com.sonyericsson.album	s_e309c913f8ad84b14356d0a2ef660d58	Gallery	摄影
+V	com.sonyericsson.android.camera	s_abac8672d4fb894b14e3eb4c0aabbcae	相机	系统
+V	com.sonyericsson.android.socialphonebook	s_377b0e1302be403f8368e9dec2b10e93	联系人	系统
+V	com.sonyericsson.conversations	s_db6efd9599d0294ed51242f2c495bda7	信息 / Messages	系统
+V	com.sonyericsson.extras.liveware	s_3419d88804e7cf8493deeac92516e684	智慧型连线	历史应用
+V	com.sonyericsson.fmradio	s_93437472e1063e8ad8f0a8d85b9a936b	收音机	娱乐
+V	com.sonyericsson.music	s_d83c1c073923a410533ae6820fdaef11	音乐	系统
+V	com.sonyericsson.organizer	s_7623076571b2e4d711e7628ed43db443	时钟	系统
+V	com.sonyericsson.playnowchina.android	s_4f847c053fbe5581c985e4010f21cff3	索尼 PlayNow	历史应用
+V	com.sonyericsson.updatecenter	s_2c2d7c9f3025148b27d0b5c841525289	索尼更新中心	历史应用
+V	com.sonyericsson.video	s_3e2a3d78ee55c01902de7afe628944c3	视频	娱乐
+V	com.sonymobile.cta	s_913d40c14e8327300e6d57433216e3ed	应用权限管理/App access management #Sony	工具
+V	com.sonymobile.sketch	s_325f67cda4bd4b40cbd434962e0f31df	Sketch	历史应用
+V	com.soufun	s_626975bfbb3e737235cc5b43d86e674e	搜房帮	历史应用
+V	com.speedsoftware.rootexplorer	s_04088c55886940e8f960c20170fa72de	RE文件管理器	玩机工具
+V	com.sponia.ycq	s_2cd49ab829a4d1a676df952ca59dd181	洋葱圈	历史应用
+V	com.sportqsns	s_2efb8b590b98a4af0baa8eab051f50e1	去动	历史应用
+V	com.spotify.music	s_fb87c7cc85fc54ee31614f7f0fa5e6b8	Spotify	娱乐
+V	com.sqt001.ipcall	s_82283f85faf812c95e668c77307a4b40	省钱通	历史应用
+V	com.ss.android.article.news	s_d5a5da7e48be49fbb8e2904d553ba3f7	今日头条 · ODIN	固件旧版
+V	com.ss.android.article.video	s_56e18dd69ee5107553e456884a7946f0	西瓜视频 · ODIN	固件旧版
+V	com.ss.android.essay.joke	s_0c4b3b3b79af7f7f5d771e478af88394	内涵段子	历史应用
+V	com.sskj.flashlight	s_79c42ba757f5dbfeee8c25b0301eccee	随手电筒	历史应用
+V	com.sspai.dkjt	s_312d40b01b209faccb12caff2ca59764	带壳截图	历史应用
+V	com.star.talk.startalk	s_e29bcf3bb5698ad683084e6cd3945b5e	萌Mark	历史应用
+V	com.starbucks.cn	s_ca0edc1fee8b3b34602492a82b9ffa8b	星巴克 · 2017 版	生活服务
+V	com.starwood.spg	s_44eb92f3f1febc618044dbfcc2b1a064	SPG俱乐部	历史应用
+V	com.storm.smart	s_fede8b295bcb0e4f8a99a4b6ce31ae81	暴风影音	历史应用
+V	com.stubhub	s_c6908db501a89bfe263645edcc43592e	StubHub	历史应用
+V	com.studioirregular.pop	s_e8c0d5d3c8f35c6c6cd77b1688e72792	POP	历史应用
+V	com.subatomicstudios.fieldrunners2	s_812f43b6d5b41ed1a1a26350aed62746	坚守阵地2	历史应用
+V	com.subject.zhongchou	s_594cdbd2f27bb704c3d334bd891f9dca	众筹网	历史应用
+V	com.suning.mobile.ebuy	s_814a714ba881a03255732ad5c8666fe2	苏宁易购 · 2014 版	购物
+V	com.supercell.boombeach	s_315a6d2f8bfb658294bc731b904dbb18	Boom Beach	游戏
+V	com.supercell.clashofclans	s_0509b38d5c0f73e3d3acd3d81735e967	部落冲突	游戏
+V	com.supercell.clashofclans.uc	s_0509b38d5c0f73e3d3acd3d81735e967	部落冲突	游戏
+V	com.supercell.clashofclans.wdj	s_0509b38d5c0f73e3d3acd3d81735e967	部落冲突	游戏
+V	com.supercell.clashroyale.mi	s_b6610134fef39ebaac635ec74e3e7e8c	皇室战争	游戏
+V	com.supercell.clashroyale.qihoo	s_b6610134fef39ebaac635ec74e3e7e8c	皇室战争	游戏
+V	com.supercell.clashroyale.uc	s_b6610134fef39ebaac635ec74e3e7e8c	皇室战争	游戏
+V	com.supercell.clashroyale.wdj	s_b6610134fef39ebaac635ec74e3e7e8c	皇室战争	游戏
+V	com.sxy.ui	s_fb50c2b87967b712506738a8f276e8bd	Welike微博客户端	历史应用
+V	com.sythealth.fitness	s_f9dc744d9d6a508f29557fb66992cb18	轻加减肥	历史应用
+V	com.sz.order	s_92481e96c36cedd6281e6a9c13ec8257	爱牙	历史应用
+V	com.szzc.ucar.pilot	s_8e8872a8dccf17b96f23925b5d34dfa9	神州专车	历史应用
+V	com.tadu.android	s_49e80a4399eb4364072dc825065bb3da	塔读文学	历史应用
+V	com.taguage.whatson.easymindmap	s_ea2ee6c88fffc8c70f3cf6c3eead0022	思维简图	历史应用
+V	com.talicai.timiclient	s_1d4cd4d73ddd7c81d3e4697729321e4a	Timi记账	历史应用
+V	com.taobao.caipiao	s_dd948bc748d3d92623673367198bd2f5	淘宝彩票	历史应用
+V	com.taobao.fleamarket	s_f576861e47fcc778d9d026546cd52d53	闲鱼	购物
+V	com.taobao.ju.android	s_4c5ce87f83b9dc09a9686a11ec12dfaf	聚划算	历史应用
+V	com.taobao.mobile.dipei	s_0abac706a0f11a2bee329a29260c91ba	口碑 · 2014 版	生活服务
+V	com.taobao.reader	s_5471b045949390f58bdbbd54a86bed9f	淘宝阅读	历史应用
+V	com.taobao.taoban	s_c9f1a9d4e75fd5c8663e2d0b4a179fe0	淘伴	历史应用
+V	com.taou.avatar	s_152c9de61a4d6490380c72a110765a35	头像淘淘	历史应用
+V	com.taptap	s_b7a3fefe44d23131b34779618cc28f56	TapTap	应用商店
+V	com.target.ui	s_d5461e76e027449a1e17b6eab9682eba	Target	历史应用
+V	com.tc.tt.activity	s_1baebe0b2f8e9d7604ca124c2e36f365	多趣旅行Pro	历史应用
+V	com.teambition.teambition	s_4cfbb87110fb2eab45955153a2b09563	Teambition	历史应用
+V	com.teayelp.whereareyou	s_709540760955711f7cf9fc4208f4a5a2	找你妹	历史应用
+V	com.technode.yiwen	s_714436650ed1c6d8f61058d69907b004	一问	历史应用
+V	com.ted.android	s_fd4f38ed00d1aad2d622bac9cff52eb4	TED	教育
+V	com.teewoo.app.bus	s_4e4b11870f993fb0d79ac54bc485b959	兜兜公交	历史应用
+V	com.telenav.doudouyou.android.autonavi	s_0070b07aafaf264643c3e60da4635a0c	兜兜友	历史应用
+V	com.tellswell.lecigou	s_04c0618848f8083d472d04d10778f604	好物	历史应用
+V	com.tencent.WBlog	s_1af729693a0e2f0b349b6fef781763a5	腾讯微博	历史应用
+V	com.tencent.androidqqmail	s_9e6f395953a74c3269d596eb0127ba3e	QQ邮箱 · 2017 版	办公
+V	com.tencent.game.SSGame	s_0d4159236d4a196643eec2323abca435	天天飞车	历史应用
+V	com.tencent.game.rhythmmaster	s_427447971c36a6eab03e9f601a7afe88	节奏大师 · 2014 版	游戏
+V	com.tencent.king.candycrushsaga	s_3f08a17314d9e86e0fd8648b06d39327	糖果传奇	历史应用
+V	com.tencent.lian	s_5c5f7330435d88c79d505e2a02a8ef0c	天天星连萌	历史应用
+V	com.tencent.lightalk	s_06cfaa208f5fc16c895cdb3ef7150bc0	腾讯来电	历史应用
+V	com.tencent.loverzone	s_c841c067521d5f009d36525f70fa06df	QQ情侣	历史应用
+V	com.tencent.mm	s_3afcc2ebdb2af74056016539a9e5a002	微信 · 2014 版	社交
+V	com.tencent.mobileqq	s_96fd7969f438faec4590bba4127e1241	QQ · 2016 版	社交
+V	com.tencent.mobileqq	s_f5414b46358e7bf2e9b6cdbd152df8d5	QQ · 2019 版	社交
+V	com.tencent.movieticket	s_d5d5e36fce8e08dbce02e7426a4e32f5	娱票儿 · 2015 版	生活服务
+V	com.tencent.mtt	s_3d3b1c17dec7e6118b9a21dee91df39e	QQ浏览器 · 2016 版	工具
+V	com.tencent.mtt	s_816b8d59039e3074b76a7556e2d7f64c	QQ浏览器 · 2019 版	工具
+V	com.tencent.navsns	s_0d71d63bc7233ba19e228fcb48458ae4	腾讯路宝	历史应用
+V	com.tencent.news	s_08a440e8cbdc964503b4a3f3861ce463	腾讯新闻 · 2017 版	新闻阅读
+V	com.tencent.nmrq	s_4004f7e91d036d168cf598f708b180f3	新部落守卫战	历史应用
+V	com.tencent.qpaint	s_23fd86e039057b15439832c21ab32d5d	小Q画笔	历史应用
+V	com.tencent.qqbus	s_1d92bcfa9620fafe29a5ea586a7a71b5	腾讯实时公交	历史应用
+V	com.tencent.qqcamera	s_ea501089861dda44191491ea90ee261c	魅拍	历史应用
+V	com.tencent.qqlite	s_2612ee2ce67de846638dda119fefba9e	QQ极速版 · 2016 版	社交
+V	com.tencent.qqmusic	s_b8c89ca6bcbf5c96376c39ffaf3344cd	QQ音乐 · 2018 版	娱乐
+V	com.tencent.qqpimsecure	s_293150ad8ced3a0ef3b1494d5573f781	腾讯手机管家 · 2017 版	工具
+V	com.tencent.qqpimsecure	s_ee9968382282ee67e36fd56cfce15e8d	腾讯手机管家 · 2019 版	工具
+V	com.tencent.qqpinyin	s_1bc23c512322819b8984323c159ae45b	QQ输入法 · 2017 版	社交
+V	com.tencent.qt.qtl	s_34a92ed9927641bdf283dba21589f1af	掌上英雄联盟 · 2015 版	游戏
+V	com.tencent.radio	s_c01a7af31fd4d3d420aa588755686f36	企鹅FM · 2017 版	娱乐
+V	com.tencent.tmgp.mt2	s_7c202363b18d6c444bde1606c8e79a0f	我叫MT2	历史应用
+V	com.tencent.tmgp.sgame	s_2782ccb9623b00771b63db712c4ec463	王者荣耀 · 2019 版	游戏
+V	com.tencent.tmgp.supercell.clashroyale	s_a52b7602e45bcc231842cddcd2006168	皇室战争	游戏
+V	com.tencent.token	s_af70803f1d8c16474c4e0faf2b91249b	QQ安全中心 · 2016 版	社交
+V	com.tencent.ttpic	s_752e3e12bfe53f2ef2902be763f80c74	天天P图 · 2017 版	摄影
+V	com.tencent.weishi	s_051cef74450ff586c4d5037a3f9c1dcf	微视 · 2014 版	娱乐
+V	com.tencent.wequiz	s_405dc9bf91f77bc04e27969757d41bf2	脑力达人-不启用	历史应用
+V	com.tengchong.juhuiwan	s_ccebeeef5e0af770613e81035704e9ae	聚会玩	历史应用
+V	com.tenpay.android	s_2168c12b183f46d3a6860c22a478dfc2	财付通	历史应用
+V	com.textra	s_1645d2cd3d02967bc71a85a6edec5b7a	Textra	历史应用
+V	com.thankcreate.EasyAdventure	s_e09e9b31d81bb9568feec5c129522f39	比较简单的大冒险	历史应用
+V	com.thankcreate.NormalAdventure	s_8c1c032af920d1fb17f2a528a7c6cb83	正常的大冒险 完美版	历史应用
+V	com.thankcreate.StrangeAdventure	s_1bf02cd53f50a5d2afbee45b6ce308c4	奇怪的大冒险	历史应用
+V	com.thinkernote.ThinkerNote	s_86772b9ef306a12f466364edd50a36ea	轻笔记	历史应用
+V	com.thundersoft.hz.selfportrait	s_2623b7c8ed8dfe4d3b19f22c5147144f	伊拍相机	历史应用
+V	com.tianming	s_77a50e867b1952dbaf0375ce5e673eeb	快说语音助手	历史应用
+V	com.tiantianmini.android.browser	s_5c92e27680f6928986f38d725f64cd78	天天浏览器	历史应用
+V	com.tiantonglaw.readlaw	s_58aee21a91c11d6cb0b730d9678bfab7	无讼律师-法律	历史应用
+V	com.tiexue.ms	s_c8349d8a827f835fa15d42acb635cff5	铁血军事	历史应用
+V	com.tieyou.train.ark	s_26013dcbdbdd1d828e7584d2a52f16f5	铁友火车票	历史应用
+V	com.tigerknows	s_657cbf9f5b239df3480d9b268c02488c	老虎地图	历史应用
+V	com.ting.mp3.qianqian.android	s_76b3e2ecbe33fa9e736e95a7d5adabab	千千静听百度音乐版	历史应用
+V	com.todoist	s_5aa98d19fa8c44ea5fa315d9fa8ec2e4	Todoist	办公
+V	com.togic.livevideo	s_5edce0372c339ea57cb58808e2921d65	泰捷视频 · 2015 版	历史应用
+V	com.togic.livevideo	s_62b7c71e81b5cc5db04371a16d4a27c3	泰捷视频	历史应用
+V	com.tokyo.totheend	s_e6769fcadfc0a4c464476eb53965ec6e	终结齿轮	历史应用
+V	com.tongbanjie.android	s_597e9b289d9f02543ee2f5b98c732120	铜板街	历史应用
+V	com.tophotapp.tinyrunner	s_0973f1031bc23104c6b8bdfdec02adcc	酷跑达人	历史应用
+V	com.tortoisekungfu.shoudiantong	s_ab7f5ae71cf7e2fa120f60d95d4c79de	手电筒	历史应用
+V	com.towords	s_cfd8fee49598b163762b0f3459912b37	拓词	历史应用
+V	com.trello	s_08fd8cb8843e8d7873cf7c319dc45205	Trello	办公
+V	com.trinitigame.android.kungfuwarrior	s_496c9f2d6b5db1e3f1eada4295dd87a8	功夫战士	历史应用
+V	com.tripadvisor.tripadvisor.daodao	s_c9f6b5b18eeaf9e4980c62000ab4822c	Tripadvisor 猫途鹰	历史应用
+V	com.trivago	s_5dda300c6ce22a9c914d7b801c87615d	Trivago	历史应用
+V	com.ts.zys	s_58e6797f46ba94d48a8804cb932c0ffe	快速问医生	历史应用
+V	com.ttpodfm.android	s_db54bfbcce7e3ed254c0171423517ad2	天天FM	历史应用
+V	com.ttyongche	s_a8f196fd49af65270700a29245344f32	天天用车	历史应用
+V	com.ttzgame.bigbang	s_0091382fbe5bacd1f51a31199da20e1a	进化Go	历史应用
+V	com.ttzgame.pond	s_39a2041f067f036b5d4544acee52b350	浅塘	历史应用
+V	com.ttzgame.puzzle	s_4e764aedb2e51ff80244ce20ff505fe3	像素积木 PixelCraft	历史应用
+V	com.tuan800.android	s_ee0da70e08605b42ec3545ad47dbb78a	团800	历史应用
+V	com.tudou.android	s_e35d76348105342147c5a51eecde1d96	土豆视频 · 2015 版	娱乐
+V	com.tuicool.activity	s_c6baa183e407f6e3074b1fea0cff84c3	推酷	历史应用
+V	com.tujia.hotel	s_0889dc4f5d934c64ce2b09d7dd8f8787	途家民宿	历史应用
+V	com.tulip.android.qcgjl.ui	s_ecf0e31f62b60e70477428396560f6ec	全城逛街	历史应用
+V	com.tulipsport.run	s_dbb50b3098d9223d6c0eb82027650fe1	郁金香运动	历史应用
+V	com.tumblr	s_e4e62d3c54f674af2315e9cfcf80278d	Tumblr	社交
+V	com.tuniu.app.ui	s_71adc1fe51a7c290b501bcb508042221	途牛旅游 · 2017 版	出行
+V	com.twentyfirstcbh.radio	s_2c9eaba1f3ec916c5f67e6094ee2c278	21电台	历史应用
+V	com.twentyfivesquares.press	s_ef6436632eb298a7659a42b95a9b3aa3	Press-轻松阅读资讯	历史应用
+V	com.twitter.android	s_2160cdf82314a2d9a101cef397dfd1bf	X（原 Twitter） · 2014 版	社交
+V	com.twitter.android	s_d91aefc70f26f0600a2204cfb872e248	X（原 Twitter）	社交
+V	com.twoba.taoke	s_c127141d0308fb5216ff22b1a49e29f2	白菜价折扣	历史应用
+V	com.twodboy.worldofgoofull	s_33596b92bd782743a9805f1d94006e7d	粘粘世界	历史应用
+V	com.ub.main	s_3a6a8496590a4f78da957aad163a0ae2	友宝	历史应用
+V	com.ubercab	s_04f8d0d05f0ca23a8ff5744f2ec9220c	Uber	出行
+V	com.uc.browser.en	s_1345942c1608db655c78517977870e71	UC Mini	历史应用
+V	com.umonistudio.tile	s_7b4bd047f9c9a02f13577c19c532d391	别踩白块儿	历史应用
+V	com.underwood.calendar	s_61142bbd19430ed1709eae8ee70dfb1b	Today Calendar	历史应用
+V	com.unison.miguring	s_5a380aa9084f652aa81e6098be98986e	咪咕铃声	历史应用
+V	com.unnoo.quan	s_5395555fbbef7fc3430588de60eab339	知识星球	历史应用
+V	com.updrv.lifecalendar	s_d735c77d8f2056fa1bf635d68b3f6d2c	人生日历	历史应用
+V	com.ustwo.monumentvalley	s_c6f4c391df7d1207c123f64a82fc3c72	Monument Valley	历史应用
+V	com.ustwo.monumentvalleyzz	s_c6f4c391df7d1207c123f64a82fc3c72	纪念碑谷	历史应用
+V	com.uu	s_583f2a24fd3c82c1eae71bf8af14ba46	UU电话	历史应用
+V	com.uu.uueeye	s_d64b4b36722a7cb2fb8cdd9562e000f8	悠悠驾车	历史应用
+V	com.uu.uunavi	s_65638589bf77ad6ecd39e3e3d9f10a05	悠悠	历史应用
+V	com.valvesoftware.android.steam.community	s_6fc6ee2509d2bda76f91b1362dea5f92	steam · 2019 版	游戏
+V	com.vancl.activity	s_11d535a6d358f44f1a860247d32c10cd	凡客诚品	历史应用
+V	com.vbuge	s_ab964a6592ccf1968517aeefafbdcbca	不格	历史应用
+V	com.veewo.Get10	s_1b29e78f13cdf28c924a888e86285bc6	合到10	历史应用
+V	com.viber.voip	s_5dd26f46faed32aa19c4bc54365db762	Viber	社交
+V	com.vimeo.android.videoapp	s_a945253b36b862c0923431d89fa78285	Vimeo	娱乐
+V	com.visionobjects.calculator	s_480846dd00db1b0f0eefc8825e8b3285	MyScript 计算器	历史应用
+V	com.vmall.client	s_92702124be6319ed1a222b9d8357b9f0	华为商城	购物
+V	com.vodone.caibo	s_06d11c0f6f5d717f5ceaefdfcff83671	彩票365	历史应用
+V	com.voice.assistant.main	s_e67de308ab5e2ff3af99a28a1e0fce63	智能360	历史应用
+V	com.voice360.main	s_0c82cf0391e9eb2c8e51ada3eeb84723	通话录音	历史应用
+V	com.voicedragon.musicclient	s_6fa0580ec47ba787875b5721d78d2ef2	音乐雷达	历史应用
+V	com.vsco.cam	s_d1eb99b5f568542b8e3faf555e5f520f	VSCO: 照片编辑和视频编辑器 · 2015 版	摄影
+V	com.wacai365	s_33859ff6175eeda6b30e7feb74202692	挖财记账	历史应用
+V	com.wacom.bamboopapertab	s_d33330ce4204c681a1d55f4104b528e9	Bamboo Paper	历史应用
+V	com.wallstreetcn.news	s_0f7ed202ea88b7dc584eb3d9ed3e91a5	华尔街见闻	历史应用
+V	com.wandoujia	s_f42058af4f103516d28e63509dc8c77c	豌豆荚一览	历史应用
+V	com.wangai.petCrash.wdj	s_5471006fecf6feeea14b6f0520fc7359	进击的小怪物	历史应用
+V	com.wanmei.mini.condor.uc	s_06ed28fc30230c1fd6ae6da4d1d47517	神雕侠侣	历史应用
+V	com.washingtonpost.android	s_109bb8f816bce12be35cd52b3e208c73	华盛顿邮报 · 2015 版	历史应用
+V	com.washingtonpost.android	s_18b3d17e163a94f57822e9c21fc67f7f	华盛顿邮报	历史应用
+V	com.waze	s_a59ffdef1ab68de1e2d148982f81a7f1	Waze	出行
+V	com.wealoha.social	s_bdd4dead5cd054dc6cde8911a88f9e55	Aloha	历史应用
+V	com.weather.Weather	s_774216d52faff67dc4f57b83e0c60e01	The Weather Channel	历史应用
+V	com.weathernews.sunnycomb	s_b0282babe5414ae491b806ff70ddb0fb	Sunnycomb天气	历史应用
+V	com.weheartit	s_0d9e4b7ee145c2cda1a97470fa78be4b	心水美图吧 We Heart It	历史应用
+V	com.weico.plus	s_2fc1ae75e6bbec1b9c8619d2ad912bc6	微可拍	历史应用
+V	com.weiju	s_4c578dd6740737ff2f7ab399693b4471	微聚	历史应用
+V	com.welove520.welove	s_8a4b44437e96b469207e85706d385db9	微爱	历史应用
+V	com.wengu	s_ce3f8bad8912b3e143901fbcb8f0f767	手机炒股票-问股	历史应用
+V	com.whatsapp	s_d3bcc131945bf84a9afc2e1a71ff0a23	WhatsApp	社交
+V	com.when.wannianli	s_eb8a1c4296c52a387a9860c273e14531	万年历	历史应用
+V	com.witmob.gq	s_b682297af42dd36e959481627aa11767	GQ智族男士	历史应用
+V	com.wochacha	s_1b4e794873ea8f6814b1b585dc3b5bc5	我查查	历史应用
+V	com.wochacha.android.enigmacode	s_c59aa55a5e26b56090a08406f48053ff	我查查二维码	历史应用
+V	com.wokamon.android	s_bf6f24471c7cc28be151b0a15f990fb7	Wokamon走星人	历史应用
+V	com.worktile	s_1b2a1c2460dbc49a1a45b646bb117aee	Worktile	历史应用
+V	com.wowenwen.yy	s_0fcb7ab76e0221acb4d434bbbf8e510a	搜狗语音助手	历史应用
+V	com.wowotuan	s_4c57f01fc24422d3ad3b02484520d02f	窝窝团	历史应用
+V	com.wowsai.crafter4Android	s_4cdc7bd9751ca05eee4044809cec5a08	手工客	历史应用
+V	com.wsandroid.suite	s_325a651adb982e59bda792fdcfa8400b	McAfee安全软件	历史应用
+V	com.wuba	s_660035a6b1890ad70ea225f2e6b78f45	58同城 · 2017 版	生活服务
+V	com.wuba.jiazheng	s_7d9717624e8af8cdf5ff74ec7cfc5254	天鹅到家极速版	历史应用
+V	com.wujiemedia.app	s_b1bb2396de628337758ab711fbee827d	无界新闻	历史应用
+V	com.wumii.android	s_89954fd20e5ff4ad9a6c95be938edfa9	无觅阅读	历史应用
+V	com.wumii.android.mimi	s_497ffbfc35962622c57684c856838f80	无秘	历史应用
+V	com.wunderkinder.wunderlistandroid	s_a99b8c9634d91a7e504e4c10fb62097c	Wunderlist	历史应用
+V	com.wzm.moviepic	s_ed9a6d4c1f8ca126caea046c84e126f3	图解电影	历史应用
+V	com.xcar.activity	s_30a6e92570b8690a866cb70c6f976e24	爱卡汽车	历史应用
+V	com.xcar.kc	s_3755775d8990b51a380d1aa93a33483d	爱用车	历史应用
+V	com.xdf.recite	s_37769dd91caaa1076092865e66fdb5f1	乐词	历史应用
+V	com.xfplay.play	s_7fe84fc128105985663d5706cc4ca157	影音先锋	历史应用
+V	com.xfzd.client	s_3635979873eb36c5fb5fb8da03abcb70	AA出行	历史应用
+V	com.xiangqu.app	s_4056c250d9191cf6a32ce9e96439ee05	想去	历史应用
+V	com.xianguo.pad	s_ff6f580134265f7202ce094bb0dd885b	鲜果	历史应用
+V	com.xiaoenai.app	s_8ac3510e65de2ad46b70e160658ae0d3	小恩爱	社交
+V	com.xiaoji.emulator	s_34738eef1c0981d05712b83e93326193	小鸡模拟器	游戏
+V	com.xiaolinxiaoli.yimei.mei	s_5d652d45d9f759dafd0f8535b36ff8ee	小美到家	历史应用
+V	com.xiaomi.account	s_c6e09f570702ca75cc9806db840a903a	小米账号	系统
+V	com.xiaomi.gamecenter	s_38a3d756fea92605105145451ac4da6f	小米游戏中心	游戏
+V	com.xiaomi.market	s_4ef0b1ead784d69107f04b7369369813	小米应用商店	应用商店
+V	com.xiaomi.o2o	s_2b77edde0b3bceda1ecf877b3c4475c2	小米生活	历史应用
+V	com.xiaomi.smarthome	s_cc7bded28cf61dba70f7fe92f55fb378	米家 · 2017 版	智能设备
+V	com.xiaozhu.xzdz	s_28cf4b2a610b687d39d3af638b5ef11a	小猪民宿	历史应用
+V	com.ximalaya.ting.android	s_0a7f5ed1a2f8923be24ea1d7f5f77a06	喜马拉雅 · M1	固件旧版
+V	com.ximalaya.ting.android	s_501055db398066f41a15850488c42326	喜马拉雅 · ODIN	固件旧版
+V	com.xingin.xhs	s_a43b163561e9359f04c87d9a04406065	小红书 · 2017 版	社交
+V	com.xingin.xhs	s_aece3651b5a7ad0b9711cb6ba1f5d88f	小红书 · 2019 版	社交
+V	com.xinli.fm	s_4d8c62bfbd9384f251f625a4b81b6233	心理FM	历史应用
+V	com.xinmei365.font	s_0f74249ead980faf29847af87923d5c0	字体管家	历史应用
+V	com.xisue.zhoumo	s_d3521cdd823ec2000f3763f3c28542f6	周末去哪儿	历史应用
+V	com.xiyili.youjia	s_4888139036a069e98d825b5703c1c611	掌上课表	历史应用
+V	com.xmhouse.android.social	s_c84558dbdeb66946d19830ef1c53ce35	楼吧	历史应用
+V	com.xone.xoneclock	s_99b59e2b3e82852a81111b6c2606497e	XONE闹钟	历史应用
+V	com.xtuone.android.syllabus	s_4bddb5e7db1ef723636ca442e5c5c571	超级课程表	历史应用
+V	com.xunlei.cloud	s_ef452d58da528fdf660b2abc159da61b	迅雷影音	历史应用
+V	com.xunlei.downloadprovider	s_2bdc8756e9f92ea7fc187663f57a09d0	迅雷 · 2019 版	娱乐
+V	com.xunlei.downloadprovider	s_e5b244282e2fcb905ea72b3755e44739	迅雷 · 2016 版	娱乐
+V	com.xunlei.kankan	s_1f2dc29d71966137847d9093d5d24c8a	迅雷看看	历史应用
+V	com.xunlei.share	s_be15b0d073dc1e9c9ade84a4cfad61ea	迅雷离线	历史应用
+V	com.xxsyread	s_c5039bdf4ba76bd4a5208104eaced8e4	潇湘书院	历史应用
+V	com.yahoo.mobile.client.android.flickr	s_2439b5329b0561440b5ae4834abdb647	Flickr	历史应用
+V	com.yahoo.mobile.client.android.mail	s_7aee5346d1ceeb48f20c19ae057575b5	Yahoo Mail	历史应用
+V	com.yahoo.mobile.client.android.weather	s_a29741fd3c49e674cb34de2fe2f367b7	雅虎天气 Yahoo Weather	历史应用
+V	com.yek.lafaso	s_bc7b8f2db75ac6c17e1792db96f82027	乐蜂网	历史应用
+V	com.yelong.jiuzhengzhinnan	s_52571a51ef995a858b3c3a7059f6b677	健康助手	历史应用
+V	com.yelp.android	s_926a683f0fff6401bf85aa774fdfca81	Yelp	历史应用
+V	com.yetang	s_8f53af36f1b4ea164ff5e9d766f32dcb	野糖	历史应用
+V	com.yidian.health	s_0494ba422c0ea28ac7dce47ca0f16d77	健康养生	历史应用
+V	com.yidian.history	s_28ead492cf3de21a10a449b6f575b992	读点历史	历史应用
+V	com.yidian.xiaomi	s_2b177c1c028dbbe640fef2002081b108	一点资讯	历史应用
+V	com.yinyuetai.ui	s_e6eda14cc9858269d411b5b88e4af834	音悦台 · 2015 版	娱乐
+V	com.yiwang	s_909a4edda6fdb5a5ed61158b5b335a64	1号药店	历史应用
+V	com.yixia.videoeditor	s_910792b7e2d40e7031c0b610f78b91c4	秒拍	历史应用
+V	com.yixia.xiaokaxiu	s_42251bb090baf2426005d04fb2a3a858	小咖秀	历史应用
+V	com.ylpw.ticketapp	s_1fd4e68a34e5c78739e1dcde86f7d231	永乐票务	历史应用
+V	com.ymall.presentshop	s_ea04f7952566fe7ff1731af30d724a69	达令全球好货	历史应用
+V	com.ymatou.shop	s_f8b951106310eda330f113d3cb4b437b	洋码头	历史应用
+V	com.yodo1.SD009.megajump	s_59edd927f84d76cf4f1c6eccbed50f19	超级蹦蹦蹦	历史应用
+V	com.yodo1.ctr2.YODO1_01	s_6a7f1c8b23754069495d9e44e0dffaab	割绳子2	历史应用
+V	com.yodo1.ctr_original.YODO1_01	s_c9939ac823f374a6e9883027603e4563	割绳子	历史应用
+V	com.yoho	s_383ad76de3ea00a2e74af0a28db57281	YohoBuy有货 · 2015 版	生活服务
+V	com.yongche.android	s_790751187d3ebe732a27e6aaecaeefef	易到用车 · 2017 版	历史应用
+V	com.yongche.android	s_8a009ae3434745075cfcbdc2d10b5706	易到用车	历史应用
+V	com.yongtai.o2bra	s_2c25c1c9b8867172dfc5605bf11c9c64	氧气	历史应用
+V	com.youan.wifi	s_94ca328aed5bdb7a83e24e8f4929da66	无线WiFi路由器管家	历史应用
+V	com.youba.FileExplorer	s_822a088901395211c113604d69a31cd2	文件管理	历史应用
+V	com.youba.flashlight	s_862872aab1d60895a73e3947ad0e6c55	终极手电筒	历史应用
+V	com.youba.youbacompass	s_ff7de20d6d5fbcfa31bf2624e1cab467	终极指南针	历史应用
+V	com.youdao.bigbang	s_75933cc698fdbb15d099e6cc04eec27c	有道口语大师	历史应用
+V	com.youdao.dict	s_02ccceae431afa63883e1f692fc30707	网易有道词典 · T1	固件旧版
+V	com.youdao.hanyu	s_3ad0f42971e0c91579a35aee919a995a	有道汉语词典	历史应用
+V	com.youdao.huihui.deals	s_6bea4d790e673a210ef748304029e864	惠惠购物助手	历史应用
+V	com.youdao.sw	s_cdbb5505a93277cc3d14e54a0a27fe0d	有道e读	历史应用
+V	com.youdao.translator	s_cedb45f17759eec8bbd22e098d5a6b58	有道翻译官 · 2014 版	办公
+V	com.yougou	s_3af243888d0921ab79b252e263f1648b	优购时尚商城	历史应用
+V	com.youku.paike	s_7c252e3dc3061ee0a2042e3394a93d99	优酷拍客	历史应用
+V	com.youku.phone	s_140caea15aca9570848f8d958159ce62	优酷视频 · 2017 版	娱乐
+V	com.youku.phone	s_6b651b4b5e2e45dc7f90391b4199a200	优酷视频 · T1	固件旧版
+V	com.youlu	s_fea77fcaa086a3846d8adb630957b9c8	微博通讯录	历史应用
+V	com.yourdream.app.android	s_c43f4700db05bb671fb60c8c6018d06f	穿衣助手	历史应用
+V	com.youxiang.soyoungapp	s_3cce4f038f74010d2d8b518156f91f15	新氧美容	历史应用
+V	com.youyuan.yhb	s_a1394ba34ad25a1e2c52b0789d4bb1fc	约会吧	历史应用
+V	com.youyuan.yyhl	s_01b40088b96023b7f3b6424ca8a5698b	有缘网	历史应用
+V	com.yuedong.sport	s_dd6a77e33023dc9424b5e6181a3f4555	悦动圈	历史应用
+V	com.yueren.pyyx	s_8057e5d2cb5b61d325dbd248804d5020	朋友印象	历史应用
+V	com.yufm.deepspace	s_21228cb50791364a1ed4740118e59b16	章鱼FM	历史应用
+V	com.yum.mos	s_97f8004a7fbe693424c28ce76ac2c58b	必胜宅急送	历史应用
+V	com.yundiankj.archcollege	s_81f7b679ffd3f6f8b3c1b55fd67d82aa	建筑学院	历史应用
+V	com.yunfan.topvideo	s_4f06f4e6457eaa7ccc0a751ead7da88a	视频头条	历史应用
+V	com.yunyaoinc.mocha	s_11d9ccc3e1a1248187d8e9996ee0efbd	抹茶美妆	历史应用
+V	com.yuwei.android	s_a74637bcc5356882ae01f0114cd9925b	余味	历史应用
+V	com.ywqc.show	s_33b9f4d43ba6eafcacf1e8b2610be254	微信表情大全	历史应用
+V	com.yx	s_90d9027dc779c107a498b088276c1816	有信	历史应用
+V	com.yx.sunnykitty	s_249368aa2d191ac75492ab638026f218	晴天小猫	历史应用
+V	com.yy.android.sportbrush	s_69d6b599696240dca65ae7e9eedeba1a	体育刷子	历史应用
+V	com.yy.pomodoro	s_dc8d97752ab5b0aa759d641d0789eda2	专心	历史应用
+V	com.yy.yymeet	s_3f63cdb5149a382af9b0543a40b06f55	微会	历史应用
+V	com.yybackup	s_0b17ed7e18b2f4583371fb282e119108	yy备份	历史应用
+V	com.yyets.zimuzu	s_4da38a210999dfcd03d157f575facfb9	字幕组影视	历史应用
+V	com.zdworks.android.zdcalendar	s_e31908daadb55dffbc82c1eca70fe375	正点日历	历史应用
+V	com.zeon.Gaaiho.Reader	s_dc63b14431c856c19c2e126f821014ad	Right PDF	历史应用
+V	com.zhan_dui.animetaste	s_8a048b44a0db8a906ce1cd477c41e69c	AnimeTaste	历史应用
+V	com.zhan_dui.evermemo	s_2992afc34a181b2fc05712a8c69a42ae	Evermemo · 印象便签	历史应用
+V	com.zhangdan.app	s_d3d3272b50d4db064692e339bc682f27	51信用卡管家	历史应用
+V	com.zhaopin.social	s_14d698ab8a52ef5edb72c7c90134d8c0	智联招聘 · 2017 版	办公
+V	com.zhenai.android	s_fbc2d457329962bbee38f9cf8107bf22	珍爱	历史应用
+V	com.zhenqian.camerarulercn	s_fd2618a06f669ea97ba9e87f3f280a00	拍立测 中文版	历史应用
+V	com.zhihu.android	s_6ebc353b27ee4fd51084bf6e7e397c46	知乎 · 2015 版	社交
+V	com.zhihu.circlely.android	s_c034876adddaf9c41eaa3a01464d8f0d	读读日报	历史应用
+V	com.zhimahu	s_ed07193014e9f88c6d8450f347aeaa28	省电宝	历史应用
+V	com.zhubajie.client	s_511018473f93c1e1c605d12ce9602a18	猪八戒	历史应用
+V	com.ziipin.homeinn	s_cc45adb8d07f468211f967a450ea9b7f	首旅如家	历史应用
+V	com.zinio.mobile.android.reader	s_c6e430858941aded0e92e6376f8828a8	ZINIO - 杂志的书报摊	历史应用
+V	com.zte.backup.mmi	s_ce8cbfe30ca587c8c2d8abd7b8375e21	备份和恢复	历史应用
+V	com.ztgame.bob	s_eefed749063b997c443d68b717bb4228	球球大作战 · 2019 版	游戏
+V	com.zuimeiso	s_07fcf150601f6ad50c7631f90ac04941	最美搜衣	历史应用
+V	com.zuzuChe.wz.bj	s_7f699f8572ec0a270b5db3651aa5df56	北京交通违章查询	历史应用
+V	com.zuzuChe.wz.gd	s_ecdc01098c4259f4aad735dd48186c6d	广东交通违章查询	历史应用
+V	com.zuzuChe.wz.sc	s_0937ac8fd020bed20590f5c8ceebe8a3	四川交通违章查询	历史应用
+V	com.zuzuChe.wz.sh	s_b114a0ff0d49f344f436a7f534dcf64f	上海交通违章查询	历史应用
+V	com.zynga.fatpebble.clayjam	s_0fbbe6c6b4c917f524f3e28bf9991380	粘土世界 完美版	历史应用
+V	com.zzenglish.client	s_7cb8193eba67db652ea7f535ad347dbf	掌中英语	历史应用
+V	ctrip.android.view	s_ae29270fca3e1fc3b65037e3797c50ef	携程旅行 · 2014 版	出行
+V	de.ifdesign.awards	s_55737c26dbf1eaabf2dca960dddf063d	iF设计	历史应用
+V	de.motain.iliga	s_e586d8279ae0c5b7670b44c3bf23a06a	OneFootball	历史应用
+V	de.stocard.stocard	s_50d3b6bf0823ebc9114d0d2cd840c419	Stocard	历史应用
+V	dji.pilot	s_3d90b0223606bc256ffc6fa30a26d062	DJI Pilot	历史应用
+V	excel.sgs	s_394652344f95743823655e479a85fb4d	Excel三国杀	历史应用
+V	fm.jiecao.xvideo	s_af5bb2a7315cc04a1d465f07aec538bb	开拍!	历史应用
+V	fm.lvxing.tejia	s_91394e9817def8f9552c30f2107a93cc	哪好玩	历史应用
+V	fm.xiami.main	s_3b6bff394fe44d868a2cb4ebcd0e6145	虾米音乐 · 2019 版	娱乐
+V	fm.xiami.main	s_40226bf21baa7601e02212a84e18aa4b	虾米音乐 · 2016 版	娱乐
+V	fm.yue.android	s_c9189b20baabdf5058592ac61df10983	阅FM - 你的随身阅读电台	历史应用
+V	geone.pingpong	s_e1574324363a921e0cea401c2364126b	苏州世乒赛	历史应用
+V	gf.king.app	s_f471981b19739dfb0076ce7359f0b483	广发手机证券	历史应用
+V	hugh.android.app.hanyu	s_98980d404b9a6d7362782911c55bbcce	汉语词典	历史应用
+V	hugh.android.app.zidian	s_6b9406de287af4284ad548c5ffab148d	汉语字典	历史应用
+V	im.doit.pro.v4	s_4ba8f35161ab477b85bafffabe84ae10	Doit.im for Android	历史应用
+V	im.yixin	s_9cfdcf38c84e73e8c09609a755c6a5b3	易信	历史应用
+V	in.huohua.Yuki	s_1cf3447d4969bbdc701a5dd983a25802	布丁动画	历史应用
+V	info.rguide.bjmtr	s_9c1ca64c7105101d92ef23d4b589954a	北京地铁	历史应用
+V	info.rguide.gzmtr	s_560462d8fb871ae89a5bbfabf346b4c9	广州地铁	历史应用
+V	info.rguide.szmtr	s_f4a2c00b57b6db5997d8c09d7470a87b	深圳地铁	历史应用
+V	io.egg.jiantu	s_bf765cd4cc02e43efb91df6745e104db	简图	历史应用
+V	it.medieval.blueftp	s_1566a41f111ed7b0423f0f1dea4d40ec	Bluetooth File Transfer	历史应用
+V	it.repix.android	s_6bd7f3d3b738f6460fe82039423b4462	Repix图片编辑	历史应用
+V	jb.activity.mbook	s_2b864e96cbc01ad1e7b1575cd9a39968	GGBook看书	历史应用
+V	jp.co.yahoo.android.weather.type1	s_712e4d19bec343732e627135acd4f7ae	Yahoo! 天气	历史应用
+V	jp.naver.SJLGBUBBLE	s_93ad350aee0cbb3d54b0a4290a1f5179	LINE Bubble	历史应用
+V	jp.naver.SJLINEPANG	s_d24e8e7052b7489db03dead6eda8f031	LINE POP	历史应用
+V	jp.naver.linebrush.android	s_32fa5d242a477491bfd21cb1a3c74283	LINE Brush·连我画笔	历史应用
+V	jp.naver.linecamera.android	s_11ae5493164bc27e82d48ab3fd3ce2c8	LINE Camera · 2017 版	历史应用
+V	jp.naver.linecamera.android	s_38f1525dfc1fa6f592bb9eeb33c0ac95	LINE Camera	历史应用
+V	jp.naver.linecard.android	s_7a194a1ddba231514a48e0218ad42cff	连我贺卡	历史应用
+V	jp.naver.lineplay.android	s_047f93ea03a0fe6b58ce279fedb95a99	LINE PLAY	历史应用
+V	jp.naver.linetools	s_389ee5d35dd0082d42702aa689739c33	连我工具箱	历史应用
+V	jp.nicovideo.android	s_61369bc2e77924bf1663d1ce47215957	ﾆｺﾆｺ動画	历史应用
+V	jp.pxv.android	s_5f5b87d1063b49d4a8fd424039c7f85e	pixiv	社交
+V	jp.radiko.Player	s_41bf9e7bcb9b9476f1e937ee22cf3c0c	radiko	历史应用
+V	jyeoo.app.ystudy	s_ce8fa24332c5b77875442c3659a1f8f9	菁优网	历史应用
+V	kik.android	s_e98fa258e1ddbe651e1d05c7fc231d48	Kik	历史应用
+V	klb.android.lovelivecn	s_43a6d1eed6e07834199b232cf8c5c954	Love Live! · 2016 版	游戏
+V	klb.android.lovelivecn	s_4977b8c5f94828f69ee464b59c464f7a	Love Live! · 2016 版	游戏
+V	klb.android.lovelivecn	s_6552f20d58162baa9ef20854c31e79ef	Love Live! · 2016 版	游戏
+V	klb.android.lovelivecn	s_6dbbafee33cc7d25a6e799f5776cce1e	Love Live! · 2016 版	游戏
+V	klb.android.lovelivecn	s_d1dea492ad858eaae3028b15c1bfaa4e	Love Live! · 2016 版	游戏
+V	klb.android.lovelivecn	s_f82fd12aa278ccbe5639ec89b2cd3994	Love Live! · 2017 版	游戏
+V	kr.co.vcnc.android.couple	s_2d5c98463e9cddbe6e7fcb3a7e8a4c07	Between	历史应用
+V	me.abitno.vplayer.t	s_08c620bb0edf4772481e3dbe6dd722ec	VPlayer	历史应用
+V	me.chunyu.Pedometer	s_e767ffc4dbff74c063362e134f780231	春雨计步器	历史应用
+V	me.drakeet.puremosaic	s_3acae892addc0f802c5f3af546458903	纯纯打码	历史应用
+V	me.drakeet.seashell	s_221fcf502b7928253f3baf26f191158b	贝壳单词	历史应用
+V	me.imid.fuubo	s_f8666bcc527e056825c99b221d552817	Fuubo微博	历史应用
+V	me.iweek.rili	s_8f00b0a11a377c6df0cf78b6db1dc2c9	生活日历	历史应用
+V	me.papa	s_47e75298be1d3ee26057c986dab7fee6	啪啪	历史应用
+V	me.papa	s_da77a4eae3321aa795f86c086045ac1a	啪啪 · 2015 版	历史应用
+V	me.peiwo.peiwo	s_f1f20c0b5cb37d5fc36bcff0efb752ce	陪我	历史应用
+V	me.tangke.gamecores	s_841a9536433bafdfdeaf876e4312c0d0	机核	游戏
+V	me.topit.TopAndroid2	s_41d5eee675191aa7cc1a22122e556f36	优美图	历史应用
+V	me.xieba.poems.app	s_a783913905f1271559d0dc2db26ca9c9	给孩子的诗	历史应用
+V	mobi.happyend.movie.android	s_e25c79b51850c610b38ff0a8628346c8	幸福影视	历史应用
+V	mobi.infolife.ezweather	s_6c942627c41dcae6ada5722f74d463e9	琥珀天气	历史应用
+V	mobi.jackd.android	s_017951abd3f8ea32e22f80758195ebd1	Jack'd - 男同志聊天与约会	历史应用
+V	mobi.mgeek.TunnyBrowser	s_4e2cb03a1483c8e414c5b710edae5e7e	海豚浏览器国际版	历史应用
+V	msra.renlifang.q20	s_c576724769b75da12122fced71a60e44	必应问答	历史应用
+V	my.beautyCamera	s_0f85607ba73e5c09fc91302f9561cfae	美人相机 · 2017 版	历史应用
+V	my.beautyCamera	s_8058e2b7f3faadbb819f431287886d5b	美人相机	历史应用
+V	my.maya.android	s_70ff6f0c8f15feda0c38ab6d86ea1072	多闪	社交
+V	net.comikon.reader	s_2d15ce9c05abc6b8499094b66443cf43	漫画控	历史应用
+V	net.coollet.infzmreader	s_515be70cceb4e38d929ca80c26fd744c	南方周末	历史应用
+V	net.daum.android.solcalendar	s_789af89ac6ae7ceb8751ff44aa411b2f	Sol日历	历史应用
+V	net.daum.android.solmail	s_f03e5bfef2b9607a72e263713fc97f18	SolMail	历史应用
+V	net.dinglisch.android.taskerm	s_67498357dc3b659954e9aa6447fcbdf9	Tasker	玩机工具
+V	net.greenmon.flava	s_9ad4725a9ad770e51bbc893ec86ff28d	Flava™ - 日常记录	历史应用
+V	net.iaround	s_4ab51f242920878be9706ef57d692e5a	遇见	历史应用
+V	net.luoo.FaceFM	s_567b667608012a744ff7e33db8f51c84	emo音乐播放器	历史应用
+V	net.luoo.LuooFM	s_966873fc235e8588385a6cf02cd33904	落网	历史应用
+V	net.mobileprince.cc	s_97fe1f59c1fa05de1ef4b713328b9020	卡卡记账	历史应用
+V	net.mountainsheep.minigore2	s_d59b08b32c3a56a8954cc3faede4c81a	迷你血战2僵尸	历史应用
+V	net.muji.sleep.mujitosleep	s_ab864019e3d3ad02cbf1224df99e68ae	无印良品助眠器	历史应用
+V	net.ticktocklab.stairs	s_ea1945a0635db8db259abbffa90d968c	奔跑吧叽卡 No Jumping	历史应用
+V	net.zedge.android	s_7596529e93a0d3ac9bd8211b83a878da	Zedge	历史应用
+V	nfpeople.phone.com.mediapad	s_07231cc2d4a29ce48f84abe75f7b4946	南方人物周刊	历史应用
+V	oms.mspaces	s_c01afff0ef708210658900b39d1d10e5	蜜蜂新闻	历史应用
+V	org.cocos2d.fishingjoy3	s_6d130959e83e7cbe9620a236efb2f9d4	捕鱼达人3	历史应用
+V	org.cocos2dx.FishGame	s_c76765e992f6d5ad9b36beacb4bf42c6	捕鱼达人-拯救美人鱼	历史应用
+V	org.cocos2dx.FishingJoy2	s_f6576e50ec6fbed6ad11f58396ec3015	捕鱼达人2	历史应用
+V	org.cocos2dx.KickBug	s_5d7ed666493945b0d6bb370ae188f2a9	滚吧，水果	历史应用
+V	org.coursera.android	s_62ecc3496ad866cf9a04dc7634590756	Coursera	历史应用
+V	org.dayup.gnotes	s_9e94f06c0a7e96f20312804e3b6b2bf8	随笔记	历史应用
+V	org.dayup.gtask	s_8bcdc5b20eadbf9121d478471699d2fd	GTasks日程管理	历史应用
+V	org.fungo.fungolive	s_8423d475474fa0b574134ea56339c490	天天电视直播	历史应用
+V	org.idaxiang.android	s_fb68bcd15d3c45f834c201a5a0d58f60	大象公会	历史应用
+V	org.kman.WifiManager	s_8b852583de5200bb4e03ba71af4b7c3f	WIFI管理	历史应用
+V	org.mariotaku.twidere	s_ce6ad6d2bdf089bb8a8204ab5fcff781	Twidere	社交
+V	org.moncter.runner	s_78cbcbc842bddf4ad173e56c06f03624	三国群殴传-群雄逐鹿	历史应用
+V	org.mozilla.firefox	s_f62e3339b55aca9e257776b49414eb4f	Firefox · 2014 版	工具
+V	org.qii.weiciyuan	s_49580b91bbaffaf54437c2ff0a77e3e2	四次元	历史应用
+V	org.wikipedia	s_b6a5b2a5da3cd55e011893ebfa6738cd	维基百科	新闻阅读
+V	org.wikipedia	s_c978a12426be38a526f5884c2bfdf288	维基百科 · 2014 版	新闻阅读
+V	org.youhu.baishitong	s_c67dd4b94b0160e762822131d6043729	生活百事通	历史应用
+V	org.zhiboba.sports	s_631882fc31888d2593906815ca1b7eb0	直播吧	历史应用
+V	org.zwanoo.android.speedtest	s_abe63bad7d9814f4287750bd9eba6cfb	Speedtest	工具
+V	os.xiehou360.im.mei	s_d80696a3119444bd0d5ab6358cdae600	恋恋	历史应用
+V	pl.idreams.jellydefense	s_95f7a07826cd896fd677b62a9c74aeef	果冻防御	历史应用
+V	pl.idreams.pottery	s_eeb1e38bdb8be1cd0168a0bcf344c201	一起玩陶艺	历史应用
+V	qmax.game.ponpon1	s_408c805e423bb2dbd6c8d0e8142f407e	微生物跳跳研究所	历史应用
+V	qsbk.app	s_4dcc94efbb25d5103d7306e4185b7ebd	糗事百科	历史应用
+V	radiotime.player	s_aa9e84a9e655bee5816e6c455c7030c1	TuneIn Radio Pro	历史应用
+V	rnarang.android.games.jacknjill	s_c56c507754d82d0ce7578ca5d44a143e	Jack N' Jill	历史应用
+V	ru.org.amip.ClockSync	s_a78df3236a6306ef71a1cb202e37cdaa	ClockSync	历史应用
+V	se.perigee.android.seven	s_04f0a3dff127084e1d4376a21ea1e2ff	Seven	历史应用
+V	secret.app	s_ca6549c445235125473bedb711adc4b1	秘密	历史应用
+V	sh.lilith.dgame.uc	s_20ba8aff424c13d30afa74ffbfda5e73	小冰冰传奇	历史应用
+V	shuailai.yongche	s_4766d8f5467d0eaa8de3c02a9a1ffa6e	51用车	历史应用
+V	smskb.com	s_a6ebfc99c931f90d77e91d02fe2685b0	盛名时刻表	历史应用
+V	so.nian.android	s_2753554c4ff2280574376c00f739f805	念 · 2015 版	社交
+V	so.ofo.labofo	s_275eb1c91ae9ef2a8cde417e1432bc05	ofo共享单车	历史应用
+V	tc.tangcha.book	s_d1fbcd71fce08f5181ae1747b7e032a4	字节社	历史应用
+V	tiger.unfamous	s_7a4ba7409a9fec7ac44013ec59a5ff64	善听听书	历史应用
+V	tool.english_study_tool	s_2a3076f735ba25a5ed6f46c855eed9e1	完美规划背单词	历史应用
+V	tunein.player	s_e482788d8ff3ef2664c5485f3c87cf70	TuneIn Radio	历史应用
+V	tv.acfun.animation	s_563b9690f774bc75c1ec570031253f31	Ac动画	历史应用
+V	tv.acfundanmaku.video	s_05b0eec155043170843c5dc977f5e22f	AcFun · 2014 版	娱乐
+V	tv.danmaku.bili	s_f0316f4238f0c2cfe55adc2717c20328	哔哩哔哩 · 2017 版	娱乐
+V	tv.twitch.android.viewer	s_ce3e5935a8534d632de217ea861d2742	TwitchTV游戏视频	历史应用
+V	tv.xiaodao.xdtv	s_2ceb14a70b3ef2dccb9e010d39e11dff	猫饼	历史应用
+V	uk.co.nickfines.RealCalc	s_6a59b0267bc744953c47d4b28638020b	RealCalc 科学计算器	历史应用
+V	us.pinguo.selfie	s_423032316ce9e65153d73e492a62cf8a	最美自拍	历史应用
+V	video.vue.android	s_c64c145b2ce077e10d15c5f5e77ec956	VUE	历史应用
+V	vidon.me.phone	s_36afd6b4317baf5c29c45a990c11b8d7	威动播放器	历史应用
+V	viva.reader	s_8a5891e71ae361a4feacb38e63a3e757	畅读	历史应用
+V	vivame.reader	s_e8cd07a102e6bdb595f9511dfb04bdfb	杂志汇	历史应用
+V	vmovier.com.activity	s_5f50e91bb1943fd12755c98414734161	V电影	历史应用
+V	vo.threes.exclaim	s_b9a679a032e37453b8953b624a655da1	Threes	历史应用
+V	wind.android	s_395b6676174824b41f9cbbceb70aa787	万得股票	历史应用
+V	wind.deposit	s_fd8125b6e7dc59c928c956982701261c	万得理财	历史应用
+V	wlm.com.mm.ui	s_11b8eaede1ee647540d117974e784794	沃尔玛促销	历史应用
+V	xcxin.filexpert	s_3b4dca720f7b63b5934684331cd97a7c	文件大师	历史应用
+V	yourpet.client.android	s_cd0b2be244ddaca76566e24c8b5c06e5	有宠	历史应用
+V	yoyo.vilo.im	s_d799f357c46a5050b906b7052169877f	Catch	历史应用

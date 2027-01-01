@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,6 +94,7 @@ internal fun WorkbenchScreen(
     onPickImageFile: (CustomUiApps.Entry) -> Unit,
     onQuickUploadLocal: (List<Pair<CustomUiApps.Entry, String>>) -> Unit,
     onMasterWidthChanged: (Dp) -> Unit = {},
+    embeddedInWizard: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
     val isExpanded = OrangeTheme.windowInfo.useTwoPaneLayout
@@ -111,16 +113,18 @@ internal fun WorkbenchScreen(
         when (state.workbenchView) {
             WorkbenchView.MY_APPS -> state.selectedApp = null
             WorkbenchView.LIBRARY -> state.selectedIcon = null
+            WorkbenchView.SERIES -> Unit
             WorkbenchView.COMMUNITY -> state.selectedCommunityIcon = null
         }
     }
 
-    val masterSlot = remember(state, isExpanded, onPickImageFile, onQuickUploadLocal, onMasterWidthChanged) {
+    val masterSlot = remember(state, isExpanded, embeddedInWizard, onPickImageFile, onQuickUploadLocal, onMasterWidthChanged) {
         movableContentOf { showSide: Boolean, pad: PaddingValues ->
             WorkbenchMasterPane(
                 state = state,
                 contentPadding = pad,
                 isExpanded = isExpanded,
+                embeddedInWizard = embeddedInWizard,
                 showSideDetail = showSide,
                 onPickImageFile = onPickImageFile,
                 onQuickUploadLocal = onQuickUploadLocal,
@@ -207,6 +211,7 @@ private fun WorkbenchMasterPane(
     state: ToastAppState,
     contentPadding: PaddingValues,
     isExpanded: Boolean,
+    embeddedInWizard: Boolean,
     showSideDetail: Boolean,
     onPickImageFile: (CustomUiApps.Entry) -> Unit,
     onQuickUploadLocal: (List<Pair<CustomUiApps.Entry, String>>) -> Unit,
@@ -249,6 +254,7 @@ private fun WorkbenchMasterPane(
         when (state.workbenchView) {
             WorkbenchView.MY_APPS -> state.appsQuery = ""
             WorkbenchView.LIBRARY -> state.libraryQuery = ""
+            WorkbenchView.SERIES -> Unit
             WorkbenchView.COMMUNITY -> state.communityQuery = ""
         }
         searchOpen = false
@@ -258,13 +264,20 @@ private fun WorkbenchMasterPane(
         val activeQuery = when (state.workbenchView) {
             WorkbenchView.MY_APPS -> state.appsQuery
             WorkbenchView.LIBRARY -> state.libraryQuery
+            WorkbenchView.SERIES -> ""
             WorkbenchView.COMMUNITY -> state.communityQuery
         }
         if (activeQuery.isNotEmpty()) searchOpen = true
+        if (state.workbenchView == WorkbenchView.SERIES) {
+            searchOpen = false
+            state.selectedApp = null
+            state.selectedIcon = null
+            state.selectedCommunityIcon = null
+        }
         if (state.workbenchView == WorkbenchView.COMMUNITY) state.ensureCommunityLoaded()
     }
 
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navBottom = if (embeddedInWizard) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val innerContentPadding = PaddingValues(
         start = contentPadding.calculateStartPadding(layoutDir),
         top = contentPadding.calculateTopPadding(),
@@ -305,192 +318,226 @@ private fun WorkbenchMasterPane(
                         end = endPad,
                     ),
             ) {
-                // Row 1: Brand & flush circular/pill actions
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ToastIconImage(
-                        loader = state.iconLoader,
-                        key = "t/toast_self",
-                        tone = null,
-                        size = 26.dp,
-                    )
-                    OrangeText(
-                        text = Product.NAME,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 19.sp,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-
+                // Row 1: Brand & flush circular/pill actions (hidden when top bar is owned by wizard shell)
+                if (!embeddedInWizard) {
                     Row(
                         modifier = Modifier
-                            .height(34.dp)
-                            .clip(CircleShape)
-                            .background(if (feedbackBadge > 0) colors.primary.copy(alpha = 0.14f) else colors.buttonGrayFill)
-                            .clickable(enabled = !state.exportBusy) { state.openFeedback(redrawOnly = false) }
-                            .padding(horizontal = 10.dp),
+                            .fillMaxWidth()
+                            .height(44.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ToastFeedbackIcon(
-                            size = 15.dp,
-                            tint = if (feedbackBadge > 0) colors.primary else colors.textPrimary,
+                        ToastIconImage(
+                            loader = state.iconLoader,
+                            key = "t/toast_self",
+                            tone = null,
+                            size = 26.dp,
                         )
-                        if (feedbackBadge > 0) {
-                            OrangeText(
-                                text = "$feedbackBadge",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.primary,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-
-                    FlushIconButton(
-                        onClick = {
-                            if (searchOpen) {
-                                when (state.workbenchView) {
-                                    WorkbenchView.MY_APPS -> state.appsQuery = ""
-                                    WorkbenchView.LIBRARY -> state.libraryQuery = ""
-                                    WorkbenchView.COMMUNITY -> state.communityQuery = ""
-                                }
-                                searchOpen = false
-                            } else {
-                                searchOpen = true
-                            }
-                        },
-                        size = 34.dp,
-                        selected = searchOpen,
-                    ) {
-                        if (searchOpen) {
-                            ToastCloseIcon(size = 15.dp, tint = colors.primary)
-                        } else {
-                            ToastSearchIcon(size = 16.dp, tint = colors.textPrimary)
-                        }
-                    }
-
-                    FlushIconButton(
-                        onClick = { state.openAbout() },
-                        size = 34.dp,
-                        badgeColor = if (state.hasPendingUpdateReminder) colors.primary else null,
-                    ) {
-                        ToastInfoIcon(size = 16.dp, tint = colors.textPrimary)
-                    }
-                }
-
-                Spacer(Modifier.height(4.dp))
-
-                val wideHeader = isExpanded && !showSideDetail
-                if (wideHeader) {
-                    // Unfolded full-width: keep primary view switch and quick actions side-by-side on one slim row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        OrangeSegmentedTabRow(
-                            tabs = WorkbenchView.entries.map { it.label },
-                            selectedIndex = state.workbenchView.ordinal,
-                            onTabSelected = { state.workbenchView = WorkbenchView.entries[it] },
-                            height = 36.dp,
-                            cornerRadius = UiRadius.Card,
+                        OrangeText(
+                            text = Product.NAME,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 19.sp,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        if (state.workbenchView != WorkbenchView.COMMUNITY) {
-                            AppearanceQuickBar(state = state, modifier = Modifier.weight(1.15f))
-                        } else {
-                            CommunityQuickBar(state = state, modifier = Modifier.weight(1.15f))
+
+                        Row(
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(CircleShape)
+                                .background(if (feedbackBadge > 0) colors.primary.copy(alpha = 0.14f) else colors.buttonGrayFill)
+                                .clickable(enabled = !state.exportBusy) { state.openFeedback(redrawOnly = false) }
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            ToastFeedbackIcon(
+                                size = 15.dp,
+                                tint = if (feedbackBadge > 0) colors.primary else colors.textPrimary,
+                            )
+                            if (feedbackBadge > 0) {
+                                OrangeText(
+                                    text = "$feedbackBadge",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.primary,
+                                    maxLines = 1,
+                                )
+                            }
                         }
-                    }
-                    if (searchOpen) {
-                        Spacer(Modifier.height(6.dp))
-                        OrangeSearchBar(
-                            query = when (state.workbenchView) {
-                                WorkbenchView.MY_APPS -> state.appsQuery
-                                WorkbenchView.LIBRARY -> state.libraryQuery
-                                WorkbenchView.COMMUNITY -> state.communityQuery
-                            },
-                            onQueryChange = {
-                                when (state.workbenchView) {
-                                    WorkbenchView.MY_APPS -> state.appsQuery = it
-                                    WorkbenchView.LIBRARY -> state.libraryQuery = it
-                                    WorkbenchView.COMMUNITY -> state.communityQuery = it
+
+                        FlushIconButton(
+                            onClick = {
+                                if (searchOpen) {
+                                    when (state.workbenchView) {
+                                        WorkbenchView.MY_APPS -> state.appsQuery = ""
+                                        WorkbenchView.LIBRARY -> state.libraryQuery = ""
+                                        WorkbenchView.SERIES -> Unit
+                                        WorkbenchView.COMMUNITY -> state.communityQuery = ""
+                                    }
+                                    searchOpen = false
+                                } else {
+                                    searchOpen = true
                                 }
                             },
-                            placeholder = when (state.workbenchView) {
-                                WorkbenchView.MY_APPS -> "搜索应用"
-                                WorkbenchView.LIBRARY -> "搜索图标或分类"
-                                WorkbenchView.COMMUNITY -> "搜索社区图标或作者"
-                            },
-                            useGlass = false,
-                        )
+                            size = 34.dp,
+                            selected = searchOpen,
+                        ) {
+                            if (searchOpen) {
+                                ToastCloseIcon(size = 15.dp, tint = colors.primary)
+                            } else {
+                                ToastSearchIcon(size = 16.dp, tint = colors.textPrimary)
+                            }
+                        }
+
+                        FlushIconButton(
+                            onClick = { state.openAbout() },
+                            size = 34.dp,
+                            badgeColor = if (state.hasPendingUpdateReminder) colors.primary else null,
+                        ) {
+                            ToastInfoIcon(size = 16.dp, tint = colors.textPrimary)
+                        }
                     }
+
+                    Spacer(Modifier.height(4.dp))
                 } else {
-                    // Compact / split: single primary segmented switch, then tonal action strip
+                    Spacer(Modifier.height(4.dp))
+                }
+
+                val wideHeader = isExpanded && !showSideDetail
+                val hasSearch = state.workbenchView != WorkbenchView.SERIES
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     OrangeSegmentedTabRow(
                         tabs = WorkbenchView.entries.map { it.label },
                         selectedIndex = state.workbenchView.ordinal,
                         onTabSelected = { state.workbenchView = WorkbenchView.entries[it] },
-                        height = 36.dp,
+                        height = if (embeddedInWizard) 32.dp else 34.dp,
                         cornerRadius = UiRadius.Card,
+                        modifier = Modifier.weight(1f),
                     )
-
-                    if (searchOpen) {
-                        Spacer(Modifier.height(6.dp))
-                        OrangeSearchBar(
-                            query = when (state.workbenchView) {
-                                WorkbenchView.MY_APPS -> state.appsQuery
-                                WorkbenchView.LIBRARY -> state.libraryQuery
-                                WorkbenchView.COMMUNITY -> state.communityQuery
-                            },
-                            onQueryChange = {
-                                when (state.workbenchView) {
-                                    WorkbenchView.MY_APPS -> state.appsQuery = it
-                                    WorkbenchView.LIBRARY -> state.libraryQuery = it
-                                    WorkbenchView.COMMUNITY -> state.communityQuery = it
-                                }
-                            },
-                            placeholder = when (state.workbenchView) {
-                                WorkbenchView.MY_APPS -> "搜索应用"
-                                WorkbenchView.LIBRARY -> "搜索图标或分类"
-                                WorkbenchView.COMMUNITY -> "搜索社区图标或作者"
-                            },
-                            useGlass = false,
+                    if (Product.SMARTISAN && (state.workbenchView == WorkbenchView.LIBRARY || (!embeddedInWizard && state.workbenchView == WorkbenchView.MY_APPS))) {
+                        OrangeChip(
+                            label = if (state.preferOriginals) "原版·开" else "原版",
+                            selected = state.preferOriginals,
+                            enabled = !state.exportBusy,
+                            minHeight = if (embeddedInWizard) 32.dp else 34.dp,
+                            cornerRadius = UiRadius.Card,
+                            onClick = { state.setPreferOriginalsValue(!state.preferOriginals) },
                         )
                     }
-
-                    Spacer(Modifier.height(6.dp))
-
-                    if (state.workbenchView != WorkbenchView.COMMUNITY) {
-                        AppearanceQuickBar(state = state)
-                    } else {
-                        CommunityQuickBar(state = state)
+                    if (embeddedInWizard && hasSearch) {
+                        FlushIconButton(
+                            onClick = {
+                                if (searchOpen) {
+                                    when (state.workbenchView) {
+                                        WorkbenchView.MY_APPS -> state.appsQuery = ""
+                                        WorkbenchView.LIBRARY -> state.libraryQuery = ""
+                                        WorkbenchView.SERIES -> Unit
+                                        WorkbenchView.COMMUNITY -> state.communityQuery = ""
+                                    }
+                                    searchOpen = false
+                                } else {
+                                    searchOpen = true
+                                }
+                            },
+                            size = 32.dp,
+                            selected = searchOpen,
+                        ) {
+                            if (searchOpen) {
+                                ToastCloseIcon(size = 15.dp, tint = colors.primary)
+                            } else {
+                                ToastSearchIcon(size = 16.dp, tint = colors.textPrimary)
+                            }
+                        }
                     }
+                }
+
+                if (searchOpen && hasSearch) {
+                    Spacer(Modifier.height(6.dp))
+                    OrangeSearchBar(
+                        query = when (state.workbenchView) {
+                            WorkbenchView.MY_APPS -> state.appsQuery
+                            WorkbenchView.LIBRARY -> state.libraryQuery
+                            WorkbenchView.SERIES -> ""
+                            WorkbenchView.COMMUNITY -> state.communityQuery
+                        },
+                        onQueryChange = {
+                            when (state.workbenchView) {
+                                WorkbenchView.MY_APPS -> state.appsQuery = it
+                                WorkbenchView.LIBRARY -> state.libraryQuery = it
+                                WorkbenchView.SERIES -> Unit
+                                WorkbenchView.COMMUNITY -> state.communityQuery = it
+                            }
+                        },
+                        placeholder = when (state.workbenchView) {
+                            WorkbenchView.MY_APPS -> "搜索应用"
+                            WorkbenchView.LIBRARY -> "搜索图标或分类"
+                            WorkbenchView.SERIES -> ""
+                            WorkbenchView.COMMUNITY -> "搜索社区图标或作者"
+                        },
+                        useGlass = false,
+                    )
+                }
+
+                if (state.workbenchView == WorkbenchView.COMMUNITY) {
+                    Spacer(Modifier.height(6.dp))
+                    CommunityQuickBar(state = state)
                 }
 
                 Spacer(Modifier.height(if (wideHeader) 2.dp else 4.dp))
 
-                // Integrated editorial underline sub-tabs (flush on bottom hairline)
+                // Integrated compact filters / editorial underline sub-tabs (flush on bottom hairline)
                 when (state.workbenchView) {
-                    WorkbenchView.MY_APPS -> WorkbenchSubTabStrip(
-                        tabs = listOf(
-                            "全部 $allCount",
-                            "待适配 $pendingCount",
-                            "已自选 $customCount",
-                        ),
-                        selectedIndex = state.appsFilter.ordinal,
-                        onTabSelected = { state.appsFilter = AppsFilter.entries[it] },
-                        equalWidth = !wideHeader,
-                    )
+                    WorkbenchView.MY_APPS -> if (embeddedInWizard) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(top = 2.dp, bottom = 7.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(
+                                AppsFilter.ALL to "全部 $allCount",
+                                AppsFilter.PENDING to "待适配 $pendingCount",
+                                AppsFilter.CUSTOM to "已自选 $customCount",
+                            ).forEach { (filter, label) ->
+                                OrangeChip(
+                                    label = label,
+                                    selected = state.appsFilter == filter,
+                                    minHeight = 28.dp,
+                                    onClick = { state.appsFilter = filter },
+                                )
+                            }
+                            if (Product.SMARTISAN) {
+                                OrangeChip(
+                                    label = if (state.preferOriginals) "原版·开" else "原版",
+                                    selected = state.preferOriginals,
+                                    enabled = !state.exportBusy,
+                                    minHeight = 28.dp,
+                                    onClick = { state.setPreferOriginalsValue(!state.preferOriginals) },
+                                )
+                            }
+                        }
+                    } else {
+                        WorkbenchSubTabStrip(
+                            tabs = listOf(
+                                "全部 $allCount",
+                                "待适配 $pendingCount",
+                                "已自选 $customCount",
+                            ),
+                            selectedIndex = state.appsFilter.ordinal,
+                            onTabSelected = { state.appsFilter = AppsFilter.entries[it] },
+                            equalWidth = !wideHeader,
+                        )
+                    }
                     WorkbenchView.LIBRARY -> WorkbenchSubTabStrip(
                         tabs = libraryTabLabels,
                         selectedIndex = selectedLibraryTabIdx,
@@ -501,6 +548,7 @@ private fun WorkbenchMasterPane(
                         },
                         equalWidth = false,
                     )
+                    WorkbenchView.SERIES -> Unit
                     WorkbenchView.COMMUNITY -> WorkbenchSubTabStrip(
                         tabs = communityStyles.map { it.second },
                         selectedIndex = selectedCommunityStyleIdx,
@@ -559,6 +607,12 @@ private fun WorkbenchMasterPane(
                         if (!isExpanded) state.showIconDetailSheet = true
                     },
                 )
+                WorkbenchView.SERIES -> SeriesPage(
+                    state = state,
+                    contentPadding = PaddingValues(0.dp),
+                    embedded = true,
+                    onBack = { state.workbenchView = WorkbenchView.MY_APPS },
+                )
                 WorkbenchView.COMMUNITY -> CommunityContent(
                     state = state,
                     contentPadding = innerContentPadding,
@@ -570,98 +624,6 @@ private fun WorkbenchMasterPane(
                     },
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AppearanceQuickBar(
-    state: ToastAppState,
-    modifier: Modifier = Modifier,
-) {
-    val colors = OrangeTheme.colors
-    val backdrop = state.effectiveBackdrop()
-    val global = state.effectiveGlobalTone()
-    val overrideCount = state.toneProfile.overrideCount()
-    val customized = (if (state.hasBackdropStudio) backdrop.isEnabled else backdrop.hasOverlay()) ||
-        global.hasColorOrFx() ||
-        global.scale != IconTone.DEFAULT_SCALE ||
-        overrideCount > 0
-    val styleText = shortAppearanceSummary(backdrop, global, state.hasBackdropStudio)
-    val summaryText = buildString {
-        if (!customized) {
-            append("预设 · 调色 · 大小")
-        } else {
-            append(styleText)
-            if (global.scale != IconTone.DEFAULT_SCALE) append(" · ${global.scale}%")
-            if (overrideCount > 0) append(" · 微调 ${overrideCount} 枚")
-        }
-    }
-    val entryShape = G2RoundedCornerShape(UiRadius.Card)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(UiHeight.QuickBar),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(UiHeight.ActionButton)
-                .clip(entryShape)
-                .background(if (customized) colors.primary.copy(alpha = 0.11f) else colors.inputSurface)
-                .clickable(enabled = !state.exportBusy) { state.openAppearanceStudio() }
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ToastTuneIcon(
-                size = 16.dp,
-                tint = if (customized) colors.primary else colors.textPrimary,
-            )
-            OrangeText(
-                text = "外观工坊",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (customized) colors.primary else colors.textPrimary,
-                maxLines = 1,
-            )
-            OrangeText(
-                text = summaryText,
-                fontSize = 11.5.sp,
-                fontWeight = if (customized) FontWeight.Medium else FontWeight.Normal,
-                color = if (customized) colors.primary.copy(alpha = 0.85f) else colors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
-            )
-            ToastChevronRightIcon(
-                size = 14.dp,
-                tint = if (customized) colors.primary.copy(alpha = 0.8f) else colors.textTertiary,
-            )
-        }
-        if (!state.seriesIcons.isEmpty()) {
-            OrangeChip(
-                label = if (state.enabledSeries.isEmpty()) "系列" else "系列 ${state.enabledSeries.size}",
-                selected = state.enabledSeries.isNotEmpty(),
-                enabled = !state.exportBusy,
-                minHeight = UiHeight.ActionButton,
-                cornerRadius = UiRadius.Card,
-                onClick = { state.openSeriesCenter() },
-            )
-        }
-        if (Product.SMARTISAN) {
-            OrangeChip(
-                label = if (state.preferOriginals) "原版·开" else "原版",
-                selected = state.preferOriginals,
-                enabled = !state.exportBusy,
-                minHeight = UiHeight.ActionButton,
-                cornerRadius = UiRadius.Card,
-                onClick = { state.setPreferOriginalsValue(!state.preferOriginals) },
-            )
         }
     }
 }
