@@ -47,10 +47,15 @@ def kotlin_runtime_cp() -> tuple[Path, ...]:
 
 
 def resolve_toast_source(root: Path, stem: str) -> Path:
+    shared_base = root / 'shared' / 'src' / 'com' / 'alice' / 'toast'
     base = root / 'src' / 'com' / 'alice' / 'toast'
-    kt = base / f'{stem}.kt'
-    if kt.is_file():
-        return kt
+    for directory in (shared_base, base):
+        kt = directory / f'{stem}.kt'
+        if kt.is_file():
+            return kt
+        java = directory / f'{stem}.java'
+        if java.is_file():
+            return java
     return base / f'{stem}.java'
 
 

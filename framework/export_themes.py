@@ -786,7 +786,40 @@ SHARED_SDK_ACTIVITY_PREFIXES = (
     "com.ss.android.ugc.aweme.splash.",
     "com.alipay.mobile.quinox.",
     "com.mc10086.cmcc.base.",
+    "com.alice.toast.",
+    "android.app.appdetailsactivity",
+    "com.tencent.gcloud.msdk.",
+    "com.tencent.a.setupinfoactivity",
+    "com.follow.clash.",
+    "com.e4a.runtime.",
+    "io.legado.app.",
+    "com.tencent.wework.launch.",
+    "com.google.firebase.messagingunityplayeractivity",
+    "com.epicgames.ue4.",
+    "com.androlua.",
+    "com.ryanheise.audioservice.",
+    "com.qihoo.util.",
+    "com.lt.app.",
+    "com.baidu.searchbox.splashactivity",
+    "com.alibaba.android.rimet.biz.",
+    "net.fusionapp.",
+    "com.uzmap.pkg.",
+    "com.milu.sdk.",
+    "com.chaozh.ireader.",
 )
+
+
+def _is_shared_sdk_activity_name(name: str) -> bool:
+    if not name:
+        return False
+    low = name.lower()
+    for entry in SHARED_SDK_ACTIVITY_PREFIXES:
+        if entry.endswith("."):
+            if low.startswith(entry):
+                return True
+        elif low == entry:
+            return True
+    return False
 
 
 def _is_safe_activity_class_name(cls: str) -> bool:
@@ -794,8 +827,7 @@ def _is_safe_activity_class_name(cls: str) -> bool:
         return False
     if cls.count(".") < 2:
         return False
-    low = cls.lower()
-    return not any(low.startswith(prefix) for prefix in SHARED_SDK_ACTIVITY_PREFIXES)
+    return not _is_shared_sdk_activity_name(cls)
 
 
 def _can_emit_activity_key(
@@ -1340,7 +1372,7 @@ def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fm
     hit_limit = False
     byte_cap = None if archive.max_bytes is None else max(0, archive.max_bytes - reserve_bytes)
     ordered = sorted(
-        entries,
+        (n for n in entries if not _is_shared_sdk_activity_name(n)),
         key=lambda n: (
             0 if is_vendor_system_key(fmt, n, style) else (1 if core_keys and n in core_keys else 2),
             n,

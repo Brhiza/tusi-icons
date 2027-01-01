@@ -49,6 +49,7 @@ internal fun SeriesPage(
     state: ToastAppState,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
+    embedded: Boolean = false,
 ) {
     val colors = OrangeTheme.colors
     val useTwoPane = OrangeTheme.windowInfo.useTwoPaneLayout
@@ -119,7 +120,16 @@ internal fun SeriesPage(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                OrangeText("手选优先", fontSize = 11.sp, color = colors.textSecondary)
+                if (embedded && hasAnyGroup) {
+                    Spacer(Modifier.width(8.dp))
+                    OrangeChip(
+                        label = if (allSelected) "全关" else "全选",
+                        minHeight = UiHeight.ChipCompact,
+                        onClick = { state.toggleAllSeries(!allSelected) },
+                    )
+                } else {
+                    OrangeText("手选优先", fontSize = 11.sp, color = colors.textSecondary)
+                }
             }
         }
     }
@@ -306,20 +316,7 @@ internal fun SeriesPage(
         }
     }
 
-    FullWidthSubPageScaffold(
-        title = "系列图标",
-        contentPadding = contentPadding,
-        onBack = onBack,
-        actions = {
-            if (hasAnyGroup) {
-                OrangeChip(
-                    label = if (allSelected) "全关" else "全选",
-                    minHeight = UiHeight.Chip,
-                    onClick = { state.toggleAllSeries(!allSelected) },
-                )
-            }
-        },
-    ) {
+    val pageBody: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (!hasAnyGroup) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 OrangeEmptyState(
@@ -335,7 +332,12 @@ internal fun SeriesPage(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(start = UiSpace.ScreenHorizontal, end = 12.dp, top = 8.dp, bottom = 12.dp),
+                            .padding(
+                                start = if (embedded) 0.dp else UiSpace.ScreenHorizontal,
+                                end = 12.dp,
+                                top = 8.dp,
+                                bottom = 12.dp,
+                            ),
                     ) {
                         summaryBanner()
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) { groupsList() }
@@ -345,7 +347,12 @@ internal fun SeriesPage(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(start = 8.dp, end = UiSpace.ScreenHorizontal, top = 8.dp, bottom = 12.dp),
+                            .padding(
+                                start = 8.dp,
+                                end = if (embedded) 0.dp else UiSpace.ScreenHorizontal,
+                                top = 8.dp,
+                                bottom = 12.dp,
+                            ),
                     ) {
                         previewPane()
                     }
@@ -357,7 +364,10 @@ internal fun SeriesPage(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = UiSpace.ScreenHorizontal, vertical = 8.dp),
+                            .padding(
+                                horizontal = if (embedded) 0.dp else UiSpace.ScreenHorizontal,
+                                vertical = 8.dp,
+                            ),
                     ) {
                         summaryBanner()
                         Spacer(Modifier.height(10.dp))
@@ -377,6 +387,26 @@ internal fun SeriesPage(
                 }
             }
         }
+    }
+
+    if (embedded) {
+        Column(modifier = Modifier.fillMaxSize(), content = pageBody)
+    } else {
+        FullWidthSubPageScaffold(
+            title = "系列图标",
+            contentPadding = contentPadding,
+            onBack = onBack,
+            actions = {
+                if (hasAnyGroup) {
+                    OrangeChip(
+                        label = if (allSelected) "全关" else "全选",
+                        minHeight = UiHeight.Chip,
+                        onClick = { state.toggleAllSeries(!allSelected) },
+                    )
+                }
+            },
+            content = pageBody,
+        )
     }
 }
 

@@ -12,6 +12,7 @@ def common(root):
     patterns = ('.gitignore', 'LICENSE', 'tusi', 'build.sh', 'build.gradle.kts', 'proguard-rules.pro', 'settings.gradle.kts', 'gradle.properties',
                 'gradlew', 'gradle/wrapper/*', '.github/workflows/toast-build.yml', 'framework/README.md',
                 'framework/*.py', 'framework/src/**/*.java',
+                'shared/src/**/*.kt',
                 'src/**/*.java', 'src/**/*.kt',
                 *SHARED_TABLES,
                 'tests/retired.sha256', 'tests/Check*.java', 'tests/test_*.py', 'tests/verify.py',
