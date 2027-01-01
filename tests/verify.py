@@ -151,9 +151,9 @@ for path in cli.apks:
             assert '可选锤子原版图标版权归锤子科技所有' not in z.read('assets/NOTICE.txt').decode('utf-8')
         assert z.read('assets/no-launcher.tsv') == _tsv_bytes(mat.no_launcher_rows)
         assert z.read('assets/drawable.xml') == mat.drawable_xml_bytes
-        assert {'assets/custom_base.dat', 'assets/custom_webp.dat'} <= names
+        assert 'assets/custom_tusi.dat' in names
         import struct, zlib
-        for tpl in ('assets/custom_base.dat', 'assets/custom_webp.dat'):
+        for tpl in ('assets/custom_tusi.dat',):
             raw = z.read(tpl)
             assert raw.startswith(b'TPL1'), tpl
             assert b'PK\x03\x04' not in raw and b'dex\n' not in raw, tpl
