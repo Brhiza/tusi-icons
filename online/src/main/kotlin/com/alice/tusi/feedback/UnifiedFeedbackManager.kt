@@ -67,6 +67,7 @@ class UnifiedFeedbackManager(
         baseDirOverride ?: File(appContext!!.filesDir, "hub").apply { mkdirs() },
         "waitlist.json",
     )
+    private val waitlistLock = Any()
 
     companion object {
         const val FEEDBACK_EMAIL = "tusiicon@163.com"
@@ -163,7 +164,7 @@ class UnifiedFeedbackManager(
         }.getOrDefault(emptyList())
     }
 
-    fun saveWaitlist(items: List<WaitlistItem>) {
+    fun saveWaitlist(items: List<WaitlistItem>) = synchronized(waitlistLock) {
         waitlistFile.parentFile?.mkdirs()
         val arr = JSONArray()
         items.forEach { w ->
@@ -177,10 +178,15 @@ class UnifiedFeedbackManager(
                     .put("arrived", w.arrived),
             )
         }
-        waitlistFile.writeText(arr.toString(), StandardCharsets.UTF_8)
+        val tmp = File(waitlistFile.parentFile, "${waitlistFile.name}.tmp")
+        tmp.writeText(arr.toString(), StandardCharsets.UTF_8)
+        if (!tmp.renameTo(waitlistFile)) {
+            tmp.copyTo(waitlistFile, overwrite = true)
+            tmp.delete()
+        }
     }
 
-    fun addToWaitlist(apps: List<InstalledAppEntry>, styleId: String): List<WaitlistItem> {
+    fun addToWaitlist(apps: List<InstalledAppEntry>, styleId: String): List<WaitlistItem> = synchronized(waitlistLock) {
         val existing = loadWaitlist().associateBy { it.packageName }.toMutableMap()
         val now = System.currentTimeMillis()
         for (app in apps) {
@@ -197,13 +203,21 @@ class UnifiedFeedbackManager(
         }
         val list = existing.values.sortedByDescending { it.requestedAtMs }
         saveWaitlist(list)
-        return list
+        list
     }
 
-    fun removeFromWaitlist(packageName: String): List<WaitlistItem> {
+    fun removeFromWaitlist(packageName: String): List<WaitlistItem> = synchronized(waitlistLock) {
         val list = loadWaitlist().filterNot { it.packageName == packageName }
         saveWaitlist(list)
-        return list
+        list
+    }
+
+    fun reconcileAndSaveWaitlist(catalog: CatalogData, mapping: MappingBundle): List<WaitlistItem> = synchronized(waitlistLock) {
+        val latest = loadWaitlist()
+        if (latest.isEmpty()) return@synchronized latest
+        val updated = reconcileWaitlist(latest, catalog, mapping)
+        saveWaitlist(updated)
+        updated
     }
 
     suspend fun packFeedbackZip(

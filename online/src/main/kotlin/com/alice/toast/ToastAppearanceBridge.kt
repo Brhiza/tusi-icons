@@ -27,6 +27,10 @@ object ToastAppearanceBridge {
     @Volatile
     private var initialized = false
 
+    // Serializes reads/writes against mutable legacy Product.STYLE globals so background
+    // export threads and foreground preview composition can never clobber each other's style.
+    private val styleLock = Any()
+
     fun init(context: Context) {
         val app = context.applicationContext ?: context
         BackdropImageStore.init(app)
@@ -46,7 +50,15 @@ object ToastAppearanceBridge {
     }
 
     fun setActiveStyle(styleId: String) {
-        Product.setActiveStyle(styleId)
+        synchronized(styleLock) {
+            Product.setActiveStyle(styleId)
+        }
+    }
+
+    fun supportsBackdrop(styleId: String): Boolean = when (com.alice.tusi.catalog.normalizeStyleId(styleId)) {
+        "glass", "clear", "line", "dotmatrix", "sketch", "sticker",
+        "mac84", "clearvoxel", "win95", "plush", "origami", -> true
+        else -> false
     }
 
     internal fun decodePair(appearanceCode: String?): Pair<IconBackdrop, IconTone> {
@@ -81,20 +93,20 @@ object ToastAppearanceBridge {
         return !isDefaultAppearance(appearanceCode)
     }
 
-    fun summaryFor(appearanceCode: String?, styleId: String): String {
-        setActiveStyle(styleId)
+    fun summaryFor(appearanceCode: String?, styleId: String): String = synchronized(styleLock) {
+        Product.setActiveStyle(styleId)
         val (bd, tn) = decodePair(appearanceCode)
-        return shortAppearanceSummary(bd, tn, hasBackdropStudio = true)
+        shortAppearanceSummary(bd, tn, hasBackdropStudio = supportsBackdrop(styleId))
     }
 
-    fun backdropPresetCountForStyle(styleId: String): Int {
-        setActiveStyle(styleId)
-        return activeBackdropPresets().size
+    fun backdropPresetCountForStyle(styleId: String): Int = synchronized(styleLock) {
+        Product.setActiveStyle(styleId)
+        activeBackdropPresets().size
     }
 
-    fun tonePresetCountForStyle(styleId: String): Int {
-        setActiveStyle(styleId)
-        return activeUniversalTonePresets().size
+    fun tonePresetCountForStyle(styleId: String): Int = synchronized(styleLock) {
+        Product.setActiveStyle(styleId)
+        activeUniversalTonePresets().size
     }
 
     fun normalizeCodeForRoundTrip(appearanceCode: String?): String {
@@ -115,8 +127,8 @@ object ToastAppearanceBridge {
         return encodePair(entry.backdrop, entry.tone)
     }
 
-    fun rollRandomCode(styleId: String, currentCode: String?): String {
-        setActiveStyle(styleId)
+    fun rollRandomCode(styleId: String, currentCode: String?): String = synchronized(styleLock) {
+        Product.setActiveStyle(styleId)
         val (curBd, curTn) = decodePair(currentCode)
         val res = remixThreeLayerBackdrop(
             curBackdrop = curBd,
@@ -125,7 +137,7 @@ object ToastAppearanceBridge {
             lockBody = false,
             lockOverlay = false,
         )
-        return encodePair(res.backdrop, res.tone)
+        encodePair(res.backdrop, res.tone)
     }
 
     fun importCustomPlate(context: Context, uri: Uri): String? {
@@ -160,7 +172,7 @@ object ToastAppearanceBridge {
         brandHex: String? = null,
         regionBadge: String? = null,
         outputSize: Int = 288,
-    ): Bitmap {
+    ): Bitmap = synchronized(styleLock) {
         if (!styleId.isNullOrBlank()) Product.setActiveStyle(styleId)
         val key = if (!iconId.isNullOrBlank()) "t/$iconId" else null
         var effBd = if (key != null && !glassTuning.isEmpty) {
@@ -181,7 +193,7 @@ object ToastAppearanceBridge {
             tone
         }
         val rendered = IconTone.applyBitmap(src, effTone, effBd, outputSize)
-        return if (!regionBadge.isNullOrBlank()) {
+        if (!regionBadge.isNullOrBlank()) {
             val badged = RegionBadge.apply(rendered, regionBadge)
             if (badged !== rendered && !rendered.isRecycled) rendered.recycle()
             badged
@@ -246,8 +258,8 @@ object ToastAppearanceBridge {
         primaryStyleId: String,
         appearanceCode: String?,
         outputSize: Int = 288,
-    ): Bitmap {
-        setActiveStyle(primaryStyleId)
+    ): Bitmap = synchronized(styleLock) {
+        Product.setActiveStyle(primaryStyleId)
         val (bd, tn) = decodePair(appearanceCode)
 
         // When user has not enabled a custom plate, use the migrated real 3-layer per-style mask.
@@ -286,7 +298,7 @@ object ToastAppearanceBridge {
                 if (maskBundle.upon != null && !maskBundle.upon.isRecycled) {
                     canvas.drawBitmap(maskBundle.upon, null, full, p)
                 }
-                return if (!tn.isDefault || bd.hasOverlay()) {
+                return@synchronized if (!tn.isDefault || bd.hasOverlay()) {
                     val graded = renderInternal(result, bd, tn, primaryStyleId, outputSize = outputSize)
                     if (graded !== result && !result.isRecycled) result.recycle()
                     graded
@@ -305,7 +317,7 @@ object ToastAppearanceBridge {
                 else -> IconBackdrop.PASTEL_SQUIRCLE
             }
         }
-        return renderInternal(
+        renderInternal(
             src = src,
             backdrop = fallbackBd,
             tone = tn,
