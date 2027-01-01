@@ -6945,3 +6945,34 @@ app_netease_micro_ywzh_803071	com.netease.ywzh	com.netease.ntunisdk.external.pro
 iconeb4af34d	app.smartisanmusic.revived	com.smartisanos.music.MainActivity	mailjan01a 可补入口（同包备用启动图标：音乐）
 icon4b7d25d6	com.mapp	com.mapp.hclauncher.HCLauncherActivity	mailjan01a 可补入口（同包备用启动图标：华为云）
 app_monetcarlos_monetsu	com.monetcarlos.monetsu	com.monetcarlos.monetsu.manager.MainActivity	mailjan01a 可补入口（同包备用启动图标：MonetSU）
+app_dc_heijian_m_main_8c360d	com.dc.heijian.m.main	com.dc.heijian.m.main.LaunchActivity	mailjan01b 反馈 1.0.20241118.1，图像 SHA-256 8c360d7c22edfaeacdaf3188c509eae6e411c54d8a6220a31976eaa0b64bc2b9；未独立核验 APK 或设备
+app_lenovo_lfh_smartscan_61745f	com.lenovo.lfh.smartscanner	com.lenovo.lfh.smartscanner.MainActivity	mailjan01b 反馈 1.2.7，图像 SHA-256 61745fe7cf383a38bbef3b88269c07cf5dd61e0e4b864c42d041a01b7778166e；未独立核验 APK 或设备
+app_lenovo_octopus_da862e	com.lenovo.octopus	com.octopus.activity.SplashActivity	mailjan01b 反馈 4.3.8.0，图像 SHA-256 da862ef8741c9cf719312c5c439f56d2baf5aeaa32330e20737a2498e6f4ba62；未独立核验 APK 或设备
+app_lenovo_xbb_c80f55	com.lenovo.xbb	com.lenovo.xbb.SplashActivityAlias	mailjan01b 反馈 1.0.19.12221，图像 SHA-256 c80f550d16ded0f9d4c858a7e81a6f48b89de04be4fac213b39f7b21aec00f70；未独立核验 APK 或设备
+app_lenovoimage_motozxpr_a2c3ba	com.lenovoimage.MotoZXPrint	com.gb.print.dbprint.WelcomeActivity	mailjan01b 反馈 3.0.3.12，图像 SHA-256 a2c3ba76043ace008143c096031f60d72807bf67300575b60190ad1d8ea3a7f9；未独立核验 APK 或设备
+app_mike_changtu_a20868	com.mike.changtu	com.mike.changtu.SplashActivity	mailjan01b 反馈 2.1.3，图像 SHA-256 a2086820835bcdff0360805e87a63d49f092fcc5ca50ec9168a53b5b106c182d；未独立核验 APK 或设备
+app_moto_redteamobile_ro_9d44a7	com.moto.redteamobile.roaming	com.redteamobile.roaming.activity.SplashActivity	mailjan01b 反馈 1.0.6，图像 SHA-256 9d44a74b75d7841c7093013c2fabd873dd4398a1e390537d63211e8046f5827f；未独立核验 APK 或设备
+app_motorola_aitranslati_e2404c	com.motorola.aitranslation	com.motorola.aitranslation.BottomNavActivity	mailjan01b 反馈 2.0.0.064，图像 SHA-256 e2404c63a5e6d293e87deec41481578e60326901d5d6cb93a5ba5249f1c82be9；未独立核验 APK 或设备
+app_motorola_callassista_798051	com.motorola.callassistantui	com.motorola.callassistantui.activities.CallAssistantWelcomActivity	mailjan01b 反馈 3.0.001.0001，图像 SHA-256 798051bea2eebfd9ac39dafaa4fc17dfd190b418a531fbf3e905ff496d82c679；未独立核验 APK 或设备
+app_motorola_createwitha_62fa6d	com.motorola.createwithai	com.motorola.createwithai.dashboard.presentation.onboard.ui.OnBoardingRouterActivity	mailjan01b 反馈 1.5.82.17，图像 SHA-256 62fa6dd20c0cf0b10a58a3da0614ba58f2a4914161fa1f6833e21f2ee51015b6；未独立核验 APK 或设备
+app_motorola_deviceshiel_d0c991	com.motorola.deviceshield	com.motorola.deviceshield.activity.MainActivity	mailjan01b 反馈 7.0.0.0043，图像 SHA-256 d0c9917962cc9c903033d93fc464610ea7d4a15f9e2ac576f44689ece5a25bae；未独立核验 APK 或设备
+app_motorola_dolby_dolby_2bd3c0	com.motorola.dolby.dolbyui	com.motorola.dolby.dolbyui.ui.LauncherActivity	mailjan01b 反馈 07.02.208，图像 SHA-256 2bd3c0b68e859f3151475e6ff752a53084c678060e08dc7d62e9e41c534c16e8；未独立核验 APK 或设备
+app_motorola_myfavorite_a2a597	com.motorola.myfavorite	com.motorola.myfavorite.activity.MainActivity	mailjan01b 反馈 1.0.000.0045，图像 SHA-256 a2a59757effcac12adcb91e81acf8628df19705330dd5c497fd4673ab2717081；未独立核验 APK 或设备
+app_motorola_stylus_0325be	com.motorola.stylus	com.motorola.stylus.manager.NoteManagerActivity	mailjan01b 反馈 36.00.04.93.1，图像 SHA-256 0325becf09ffc484c28195a9efde6c6c44cfb97dc7ed2eca51536ef89e2b830c；未独立核验 APK 或设备
+app_shoujiduoduo_dj_e99247	com.shoujiduoduo.dj	com.duoduo.dj.MainActivity	mailjan01b 反馈 5.5.72，图像 SHA-256 e99247bbdcd5d61b90093e3674717f5b15e4dd60799d6a722ee37daa75bcfc0d；未独立核验 APK 或设备
+app_vpn_free_southvpn_ne_16cbd4	vpn.free.southvpn.netvpn.org	vpn.free.southvpn.netvpn.org.ui.splash.SplashActivity	mailjan01b 反馈 2.1.12，图像 SHA-256 16cbd491b16360560f38b3f12551074d8789cf561885e7bb97fe3d36c95c1cd1；未独立核验 APK 或设备
+app_motorola_timeweather_507c34	com.motorola.timeweatherwidget	com.motorola.commandcenter.MainActivity	mailjan01b 反馈 4.14.33，图像 SHA-256 507c3403c68b21dced7b14d0dabf1438a026ec6c2eec2e6804935971c30d76d0；未独立核验 APK 或设备
+app_pzhown_hyperos4swipe_c8e709	io.github.pzhown.hyperos4swipegate	android.app.AppDetailsActivity	mailjan01b 反馈 0.9.1，图像 SHA-256 c8e7095dd64c25dec327c970e7f8f6fdba7920ee9268cd224993489fef6bfd47；未独立核验 APK 或设备
+app_wiredroid_opentelevi_67ebb2	io.github.wiredroid.opentelevip	com.my.televip.ui.LauncherAlias	mailjan01b 反馈 2.2.11，图像 SHA-256 67ebb220d82610385e9b4ebf3b91dd05b7b5596a3d94d98c6809506957a5b46b；未独立核验 APK 或设备
+app_tech_summerly_thanat_921d60	tech.summerly.thanatos	android.app.AppDetailsActivity	mailjan01b 反馈 1.3.2，图像 SHA-256 921d60fe95a2a6014bb6512b6601585044e7257d70cc01bb9596ac82c7703cee；未独立核验 APK 或设备
+app_csii_mobilebank_92350b	com.csii.mobilebank	com.bank.mbank.function.launch.LaunchActivity	mailjan01b 反馈 1.0，图像 SHA-256 92350bdbd22029e3a4b29c277ae538e097f17a0e5061edfbd4f4a9350619f553；未独立核验 APK 或设备
+app_lenovo_menu_assistan_cee0c7	com.lenovo.menu_assistant	com.lenovo.menu_assistant.LauncherAlias	mailjan01b 反馈 1.0，图像 SHA-256 cee0c737af647b0f0bd67f5f663757d6e96697dcadadca2154ebd37f525ba835；未独立核验 APK 或设备
+app_ommiao_iconpacktempl_50fca2	cn.ommiao.iconpacktemplate	cn.ommiao.iconpacktemplate.MainActivity	mailjan01b 反馈 1.0，图像 SHA-256 50fca29c7b331c15ad889cc119bdd43f0b9bbd26248a3ad6ff763a5d7b44b957；未独立核验 APK 或设备
+app_kugou_android_lite_21158b	com.kugou.android.lite	ink.trantor.coneplayer.StyleWhiteAlias	mailjan01b 反馈 1.0，图像 SHA-256 21158b48d899d6343852012b646a678f1ec29baae6b957f78b39563233c23dfc；未独立核验 APK 或设备
+app_sukisu_ultra_307b05	com.sukisu.ultra	com.sukisu.ultra.ui.jeksggvxarxActivityAliasDefaultStatic	mailjan01b 反馈 1.0，图像 SHA-256 307b05c128633ab9fcf6fd61d91cac828927521999d8e75dd8a7811188f5477d；未独立核验 APK 或设备
+app_wengui_hook_66b5a4	com.wengui.hook	android.app.AppDetailsActivity	mailjan01b 反馈 1.0，图像 SHA-256 66b5a453f161ed9edc63d1230684f53b429b77826ae0467a67aaf8125d2e8bb6；未独立核验 APK 或设备
+app_cxapk_viphelper	com.cxapk.viphelper	android.app.AppDetailsActivity	mailjan01b 可补入口（同包/同造型复用：com.cxapk.viphelper）
+app_rosenii_mafari_e2e55d	com.rosenii.mafari	com.rosenii.mafari.IconDeepBlueV3	mailjan01b 可补入口（同包/同造型复用：com.rosenii.mafari）
+app_window_hook_4f0dcb	com.window.hook	android.app.AppDetailsActivity	mailjan01b 可补入口（同包/同造型复用：com.window.hook）
+app_nairain_hook_a54881	love.nairain.hook	android.app.AppDetailsActivity	mailjan01b 可补入口（同包/同造型复用：love.nairain.hook）
+app_feimeng_vip_43b7a5	me.feimeng.vip	android.app.AppDetailsActivity	mailjan01b 可补入口（同包/同造型复用：me.feimeng.vip）
