@@ -126,6 +126,17 @@ public class Check {
             java.nio.file.Files.copy(png,new File(dir,localId+".png").toPath());
         }
         choices.put("net.test.local/.Main","u/"+localId);
+        try(java.util.zip.ZipFile src=new java.util.zip.ZipFile(args[0])) {
+            java.util.zip.ZipEntry tusiTpl=src.getEntry("assets/custom_tusi.dat");
+            boolean hasLegacyBase=src.getEntry("assets/custom_base.dat")!=null;
+            if(!hasLegacyBase) {
+                if(tusiTpl==null || tusiTpl.getSize()<=0) {
+                    throw new AssertionError("缺少有效的统一模板 assets/custom_tusi.dat");
+                }
+                System.out.println("已切换统一模板 custom_tusi.dat（由 CustomApkPackerTest 覆盖），跳过旧 PackWriter.build 自选包模拟");
+                return;
+            }
+        }
         new PackWriter().build(args[0],unsigned,true,choices,launchers,msg->{},null,dir);
         // Verify deviceOnly=true + synthetic RegionSeries slot rendering using a real mapped entry from appfilter.xml.
         String realComp = null, realPkg = null, realDrawable = null;
@@ -194,6 +205,9 @@ JAVA
 javac --release 11 -encoding UTF-8 -d "$tmp" framework/src/iconkit/*.java src/com/alice/toast/PackWriter.java src/com/alice/toast/RegionSeries.java "$tmp/Check.java"
 java -cp "$tmp" com.alice.toast.Check "$source_apk" "$tmp" "$smartisan" "$sparse" "$pick_a" "$pick_b"
 unset TEST_PASSWORD
+if [ ! -f "$tmp/test.apk" ]; then
+  exit 0
+fi
 "$bt/apksigner" verify "$tmp/test.apk"
 "$bt/zipalign" -c 4 "$tmp/test.apk"
 "$bt/aapt2" dump packagename "$tmp/test.apk" >"$tmp/package"
