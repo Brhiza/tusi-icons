@@ -5650,7 +5650,7 @@ app_fan_widget_3baf4a	MiFan Control	玩机工具	com.fan.widget
 app_fanqie_pure_reader_7e93fe	番茄小说纯净版	新闻阅读	com.fanqie.pure.reader	
 app_farproc_wifi_analyzer_667952	Wifi 分析仪	工具	com.farproc.wifi.analyzer	
 app_feioou_deliprint_yxq_23947c	印小签	工具	com.feioou.deliprint.yxq	
-app_feiyu_carrot3_nearme_g_297093	保卫萝卜3	游戏	com.feiyu.carrot3.nearme.gamecenter com.feiyu.carrot3	
+app_feiyu_carrot3_nearme_g_297093	保卫萝卜3	游戏	com.feiyu.carrot3.nearme.gamecenter com.feiyu.carrot3 com.feiyu.carrot3.mi	
 app_fengze_zstkjs_mi_52054a	真实坦克驾驶	工具	com.fengze.zstkjs.mi	
 app_fingertime_app_f02577	fingertime凡纪	工具	com.fingertime.app	
 app_flashpig_mibandvelabox_6be795	VelaBox	工具	com.flashpig.mibandvelabox	
@@ -9238,3 +9238,26 @@ app_wg_xvideos_nativeapp_0f471f	Xvideos Beta	影音	com.wg.xvideos.nativeapp.bet
 app_cultureshock_hgacg_c_ec7a5a	文化重演	游戏	cultureshock.hgacg.com	
 app_daisukikaffuchino_ha_f0abf6	Han1meViewer	影音	io.github.daisukikaffuchino.han1meviewer	
 app_iywmyn_eqswltqatq_wa_da5985	91直播	影音	iywmyn.eqswltqatq.wawrxygd.vqjkjki	
+app_operit_mtcoupon_838a53	美团隐藏券	购物	com.operit.mtcoupon	
+app_spacecan_juicyrealm_6a82fd	恶果之地	游戏	net.spacecan.juicyrealm.android	
+app_disney_wmw_1b9244	鳄鱼小顽皮爱洗澡	游戏	com.disney.WMW	
+app_ubisoft_princeofpers_97a9f8	Prince Of Persia The Lost Crown	游戏	com.ubisoft.princeofpersia.thelostcrown.mobile.action.adventure.platform	
+app_playdigious_sor4_e36c1c	Streets of Rage 4	游戏	com.playdigious.sor4	
+app_netflix_ngp_tmntshre_1f9894	TMNT: Shredder’s Revenge	游戏	com.netflix.NGP.TMNTShreddersRevenge	
+app_github_yumeyucca_yum_31feef	YumeBox	工具	com.github.yumeyucca.yumebox	
+app_nichijou_flutter_mik_03572b	蜜柑计划	娱乐	io.nichijou.flutter.mikan	
+app_limelight_noir_918908	Artemis	工具	com.limelight.noir	
+app_komikku_beta_7344a9	Komikku	阅读	app.komikku.beta	
+app_rokku_0396e8	Rokku	阅读	app.rokku	
+app_qx_shootingplusv5app_a255a1	ShootingPlus	工具	com.qx.shootingplusv5application	
+app_kanade_tachiyomi_j2k_f7a2c2	TachiJ2K	阅读	eu.kanade.tachiyomi.j2k	
+app_shaoniandream_32e525	少年梦阅读	阅读	com.shaoniandream	
+app_harman_akgn20lt_9e94d3	AKG Headphones	智能设备	com.harman.akgn20lt	
+app_msob7y_namida_fdc267	Namida	音乐	com.msob7y.namida	
+app_kanade_tachiyomi_sy_65143f	TachiyomiSY	阅读	eu.kanade.tachiyomi.sy	
+app_denley_android_ninep_92b422	9 Patch Editor	开发	me.denley.android.ninepatch	
+app_qinglane9f9_taostack_3d4fc9	笔盒	影音	qinglane9f9.taostacky4j.zhenshift13tg	
+app_speed_haiou_d69a25	海鸥加速器	工具	com.speed.haiou	
+app_liangpei_app_9f8acf	良配	生活服务	com.liangpei.app	
+app_yixin_puzefund_71dddb	普泽基金	金融	com.yixin.puzefund	
+app_creditwealth_client_969f2f	宜人优选	金融	com.creditwealth.client	

@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.Dp
 fun OriginalDiyStudioContent(
     styleId: String,
     appearanceCode: String,
-    unadaptedMask: Boolean,
     sampleBitmap: Bitmap?,
     sampleIconId: String?,
     sampleBrandHex: String?,
@@ -24,10 +23,10 @@ fun OriginalDiyStudioContent(
     startPad: Dp,
     endPad: Dp,
     onAppearanceCodeChange: (String) -> Unit,
-    onUnadaptedMaskChange: (Boolean) -> Unit,
     onPickCustomPlate: () -> Unit,
     onDeleteCustomPlate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    hasBackdrop: Boolean = ToastAppearanceBridge.supportsBackdrop(styleId),
 ) {
     val context = LocalContext.current
     Product.setActiveStyle(styleId)
@@ -62,7 +61,7 @@ fun OriginalDiyStudioContent(
 
     DiyStudioContent(
         styleId = styleId,
-        hasBackdrop = true,
+        hasBackdrop = hasBackdrop,
         backdrop = backdrop,
         tone = tone,
         renderer = renderer,
@@ -73,8 +72,6 @@ fun OriginalDiyStudioContent(
             Product.setActiveStyle(styleId)
             onAppearanceCodeChange(ToastAppearanceBridge.encodePair(nextBd, nextTone))
         },
-        unadaptedMask = unadaptedMask,
-        onUnadaptedMaskChange = onUnadaptedMaskChange,
         onPickCustomPlate = onPickCustomPlate,
         onDeleteCustomPlate = onDeleteCustomPlate,
         modifier = modifier,
