@@ -305,11 +305,17 @@ object IconForegroundPipeline {
         if (visible >= 20 && saturated >= 20 && (singleHue || tightGradient)) {
             val hue = ((Math.toDegrees(Math.atan2(hueY, hueX)) + 360) % 360).toFloat()
             val yellow = hue >= 38f && hue <= 68f
-            hsv[0] = hue
-            hsv[1] = Math.min(1f, satSum / saturated * 1.10f)
-            hsv[2] = Math.min((if (yellow) 0.88f else 0.85f), Math.max(0.60f, valSum / saturated))
-            val base = Color.HSVToColor(hsv)
-            brandPlate = intArrayOf(1, mixRgb(base, Color.WHITE, 0.10f, 255), mixRgb(base, 0xFF081527.toInt(), 0.24f, 255))
+            val baseS = Math.min(0.92f, Math.max(0.46f, satSum / saturated * 1.06f))
+            val baseV = Math.min((if (yellow) 0.94f else 0.90f), Math.max(0.66f, valSum / saturated))
+            hsv[0] = (hue - 8f + 360f) % 360f
+            hsv[1] = Math.max(0.28f, baseS * 0.90f)
+            hsv[2] = Math.min(0.97f, baseV + 0.08f)
+            val topCol = Color.HSVToColor(hsv)
+            hsv[0] = (hue + 12f) % 360f
+            hsv[1] = Math.min(0.96f, baseS * 1.08f)
+            hsv[2] = Math.max(0.50f, baseV * 0.82f)
+            val botCol = Color.HSVToColor(hsv)
+            brandPlate = intArrayOf(1, topCol, botCol)
         }
 
         // Tonal percentiles + dark/light guards

@@ -38,6 +38,19 @@ class OnlineThemeExporterTest {
         assertEquals(ThemeExportTarget.HONOR_HNT, OnlineThemeExporter.detectDeviceTarget("HONOR", "HONOR"))
         assertEquals(ThemeExportTarget.HUAWEI_HWT, OnlineThemeExporter.detectDeviceTarget("HUAWEI", "HUAWEI"))
         assertEquals(ThemeExportTarget.COLOR_THEME, OnlineThemeExporter.detectDeviceTarget("OnePlus", "OnePlus"))
+        // Unknown / non-OEM brands must NOT default to vivo!
+        assertEquals(ThemeExportTarget.CUSTOM_APK, OnlineThemeExporter.detectDeviceTarget("samsung", "samsung"))
+        assertEquals(ThemeExportTarget.CUSTOM_APK, OnlineThemeExporter.detectDeviceTarget("google", "Google"))
+        assertEquals(ThemeExportTarget.CUSTOM_APK, OnlineThemeExporter.detectDeviceTarget("unknown", "unknown"))
+
+        // Default export target recommendations match launcher icon-pack capability.
+        assertEquals(ThemeExportTarget.XIAOMI_MTZ, OnlineThemeExporter.defaultExportTargetForDevice("Redmi", "Xiaomi"))
+        assertEquals(ThemeExportTarget.HUAWEI_HWT, OnlineThemeExporter.defaultExportTargetForDevice("HUAWEI", "HUAWEI"))
+        assertEquals(ThemeExportTarget.HONOR_HNT, OnlineThemeExporter.defaultExportTargetForDevice("HONOR", "HONOR"))
+        assertEquals(ThemeExportTarget.CUSTOM_APK, OnlineThemeExporter.defaultExportTargetForDevice("OnePlus", "OnePlus"))
+        assertEquals(ThemeExportTarget.CUSTOM_APK, OnlineThemeExporter.defaultExportTargetForDevice("vivo", "vivo"))
+        assertEquals(ThemeExportTarget.CUSTOM_APK, OnlineThemeExporter.defaultExportTargetForDevice("samsung", "samsung"))
+        assertEquals(ThemeExportTarget.CUSTOM_APK, OnlineThemeExporter.defaultExportTargetForDevice("google", "Google"))
     }
 
     @Test
