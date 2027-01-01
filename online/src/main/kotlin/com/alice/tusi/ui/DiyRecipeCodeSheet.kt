@@ -57,7 +57,7 @@ internal fun DiyRecipeCodeSheet(
     OrangeBottomSheet(
         visible = true,
         onDismissRequest = onDismiss,
-        title = "外观配方码",
+        title = "外观码",
     ) {
         Column(
             modifier = Modifier
@@ -109,7 +109,7 @@ internal fun DiyRecipeCodeSheet(
             OrangeCard(contentPadding = PaddingValues(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OrangeText(
-                        text = "导入配方码",
+                        text = "导入外观码",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.textPrimary,
@@ -154,7 +154,7 @@ internal fun DiyRecipeCodeSheet(
                                     hub.toast("未识别到有效外观码，请检查 TR1- 开头文本")
                                 } else {
                                     onApplyCode(parsed)
-                                    hub.toast("已导入外观配方")
+                                    hub.toast("已导入外观码")
                                     onDismiss()
                                 }
                             },

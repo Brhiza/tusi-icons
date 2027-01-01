@@ -139,9 +139,9 @@ android {
         } else {
             getByName("main") {
                 manifest.srcFile(File(stageDir, "AndroidManifest.xml"))
-                java.setSrcDirs(listOf("framework/src", "shared/src", "src", File(stageDir, "gen")))
+                java.setSrcDirs(listOf("framework/src", "shared/src", "online/src/main/kotlin", "src", File(stageDir, "gen")))
                 res.setSrcDirs(listOf(File(stageDir, "res")))
-                assets.setSrcDirs(listOf(File(stageDir, "assets")))
+                assets.setSrcDirs(listOf(File(stageDir, "assets"), file("online/assets")))
             }
         }
     }
@@ -159,9 +159,9 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     if (isOnline) {
-        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
         testImplementation("junit:junit:4.13.2")
         testImplementation("org.json:json:20240303")
         testImplementation("org.bouncycastle:bcpkix-jdk15to18:1.87")

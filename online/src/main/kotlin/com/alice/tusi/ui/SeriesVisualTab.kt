@@ -86,9 +86,7 @@ internal fun SeriesVisualTab(
     val hasRegion = mapping.regionByPackage.isNotEmpty()
     val groups = catalog.seriesGroups
     val styleSeries = recipe.enabledSeriesFor(primaryStyle)
-    val allSelected = groups.isNotEmpty() &&
-        groups.all { it.id in styleSeries } &&
-        (!hasRegion || (recipe.enableRegionBadge && recipe.regionOverrides.values.all { it }))
+    val allSelected = groups.isNotEmpty() && groups.all { it.id in styleSeries }
 
     // Preview strips on series cards ONLY show apps actually installed on this phone.
     val installedGroupPreviews = remember(hub.installedApps, catalog, mapping, primaryBit) {
@@ -220,28 +218,36 @@ internal fun SeriesVisualTab(
         OrangeCard(
             modifier = Modifier.fillMaxWidth().padding(start = startPad, end = endPad, top = 2.dp),
             containerColor = colors.primary.copy(alpha = 0.08f),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OrangeText(
-                    text = "本机生效 $totalDeviceHits 款 · 已选 $activeCategoryCount 类",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    OrangeText(
+                        text = "本机生效 $totalDeviceHits 款 · 已选 $activeCategoryCount 类",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    OrangeText(
+                        text = "系列 = 把银行、地图等同类应用统一成一套造型",
+                        fontSize = 10.5.sp,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 OrangeChip(
-                    label = if (allSelected) "全关" else "全选",
-                    minHeight = 26.dp,
+                    label = if (allSelected) "全关系列" else "全选系列",
+                    minHeight = 30.dp,
                     cornerRadius = 8.dp,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    modifier = Modifier.height(26.dp),
+                    modifier = Modifier.height(32.dp),
                     onClick = { hub.toggleAllSeries(!allSelected) },
                 )
             }
@@ -285,14 +291,23 @@ internal fun SeriesVisualTab(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        OrangeText("地区系列", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                        OrangeText(
+                                            text = "地区系列",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                         OrangeText(
                                             "本机 $devCnt / 规则 ${mapping.regionByPackage.size}",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
                                             color = colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         if (!checked && regionEnabledCount > 0) {
-                                            OrangeTag(text = "单选 $regionEnabledCount", tone = OrangeTagTone.Primary)
+                                            OrangeTag(text = "已单独选 $regionEnabledCount", tone = OrangeTagTone.Primary)
                                         }
                                     }
                                     Spacer(Modifier.height(4.dp))
@@ -326,7 +341,7 @@ internal fun SeriesVisualTab(
                                 OrangeCheckbox(
                                     checked = checked,
                                     onCheckedChange = { on -> hub.setGlobalRegionBadge(on) },
-                                    modifier = Modifier.size(28.dp),
+                                    modifier = Modifier.size(36.dp),
                                 )
                             }
                         }
@@ -352,14 +367,23 @@ internal fun SeriesVisualTab(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    OrangeText(group.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                    OrangeText(
+                                        text = group.name,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                     OrangeText(
                                         "本机 $devCnt / 图库 ${group.count}",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.sp,
                                         color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     if (!checked && singleCnt > 0) {
-                                        OrangeTag(text = "单选 $singleCnt", tone = OrangeTagTone.Primary)
+                                        OrangeTag(text = "已单独选 $singleCnt", tone = OrangeTagTone.Primary)
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
@@ -389,7 +413,7 @@ internal fun SeriesVisualTab(
                             OrangeCheckbox(
                                 checked = checked,
                                 onCheckedChange = { hub.toggleSeriesGroup(group.id) },
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(36.dp),
                             )
                         }
                     }
