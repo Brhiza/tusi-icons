@@ -7125,3 +7125,48 @@ app_pianomax_app_cd5311	com.pianomax.app	com.pianomax.app.MainActivity	mailjan02
 app_openselena_libreget_8b6df4	com.openselena.libreget	com.openselena.libreget.app.MainActivity	mailjan02a 反馈 1.0.2，图像 SHA-256 8b6df4bc0e7953b33e536b7ee7cda99b0475bec34e9c7328fff8566ee6d1176b；干净去角标规范化重绘
 app_filmvinyl_music_74e758	com.filmvinyl.music	com.filmvinyl.music.MainActivity	mailjan02a 反馈 4.8.4，图像 SHA-256 74e75885cd92e19f3c04946251d1bf26973585069c6459d33a701cb4d69d063d；干净去角标规范化重绘
 app_vivo_vhome	com.vivo.vhome	com.vivo.vhome.ui.VHomeActivity	实机提取 7.2.0.0 · 启动入口 · vivo X Fold 6
+app_mercury_xiaoaiimport_d745b0	com.mercury.xiaoaiimport	android.app.AppDetailsActivity	feedback_mail:#959
+icon958bda11	com.yueme.itv	com.chinatelecom.smarthome.LauncherClassical	feedback_mail:#969
+iconeb4af34d	com.sec.android.app.music	com.sec.android.app.music.AyraLauncherMusic	feedback_mail:#969
+icon4104a097	com.apple.android.music	com.apple.android.music.RecoveryActivity	feedback_mail:#969
+icond5d6f462	moe.shizuku.privileged.api	moe.shizuku.manager.pager.PagerActivity	feedback_mail:#969
+app_paokeji_yiqu_dcbef8	com.example.sheep_flutter.ds	com.aster.comic.app.view.WelcomeActivity	feedback_mail:#957 (同品牌复用 app_paokeji_yiqu_dcbef8/喵趣漫画)
+app_baidu_carlifevehicle	com.mukele.carlife	com.baidu.carlifevehicle.CarlifeActivity	feedback_mail:#964,#965 (同品牌复用 app_baidu_carlifevehicle/百度 CarLife 共存)
+cn_qdrive	cn.quarkdrive.lite	cn.quarkdrive.lite.MainActivity	feedback_mail:#966 (同品牌复用 cn_qdrive/夸克网盘极简版)
+app_abwxzeq_dbffge	cmc.utxdqut.sxyqhi	com.example.manwa4.MainActivity	feedback_mail:#970 (同品牌复用 app_abwxzeq_dbffge/manwa4)
+app_mjy_agriculture_midm	com.ds.dsyx.apex	com.ds.dsyx.apex.MainActivity	feedback_mail:#975 (同品牌复用 app_mjy_agriculture_midm/Mi动漫)
+app_qqglassnav_replica	io.github.qqglassnav.replica	io.github.qqglassnav.replica.MainActivity	feedback_mail:#957
+app_wmdhs_juzi	com.wmdhs.juzi	com.wmdhs.juzi.MainActivity	feedback_mail:#957
+app_dazzlehem_bno	com.DazzleHM.BNO	com.unity3d.player.UnityPlayerActivity	feedback_mail:#957
+app_bustrip_tianjin	com.mapsoft.bustrip_tianjin	com.mapsoft.bustrip_tianjin.MainActivity	feedback_mail:#957
+app_kernelelevate_main	com.kernelelevate.main.release	com.kernelelevate.main.ui.MainActivity	feedback_mail:#957
+app_kernelrebirth	com.kernelelevate.kernelrebirth.release	com.kernelelevate.kernelrebirth.ui.MainActivity	feedback_mail:#957
+app_liuqiuyu	io.liuqiuyu.app	io.liuqiuyu.app.SettingsActivity	feedback_mail:#957
+app_talkin_learn	com.talkin.learn	com.talk.inapp.activity.SplashActivity	feedback_mail:#957
+app_gameplier_theghost	com.Gameplier.TheGhost	com.unity3d.player.UnityPlayerActivity	feedback_mail:#957
+app_slay_workshopnative	com.slay.workshopnative	com.slay.workshopnative.MainActivity	feedback_mail:#957
+app_nb666_quiz	com.nb666.quiz	com.nb666.quiz.SplashActivity	feedback_mail:#957
+app_hmap_app	com.hmap.app	com.litemap.app.MainActivity	feedback_mail:#960
+app_okinc_okex	com.okinc.okex.gp	com.okinc.core.ok_app.homepage.ui.welcome.WelcomeActivity	feedback_mail:#961
+app_eusoft_recite_de	com.eusoft.recite.de	com.eusoft.dict.activity.SplashActivity	feedback_mail:#962
+app_eusoft_recite_en	com.eusoft.recite.en	com.eusoft.dict.activity.SplashActivity	feedback_mail:#962
+app_eusoft_ting_fr	com.eusoft.ting.fr	com.eusoft.ting.ui.v2.TabActivityV2	feedback_mail:#962
+app_eusoft_ting_es	com.eusoft.ting.es	com.eusoft.ting.ui.v2.TabActivityV2	feedback_mail:#962
+app_eusoft_recite_fr	com.eusoft.recite.fr	com.eusoft.dict.activity.SplashActivity	feedback_mail:#962
+app_eusoft_eshelper	com.eusoft.eshelper	com.eusoft.dict.activity.SplashActivity	feedback_mail:#962
+app_eusoft_recite_es	com.eusoft.recite.es	com.eusoft.dict.activity.SplashActivity	feedback_mail:#962
+app_idreamsky_klbqm	com.idreamsky.klbqm	com.ms.sdk.plugin.explain.ExplainActivity	feedback_mail:#963
+app_srvr_virtumic	com.srvr.mobile.virtumic	com.srvr.mobile.MainActivity	feedback_mail:#963
+app_bj_ldschool	com.bj.ldschool	com.bj.ldschool.MainActivity	feedback_mail:#964,#965
+app_williamplayer	com.android.williamplayer	io.dcloud.PandoraEntry	feedback_mail:#966
+app_andtmios_he	com.AndtmiOS.He	dev.idroid.panel.HomeActivity	feedback_mail:#967
+app_just_player	com.brouken.player	com.brouken.player.PlayerActivity	feedback_mail:#968
+app_gripsense_caller	com.gripsense.caller	com.gripsense.caller.MainActivity	feedback_mail:#969
+app_kanade_tachiyomi	eu.kanade.tachiyomi	eu.kanade.tachiyomi.ui.main.MainActivity	feedback_mail:#970
+app_pb3_byfendiy	net.apex_designs.pb3.byfendiy	com.byfen.archiver.plugin.PluginEntryActivity	feedback_mail:#972
+app_qingjing_camera	cn.qingjing.camera	cn.qingjing.camera.MainActivity	feedback_mail:#972
+app_atk0_re3r	com.atk0.re3r	com.atk0.re3r.Launcher	feedback_mail:#972
+app_kuaipu_vue	com.kuaipu.vue	io.dcloud.PandoraEntry	feedback_mail:#973
+app_dm_metro	com.dm.metro	com.wm.dmall.LaunchActivity	feedback_mail:#973
+app_seculink_app	com.seculink.app	activity.StartActivity	feedback_mail:#973
+app_ovopark_lanfun	com.ovopark.fxcf.lazy	com.lanfun.app.lanfun.presentation.screens.gate.GateActivity	feedback_mail:#974,#975
