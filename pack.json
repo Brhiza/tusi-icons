@@ -1,1 +1,8 @@
-{"style": "fangwu", "updates": "toast-fangwu", "grade": false, "smartisan": false, "release_mode": "on_demand"}
+{
+  "style": "fangwu",
+  "updates": "toast-fangwu",
+  "grade": false,
+  "smartisan": false,
+  "release_mode": "on_demand",
+  "tier": "release"
+}
