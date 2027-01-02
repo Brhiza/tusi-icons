@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Build
 import com.alice.toast.ToastAppearanceBridge
 import com.alice.tusi.catalog.CatalogData
@@ -14,6 +15,7 @@ import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.deploy.OemBrand
 import com.alice.tusi.deploy.OemBrandDetector
@@ -60,6 +62,16 @@ enum class ThemeExportTarget(
         PNG_ZIP -> "tusi-png-$styleId.zip"
         else -> "tusi-$styleId.$extension"
     }
+
+    fun suggestedFileName(recipe: MixRecipe): String {
+        val slug = OnlineThemeExporter.resolveThemeFileSlug(recipe)
+        return when (this) {
+            CUSTOM_APK -> "tusi-custom-$slug.apk"
+            MAGISK -> "tusi-magisk-$slug.zip"
+            PNG_ZIP -> "tusi-png-$slug.zip"
+            else -> "tusi-$slug.$extension"
+        }
+    }
 }
 
 data class ThemeExportOptions(
@@ -67,12 +79,14 @@ data class ThemeExportOptions(
     val miuiUiVersion: Int = 15,
     val colorEditorVersion: String = ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION,
     val vivoLegacy1x1ClockHands: Boolean = OnlineThemeExporter.defaultVivoLegacy1x1ClockHands(),
+    val includeDynamicIcons: Boolean = true,
 )
 
 data class OnlineThemeResult(
     val outputFile: File,
     val iconCount: Int,
     val outputBytes: Long,
+    val dynamicWritten: Int = 0,
 )
 
 /**
@@ -80,6 +94,80 @@ data class OnlineThemeResult(
  * Uses only public android.os.Build fields for brand detection (no SystemProperties reflection).
  */
 object OnlineThemeExporter {
+    private val DYNAMIC_CALENDAR_PKGS = setOf(
+        "com.bbk.calendar", "com.android.calendar", "com.xiaomi.calendar",
+        "com.huawei.calendar", "com.huawei.hmos.calendar", "com.hihonor.calendar",
+        "com.coloros.calendar", "com.oplus.calendar", "com.oneplus.calendar",
+    )
+    private val DYNAMIC_CLOCK_PKGS = setOf(
+        "com.android.bbkclock", "com.android.deskclock", "com.miui.deskclock",
+        "com.huawei.deskclock", "com.huawei.hmos.clock", "com.hihonor.deskclock",
+        "com.coloros.alarmclock", "com.oneplus.deskclock",
+    )
+    private val DYNAMIC_WEATHER_PKGS = setOf(
+        "com.vivo.weather", "com.miui.weather2", "com.miui.weather",
+        "com.huawei.android.totemweather", "com.huawei.hmsapp.totemweather",
+        "com.hihonor.android.totemweather", "com.hihonor.android.totemweatherapp",
+        "com.coloros.weather2", "com.coloros.weather", "com.oneplus.weather", "com.oppo.weather",
+    )
+
+    internal data class DynamicSlotFlags(
+        val calendar: Boolean,
+        val clock: Boolean,
+        val weather: Boolean,
+    ) {
+        val hasAny: Boolean get() = calendar || clock || weather
+    }
+
+    internal fun resolveDynamicSlotAllowFlags(recipe: MixRecipe): DynamicSlotFlags {
+        val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
+        if (recipe.preferOriginalsFor(primaryStyle) && OriginalsCatalogStore.originalsPoolKeyForStyle(primaryStyle) != null) {
+            return DynamicSlotFlags(calendar = false, clock = false, weather = false)
+        }
+        val ovPkgs = recipe.overridesFor(primaryStyle).keys
+            .mapTo(HashSet()) { it.substringBefore('/').lowercase(Locale.ROOT) }
+        return DynamicSlotFlags(
+            calendar = ovPkgs.none { it in DYNAMIC_CALENDAR_PKGS },
+            clock = ovPkgs.none { it in DYNAMIC_CLOCK_PKGS },
+            weather = ovPkgs.none { it in DYNAMIC_WEATHER_PKGS },
+        )
+    }
+
+    fun resolveThemeTitle(recipe: MixRecipe, catalog: CatalogData?): String {
+        val custom = recipe.exportAppLabel.trim()
+        if (custom.isNotEmpty()) return CustomApkPacker.truncateUtf16Safe(custom, 40)
+        val packName = (catalog?.packById?.get(normalizeStyleId(recipe.primaryStyleId))?.name ?: "吐司图标")
+            .removeSuffix("图标包")
+            .trim()
+            .ifBlank { "吐司图标" }
+        return "$packName · ${recipe.name}"
+    }
+
+    internal fun resolveThemeVariantSuffix(recipe: MixRecipe): String {
+        val style = CustomApkPacker.safeStyleSegment(recipe.primaryStyleId).ifEmpty { "toast" }
+        val customLabel = recipe.exportAppLabel.trim()
+        val customPkg = recipe.exportPackageName.trim().lowercase(Locale.ROOT)
+        if (recipe.id == StudioRepository.DEFAULT_RECIPE_ID && customLabel.isEmpty() && customPkg.isEmpty()) {
+            return ""
+        }
+        val seed = "$style|${recipe.id}|$customLabel|$customPkg"
+        val hash = "v" + CustomApkPacker.sha256Hex(seed.toByteArray(Charsets.UTF_8)).take(7)
+        val asciiHint = customLabel.lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .take(16)
+            .trimEnd('_')
+        return if (asciiHint.isNotEmpty()) "${asciiHint}_$hash" else hash
+    }
+
+    fun resolveThemeFileSlug(recipe: MixRecipe): String {
+        val style = CustomApkPacker.safeStyleSegment(recipe.primaryStyleId).ifEmpty { "toast" }
+        val suffix = resolveThemeVariantSuffix(recipe)
+        return if (suffix.isEmpty()) style else "$style-$suffix"
+    }
+
+    fun resolveThemeAsciiTitle(recipe: MixRecipe): String = "tusi-${resolveThemeFileSlug(recipe)}"
+
     fun detectDeviceTarget(): ThemeExportTarget = detectDeviceTarget(Build.BRAND, Build.MANUFACTURER)
 
     internal fun detectDeviceTarget(brandRaw: String?, manufacturerRaw: String?): ThemeExportTarget {
@@ -385,6 +473,8 @@ object OnlineThemeExporter {
         archiveDir: File?,
         cancelled: AtomicBoolean,
         protectedPackages: Set<String>,
+        themeIdKey: String? = null,
+        excludedIconKeys: Set<String> = emptySet(),
     ): ThemeArchive.Result = ThemeArchive.write(
         out,
         format,
@@ -397,14 +487,118 @@ object OnlineThemeExporter {
         renderer,
         archiveDir,
         { cancelled.get() },
-        false,
+        options.includeDynamicIcons,
         false,
         false,
         options.miuiUiVersion < 15,
         options.vivoLegacy1x1ClockHands,
         options.miuiUiVersion,
         protectedPackages,
+        themeIdKey,
+        excludedIconKeys.ifEmpty { null },
     )
+
+    internal fun estimateSafeExtraIconBudget(
+        format: ThemeArchive.Format,
+        installedUniqueCount: Int,
+        includeFullCatalog: Boolean,
+    ): Int {
+        val maxBytes = format.maxBytes()
+        if (maxBytes == Long.MAX_VALUE) return Int.MAX_VALUE
+        val shellReserve = 8L * 1024L * 1024L
+        val canvas = format.canvas()
+        val plan = planThemeCompression(
+            format = format,
+            installedUniqueCount = installedUniqueCount,
+            extraUniqueCount = 1_000,
+            includeFullCatalog = includeFullCatalog,
+        )
+        val installedPerIcon = if (plan.compressInstalled) {
+            14_000L
+        } else {
+            when {
+                canvas <= 192 -> 36_000L
+                canvas <= 224 -> 46_000L
+                else -> 54_000L
+            }
+        }
+        val extraPerIcon = when {
+            canvas <= 192 -> 11_500L
+            canvas <= 224 -> 14_000L
+            else -> 16_000L
+        }
+        val remaining = (maxBytes - shellReserve - installedUniqueCount.coerceAtLeast(0).toLong() * installedPerIcon)
+            .coerceAtLeast(0L)
+        return (remaining / extraPerIcon).toInt()
+    }
+
+    internal fun planCoreExtrasForTheme(
+        dedupedKeys: Map<String, String>,
+        coreExtras: List<CoreExtraEntry>,
+        maxThemeEntries: Int,
+        isAvailable: ((IconAssetKey) -> Boolean)? = null,
+        maxUniqueExtras: Int = Int.MAX_VALUE,
+        preferPrimaryPackageFirst: Boolean = maxThemeEntries <= 2_500,
+    ): List<Pair<CoreExtraEntry, List<String>>> {
+        if (coreExtras.isEmpty() || dedupedKeys.size >= maxThemeEntries || maxUniqueExtras <= 0) return emptyList()
+        val seenPlannedLower = HashSet<String>(dedupedKeys.size + coreExtras.size)
+        for (entryName in dedupedKeys.keys) {
+            seenPlannedLower.add(entryName.lowercase(Locale.ROOT))
+        }
+        var plannedTotal = dedupedKeys.size
+        if (!preferPrimaryPackageFirst) {
+            val planned = ArrayList<Pair<CoreExtraEntry, List<String>>>()
+            for (entry in coreExtras) {
+                if (plannedTotal >= maxThemeEntries || planned.size >= maxUniqueExtras) break
+                val remainingPkgs = entry.packages.filter { pkg ->
+                    VALID_CLASS.matcher(pkg).matches() && pkg.lowercase(Locale.ROOT) !in seenPlannedLower
+                }
+                if (remainingPkgs.isEmpty()) continue
+                if (isAvailable != null && !isAvailable(entry.key)) continue
+                val takeCount = minOf(remainingPkgs.size, maxThemeEntries - plannedTotal)
+                val accepted = if (takeCount == remainingPkgs.size) remainingPkgs else remainingPkgs.take(takeCount)
+                for (pkg in accepted) seenPlannedLower.add(pkg.lowercase(Locale.ROOT))
+                planned.add(entry to accepted)
+                plannedTotal += accepted.size
+            }
+            return planned
+        }
+
+        // Two-pass allocation under tight entry caps (e.g. vivo .itz 2,000):
+        // Pass 1 reserves one primary package per app; Pass 2 fills leftover slots with aliases.
+        val pickedPkgs = ArrayList<Pair<CoreExtraEntry, MutableList<String>>>()
+        val extrasQueue = ArrayList<Pair<Int, List<String>>>()
+        for (entry in coreExtras) {
+            if (plannedTotal >= maxThemeEntries || pickedPkgs.size >= maxUniqueExtras) break
+            val remainingPkgs = entry.packages.filter { pkg ->
+                VALID_CLASS.matcher(pkg).matches() && pkg.lowercase(Locale.ROOT) !in seenPlannedLower
+            }
+            if (remainingPkgs.isEmpty()) continue
+            if (isAvailable != null && !isAvailable(entry.key)) continue
+            val primary = remainingPkgs.first()
+            seenPlannedLower.add(primary.lowercase(Locale.ROOT))
+            val idx = pickedPkgs.size
+            pickedPkgs.add(entry to mutableListOf(primary))
+            plannedTotal++
+            if (remainingPkgs.size > 1) {
+                extrasQueue.add(idx to remainingPkgs.subList(1, remainingPkgs.size))
+            }
+        }
+        if (plannedTotal < maxThemeEntries) {
+            for ((idx, rest) in extrasQueue) {
+                if (plannedTotal >= maxThemeEntries) break
+                val bucket = pickedPkgs[idx].second
+                for (pkg in rest) {
+                    if (plannedTotal >= maxThemeEntries) break
+                    if (seenPlannedLower.add(pkg.lowercase(Locale.ROOT))) {
+                        bucket.add(pkg)
+                        plannedTotal++
+                    }
+                }
+            }
+        }
+        return pickedPkgs.map { (entry, list) -> entry to list }
+    }
 
     internal data class ThemeCompressionPlan(
         val compressInstalled: Boolean,
@@ -427,7 +621,7 @@ object OnlineThemeExporter {
         if (maxBytes == Long.MAX_VALUE) {
             return ThemeCompressionPlan(
                 compressInstalled = false,
-                compressExtras = includeFullCatalog && extraUniqueCount > 800,
+                compressExtras = extraUniqueCount > 600,
             )
         }
         val safeInstalled = installedUniqueCount.toLong().coerceAtLeast(0L)
@@ -436,7 +630,7 @@ object OnlineThemeExporter {
         val totalBytes = (safeInstalled + safeExtras) * estRgbaBytes
         return ThemeCompressionPlan(
             compressInstalled = installedBytes > (maxBytes * 0.45).toLong(),
-            compressExtras = totalBytes > (maxBytes * 0.75).toLong() || (includeFullCatalog && extraUniqueCount > 800),
+            compressExtras = totalBytes > (maxBytes * 0.75).toLong() || extraUniqueCount > 600,
         )
     }
 
@@ -484,6 +678,7 @@ object OnlineThemeExporter {
             val themeCandidates = ArrayList<ThemeKeyCandidate>(installedApps.size)
             val visibleComponents = LinkedHashSet<String>()
             val rawInstalledPackages = HashSet<String>(installedApps.size)
+            val keepOriginalSeeds = LinkedHashSet<String>()
             for (app in installedApps) {
                 if (cancelled.get()) error("已取消导出")
                 rawInstalledPackages.add(app.packageName)
@@ -503,6 +698,13 @@ object OnlineThemeExporter {
                     ResolvedIconSource.KeepOriginal -> false
                 }
                 if (!include) {
+                    if (src is ResolvedIconSource.KeepOriginal) {
+                        keepOriginalSeeds.add(app.packageName)
+                        if (app.activityName.isNotEmpty()) {
+                            val normAct = normalizeActivityClass(app.packageName, app.activityName)
+                            if (normAct.isNotEmpty()) keepOriginalSeeds.add(normAct)
+                        }
+                    }
                     themeCandidates.add(ThemeKeyCandidate(app.packageName, app.activityName, null))
                     continue
                 }
@@ -510,6 +712,11 @@ object OnlineThemeExporter {
                 sourceByRenderKey.putIfAbsent(rKey, src)
                 pkgByRenderKey.putIfAbsent(rKey, app.packageName)
                 themeCandidates.add(ThemeKeyCandidate(app.packageName, app.activityName, rKey))
+            }
+            val keepOriginalExcluded: Set<String> = if (keepOriginalSeeds.isEmpty()) {
+                emptySet()
+            } else {
+                ThemeArchive.expandExcludedKeys(format, keepOriginalSeeds)
             }
             val rawIconKeys = resolveThemeIconKeys(
                 candidates = themeCandidates,
@@ -544,6 +751,7 @@ object OnlineThemeExporter {
                     rKey
                 },
                 expandedInstalled,
+                keepOriginalExcluded,
             )
             val dedupedKeys = if (format.vivo() && visibleComponents.isNotEmpty()) {
                 ThemeVendorRules.deduplicateDeviceEntries(format, supplementedKeys, visibleComponents, expandedInstalled)
@@ -551,62 +759,88 @@ object OnlineThemeExporter {
                 supplementedKeys
             }
 
+            val maxThemeEntries = format.maxIcons()
+            val maxUniqueExtras = estimateSafeExtraIconBudget(
+                format = format,
+                installedUniqueCount = dedupedKeys.values.toHashSet().size,
+                includeFullCatalog = includeFullCatalog,
+            )
             val coreExtras = if (includeCoreApps) {
                 CustomApkPacker.resolveCoreExtras(
                     recipe = recipe,
                     catalog = catalog,
                     mapping = mapping,
                     excludedComponents = emptySet(),
-                    excludedPackages = rawInstalledPackages,
+                    excludedPackages = rawInstalledPackages + keepOriginalExcluded,
                     includeFullCatalog = includeFullCatalog,
-                ).also { extras ->
-                    if (!localOnly) {
-                        for (entry in extras) {
-                            if (entry.packages.isNotEmpty()) remoteNeeded.add(entry.key)
-                        }
-                    }
-                }
+                )
             } else {
                 emptyList()
             }
-            if (sourceByRenderKey.isEmpty() && coreExtras.isEmpty()) {
+            val plannedExtras = planCoreExtrasForTheme(
+                dedupedKeys = dedupedKeys,
+                coreExtras = coreExtras,
+                maxThemeEntries = maxThemeEntries,
+                isAvailable = if (localOnly) assetStore::hasLocalAsset else null,
+                maxUniqueExtras = maxUniqueExtras,
+            )
+            if (sourceByRenderKey.isEmpty() && plannedExtras.isEmpty()) {
                 throw IllegalStateException("未匹配到可导出的图标，请检查网络或切换主风格")
+            }
+            val extraRemoteNeeded = LinkedHashSet<IconAssetKey>()
+            if (!localOnly) {
+                for ((entry, _) in plannedExtras) {
+                    if (entry.key !in remoteNeeded) {
+                        extraRemoteNeeded.add(entry.key)
+                    }
+                }
             }
 
             val fetched = if (localOnly) {
                 onProgress("正在准备本地全量图标…", 14)
                 emptyMap()
             } else {
-                onProgress("拉取图标 0 / ${remoteNeeded.size}", 12)
-                assetStore.prefetch(remoteNeeded.toList()) { done, total ->
-                    val pct = 12 + ((done * 42f) / total.coerceAtLeast(1)).toInt()
-                    onProgress("拉取图标 $done / $total", pct)
+                val installedList = remoteNeeded.toList()
+                val extraList = extraRemoteNeeded.toList()
+                val grandTotal = (installedList.size + extraList.size).coerceAtLeast(1)
+                onProgress("拉取图标 0 / $grandTotal", 12)
+                val merged = LinkedHashMap<IconAssetKey, ByteArray>(grandTotal)
+                if (installedList.isNotEmpty()) {
+                    merged.putAll(
+                        assetStore.prefetch(
+                            keys = installedList,
+                            cancelled = cancelled,
+                            allowWorkerFallback = true,
+                        ) { done, _ ->
+                            val pct = 12 + ((done * 42f) / grandTotal).toInt()
+                            onProgress("拉取图标 $done / $grandTotal", pct)
+                        },
+                    )
                 }
+                if (extraList.isNotEmpty()) {
+                    val baseDone = installedList.size
+                    merged.putAll(
+                        assetStore.prefetch(
+                            keys = extraList,
+                            cancelled = cancelled,
+                            allowWorkerFallback = false,
+                            maxConsecutiveFailedChunks = 2,
+                        ) { done, _ ->
+                            val totalDone = baseDone + done
+                            val pct = 12 + ((totalDone * 42f) / grandTotal).toInt()
+                            onProgress("拉取图标 $totalDone / $grandTotal", pct)
+                        },
+                    )
+                }
+                merged
             }
             if (cancelled.get()) error("已取消导出")
 
-            val maxThemeEntries = format.maxIcons()
             val installedUniqueKeys = dedupedKeys.values.toHashSet()
-            val candidateExtras = ArrayList<Pair<CoreExtraEntry, List<String>>>()
-            val seenPlannedLower = HashSet<String>(dedupedKeys.size + coreExtras.size)
-            for (entryName in dedupedKeys.keys) {
-                seenPlannedLower.add(entryName.lowercase(Locale.ROOT))
-            }
-            var plannedTotal = dedupedKeys.size
-            for (entry in coreExtras) {
-                if (cancelled.get()) error("已取消导出")
-                if (plannedTotal >= maxThemeEntries) break
-                val remainingPkgs = entry.packages.filter { pkg ->
-                    VALID_CLASS.matcher(pkg).matches() && pkg.lowercase(Locale.ROOT) !in seenPlannedLower
-                }
-                if (remainingPkgs.isEmpty()) continue
-                val available = if (localOnly) assetStore.hasLocalAsset(entry.key) else entry.key in fetched
-                if (!available) continue
-                val takeCount = minOf(remainingPkgs.size, maxThemeEntries - plannedTotal)
-                val accepted = if (takeCount == remainingPkgs.size) remainingPkgs else remainingPkgs.take(takeCount)
-                for (pkg in accepted) seenPlannedLower.add(pkg.lowercase(Locale.ROOT))
-                candidateExtras.add(entry to accepted)
-                plannedTotal += accepted.size
+            val candidateExtras = if (localOnly) {
+                plannedExtras
+            } else {
+                plannedExtras.filter { (entry, _) -> entry.key in fetched }
             }
 
             val compressionPlan = planThemeCompression(
@@ -633,9 +867,10 @@ object OnlineThemeExporter {
                 )
             }
 
+            val plannedTotal = dedupedKeys.size + candidateExtras.sumOf { it.second.size }
             val iconKeys = LinkedHashMap<String, String>(plannedTotal.coerceAtLeast(dedupedKeys.size))
             for ((entryName, rKey) in dedupedKeys) {
-                if (rKey in renderJobByKey) {
+                if (rKey in renderJobByKey && entryName.lowercase(Locale.ROOT) !in keepOriginalExcluded) {
                     iconKeys[entryName] = rKey
                 }
             }
@@ -674,42 +909,44 @@ object OnlineThemeExporter {
                 val finalBytes = when (src) {
                     is ResolvedIconSource.RemoteAsset -> {
                         val raw = if (localOnly) assetStore.loadLocalBytesBlocking(src.key) else fetched[src.key]
+                        if (raw != null && !IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
+                            val bmp = IconCanvasNormalizer.decodeBoundedBitmap(raw, IconCanvasNormalizer.STANDARD_CANVAS * 2)
+                                ?: return null
+                            return bmp to 0
+                        }
                         raw?.let {
                             val normalized = IconCanvasNormalizer.normalizePngBytesTo288(it)
-                            if (IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
-                                wasTransformed = true
-                                wasPlated = recipeHasPlate
-                                IconTransformEngine.transformPngBytes(
-                                    normalized,
-                                    effAppearance,
-                                    src.key.styleId,
-                                    src.key.iconId,
-                                    src.brandHex,
-                                    src.regionBadge,
-                                    canvasSize,
-                                )
-                            } else {
-                                normalized
-                            }
-                        }
-                    }
-                    is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { raw ->
-                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                        if (IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
                             wasTransformed = true
                             wasPlated = recipeHasPlate
                             IconTransformEngine.transformPngBytes(
                                 normalized,
                                 effAppearance,
-                                recipe.primaryStyleId,
-                                null,
+                                src.key.styleId,
+                                src.key.iconId,
                                 src.brandHex,
                                 src.regionBadge,
                                 canvasSize,
                             )
-                        } else {
-                            normalized
                         }
+                    }
+                    is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { raw ->
+                        if (!IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
+                            val bmp = IconCanvasNormalizer.decodeBoundedBitmap(raw, IconCanvasNormalizer.STANDARD_CANVAS * 2)
+                                ?: return null
+                            return bmp to 0
+                        }
+                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
+                        wasTransformed = true
+                        wasPlated = recipeHasPlate
+                        IconTransformEngine.transformPngBytes(
+                            normalized,
+                            effAppearance,
+                            recipe.primaryStyleId,
+                            null,
+                            src.brandHex,
+                            src.regionBadge,
+                            canvasSize,
+                        )
                     }
                     is ResolvedIconSource.MaskedOriginal,
                     ResolvedIconSource.Unadapted,
@@ -761,8 +998,8 @@ object OnlineThemeExporter {
             }
 
             val packMeta = catalog.packById[recipe.primaryStyleId]
-            val packName = (packMeta?.name ?: "吐司图标").removeSuffix("图标包")
-            val title = "$packName · ${recipe.name}"
+            val title = resolveThemeTitle(recipe, catalog)
+            val asciiTitle = resolveThemeAsciiTitle(recipe)
             val orderedKeys = iconKeys.keys.toList()
             val maskAssetCache = ConcurrentHashMap<String, ByteArray>()
             val maskAssetMisses = ConcurrentHashMap.newKeySet<String>()
@@ -796,7 +1033,125 @@ object OnlineThemeExporter {
                 }
             }
 
+            val slotFlags = resolveDynamicSlotAllowFlags(recipe)
+            val dynamicAssets = if (options.includeDynamicIcons && format != ThemeArchive.Format.ZIP && slotFlags.hasAny) {
+                onProgress("准备动态图标素材…", 10)
+                assetStore.loadDynamicAssetBundle(recipe.primaryStyleId, cancelled)
+            } else {
+                emptyMap()
+            }
+            val effectiveIncludeDynamic = options.includeDynamicIcons && dynamicAssets.isNotEmpty() && slotFlags.hasAny
+            var dynamicMetaCache: ThemeArchive.DynamicMeta? = null
+            var dynamicTypefaceLoaded = false
+            var dynamicTypeface: Typeface? = null
+            val hasDynamicClockBg = "dynamic/clock_bg.png" in dynamicAssets
+
             val renderer = object : ThemeArchive.Renderer {
+                override fun allowDynamicSlot(slot: String?): Boolean = when (slot) {
+                    "calendar" -> slotFlags.calendar
+                    "clock" -> slotFlags.clock
+                    "weather" -> slotFlags.weather
+                    else -> true
+                }
+
+                override fun hasDynamicAsset(relPath: String?): Boolean =
+                    !relPath.isNullOrBlank() && relPath in dynamicAssets
+
+                override fun readDynamicMeta(): ByteArray? =
+                    dynamicAssets["dynamic/meta.json"]?.let { ToastAppearanceBridge.adaptDynamicMeta(it, effAppearance) }
+
+                override fun readDynamicFont(): ByteArray? = dynamicAssets["dynamic/digits.ttf"]
+
+                override fun renderStyledCalendarDay(
+                    day: Int,
+                    targetSize: Int,
+                    targetInset: Int,
+                    out: OutputStream,
+                ): Boolean {
+                    val bgBytes = dynamicAssets["dynamic/calendar_bg.png"] ?: return false
+                    if (!dynamicTypefaceLoaded) {
+                        dynamicTypefaceLoaded = true
+                        val fontBytes = dynamicAssets["dynamic/digits.ttf"]
+                        if (fontBytes != null && fontBytes.isNotEmpty()) {
+                            val fontFile = File(archiveDir, "digits.ttf")
+                            fontFile.writeBytes(fontBytes)
+                            dynamicTypeface = runCatching { Typeface.createFromFile(fontFile) }.getOrNull()
+                        }
+                    }
+                    val tf = dynamicTypeface ?: return false
+                    val meta = dynamicMetaCache ?: ThemeArchive.DynamicMeta.parse(readDynamicMeta()).also {
+                        dynamicMetaCache = it
+                    }
+                    val png = ToastAppearanceBridge.renderStyledCalendarDay(
+                        bgBytes = bgBytes,
+                        day = day,
+                        typeface = tf,
+                        meta = meta,
+                        format = format,
+                        targetSize = targetSize,
+                        targetInset = targetInset,
+                        styleId = recipe.primaryStyleId,
+                        appearanceCode = effAppearance,
+                        cancelled = { cancelled.get() },
+                    ) ?: return false
+                    out.write(png)
+                    return true
+                }
+
+                override fun renderVivoWeatherSprite(
+                    relPath: String,
+                    targetSize: Int,
+                    targetInset: Int,
+                    out: OutputStream,
+                ): Boolean {
+                    val rawBytes = dynamicAssets[relPath] ?: return false
+                    val png = ToastAppearanceBridge.renderVivoWeatherSprite(
+                        rawBytes = rawBytes,
+                        format = format,
+                        targetSize = targetSize,
+                        targetInset = targetInset,
+                        styleId = recipe.primaryStyleId,
+                        appearanceCode = effAppearance,
+                        cancelled = { cancelled.get() },
+                    ) ?: return false
+                    out.write(png)
+                    return true
+                }
+
+                override fun dynamicAsset(relPath: String, size: Int, inset: Int, out: OutputStream) {
+                    dynamicAsset(relPath, size, inset, 0, out)
+                }
+
+                override fun dynamicAsset(
+                    relPath: String,
+                    size: Int,
+                    inset: Int,
+                    rotateDegrees: Int,
+                    out: OutputStream,
+                ) {
+                    val rawBytes = dynamicAssets[relPath]
+                        ?: throw java.io.IOException("缺少动态图标素材：$relPath")
+                    val refBytes = when {
+                        relPath.startsWith("dynamic/clock_") -> dynamicAssets["dynamic/clock_bg.png"] ?: dynamicAssets["dynamic/clock_dial.png"]
+                        relPath.startsWith("dynamic/calendar_digit_") -> dynamicAssets["dynamic/calendar_bg.png"]
+                        else -> null
+                    }
+                    val png = ToastAppearanceBridge.renderDynamicAsset(
+                        relPath = relPath,
+                        rawBytes = rawBytes,
+                        refBaseBytes = refBytes,
+                        hasClockBg = hasDynamicClockBg,
+                        format = format,
+                        targetSize = size,
+                        targetInset = inset,
+                        rotateDegrees = rotateDegrees,
+                        styleId = recipe.primaryStyleId,
+                        appearanceCode = effAppearance,
+                        cancelled = { cancelled.get() },
+                    ) ?: throw java.io.IOException("动态图标渲染失败：$relPath")
+                    out.write(png)
+                }
+
                 override fun renderUnadaptedMaskAsset(slot: String?, targetSize: Int): ByteArray? {
                     if (!maskEnabled || slot.isNullOrBlank() || targetSize <= 0) return null
                     val cacheKey = "$slot@$targetSize@${format.vivo()}"
@@ -903,15 +1258,17 @@ object OnlineThemeExporter {
                         out = fos,
                         format = format,
                         title = title,
-                        asciiTitle = "tusi-${recipe.primaryStyleId}",
+                        asciiTitle = asciiTitle,
                         author = "Tusi Icons",
                         version = packMeta?.version ?: "1.0.0",
-                        options = options,
+                        options = options.copy(includeDynamicIcons = effectiveIncludeDynamic),
                         iconKeys = iconKeys,
                         renderer = renderer,
                         archiveDir = archiveDir,
                         cancelled = cancelled,
                         protectedPackages = protectedPackages,
+                        themeIdKey = asciiTitle,
+                        excludedIconKeys = keepOriginalExcluded,
                     )
                 }.also {
                     if (!tmp.renameTo(outputFile)) {
@@ -928,6 +1285,7 @@ object OnlineThemeExporter {
                     outputFile = outputFile,
                     iconCount = res.written,
                     outputBytes = outputFile.length(),
+                    dynamicWritten = res.dynamicWritten,
                 ),
             )
         } catch (e: CancellationException) {

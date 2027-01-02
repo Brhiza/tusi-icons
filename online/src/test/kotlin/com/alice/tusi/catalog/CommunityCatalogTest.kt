@@ -110,4 +110,29 @@ class CommunityCatalogTest {
         }
         assertTrue(badSchema.isFailure)
     }
+
+    @Test
+    fun buildCandidateUrlsPutsPublicMirrorsAndRawBeforeWorkerAndFiltersUnsafePrefixes() {
+        val urls = CommunityCatalogRepository.buildCandidateUrls(
+            relPath = "icons/toast/ok.png",
+            mirrors = listOf(
+                "https://gh-proxy.com/",
+                "http://insecure.example/",
+                "https://127.0.0.1/",
+                "https://gh-proxy.org/",
+                "https://gh-proxy.com/",
+            ),
+            fallbackAssetBaseUrl = "https://tusi.cc/community/",
+        )
+        assertEquals(
+            listOf(
+                "https://gh-proxy.com/https://raw.githubusercontent.com/Brhiza/tusi-community/main/icons/toast/ok.png",
+                "https://gh-proxy.org/https://raw.githubusercontent.com/Brhiza/tusi-community/main/icons/toast/ok.png",
+                "https://raw.githubusercontent.com/Brhiza/tusi-community/main/icons/toast/ok.png",
+                "https://tusi.cc/community/icons/toast/ok.png",
+                "https://download.tusi.cc/community/icons/toast/ok.png",
+            ),
+            urls,
+        )
+    }
 }

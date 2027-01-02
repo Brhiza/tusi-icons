@@ -104,6 +104,8 @@ class StudioRepository(
         val recipe = (base ?: MixRecipe(id = newId, name = name)).copy(
             id = newId,
             name = name.trim().ifEmpty { "新方案" },
+            exportAppLabel = "",
+            exportPackageName = "",
             updatedAtMs = System.currentTimeMillis(),
         )
         return saveRecipe(recipe)

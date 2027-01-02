@@ -214,6 +214,12 @@ internal object SecurityIo {
         }
     }
 
+    private val JSDELIVR_HOSTS = setOf(
+        "fastly.jsdelivr.net",
+        "cdn.jsdelivr.net",
+        "gcore.jsdelivr.net",
+    )
+
     fun isTrustedTusiHost(host: String): Boolean {
         val h = normalizeHost(host)
         return h == "tusi.cc" || h == "download.tusi.cc"
@@ -223,6 +229,9 @@ internal object SecurityIo {
         val h = normalizeHost(host)
         return h == "github.com" || h == "raw.githubusercontent.com" || h.endsWith(".githubusercontent.com")
     }
+
+    fun isTrustedJsDelivrHost(host: String): Boolean =
+        normalizeHost(host) in JSDELIVR_HOSTS
 
     fun isHostOrSubdomain(host: String, domain: String): Boolean {
         val h = normalizeHost(host)
