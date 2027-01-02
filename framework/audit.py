@@ -24,7 +24,7 @@ def common(root):
                 'res/mipmap-anydpi-v26/ic_launcher.xml', 'res/values/styles.xml', 'res/values-night/styles.xml',
                 'res/raw/reward_qr.png',
                 'res/xml/network_security_config.xml')
-    paths = {p.relative_to(root) for pattern in patterns for p in root.glob(pattern)}
+    paths = {p.relative_to(root) for pattern in patterns for p in root.glob(pattern) if p.is_file()}
     paths.update(Path('tools') / name for name in (
         'Grade.java audit_themes.py manifest_launchers.py catalog.py check_canvas_scale.py check_pack_sources.py '
         'clean_dist.py compare_packs.py gallery.py sync_docs.py trim_icons.py tune_glass_icons.py verify_custom.sh'
