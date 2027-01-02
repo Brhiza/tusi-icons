@@ -29,7 +29,7 @@ ext {
     set("tusiCompileSdk", tusiCompileSdk)
     set("tusiMinSdk", tusiMinSdk)
     set("tusiTargetSdk", tusiTargetSdk)
-    set("orangeVersion", "0.5.0-alpha04")
+    set("orangeVersion", "0.5.0-alpha08")
     set("shizukuVersion", "13.1.5")
 }
 

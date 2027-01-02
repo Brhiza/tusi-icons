@@ -18,6 +18,7 @@ import java.time.Instant
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipFile
 
 enum class IconAssetKind(val pathSegment: String) {
@@ -47,6 +48,7 @@ class HybridIconAssetStore(
     private val imageBaseUrl: String = RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL,
     private val mirrorPrefixes: List<String> = DEFAULT_MIRROR_PREFIXES,
     private val localOnly: Boolean = false,
+    private val mirrorRouter: MirrorRouter = MirrorRouter.shared,
 ) {
     private val appContext = context.applicationContext
     private val diskCacheDir = File(appContext.cacheDir, DISK_CACHE_DIR_NAME).apply { mkdirs() }
@@ -70,18 +72,150 @@ class HybridIconAssetStore(
         private const val MAX_CONCURRENT_DOWNLOADS = 8
         private const val MAX_DISK_CACHE_BYTES = 256L * 1024L * 1024L
         private const val MEM_CACHE_BYTES = 18 * 1024 * 1024
-        private const val CONNECT_TIMEOUT_MS = 6_000
-        private const val READ_TIMEOUT_MS = 12_000
+        private const val CONNECT_TIMEOUT_MS = 3_500
+        private const val READ_TIMEOUT_MS = 8_000
         private const val MAX_REMOTE_IMAGE_BYTES = 2 * 1024 * 1024
         private const val MAX_DECODE_EDGE = 4096
         private const val MAX_DECODED_PIXELS = 4_096L * 4_096L
+        private const val GITHUB_RAW_BASE = "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/"
         private val SAFE_ID_RE = Regex("^[a-z0-9_]+$")
+        private val SAFE_DYNAMIC_FILE_RE = Regex("^[a-z0-9_]+\\.(png|json|ttf)$")
+        internal val DYNAMIC_ASSET_FILES: List<String> = listOf(
+            "meta.json",
+            "digits.ttf",
+            "calendar_bg.png",
+            "calendar_bg_dark.png",
+            "calendar_bg_vivo.png",
+            "calendar_bg_vivo_dark.png",
+            "clock_dial.png",
+            "clock_hour.png",
+            "clock_minute.png",
+            "clock_second.png",
+            "weather_bg.png",
+            "weather_sunny.png",
+            "weather_cloudy.png",
+            "weather_overcast.png",
+            "weather_fog.png",
+            "weather_rain.png",
+            "weather_heavy_rain.png",
+            "weather_thunder.png",
+            "weather_snow.png",
+            "weather_night_clear.png",
+            "weather_night_cloudy.png",
+        )
         val DEFAULT_MIRROR_PREFIXES = listOf(
             "https://gh-proxy.com/",
             "https://gh-proxy.org/",
             "https://cdn.gh-proxy.org/",
             "https://edgeone.gh-proxy.org/",
+            "https://fastgit.cc/",
         )
+
+        internal fun githubBranchForStyle(styleId: String, kind: IconAssetKind): String? = when (kind) {
+            IconAssetKind.ORIGINAL -> OriginalsCatalogStore.originalsBranchForStyle(styleId)
+            IconAssetKind.MAIN, IconAssetKind.SERIES -> {
+                val norm = normalizeStyleId(styleId)
+                if (norm == "crystal") "ios6" else norm
+            }
+        }
+
+        internal fun buildGithubRawUrl(key: IconAssetKey): String? {
+            if (!isSafeAssetKey(key)) return null
+            val branch = githubBranchForStyle(key.normalizedStyle, key.kind) ?: return null
+            if (!SAFE_ID_RE.matches(branch)) return null
+            val relPath = when (key.kind) {
+                IconAssetKind.ORIGINAL -> "assets/smartisan/${key.iconId}.png"
+                IconAssetKind.SERIES -> "assets/series/${key.iconId}.png"
+                IconAssetKind.MAIN -> if (key.iconId == "toast_self") {
+                    "res/mipmap-xxhdpi/ic_launcher.png"
+                } else {
+                    "res/drawable-nodpi/${key.iconId}.png"
+                }
+            }
+            return "$GITHUB_RAW_BASE$branch/$relPath"
+        }
+
+        internal data class AssetRouteTarget(
+            val routeKey: String,
+            val url: String,
+            val mirrorPrefix: String?,
+            val isJsDelivr: Boolean,
+        )
+
+        internal fun buildAssetTargets(key: IconAssetKey, mirrors: List<String>): List<AssetRouteTarget> {
+            if (!isSafeAssetKey(key)) return emptyList()
+            val branch = githubBranchForStyle(key.normalizedStyle, key.kind) ?: return emptyList()
+            if (!SAFE_ID_RE.matches(branch)) return emptyList()
+            val relPath = when (key.kind) {
+                IconAssetKind.ORIGINAL -> "assets/smartisan/${key.iconId}.png"
+                IconAssetKind.SERIES -> "assets/series/${key.iconId}.png"
+                IconAssetKind.MAIN -> if (key.iconId == "toast_self") {
+                    "res/mipmap-xxhdpi/ic_launcher.png"
+                } else {
+                    "res/drawable-nodpi/${key.iconId}.png"
+                }
+            }
+            val rawUrl = "$GITHUB_RAW_BASE$branch/$relPath"
+            val out = ArrayList<AssetRouteTarget>(mirrors.size + MirrorRouter.JSDELIVR_HOSTS.size)
+            for (prefix in mirrors.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }.distinct()) {
+                out.add(AssetRouteTarget(routeKey = prefix, url = prefix + rawUrl, mirrorPrefix = prefix, isJsDelivr = false))
+            }
+            for (host in MirrorRouter.JSDELIVR_HOSTS) {
+                val cdnUrl = MirrorRouter.buildJsDelivrGithubUrl(host, "Brhiza", "tusi-icons", "pack/$branch", relPath)
+                out.add(AssetRouteTarget(routeKey = MirrorRouter.jsDelivrKey(host), url = cdnUrl, mirrorPrefix = null, isJsDelivr = true))
+            }
+            return out
+        }
+
+        internal fun buildDynamicAssetTargets(
+            styleId: String,
+            fileName: String,
+            mirrors: List<String>,
+        ): List<AssetRouteTarget> {
+            val normStyle = normalizeStyleId(styleId)
+            if (!SAFE_ID_RE.matches(normStyle) || !SAFE_DYNAMIC_FILE_RE.matches(fileName)) return emptyList()
+            val branch = githubBranchForStyle(normStyle, IconAssetKind.MAIN) ?: return emptyList()
+            if (!SAFE_ID_RE.matches(branch)) return emptyList()
+            val relPath = "assets/dynamic/$fileName"
+            val rawUrl = "$GITHUB_RAW_BASE$branch/$relPath"
+            val out = ArrayList<AssetRouteTarget>(mirrors.size + MirrorRouter.JSDELIVR_HOSTS.size)
+            for (prefix in mirrors.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }.distinct()) {
+                out.add(AssetRouteTarget(routeKey = prefix, url = prefix + rawUrl, mirrorPrefix = prefix, isJsDelivr = false))
+            }
+            for (host in MirrorRouter.JSDELIVR_HOSTS) {
+                val cdnUrl = MirrorRouter.buildJsDelivrGithubUrl(host, "Brhiza", "tusi-icons", "pack/$branch", relPath)
+                out.add(AssetRouteTarget(routeKey = MirrorRouter.jsDelivrKey(host), url = cdnUrl, mirrorPrefix = null, isJsDelivr = true))
+            }
+            return out
+        }
+
+        private fun isValidDynamicBytes(fileName: String, bytes: ByteArray): Boolean = when {
+            fileName.endsWith(".png") -> looksLikeImageBytes(bytes)
+            fileName.endsWith(".json") -> bytes.size in 2..65_536 &&
+                bytes.toString(Charsets.UTF_8).trimStart().startsWith("{")
+            fileName.endsWith(".ttf") -> bytes.size in 64..(2 * 1024 * 1024)
+            else -> false
+        }
+
+        internal fun partitionMirrors(
+            mirrors: List<String>,
+            preferred: String?,
+            cooldownUntilMs: Map<String, Long>,
+            nowMs: Long,
+        ): Pair<List<String>, List<String>> {
+            val valid = mirrors.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }.distinct()
+            val active = ArrayList<String>(valid.size)
+            val cooledDown = ArrayList<String>()
+            for (prefix in valid) {
+                val until = cooldownUntilMs[prefix] ?: 0L
+                if (until > nowMs) cooledDown.add(prefix) else active.add(prefix)
+            }
+            if (preferred != null && preferred in active && active.firstOrNull() != preferred) {
+                active.remove(preferred)
+                active.add(0, preferred)
+            }
+            return active to cooledDown
+        }
 
         internal fun isSafeAssetKey(key: IconAssetKey): Boolean =
             SAFE_ID_RE.matches(key.normalizedStyle) && SAFE_ID_RE.matches(key.iconId)
@@ -193,6 +327,12 @@ class HybridIconAssetStore(
         apkPathCache.clear()
     }
 
+    fun hasInstalledOfficialPack(styleId: String): Boolean {
+        if (localOnly) return true
+        val pkg = officialPackageForStyle(normalizeStyleId(styleId))
+        return resolveInstalledApkPath(pkg) != null
+    }
+
     fun diskCacheSizeBytes(): Long {
         cleanupLegacyCacheIfNeeded()
         return computeDirSize(diskCacheDir)
@@ -211,7 +351,10 @@ class HybridIconAssetStore(
         bitmapMemCache.evictAll()
     }
 
-    suspend fun loadBytes(key: IconAssetKey): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun loadBytes(
+        key: IconAssetKey,
+        allowWorkerFallback: Boolean = true,
+    ): ByteArray? = withContext(Dispatchers.IO) {
         if (!isSafeAssetKey(key)) return@withContext null
         if (localOnly) return@withContext readFromOwnApk(key)
         cleanupLegacyCacheIfNeeded()
@@ -232,9 +375,9 @@ class HybridIconAssetStore(
                 }
         }
 
-        // 3. Remote CDN fetch with single retry.
+        // 3. Public mirrors -> direct GitHub raw -> Cloudflare Worker fallback (single pass).
         networkSemaphore.withPermit {
-            val remote = fetchFromCdn(key, rev) ?: fetchFromCdn(key, rev) ?: return@withPermit null
+            val remote = fetchFromCdn(key, rev, allowWorkerFallback) ?: return@withPermit null
             runCatching {
                 SecurityIo.writeAtomicBytes(cachedFile, remote)
                 cachedFile.parentFile?.listFiles()?.forEach { sibling ->
@@ -262,24 +405,217 @@ class HybridIconAssetStore(
 
     suspend fun prefetch(
         keys: List<IconAssetKey>,
+        cancelled: AtomicBoolean = AtomicBoolean(false),
+        allowWorkerFallback: Boolean = true,
+        maxConsecutiveFailedChunks: Int = 0,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Map<IconAssetKey, ByteArray> = coroutineScope {
         val distinct = keys.distinct()
         val total = distinct.size
         if (total == 0) return@coroutineScope emptyMap()
         val doneCounter = java.util.concurrent.atomic.AtomicInteger(0)
-        val pairs = distinct.map { k ->
-            async(Dispatchers.IO) {
-                val data = loadBytes(k)
-                val done = doneCounter.incrementAndGet()
-                if (done % 4 == 0 || done == total) {
-                    onProgress(done, total)
+        val result = LinkedHashMap<IconAssetKey, ByteArray>(total)
+        var consecutiveFailedChunks = 0
+        for (chunk in distinct.chunked(64)) {
+            if (cancelled.get()) throw CancellationException("已取消")
+            val pairs = chunk.map { k ->
+                async(Dispatchers.IO) {
+                    if (cancelled.get()) throw CancellationException("已取消")
+                    val data = loadBytes(k, allowWorkerFallback = allowWorkerFallback)
+                    val done = doneCounter.incrementAndGet()
+                    if (done % 4 == 0 || done == total) {
+                        onProgress(done, total)
+                    }
+                    if (data != null) k to data else null
                 }
-                if (data != null) k to data else null
+            }.awaitAll()
+            var chunkHits = 0
+            for (pair in pairs) {
+                if (pair != null) {
+                    result[pair.first] = pair.second
+                    chunkHits++
+                }
             }
-        }.awaitAll().filterNotNull()
+            if (chunkHits == 0) {
+                consecutiveFailedChunks++
+                if (maxConsecutiveFailedChunks > 0 && consecutiveFailedChunks >= maxConsecutiveFailedChunks) {
+                    break
+                }
+            } else {
+                consecutiveFailedChunks = 0
+            }
+        }
         trimDiskCacheIfNeeded()
-        pairs.toMap()
+        result
+    }
+
+    suspend fun loadDynamicAssetBundle(
+        styleId: String,
+        cancelled: AtomicBoolean = AtomicBoolean(false),
+    ): Map<String, ByteArray> = coroutineScope {
+        val normStyle = normalizeStyleId(styleId)
+        if (!SAFE_ID_RE.matches(normStyle)) return@coroutineScope emptyMap()
+        val branch = githubBranchForStyle(normStyle, IconAssetKind.MAIN) ?: return@coroutineScope emptyMap()
+        if (!SAFE_ID_RE.matches(branch)) return@coroutineScope emptyMap()
+        val result = LinkedHashMap<String, ByteArray>(DYNAMIC_ASSET_FILES.size)
+
+        if (localOnly) {
+            for (fileName in DYNAMIC_ASSET_FILES) {
+                if (cancelled.get()) throw CancellationException("已取消")
+                val bytes = runCatching { appContext.assets.open("dynamic/$fileName").use { it.readBytes() } }.getOrNull()
+                if (bytes != null && isValidDynamicBytes(fileName, bytes)) {
+                    result["dynamic/$fileName"] = bytes
+                }
+            }
+            return@coroutineScope result
+        }
+
+        cleanupLegacyCacheIfNeeded()
+        val pkg = officialPackageForStyle(normStyle)
+        val apkPath = resolveInstalledApkPath(pkg)
+        if (apkPath != null) {
+            val apkFile = File(apkPath)
+            if (apkFile.isFile && apkFile.canRead()) {
+                runCatching {
+                    ZipFile(apkFile).use { zip ->
+                        for (fileName in DYNAMIC_ASSET_FILES) {
+                            if (cancelled.get()) throw CancellationException("已取消")
+                            val entry = zip.getEntry("assets/dynamic/$fileName") ?: continue
+                            val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                            if (isValidDynamicBytes(fileName, bytes)) {
+                                result["dynamic/$fileName"] = bytes
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val missing = ArrayList<String>()
+        for (fileName in DYNAMIC_ASSET_FILES) {
+            if ("dynamic/$fileName" in result) continue
+            val cached = runCatching { dynamicDiskFileFor(normStyle, fileName) }.getOrNull()
+            if (cached != null && cached.isFile && cached.length() in 2L..(2 * 1024 * 1024L)) {
+                val bytes = runCatching { cached.readBytes() }.getOrNull()
+                if (bytes != null && isValidDynamicBytes(fileName, bytes)) {
+                    cached.setLastModified(System.currentTimeMillis())
+                    result["dynamic/$fileName"] = bytes
+                    continue
+                }
+            }
+            missing.add(fileName)
+        }
+
+        if (missing.isNotEmpty()) {
+            val pairs = missing.map { fileName ->
+                async(Dispatchers.IO) {
+                    if (cancelled.get()) throw CancellationException("已取消")
+                    val fetched = networkSemaphore.withPermit {
+                        fetchDynamicFile(normStyle, branch, fileName)
+                    } ?: return@async null
+                    runCatching {
+                        val dest = dynamicDiskFileFor(normStyle, fileName)
+                        SecurityIo.writeAtomicBytes(dest, fetched)
+                    }
+                    "dynamic/$fileName" to fetched
+                }
+            }.awaitAll()
+            for (pair in pairs) {
+                if (pair != null) result[pair.first] = pair.second
+            }
+            trimDiskCacheIfNeeded()
+        }
+        result
+    }
+
+    private fun dynamicDiskFileFor(normStyle: String, fileName: String): File {
+        require(SAFE_ID_RE.matches(normStyle) && SAFE_DYNAMIC_FILE_RE.matches(fileName)) {
+            "Invalid dynamic asset path"
+        }
+        val target = File(File(diskCacheDir, "$normStyle/dynamic"), fileName)
+        val rootCanonical = diskCacheDir.canonicalFile.path
+        val targetCanonical = target.canonicalFile.path
+        require(targetCanonical.startsWith(rootCanonical + File.separator)) {
+            "Dynamic cache path escapes root directory"
+        }
+        return target
+    }
+
+    private fun fetchDynamicFile(normStyle: String, branch: String, fileName: String): ByteArray? {
+        val targets = buildDynamicAssetTargets(normStyle, fileName, mirrorPrefixes)
+        val maxBytes = 2 * 1024 * 1024
+        if (targets.isNotEmpty()) {
+            val selected = mirrorRouter.selectRoutes(targets, { it.routeKey }, maxAttempts = 4)
+            var notFoundCount = 0
+            for (target in selected) {
+                val allowPredicate: (String) -> Boolean = when {
+                    target.isJsDelivr -> SecurityIo::isTrustedJsDelivrHost
+                    target.mirrorPrefix != null -> mirrorHostAllowPredicate(target.mirrorPrefix)
+                    else -> SecurityIo::isTrustedGithubAssetHost
+                }
+                val t0 = System.currentTimeMillis()
+                val attempt = fetchHttpsBytesWithStatus(target.url, maxBytes, allowPredicate) {
+                    isValidDynamicBytes(fileName, it)
+                }
+                val elapsed = System.currentTimeMillis() - t0
+                if (attempt.bytes != null) {
+                    mirrorRouter.recordSuccess(target.routeKey, elapsed)
+                    return attempt.bytes
+                }
+                if (attempt.notFound) {
+                    notFoundCount++
+                    if (notFoundCount >= 2) break
+                } else {
+                    mirrorRouter.recordFailure(target.routeKey, rateLimited = attempt.rateLimited)
+                }
+            }
+        }
+        val rawUrl = "${GITHUB_RAW_BASE}$branch/assets/dynamic/$fileName"
+        if (!mirrorRouter.isCooledDown(MirrorRouter.DIRECT_RAW_KEY)) {
+            val t0 = System.currentTimeMillis()
+            val direct = fetchHttpsBytesWithStatus(rawUrl, maxBytes, SecurityIo::isTrustedGithubAssetHost) {
+                isValidDynamicBytes(fileName, it)
+            }
+            val elapsed = System.currentTimeMillis() - t0
+            if (direct.bytes != null) {
+                mirrorRouter.recordSuccess(MirrorRouter.DIRECT_RAW_KEY, elapsed)
+                return direct.bytes
+            }
+            if (!direct.notFound) {
+                mirrorRouter.recordFailure(MirrorRouter.DIRECT_RAW_KEY, rateLimited = direct.rateLimited)
+            }
+        }
+        return null
+    }
+
+    private fun fetchHttpsBytesWithStatus(
+        urlStr: String,
+        maxBytes: Int,
+        allowedHost: (String) -> Boolean,
+        validate: (ByteArray) -> Boolean,
+    ): FetchAttempt = try {
+        SecurityIo.openHttpsWithRedirects(
+            startUrl = urlStr,
+            connectTimeoutMs = CONNECT_TIMEOUT_MS,
+            readTimeoutMs = READ_TIMEOUT_MS,
+            accept = "*/*",
+            userAgent = "ToastIconAssistant/1.0",
+            allowedHost = allowedHost,
+        ).use { resp ->
+            if (resp.contentLength > maxBytes.toLong()) return FetchAttempt(null, false)
+            val stream = resp.inputStream ?: return FetchAttempt(null, false)
+            val bytes = SecurityIo.readBytesLimited(stream, maxBytes)
+            if (validate(bytes)) FetchAttempt(bytes, false) else FetchAttempt(null, false)
+        }
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (e: Exception) {
+        val msg = e.message
+        FetchAttempt(
+            bytes = null,
+            notFound = msg == "HTTP 404",
+            rateLimited = msg == "HTTP 429" || msg == "HTTP 403",
+        )
     }
 
     fun trimDiskCacheIfNeeded() {
@@ -495,33 +831,75 @@ class HybridIconAssetStore(
         return resolved.ifEmpty { null }
     }
 
-    private fun fetchFromCdn(key: IconAssetKey, revisionSec: Long = revisionFor(key)): ByteArray? {
-        if (!isSafeAssetKey(key)) return null
-        if (key.kind == IconAssetKind.ORIGINAL) {
-            val branch = OriginalsCatalogStore.originalsBranchForStyle(key.normalizedStyle) ?: return null
-            if (!SAFE_ID_RE.matches(branch)) return null
-            val rawUrl = "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/$branch/assets/smartisan/${key.iconId}.png"
-            val validMirrors = mirrorPrefixes.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }
-            val mirrorHosts = validMirrors.mapNotNull { runCatching { SecurityIo.normalizeHost(URI.create(it).host) }.getOrNull() }.toSet()
-            val mirrorAllow: (String) -> Boolean = { host ->
-                SecurityIo.isTrustedGithubAssetHost(host) ||
-                    mirrorHosts.any { SecurityIo.isHostOrSubdomain(host, it) }
-            }
-            for (prefix in validMirrors) {
-                val bytes = fetchHttpsImage(prefix + rawUrl, mirrorAllow)
-                if (bytes != null) return bytes
-            }
-            return fetchHttpsImage(rawUrl, SecurityIo::isTrustedGithubAssetHost)
-        }
+    private data class FetchAttempt(
+        val bytes: ByteArray?,
+        val notFound: Boolean,
+        val rateLimited: Boolean = false,
+    )
 
-        val url = runCatching { buildCdnUrl(key, revisionSec) }.getOrNull() ?: return null
-        return fetchHttpsImage(url, SecurityIo::isTrustedTusiHost)
+    private fun mirrorHostAllowPredicate(prefix: String): (String) -> Boolean {
+        val mirrorHost = runCatching { SecurityIo.normalizeHost(URI.create(prefix).host) }.getOrNull()
+        return { host ->
+            SecurityIo.isTrustedGithubAssetHost(host) ||
+                (mirrorHost != null && SecurityIo.isHostOrSubdomain(host, mirrorHost))
+        }
     }
 
-    private fun fetchHttpsImage(
+    private fun fetchFromCdn(
+        key: IconAssetKey,
+        revisionSec: Long = revisionFor(key),
+        allowWorkerFallback: Boolean = true,
+    ): ByteArray? {
+        if (!isSafeAssetKey(key)) return null
+        val targets = buildAssetTargets(key, mirrorPrefixes)
+        if (targets.isNotEmpty()) {
+            val selected = mirrorRouter.selectRoutes(targets, { it.routeKey }, maxAttempts = 4)
+            var notFoundCount = 0
+            for (target in selected) {
+                val allowPredicate: (String) -> Boolean = when {
+                    target.isJsDelivr -> SecurityIo::isTrustedJsDelivrHost
+                    target.mirrorPrefix != null -> mirrorHostAllowPredicate(target.mirrorPrefix)
+                    else -> SecurityIo::isTrustedGithubAssetHost
+                }
+                val t0 = System.currentTimeMillis()
+                val attempt = fetchHttpsImageWithStatus(target.url, allowPredicate)
+                val elapsed = System.currentTimeMillis() - t0
+                if (attempt.bytes != null) {
+                    mirrorRouter.recordSuccess(target.routeKey, elapsed)
+                    return attempt.bytes
+                }
+                if (attempt.notFound) {
+                    // Never penalize a healthy node for a 404; try at most one alternate in case a CDN lags.
+                    notFoundCount++
+                    if (notFoundCount >= 2) break
+                } else {
+                    mirrorRouter.recordFailure(target.routeKey, rateLimited = attempt.rateLimited)
+                }
+            }
+        }
+        val rawUrl = buildGithubRawUrl(key)
+        if (rawUrl != null && !mirrorRouter.isCooledDown(MirrorRouter.DIRECT_RAW_KEY)) {
+            val t0 = System.currentTimeMillis()
+            val direct = fetchHttpsImageWithStatus(rawUrl, SecurityIo::isTrustedGithubAssetHost)
+            val elapsed = System.currentTimeMillis() - t0
+            if (direct.bytes != null) {
+                mirrorRouter.recordSuccess(MirrorRouter.DIRECT_RAW_KEY, elapsed)
+                return direct.bytes
+            }
+            if (!direct.notFound) {
+                mirrorRouter.recordFailure(MirrorRouter.DIRECT_RAW_KEY, rateLimited = direct.rateLimited)
+            }
+        }
+        if (key.kind == IconAssetKind.ORIGINAL || !allowWorkerFallback) return null
+
+        val url = runCatching { buildCdnUrl(key, revisionSec) }.getOrNull() ?: return null
+        return fetchHttpsImageWithStatus(url, SecurityIo::isTrustedTusiHost).bytes
+    }
+
+    private fun fetchHttpsImageWithStatus(
         urlStr: String,
         allowedHost: (String) -> Boolean,
-    ): ByteArray? = try {
+    ): FetchAttempt = try {
         SecurityIo.openHttpsWithRedirects(
             startUrl = urlStr,
             connectTimeoutMs = CONNECT_TIMEOUT_MS,
@@ -530,15 +908,20 @@ class HybridIconAssetStore(
             userAgent = "ToastIconAssistant/1.0",
             allowedHost = allowedHost,
         ).use { resp ->
-            if (resp.contentLength > MAX_REMOTE_IMAGE_BYTES.toLong()) return null
-            val stream = resp.inputStream ?: return null
+            if (resp.contentLength > MAX_REMOTE_IMAGE_BYTES.toLong()) return FetchAttempt(null, false)
+            val stream = resp.inputStream ?: return FetchAttempt(null, false)
             val bytes = SecurityIo.readBytesLimited(stream, MAX_REMOTE_IMAGE_BYTES)
-            if (looksLikeImageBytes(bytes)) bytes else null
+            if (looksLikeImageBytes(bytes)) FetchAttempt(bytes, false) else FetchAttempt(null, false)
         }
     } catch (ce: CancellationException) {
         throw ce
-    } catch (_: Exception) {
-        null
+    } catch (e: Exception) {
+        val msg = e.message
+        FetchAttempt(
+            bytes = null,
+            notFound = msg == "HTTP 404",
+            rateLimited = msg == "HTTP 429" || msg == "HTTP 403",
+        )
     }
 
     internal fun diskFileFor(key: IconAssetKey, revisionSec: Long = revisionFor(key)): File {

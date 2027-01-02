@@ -768,11 +768,52 @@ public final class ThemeArchive {
         return false;
     }
 
+    public static Set<String> expandExcludedKeys(Format format, Set<String> seedKeys) {
+        if (seedKeys == null || seedKeys.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<String> expanded = new LinkedHashSet<>();
+        for (String key : seedKeys) {
+            if (key != null && !key.trim().isEmpty()) {
+                expanded.add(key.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        for (String pkg : ThemeVendorRules.expandInstalledPackages(seedKeys)) {
+            if (pkg != null && !pkg.trim().isEmpty()) {
+                expanded.add(pkg.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        String[][] pairs = vendorAliases(format);
+        if (pairs != null) {
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                for (String[] pair : pairs) {
+                    if (pair.length < 2 || pair[0] == null || pair[1] == null) continue;
+                    String a = pair[0].toLowerCase(Locale.ROOT);
+                    String b = pair[1].toLowerCase(Locale.ROOT);
+                    if (expanded.contains(a) && expanded.add(b)) changed = true;
+                    if (expanded.contains(b) && expanded.add(a)) changed = true;
+                }
+            }
+        }
+        return expanded;
+    }
+
     public static LinkedHashMap<String, String> supplementSystemSlots(
             Format format,
             Map<String, String> icons,
             Function<String, String> resolveAvailableDrawable,
             Set<String> installedPackages) {
+        return supplementSystemSlots(format, icons, resolveAvailableDrawable, installedPackages, null);
+    }
+
+    public static LinkedHashMap<String, String> supplementSystemSlots(
+            Format format,
+            Map<String, String> icons,
+            Function<String, String> resolveAvailableDrawable,
+            Set<String> installedPackages,
+            Set<String> excludedKeys) {
         LinkedHashMap<String, String> out = new LinkedHashMap<>(icons);
         ThemeVendorRules.SystemFallback[] rules = vendorFallbacks(format);
         if (rules == null || resolveAvailableDrawable == null) {
@@ -781,6 +822,13 @@ public final class ThemeArchive {
         Set<String> existingLower = new HashSet<>();
         for (String key : out.keySet()) {
             existingLower.add(key.toLowerCase(Locale.ROOT));
+        }
+        Set<String> excludedLower = null;
+        if (excludedKeys != null && !excludedKeys.isEmpty()) {
+            excludedLower = new HashSet<>(excludedKeys.size() * 2 + 1);
+            for (String key : excludedKeys) {
+                if (key != null && !key.isEmpty()) excludedLower.add(key.toLowerCase(Locale.ROOT));
+            }
         }
         Set<String> installedLower = null;
         if (installedPackages != null) {
@@ -792,6 +840,9 @@ public final class ThemeArchive {
         for (ThemeVendorRules.SystemFallback rule : rules) {
             String lower = rule.target.toLowerCase(Locale.ROOT);
             if (existingLower.contains(lower)) {
+                continue;
+            }
+            if (excludedLower != null && excludedLower.contains(lower)) {
                 continue;
             }
             if (!rule.alwaysEmit && installedLower != null && !matchesInstalledPackage(rule.target, installedLower)) {
@@ -806,7 +857,23 @@ public final class ThemeArchive {
     }
 
     public static LinkedHashMap<String, String> expandAliases(Format format, Map<String, String> icons) {
+        return expandAliases(format, icons, null);
+    }
+
+    public static LinkedHashMap<String, String> expandAliases(
+            Format format,
+            Map<String, String> icons,
+            Set<String> excludedKeys) {
         LinkedHashMap<String, String> out = new LinkedHashMap<>(icons);
+        Set<String> excludedLower = null;
+        if (excludedKeys != null && !excludedKeys.isEmpty()) {
+            excludedLower = new HashSet<>(excludedKeys.size() * 2 + 1);
+            for (String key : excludedKeys) {
+                if (key != null && !key.isEmpty()) excludedLower.add(key.toLowerCase(Locale.ROOT));
+            }
+            final Set<String> exclRef = excludedLower;
+            out.entrySet().removeIf(e -> exclRef.contains(e.getKey().toLowerCase(Locale.ROOT)));
+        }
         String[][] pairs = vendorAliases(format);
         if (pairs == null) {
             return out;
@@ -821,8 +888,12 @@ public final class ThemeArchive {
             for (String[] pair : pairs) {
                 String src = pair[0];
                 String alias = pair[1];
+                String aliasLower = alias.toLowerCase(Locale.ROOT);
+                if (excludedLower != null && excludedLower.contains(aliasLower)) {
+                    continue;
+                }
                 String value = out.get(src);
-                if (value != null && existingLower.add(alias.toLowerCase(Locale.ROOT))) {
+                if (value != null && existingLower.add(aliasLower)) {
                     out.put(alias, value);
                     changed = true;
                 }
@@ -1108,10 +1179,35 @@ public final class ThemeArchive {
         return metadata(f, name, asciiTitle, author, version, colorEditorVersion, fullTheme, legacyMiuiTransform, 0);
     }
 
+    private static String stableVivoId(String key) {
+        byte[] digest;
+        try {
+            digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(key.getBytes(StandardCharsets.UTF_8));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            UUID u = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+            long v = (u.getMostSignificantBits() ^ u.getLeastSignificantBits()) & Long.MAX_VALUE;
+            return Long.toString(100_000_000L + (v % 899_999_999L));
+        }
+        long v = 0L;
+        for (int i = 0; i < 8; i++) {
+            v = (v << 8) | (digest[i] & 0xFFL);
+        }
+        long pos = v & Long.MAX_VALUE;
+        return Long.toString(100_000_000L + (pos % 899_999_999L));
+    }
+
     private static String metadata(Format f, String name, String asciiTitle, String author,
                                    String version, String colorEditorVersion, boolean fullTheme,
                                    boolean legacyMiuiTransform, int miuiUiVersion) {
+        return metadata(f, name, asciiTitle, author, version, colorEditorVersion, fullTheme, legacyMiuiTransform, miuiUiVersion, null);
+    }
+
+    private static String metadata(Format f, String name, String asciiTitle, String author,
+                                   String version, String colorEditorVersion, boolean fullTheme,
+                                   boolean legacyMiuiTransform, int miuiUiVersion, String themeIdKey) {
         int resolvedUi = miuiUiVersion > 0 ? miuiUiVersion : (legacyMiuiTransform ? 14 : 15);
+        String stableKey = themeIdKey == null ? "" : themeIdKey.trim();
         String title = xml(name);
         String enTitle = xml(asciiTitle);
         String by = xml(author);
@@ -1123,7 +1219,9 @@ public final class ThemeArchive {
             case ITZ_COMPAT:
             case ITZ: {
                 long sec = now / 1000L;
-                String id = Long.toString(100_000_000L + Math.abs(sec % 899_999_999L));
+                String id = !stableKey.isEmpty()
+                        ? stableVivoId(stableKey)
+                        : Long.toString(100_000_000L + Math.abs(sec % 899_999_999L));
                 return header + "<theme>\n"
                         + "  <id>" + id + "</id>\n"
                         + "  <id3>" + id + "</id3>\n"
@@ -1204,7 +1302,9 @@ public final class ThemeArchive {
                         + "</HnTheme>\n";
             }
             case COLOR: {
-                String uuid = UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
+                String uuid = (!stableKey.isEmpty()
+                        ? UUID.nameUUIDFromBytes(stableKey.getBytes(StandardCharsets.UTF_8))
+                        : UUID.randomUUID()).toString().replace("-", "").toUpperCase(Locale.ROOT);
                 SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
                 String modified = df.format(new Date(now));
                 StringBuilder pkgs = new StringBuilder();
@@ -1534,6 +1634,33 @@ public final class ThemeArchive {
                                boolean legacySw360NpTc, boolean legacyMiuiTransform,
                                boolean vivoLegacy1x1ClockHands, int miuiUiVersion,
                                Set<String> protectedPackages) throws IOException {
+        return write(destination, format, name, asciiTitle, author, version,
+                colorEditorVersion, icons, renderer, tempDir, cancelled,
+                includeDynamicIcons, fullTheme, legacySw360NpTc, legacyMiuiTransform,
+                vivoLegacy1x1ClockHands, miuiUiVersion, protectedPackages, null);
+    }
+
+    public static Result write(OutputStream destination, Format format, String name, String asciiTitle,
+                               String author, String version, String colorEditorVersion, Map<String, String> icons,
+                               Renderer renderer, File tempDir, BooleanSupplier cancelled,
+                               boolean includeDynamicIcons, boolean fullTheme,
+                               boolean legacySw360NpTc, boolean legacyMiuiTransform,
+                               boolean vivoLegacy1x1ClockHands, int miuiUiVersion,
+                               Set<String> protectedPackages, String themeIdKey) throws IOException {
+        return write(destination, format, name, asciiTitle, author, version,
+                colorEditorVersion, icons, renderer, tempDir, cancelled,
+                includeDynamicIcons, fullTheme, legacySw360NpTc, legacyMiuiTransform,
+                vivoLegacy1x1ClockHands, miuiUiVersion, protectedPackages, themeIdKey, null);
+    }
+
+    public static Result write(OutputStream destination, Format format, String name, String asciiTitle,
+                               String author, String version, String colorEditorVersion, Map<String, String> icons,
+                               Renderer renderer, File tempDir, BooleanSupplier cancelled,
+                               boolean includeDynamicIcons, boolean fullTheme,
+                               boolean legacySw360NpTc, boolean legacyMiuiTransform,
+                               boolean vivoLegacy1x1ClockHands, int miuiUiVersion,
+                               Set<String> protectedPackages, String themeIdKey,
+                               Set<String> excludedIconKeys) throws IOException {
         int resolvedUi = miuiUiVersion > 0 ? miuiUiVersion : (legacyMiuiTransform ? 14 : 15);
         boolean resolvedLegacyMiui = resolvedUi < 15;
         if (icons.isEmpty()) {
@@ -1559,14 +1686,14 @@ public final class ThemeArchive {
         outer.setCancelled(cancelled);
         try {
             outer.setLimits(Integer.MAX_VALUE, format.maxBytes());
-            Map<String, String> effectiveIcons = expandAliases(format, icons);
+            Map<String, String> effectiveIcons = expandAliases(format, icons, excludedIconKeys);
             int[] stats = null;
             int dynamicWritten = 0;
             if (format.vivo()) {
                 // BBKTheme y3.java sniffs ZIP entries in order and stops at the first matching prefix;
                 // emit description.xml and icons/ BEFORE lockscreen/system modules so type is always 1.
                 requirePutBytes(outer, "description.xml",
-                        metadata(format, name, safeAscii, author, version, colorEditorVersion, useFullTheme, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
+                        metadata(format, name, safeAscii, author, version, colorEditorVersion, useFullTheme, resolvedLegacyMiui, resolvedUi, themeIdKey).getBytes(StandardCharsets.UTF_8), true);
                 long iconReserve = useFullTheme ? 24L * MIB : 4L * MIB;
                 long iconCap = format.maxBytes() == Long.MAX_VALUE
                         ? Long.MAX_VALUE
@@ -1630,10 +1757,10 @@ public final class ThemeArchive {
                 FullThemeMeta meta = FullThemeMeta.parse(renderer.readFullThemeMeta());
                 if (format == Format.COLOR) {
                     requirePutBytes(outer, "themeInfo.xml",
-                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
+                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, resolvedLegacyMiui, resolvedUi, themeIdKey).getBytes(StandardCharsets.UTF_8), true);
                 } else {
                     requirePutBytes(outer, "description.xml",
-                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
+                            metadata(format, name, safeAscii, author, version, colorEditorVersion, true, resolvedLegacyMiui, resolvedUi, themeIdKey).getBytes(StandardCharsets.UTF_8), true);
                 }
                 fullModules = ThemeFullPack.writeFullShell(
                         outer, format, meta, renderer, includeDynamicIcons, tempDir, cancelled,
@@ -1664,10 +1791,10 @@ public final class ThemeArchive {
                     requirePutBytes(outer, "preview/preview_land_widget_0.jpg", renderPreview(renderer, 24, 6, 4, 2560, 1600, false), false);
                 }
                 requirePutBytes(outer, "description.xml",
-                        metadata(format, name, safeAscii, author, version, colorEditorVersion).getBytes(StandardCharsets.UTF_8), true);
+                        metadata(format, name, safeAscii, author, version, colorEditorVersion, false, false, 0, themeIdKey).getBytes(StandardCharsets.UTF_8), true);
             } else if (format == Format.COLOR) {
                 requirePutBytes(outer, "themeInfo.xml",
-                        metadata(format, name, safeAscii, author, version, colorEditorVersion).getBytes(StandardCharsets.UTF_8), true);
+                        metadata(format, name, safeAscii, author, version, colorEditorVersion, false, false, 0, themeIdKey).getBytes(StandardCharsets.UTF_8), true);
                 wallTmp = tempZip(tempDir, "wall");
                 CRC32 wallCrc = new CRC32();
                 CheckedOutputStream wallChecked = new CheckedOutputStream(
@@ -1701,7 +1828,7 @@ public final class ThemeArchive {
                 byte[] lockWall = renderWallpaper(renderer, 1080, 2400, true, false);
                 byte[] preview0 = renderPreview(renderer, 0, 4, 8, 1080, 2400, false);
                 requirePutBytes(outer, "description.xml",
-                        metadata(format, name, safeAscii, author, version, colorEditorVersion, false, resolvedLegacyMiui, resolvedUi).getBytes(StandardCharsets.UTF_8), true);
+                        metadata(format, name, safeAscii, author, version, colorEditorVersion, false, resolvedLegacyMiui, resolvedUi, themeIdKey).getBytes(StandardCharsets.UTF_8), true);
                 requirePutBytes(outer, "wallpaper/default_wallpaper.jpg",
                         renderWallpaper(renderer, 1080, 2400, false, false), false);
                 requirePutBytes(outer, "wallpaper/default_lock_wallpaper.jpg", lockWall, false);

@@ -184,6 +184,38 @@ object IconCanvasNormalizer {
     }
 
     /**
+     * Decodes raw icon bytes once and normalizes to a 288x288 bitmap without PNG re-encoding.
+     * Pair.second is true when the decoded source bitmap was already normalized (or kept as-is).
+     */
+    fun normalizeToBitmap288(rawBytes: ByteArray): Pair<Bitmap, Boolean>? {
+        val raw = decodeBoundedBitmap(rawBytes, targetMaxPx = STANDARD_CANVAS * 2) ?: return null
+        val geom = computeNormalizedGeometry(
+            width = raw.width,
+            height = raw.height,
+            bounds = measureOpaqueBounds(raw),
+            canvasSize = STANDARD_CANVAS,
+            targetContentPx = TARGET_CONTENT_PX.toFloat(),
+        ) ?: return raw to true
+        if (geom.alreadyNormalized) return raw to true
+        return try {
+            val dst = Bitmap.createBitmap(STANDARD_CANVAS, STANDARD_CANVAS, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(dst)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(
+                raw,
+                Rect(geom.srcLeft, geom.srcTop, geom.srcRight, geom.srcBottom),
+                RectF(geom.dstLeft, geom.dstTop, geom.dstRight, geom.dstBottom),
+                paint,
+            )
+            raw.recycle()
+            dst to false
+        } catch (t: Throwable) {
+            if (!raw.isRecycled) raw.recycle()
+            throw t
+        }
+    }
+
+    /**
      * Normalizes raw PNG/WebP icon bytes to 280px max opaque side centered inside 288x288.
      * Already-normalized 280/288 icons are returned untouched without re-encoding.
      */
