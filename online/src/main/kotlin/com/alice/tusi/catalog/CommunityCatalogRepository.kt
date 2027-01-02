@@ -8,10 +8,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.IOException
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.CancellationException
 
 data class CommunityAuthor(
     val id: String,
@@ -61,7 +61,8 @@ data class CommunityCatalog(
 
 /**
  * Lightweight online community icon catalog reader backed by tusi.cc/community/
- * (with download.tusi.cc and GitHub raw fallback). Strict relative-path sanitization.
+ * (with download.tusi.cc and GitHub raw fallback). Enforces CommunityPolicy path,
+ * package, author, text sanitization, SHA-256 verification, and LRU disk cache limits.
  */
 class CommunityCatalogRepository(
     context: Context? = null,
@@ -87,7 +88,7 @@ class CommunityCatalogRepository(
             parseCatalogJson(f.readText(StandardCharsets.UTF_8))
         }.getOrNull()
         if (parsed != null) {
-            activeBaseUrl = parsed.assetBaseUrl
+            activeBaseUrl = if (isValidAssetBaseUrl(parsed.assetBaseUrl)) parsed.assetBaseUrl else DEFAULT_ASSET_BASE_URL
             return parsed
         }
         return CommunityCatalog.EMPTY
@@ -102,17 +103,10 @@ class CommunityCatalogRepository(
             val res = runCatching {
                 val body = httpGetBytes(url, MAX_INDEX_BYTES)
                 val parsed = parseCatalogJson(String(body, StandardCharsets.UTF_8))
-                indexFile?.let { file ->
-                    val tmp = File(file.parentFile, "${file.name}.tmp")
-                    tmp.writeBytes(body)
-                    if (!tmp.renameTo(file)) {
-                        tmp.copyTo(file, overwrite = true)
-                        tmp.delete()
-                    }
-                }
-                activeBaseUrl = parsed.assetBaseUrl
+                indexFile?.let { file -> SecurityIo.writeAtomicBytes(file, body) }
+                activeBaseUrl = if (isValidAssetBaseUrl(parsed.assetBaseUrl)) parsed.assetBaseUrl else DEFAULT_ASSET_BASE_URL
                 parsed
-            }
+            }.onFailure { if (it is CancellationException) throw it }
             if (res.isSuccess) return@withContext res
             lastErr = res.exceptionOrNull()
         }
@@ -121,21 +115,28 @@ class CommunityCatalogRepository(
     }
 
     suspend fun loadIconBytes(entry: CommunityIconEntry): ByteArray? = withContext(Dispatchers.IO) {
-        if (!isSafeRelativePath(entry.iconPath)) return@withContext null
-        val cacheFile = iconCacheFile(entry.iconPath)
-        if (cacheFile != null && cacheFile.isFile && cacheFile.length() in 32..MAX_ICON_BYTES) {
-            return@withContext runCatching { cacheFile.readBytes() }.getOrNull()
+        val cleanSha = entry.sha256.trim().lowercase(Locale.ROOT)
+        if (!isSafeRelativePath(entry.iconPath) || !isValidSha256(cleanSha)) return@withContext null
+        val cacheFile = iconCacheFile(entry.iconPath, cleanSha)
+        if (cacheFile != null && cacheFile.isFile && cacheFile.length() in 16..MAX_ICON_BYTES) {
+            val cached = runCatching { cacheFile.readBytes() }.getOrNull()
+            if (cached != null && SecurityIo.looksLikePngOrWebp(cached) && sha256Hex(cached) == cleanSha) {
+                cacheFile.setLastModified(System.currentTimeMillis())
+                return@withContext cached
+            }
+            cacheFile.delete()
         }
         val candidates = buildAssetUrls(entry.iconPath)
         for (url in candidates) {
-            val bytes = runCatching { httpGetBytes(url, MAX_ICON_BYTES) }.getOrNull() ?: continue
-            if (entry.sha256.isNotEmpty() && !sha256Hex(bytes).equals(entry.sha256, ignoreCase = true)) {
-                continue
-            }
+            val bytes = runCatching { httpGetBytes(url, MAX_ICON_BYTES) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull() ?: continue
+            if (!SecurityIo.looksLikePngOrWebp(bytes)) continue
+            if (sha256Hex(bytes) != cleanSha) continue
             cacheFile?.let { f ->
                 runCatching {
-                    f.parentFile?.mkdirs()
-                    f.writeBytes(bytes)
+                    SecurityIo.writeAtomicBytes(f, bytes)
+                    trimIconCacheIfNeeded()
                 }
             }
             return@withContext bytes
@@ -144,16 +145,27 @@ class CommunityCatalogRepository(
     }
 
     suspend fun loadIconBitmap(entry: CommunityIconEntry, maxPx: Int = 160): Bitmap? = withContext(Dispatchers.IO) {
-        val memKey = "${entry.iconPath}@$maxPx"
+        val cleanSha = entry.sha256.trim().lowercase(Locale.ROOT)
+        if (!isSafeRelativePath(entry.iconPath) || !isValidSha256(cleanSha)) return@withContext null
+        val memKey = "${entry.iconPath}@$cleanSha@$maxPx"
         memoryCache.get(memKey)?.let { if (!it.isRecycled) return@withContext it }
         val bytes = loadIconBytes(entry) ?: return@withContext null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) {
-            sample *= 2
+        if (
+            bounds.outWidth <= 0 ||
+            bounds.outHeight <= 0 ||
+            bounds.outWidth > MAX_DECODE_EDGE ||
+            bounds.outHeight > MAX_DECODE_EDGE
+        ) {
+            return@withContext null
         }
+        val sample = SecurityIo.computeSampleSize(
+            outWidth = bounds.outWidth,
+            outHeight = bounds.outHeight,
+            maxPx = maxPx,
+            maxDecodedPixels = MAX_DECODED_PIXELS,
+        )
         val bmp = BitmapFactory.decodeByteArray(
             bytes,
             0,
@@ -164,112 +176,141 @@ class CommunityCatalogRepository(
         bmp
     }
 
-    private fun iconCacheFile(relPath: String): File? {
+    private fun iconCacheFile(relPath: String, sha256: String): File? {
         val dir = iconCacheDir ?: return null
-        val key = sha256Hex(relPath.toByteArray(StandardCharsets.UTF_8)).take(24)
+        val key = sha256Hex("$relPath|$sha256".toByteArray(StandardCharsets.UTF_8)).take(24)
         return File(dir, "$key.img")
     }
 
+    private fun trimIconCacheIfNeeded() {
+        val dir = iconCacheDir ?: return
+        val files = dir.listFiles()?.filter { it.isFile } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_ICON_CACHE_BYTES) return
+        val target = (MAX_ICON_CACHE_BYTES * 0.80).toLong()
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= target) break
+            val len = f.length()
+            if (f.delete()) total -= len
+        }
+    }
+
     private fun buildAssetUrls(relPath: String): List<String> {
-        val clean = relPath.trimStart('/')
+        val base = if (isValidAssetBaseUrl(activeBaseUrl)) activeBaseUrl else DEFAULT_ASSET_BASE_URL
         return listOf(
-            "${activeBaseUrl.trimEnd('/')}/$clean",
-            "${DEFAULT_ASSET_BASE_URL.trimEnd('/')}/$clean",
-            "https://download.tusi.cc/community/$clean",
-            "https://raw.githubusercontent.com/Brhiza/tusi-community/main/$clean",
+            "$base$relPath",
+            "$DEFAULT_ASSET_BASE_URL$relPath",
+            "https://download.tusi.cc/community/$relPath",
+            "https://raw.githubusercontent.com/Brhiza/tusi-community/main/$relPath",
         ).distinct()
     }
 
+    private fun isAllowedCommunityHost(host: String): Boolean =
+        SecurityIo.isTrustedTusiHost(host) || SecurityIo.isTrustedGithubAssetHost(host)
+
     private fun httpGetBytes(urlStr: String, maxBytes: Int): ByteArray {
-        val url = URL(urlStr)
-        require(url.protocol == "https") { "仅支持 HTTPS" }
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 4_000
-            readTimeout = 6_000
-            setRequestProperty("User-Agent", "TusiApp/1.0")
-        }
-        return try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("HTTP $code")
-            val ct = conn.contentType.orEmpty().lowercase()
-            if ("text/html" in ct) throw IllegalStateException("返回异常页面")
-            conn.inputStream.use { ins ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (true) {
-                    val n = ins.read(buf)
-                    if (n <= 0) break
-                    if (out.size() + n > maxBytes) throw IllegalStateException("文件过大")
-                    out.write(buf, 0, n)
-                }
-                out.toByteArray()
-            }
-        } finally {
-            conn.disconnect()
+        SecurityIo.openHttpsWithRedirects(
+            startUrl = urlStr,
+            connectTimeoutMs = 4_000,
+            readTimeoutMs = 6_000,
+            accept = "*/*",
+            userAgent = "TusiApp/1.0",
+            allowedHost = ::isAllowedCommunityHost,
+        ).use { resp ->
+            val ct = resp.contentType.orEmpty().lowercase(Locale.ROOT)
+            if ("text/html" in ct) throw IOException("返回异常页面")
+            if (resp.contentLength > maxBytes.toLong()) throw IOException("文件过大")
+            val stream = resp.inputStream ?: throw IOException("响应为空")
+            return SecurityIo.readBytesLimited(stream, maxBytes)
         }
     }
 
     companion object {
         const val DEFAULT_ASSET_BASE_URL = "https://tusi.cc/community/"
+        private const val SUPPORTED_SCHEMA_VERSION = 1
         private const val MAX_INDEX_BYTES = 2 * 1024 * 1024
-        private const val MAX_ICON_BYTES = 1024 * 1024
+        private const val MAX_ICON_BYTES = 512 * 1024
+        private const val MAX_ICON_CACHE_BYTES = 64L * 1024L * 1024L
+        private const val MAX_DECODE_EDGE = 4096
+        private const val MAX_DECODED_PIXELS = 4_096L * 4_096L
+        private const val MAX_STYLES = 64
+        private const val MAX_AUTHORS = 500
+        private const val MAX_ICONS = 10_000
+        private const val MAX_AUTHOR_NAME_LEN = 24
+        private const val MAX_BIO_LEN = 60
+        private const val MAX_NOTE_LEN = 80
+        private const val MAX_APP_NAME_LEN = 40
+        private val SAFE_ASSET_PATH_RE = Regex("^[a-z0-9][a-z0-9/_-]{0,120}\\.(webp|png)$")
+        private val VALID_PACKAGE_RE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+        private val VALID_AUTHOR_ID_RE = Regex("^[a-z0-9][a-z0-9_-]{1,31}$")
+        private val SHA256_LOWER_RE = Regex("^[a-f0-9]{64}$")
         private val INDEX_URLS = listOf(
             "https://tusi.cc/community/index.json",
             "https://download.tusi.cc/community/index.json",
             "https://raw.githubusercontent.com/Brhiza/tusi-community/main/index.json",
         )
 
+        fun isValidAssetBaseUrl(assetBaseUrl: String?): Boolean =
+            assetBaseUrl == "https://tusi.cc/community/" ||
+                assetBaseUrl == "https://download.tusi.cc/community/"
+
         fun isSafeRelativePath(path: String): Boolean {
-            if (path.isBlank()) return false
-            if (path.startsWith("/") || path.startsWith("\\")) return false
-            if (path.contains("..") || path.contains("\\") || path.contains(":")) return false
-            return true
+            if (path.isEmpty() || path.length > 128) return false
+            if (path.startsWith("/") || path.contains("..") || path.contains("//") || path.contains("\\")) {
+                return false
+            }
+            if (path.any { SecurityIo.isForbiddenControlChar(it) }) return false
+            return SAFE_ASSET_PATH_RE.matches(path)
         }
+
+        private fun isValidPackageName(pkg: String): Boolean =
+            pkg.length <= 128 && VALID_PACKAGE_RE.matches(pkg)
+
+        private fun isValidAuthorId(id: String): Boolean =
+            VALID_AUTHOR_ID_RE.matches(id)
 
         private fun isValidSha256(hex: String): Boolean =
-            hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+            SHA256_LOWER_RE.matches(hex)
 
-        private fun sha256Hex(bytes: ByteArray): String {
-            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-            val hex = "0123456789abcdef".toCharArray()
-            val out = CharArray(digest.size * 2)
-            for (i in digest.indices) {
-                val v = digest[i].toInt() and 0xFF
-                out[i * 2] = hex[v ushr 4]
-                out[i * 2 + 1] = hex[v and 0x0F]
-            }
-            return String(out)
-        }
+        private fun sha256Hex(bytes: ByteArray): String = SecurityIo.sha256Hex(bytes)
 
         fun parseCatalogJson(jsonText: String): CommunityCatalog {
             val doc = JSONObject(jsonText)
-            val updatedAt = doc.optString("updatedAt", "").trim().take(40)
+            val schemaVersion = doc.optInt("schemaVersion", SUPPORTED_SCHEMA_VERSION)
+            if (schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+                throw IllegalArgumentException("不支持的社区图库版本：$schemaVersion")
+            }
+            val updatedAt = SecurityIo.sanitizeDisplayText(doc.optString("updatedAt", ""), 40)
             val rawAssetBase = doc.optString("assetBaseUrl", DEFAULT_ASSET_BASE_URL).trim()
-            val assetBase = if (rawAssetBase.startsWith("https://")) rawAssetBase else DEFAULT_ASSET_BASE_URL
+            val assetBase = if (isValidAssetBaseUrl(rawAssetBase)) rawAssetBase else DEFAULT_ASSET_BASE_URL
 
             val styles = LinkedHashMap<String, String>()
             val stylesObj = doc.optJSONObject("styles")
             if (stylesObj != null) {
                 val keys = stylesObj.keys()
-                while (keys.hasNext()) {
+                while (keys.hasNext() && styles.size < MAX_STYLES) {
                     val k = keys.next().trim()
-                    if (k.isNotEmpty()) styles[k] = stylesObj.optString(k, k).trim().ifEmpty { k }
+                    if (SecurityIo.isSafeComponentId(k)) {
+                        val label = SecurityIo.sanitizeDisplayText(stylesObj.optString(k, k), 24).ifEmpty { k }
+                        styles[k] = label
+                    }
                 }
             }
 
             val authors = LinkedHashMap<String, CommunityAuthor>()
             val authorsArr = doc.optJSONArray("authors")
             if (authorsArr != null) {
-                for (i in 0 until authorsArr.length()) {
+                val limit = minOf(authorsArr.length(), MAX_AUTHORS)
+                for (i in 0 until limit) {
                     val o = authorsArr.optJSONObject(i) ?: continue
                     val id = o.optString("id", "").trim()
-                    if (id.isEmpty()) continue
+                    if (!isValidAuthorId(id)) continue
                     val avatar = o.optString("avatar", "").trim()
                     authors[id] = CommunityAuthor(
                         id = id,
-                        name = o.optString("name", id).trim().ifEmpty { id },
+                        name = SecurityIo.sanitizeDisplayText(o.optString("name", id), MAX_AUTHOR_NAME_LEN).ifEmpty { id },
                         avatarPath = if (isSafeRelativePath(avatar)) avatar else "",
-                        bio = o.optString("bio", "").trim().take(120),
+                        bio = SecurityIo.sanitizeDisplayText(o.optString("bio", ""), MAX_BIO_LEN),
                     )
                 }
             }
@@ -277,33 +318,49 @@ class CommunityCatalogRepository(
             val icons = ArrayList<CommunityIconEntry>()
             val iconsArr = doc.optJSONArray("icons")
             if (iconsArr != null) {
-                for (i in 0 until iconsArr.length()) {
+                val limit = minOf(iconsArr.length(), MAX_ICONS)
+                for (i in 0 until limit) {
                     val o = iconsArr.optJSONObject(i) ?: continue
                     val id = o.optString("id", "").trim()
                     val style = o.optString("style", "").trim()
                     val iconPath = o.optString("iconPath", "").trim()
-                    if (id.isEmpty() || style.isEmpty() || !isSafeRelativePath(iconPath)) continue
                     val authorId = o.optString("authorId", "").trim()
-                    val author = authors[authorId]
                     val pkg = o.optString("packageName", "").trim()
-                    val sha = o.optString("sha256", "").trim().lowercase()
+                    val sha = o.optString("sha256", "").trim().lowercase(Locale.ROOT)
+                    if (
+                        !SecurityIo.isSafeIdentifier(id) ||
+                        !SecurityIo.isSafeComponentId(style) ||
+                        !isSafeRelativePath(iconPath) ||
+                        !isValidSha256(sha) ||
+                        !isValidPackageName(pkg) ||
+                        (authorId.isNotEmpty() && !isValidAuthorId(authorId))
+                    ) {
+                        continue
+                    }
+                    val author = authors[authorId]
+                    val rawStyleLabel = styles[style] ?: SecurityIo.sanitizeDisplayText(o.optString("styleLabel", style), 24)
+                    val appName = SecurityIo.sanitizeDisplayText(o.optString("appName", pkg), MAX_APP_NAME_LEN).ifEmpty { pkg }
+                    val authorName = SecurityIo.sanitizeDisplayText(
+                        o.optString("authorName", author?.name ?: authorId),
+                        MAX_AUTHOR_NAME_LEN,
+                    ).ifEmpty { "创作者" }
                     icons.add(
                         CommunityIconEntry(
                             id = id,
                             style = style,
-                            styleLabel = styles[style] ?: o.optString("styleLabel", style).trim().ifEmpty { style },
+                            styleLabel = rawStyleLabel.ifEmpty { style },
                             authorId = authorId,
-                            authorName = o.optString("authorName", author?.name ?: authorId).trim().ifEmpty { "创作者" },
+                            authorName = authorName,
                             authorAvatar = author?.avatarPath.orEmpty(),
-                            appName = o.optString("appName", pkg).trim().ifEmpty { pkg },
+                            appName = appName,
                             packageName = pkg,
-                            component = o.optString("component", "").trim(),
+                            component = SecurityIo.sanitizeDisplayText(o.optString("component", ""), 160),
                             iconPath = iconPath,
-                            approvedAt = o.optString("approvedAt", "").trim().take(32),
+                            approvedAt = SecurityIo.sanitizeDisplayText(o.optString("approvedAt", ""), 32),
                             popularity = o.optInt("popularity", 0).coerceAtLeast(0),
                             featured = o.optBoolean("featured", false),
-                            note = o.optString("note", "").trim().take(160),
-                            sha256 = if (isValidSha256(sha)) sha else "",
+                            note = SecurityIo.sanitizeDisplayText(o.optString("note", ""), MAX_NOTE_LEN),
+                            sha256 = sha,
                         ),
                     )
                 }

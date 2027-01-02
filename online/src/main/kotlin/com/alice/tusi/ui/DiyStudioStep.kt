@@ -161,6 +161,20 @@ internal fun DiyStudioStep(
                         regionBadge = null,
                         maskedPackageName = app.packageName,
                     )
+                    ResolvedIconSource.Unadapted -> if (recipe.unadaptedMaskFor()) {
+                        DiyPreviewEntry(
+                            label = app.label,
+                            styleId = null,
+                            iconId = null,
+                            kind = IconAssetKind.MAIN,
+                            localFile = null,
+                            brandHex = null,
+                            regionBadge = null,
+                            maskedPackageName = app.packageName,
+                        )
+                    } else {
+                        null
+                    }
                     else -> null
                 }
             }.distinctBy {
