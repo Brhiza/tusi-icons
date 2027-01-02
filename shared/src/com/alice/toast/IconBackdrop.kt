@@ -47,6 +47,7 @@ class IconBackdrop {
     @JvmField val squircle: Boolean
     @JvmField val dualColorPlate: Boolean
     @JvmField val plateImageKey: String
+    @JvmField val clipShape: Boolean
 
     constructor(style: Int, corner: Int, iconScale: Int, outerInset: Int, official: Boolean, local: Boolean) : this(style, corner, iconScale, outerInset, official, local, defaultRim(style), isGlass(style))
 
@@ -115,7 +116,19 @@ class IconBackdrop {
                  lightAngle: Int, rimWidth: Int, ambientGlow: Int, caustics: Int, specularSweep: Int,
                  plateTexture: Int, plateTextureStrength: Int, secondaryColor: Int, dualColorPlate: Boolean,
                  tintOverride: Int, plateVariant: Int, plateDepth: Int, plateImageKey: String?,
-                 plateOverlay: Int, plateOverlayStrength: Int) {
+                 plateOverlay: Int, plateOverlayStrength: Int) : this(style, corner, iconScale, outerInset, official, local,
+                rim, squircle, glassTint, fillOpacity, chromatic, brandMode, customColor, plateLightness, plateGradient,
+                innerGlow, shadow, lightAngle, rimWidth, ambientGlow, caustics, specularSweep, plateTexture,
+                plateTextureStrength, secondaryColor, dualColorPlate, tintOverride, plateVariant, plateDepth,
+                plateImageKey, plateOverlay, plateOverlayStrength, false)
+
+    constructor(style: Int, corner: Int, iconScale: Int, outerInset: Int, official: Boolean, local: Boolean,
+                 rim: Int, squircle: Boolean, glassTint: Int, fillOpacity: Int, chromatic: Int,
+                 brandMode: Int, customColor: Int, plateLightness: Int, plateGradient: Int, innerGlow: Int, shadow: Int,
+                 lightAngle: Int, rimWidth: Int, ambientGlow: Int, caustics: Int, specularSweep: Int,
+                 plateTexture: Int, plateTextureStrength: Int, secondaryColor: Int, dualColorPlate: Boolean,
+                 tintOverride: Int, plateVariant: Int, plateDepth: Int, plateImageKey: String?,
+                 plateOverlay: Int, plateOverlayStrength: Int, clipShape: Boolean) {
         this.style = normalizeStyle(style)
         this.corner = IconForegroundPipeline.limit(corner, MIN_CORNER, MAX_CORNER)
         this.iconScale = IconForegroundPipeline.limit(iconScale, MIN_ICON_SCALE, MAX_ICON_SCALE)
@@ -149,6 +162,7 @@ class IconBackdrop {
         this.plateOverlay = IconForegroundPipeline.limit(plateOverlay, OVERLAY_NONE, MAX_PLATE_OVERLAY)
         this.plateOverlayStrength = if (this.plateOverlay == OVERLAY_NONE)
                 0 else IconForegroundPipeline.limit(plateOverlayStrength, 0, 100)
+        this.clipShape = clipShape
     }
 
     override fun equals(other: Any?): Boolean {
@@ -169,7 +183,7 @@ class IconBackdrop {
                 plateOverlay == other.plateOverlay && plateOverlayStrength == other.plateOverlayStrength &&
                 official == other.official && local == other.local &&
                 squircle == other.squircle && dualColorPlate == other.dualColorPlate &&
-                plateImageKey.equals(other.plateImageKey)
+                plateImageKey.equals(other.plateImageKey) && clipShape == other.clipShape
     }
 
     override fun hashCode(): Int {
@@ -178,7 +192,7 @@ class IconBackdrop {
                 shadow, lightAngle, rimWidth, ambientGlow, caustics, specularSweep,
                 plateTexture, plateTextureStrength, secondaryColor, tintOverride,
                 plateVariant, plateDepth, plateOverlay, plateOverlayStrength,
-                official, local, squircle, dualColorPlate, plateImageKey)
+                official, local, squircle, dualColorPlate, plateImageKey, clipShape)
     }
 
     fun withTintOverride(color: Int): IconBackdrop {
@@ -189,7 +203,7 @@ class IconBackdrop {
                 plateLightness, plateGradient, innerGlow, shadow, lightAngle, rimWidth,
                 ambientGlow, caustics, specularSweep, plateTexture, plateTextureStrength,
                 secondaryColor, dualColorPlate, norm, plateVariant, plateDepth, plateImageKey,
-                plateOverlay, plateOverlayStrength)
+                plateOverlay, plateOverlayStrength, clipShape)
     }
 
     fun withPlateImageKey(key: String?): IconBackdrop {
@@ -200,7 +214,7 @@ class IconBackdrop {
                 plateLightness, plateGradient, innerGlow, shadow, lightAngle, rimWidth,
                 ambientGlow, caustics, specularSweep, plateTexture, plateTextureStrength,
                 secondaryColor, dualColorPlate, tintOverride, plateVariant, plateDepth, norm,
-                plateOverlay, plateOverlayStrength)
+                plateOverlay, plateOverlayStrength, clipShape)
     }
 
     fun withOverlay(overlay: Int, strength: Int): IconBackdrop {
@@ -212,7 +226,20 @@ class IconBackdrop {
                 plateLightness, plateGradient, innerGlow, shadow, lightAngle, rimWidth,
                 ambientGlow, caustics, specularSweep, plateTexture, plateTextureStrength,
                 secondaryColor, dualColorPlate, tintOverride, plateVariant, plateDepth, plateImageKey,
-                ov, st)
+                ov, st, clipShape)
+    }
+
+    @JvmOverloads
+    fun withCornerClip(corner: Int, squircle: Boolean, enabled: Boolean = true): IconBackdrop {
+        val nextCorner = if (!enabled && !hasPlate()) DEFAULT_CORNER else IconForegroundPipeline.limit(corner, MIN_CORNER, MAX_CORNER)
+        val nextSquircle = if (!enabled && !hasPlate()) false else squircle
+        if (this.corner == nextCorner && this.squircle == nextSquircle && this.clipShape == enabled) return this
+        return IconBackdrop(style, nextCorner, iconScale, outerInset, official, local,
+                rim, nextSquircle, glassTint, fillOpacity, chromatic, brandMode, customColor,
+                plateLightness, plateGradient, innerGlow, shadow, lightAngle, rimWidth,
+                ambientGlow, caustics, specularSweep, plateTexture, plateTextureStrength,
+                secondaryColor, dualColorPlate, tintOverride, plateVariant, plateDepth, plateImageKey,
+                plateOverlay, plateOverlayStrength, enabled)
     }
 
     fun overlayName(): String {
@@ -291,6 +318,7 @@ class IconBackdrop {
                 ":" + plateVariant + ":" + plateDepth +
                 (if (plateImageKey.isEmpty()) "" else ":" + plateImageKey) +
                 (if (plateOverlay == OVERLAY_NONE) "" else ":o" + plateOverlay + ":" + plateOverlayStrength) +
+                (if (clipShape) ":cs1" else "") +
                 (if (tintOverride != 0) ":" + tintOverride else "")
     }
 
@@ -314,21 +342,23 @@ class IconBackdrop {
                 (plateOverlay == OVERLAY_NONE || plateOverlayStrength == other.plateOverlayStrength) &&
                 dualColorPlate == other.dualColorPlate &&
                 plateImageKey.equals(other.plateImageKey) &&
+                clipShape == other.clipShape &&
                 (!dualColorPlate || secondaryColor == other.secondaryColor)
     }
 
     fun hasPlate(): Boolean { return style != STYLE_NONE }
     fun hasOverlay(): Boolean { return plateOverlay != OVERLAY_NONE && plateOverlayStrength > 0 }
+    fun hasCornerClip(): Boolean { return !hasPlate() && clipShape }
     @get:JvmName("getIsEnabled")
     val isEnabled: Boolean
         get() = isEnabled()
 
-    fun isEnabled(): Boolean { return hasPlate() || hasOverlay() }
+    fun isEnabled(): Boolean { return hasPlate() || hasOverlay() || hasCornerClip() }
 
     fun iconScaleFactor(): Float { return iconScale / 100f }
 
     fun applies(key: String?): Boolean {
-        val active = if (Product.BACKDROP) isEnabled() else hasOverlay()
+        val active = if (Product.BACKDROP) isEnabled() else (hasOverlay() || hasCornerClip())
         return active && key != null && (key.startsWith("t/") || key.startsWith("r/") ||
                 (Product.SMARTISAN && official && key.startsWith("s/")) ||
                 (local && key.startsWith("u/")))
@@ -388,6 +418,8 @@ class IconBackdrop {
 
     fun shortTag(): String {
         if (hasPlate()) return if (hasOverlay()) styleName() + "底板·" + overlayName() else styleName() + "底板"
+        if (hasCornerClip() && hasOverlay()) return cornerLabel() + "·" + overlayName()
+        if (hasCornerClip()) return cornerLabel()
         return if (hasOverlay()) "无底·" + overlayName() else "无底板"
     }
 
@@ -398,7 +430,14 @@ class IconBackdrop {
     }
 
     fun summary(): String {
-        if (!hasPlate()) return if (hasOverlay()) overlayName() else "关闭"
+        if (!hasPlate()) {
+            return when {
+                hasCornerClip() && hasOverlay() -> cornerLabel() + " · " + overlayName()
+                hasCornerClip() -> cornerLabel()
+                hasOverlay() -> overlayName()
+                else -> "关闭"
+            }
+        }
         val base = styleName() + "底板 · " + cornerLabel() + " · 图标 " + iconScale + "%"
         return if (hasOverlay()) base + " · " + overlayName() else base
     }
@@ -408,6 +447,9 @@ class IconBackdrop {
             p.edit()
                 .putInt("backdrop_plate_overlay", plateOverlay)
                 .putInt("backdrop_plate_overlay_strength", plateOverlayStrength)
+                .putBoolean("backdrop_clip_shape", clipShape)
+                .putInt("backdrop_corner", corner)
+                .putBoolean("backdrop_squircle", squircle)
                 .putBoolean("backdrop_official", official)
                 .putBoolean("backdrop_local", local)
                 .apply()
@@ -422,6 +464,7 @@ class IconBackdrop {
             .putBoolean("backdrop_local", local)
             .putInt("backdrop_rim", rim)
             .putBoolean("backdrop_squircle", squircle)
+            .putBoolean("backdrop_clip_shape", clipShape)
             .putInt("backdrop_glass_tint", glassTint)
             .putInt("backdrop_fill_opacity", fillOpacity)
             .putInt("backdrop_chromatic", chromatic)
@@ -1215,22 +1258,19 @@ class IconBackdrop {
             if (!Product.BACKDROP) {
                 val ov = p.getInt("backdrop_plate_overlay", OVERLAY_NONE)
                 val st = p.getInt("backdrop_plate_overlay_strength", 0)
+                val clip = p.getBoolean("backdrop_clip_shape", false)
+                val c = if (clip) p.getInt("backdrop_corner", DEFAULT_CORNER) else NONE.corner
+                val sq = if (clip) p.getBoolean("backdrop_squircle", false) else NONE.squircle
                 val off = p.getBoolean("backdrop_official", false)
                 val loc = p.getBoolean("backdrop_local", false)
-                if (ov == OVERLAY_NONE || st <= 0) {
-                    return IconBackdrop(STYLE_NONE, NONE.corner, NONE.iconScale, NONE.outerInset, off, loc,
-                            NONE.rim, NONE.squircle, NONE.glassTint, NONE.fillOpacity, NONE.chromatic, NONE.brandMode, NONE.customColor,
-                            NONE.plateLightness, NONE.plateGradient, NONE.innerGlow, NONE.shadow, NONE.lightAngle, NONE.rimWidth,
-                            NONE.ambientGlow, NONE.caustics, NONE.specularSweep, NONE.plateTexture, NONE.plateTextureStrength,
-                            NONE.secondaryColor, NONE.dualColorPlate, NONE.tintOverride, NONE.plateVariant, NONE.plateDepth, "",
-                            OVERLAY_NONE, 0)
-                }
-                return IconBackdrop(STYLE_NONE, NONE.corner, NONE.iconScale, NONE.outerInset, off, loc,
-                        NONE.rim, NONE.squircle, NONE.glassTint, NONE.fillOpacity, NONE.chromatic, NONE.brandMode, NONE.customColor,
+                val effOv = if (ov == OVERLAY_NONE || st <= 0) OVERLAY_NONE else ov
+                val effSt = if (effOv == OVERLAY_NONE) 0 else st
+                return IconBackdrop(STYLE_NONE, c, NONE.iconScale, NONE.outerInset, off, loc,
+                        NONE.rim, sq, NONE.glassTint, NONE.fillOpacity, NONE.chromatic, NONE.brandMode, NONE.customColor,
                         NONE.plateLightness, NONE.plateGradient, NONE.innerGlow, NONE.shadow, NONE.lightAngle, NONE.rimWidth,
                         NONE.ambientGlow, NONE.caustics, NONE.specularSweep, NONE.plateTexture, NONE.plateTextureStrength,
                         NONE.secondaryColor, NONE.dualColorPlate, NONE.tintOverride, NONE.plateVariant, NONE.plateDepth, "",
-                        ov, st)
+                        effOv, effSt, clip)
             }
             if (!p.contains("backdrop_style")) {
                 if ("glass".equals(Product.STYLE)) return HYPER_GLASS
@@ -1292,7 +1332,8 @@ class IconBackdrop {
                 p.getInt("backdrop_plate_depth", defaults.plateDepth),
                 if (style == STYLE_IMAGE_PLATE) p.getString("backdrop_plate_image_key", "") else "",
                 p.getInt("backdrop_plate_overlay", defaults.plateOverlay),
-                p.getInt("backdrop_plate_overlay_strength", defaults.plateOverlayStrength)
+                p.getInt("backdrop_plate_overlay_strength", defaults.plateOverlayStrength),
+                p.getBoolean("backdrop_clip_shape", false),
             )
         }
 

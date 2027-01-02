@@ -558,6 +558,7 @@ class CustomApkPacker(
             mapping: MappingBundle,
             excludedComponents: Set<String>,
             excludedPackages: Set<String>,
+            includeFullCatalog: Boolean = false,
         ): List<CoreExtraEntry> {
             val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
             val bitIdx = catalog.packBitIndex(primaryStyle)
@@ -575,9 +576,19 @@ class CustomApkPacker(
                 pkgByBase.getOrPut(base) { LinkedHashSet() }.add(pkg)
             }
 
-            val coreItems = catalog.items
-                .filter { it.tier == "T1" || it.tier == "T2" }
-                .sortedBy { if (it.tier == "T1") 0 else 1 }
+            val coreItems = if (includeFullCatalog) {
+                catalog.items.sortedBy {
+                    when (it.tier) {
+                        "T1" -> 0
+                        "T2" -> 1
+                        else -> 2
+                    }
+                }
+            } else {
+                catalog.items
+                    .filter { it.tier == "T1" || it.tier == "T2" }
+                    .sortedBy { if (it.tier == "T1") 0 else 1 }
+            }
 
             val result = ArrayList<CoreExtraEntry>(coreItems.size)
             for (item in coreItems) {
@@ -1097,7 +1108,8 @@ class CustomApkPacker(
         mapping: MappingBundle,
         assetStore: HybridIconAssetStore,
         studioRepo: StudioRepository,
-        includeCoreApps: Boolean = false,
+        includeCoreApps: Boolean = true,
+        includeFullCatalog: Boolean = false,
         commitSnapshot: Boolean = true,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
@@ -1134,6 +1146,7 @@ class CustomApkPacker(
                     mapping = mapping,
                     excludedComponents = installedCompSet,
                     excludedPackages = emptySet(),
+                    includeFullCatalog = includeFullCatalog,
                 ).filter { it.components.isNotEmpty() }
             } else {
                 emptyList()
@@ -1294,11 +1307,22 @@ class CustomApkPacker(
                 for (batch in coreExtras.chunked(ASSET_BATCH_SIZE)) {
                     coroutineContext.ensureActive()
                     if (cancelled.get()) throw IOException("已取消打包")
-                    val batchKeys = LinkedHashSet<IconAssetKey>()
                     val canAddMore = slotFiles.size < bundle.placeholderCount
+                    if (!canAddMore) {
+                        for (entry in batch) {
+                            val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
+                            val existingSlot = slotByRenderKey[rk] ?: continue
+                            for (comp in entry.components) {
+                                componentToSlot.putIfAbsent(comp, existingSlot)
+                            }
+                        }
+                        processedCore += batch.size
+                        continue
+                    }
+                    val batchKeys = LinkedHashSet<IconAssetKey>()
                     for (entry in batch) {
                         val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
-                        if (rk !in slotByRenderKey && canAddMore && entry.components.any { it !in componentToSlot }) {
+                        if (rk !in slotByRenderKey && entry.components.any { it !in componentToSlot }) {
                             batchKeys.add(entry.key)
                         }
                     }

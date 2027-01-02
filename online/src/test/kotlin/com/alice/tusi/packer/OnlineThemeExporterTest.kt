@@ -386,4 +386,90 @@ class OnlineThemeExporterTest {
         assertTrue(backBytes.contentEquals(itzOn["launcher/icon_pattern.png"]))
         assertTrue(uponBytes.contentEquals(itzOn["launcher/icon_cover.png"]))
     }
+
+    @Test
+    fun planThemeCompressionBalancesQualityAndVendorLimits() {
+        // Online small export keeps lossless RGBA everywhere.
+        val onlineHnt = OnlineThemeExporter.planThemeCompression(
+            format = ThemeArchive.Format.HNT,
+            installedUniqueCount = 150,
+            extraUniqueCount = 300,
+            includeFullCatalog = false,
+        )
+        assertFalse(onlineHnt.compressInstalled)
+        assertFalse(onlineHnt.compressExtras)
+
+        // Offline full catalog keeps installed lossless while compressing extras into PNG8.
+        for (fmt in listOf(
+            ThemeArchive.Format.HNT,
+            ThemeArchive.Format.HWT,
+            ThemeArchive.Format.MTZ,
+            ThemeArchive.Format.COLOR,
+            ThemeArchive.Format.MAGISK,
+        )) {
+            val plan = OnlineThemeExporter.planThemeCompression(
+                format = fmt,
+                installedUniqueCount = 180,
+                extraUniqueCount = 9_000,
+                includeFullCatalog = true,
+            )
+            assertFalse("Expected lossless installed for $fmt", plan.compressInstalled)
+            assertTrue("Expected PNG8 extras for $fmt", plan.compressExtras)
+        }
+
+        // Extreme installed count on Honor 96 MiB switches installed icons to PNG8 too.
+        val hugeInstalledHnt = OnlineThemeExporter.planThemeCompression(
+            format = ThemeArchive.Format.HNT,
+            installedUniqueCount = 1_500,
+            extraUniqueCount = 8_000,
+            includeFullCatalog = true,
+        )
+        assertTrue(hugeInstalledHnt.compressInstalled)
+        assertTrue(hugeInstalledHnt.compressExtras)
+    }
+
+    @Test
+    fun writeThemeArchiveCapsItzAt2000AndSkipsEmptyRenderedPng() {
+        val icons = linkedMapOf<String, String>()
+        icons["com.example.empty"] = "empty_key"
+        for (i in 0 until 2_050) {
+            icons["com.example.app$i"] = "ok_key"
+        }
+        val tinyPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1)
+        val renderer = object : ThemeArchive.Renderer {
+            override fun icon(key: String, out: OutputStream) {
+                if (key == "ok_key") out.write(tinyPng)
+            }
+            override fun preview(o: Int, c: Int, r: Int, w: Int, h: Int, png: Boolean, out: OutputStream) {
+                out.write(tinyPng)
+            }
+        }
+        val out = ByteArrayOutputStream()
+        val result = OnlineThemeExporter.writeThemeArchive(
+            out = out,
+            format = ThemeArchive.Format.ITZ,
+            title = "ItzCap",
+            asciiTitle = "ItzCap",
+            author = "Tusi",
+            version = "1.0.0",
+            options = ThemeExportOptions(),
+            iconKeys = icons,
+            renderer = renderer,
+            archiveDir = null,
+            cancelled = AtomicBoolean(false),
+            protectedPackages = icons.keys,
+        )
+        assertEquals(2_000, result.written)
+        val entries = LinkedHashMap<String, Int>()
+        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zis ->
+            while (true) {
+                val e = zis.nextEntry ?: break
+                entries[e.name] = zis.readBytes().size
+            }
+        }
+        assertFalse("Empty rendered icon must be skipped", "icons/com.example.empty.png" in entries)
+        assertTrue("First valid icon should stay", "icons/com.example.app0.png" in entries)
+        assertTrue("2000th valid icon should be included", "icons/com.example.app1999.png" in entries)
+        assertFalse("2001st valid icon must be capped", "icons/com.example.app2000.png" in entries)
+    }
 }

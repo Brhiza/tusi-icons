@@ -1,6 +1,6 @@
 # 吐司图标包框架
 
-Android 图标包框架，客户端界面基于 Kotlin + Jetpack Compose + [橘子 UI](https://github.com/Brhiza/orange-ui)（`orange-ui`），提供启动组件映射、个性版 APK 签名及静态主题导出。当前支持 12 套产品分支动态接入（由 `tusi-studio/studio/styles.json` 与各分支 `pack.json` 驱动），包括 [吐司拟物](https://github.com/Brhiza/tusi-icons/tree/pack/toast) · [吐司方糖](https://github.com/Brhiza/tusi-icons/tree/pack/sugar) · [吐司像素](https://github.com/Brhiza/tusi-icons/tree/pack/voxel) · [吐司轻拟物](https://github.com/Brhiza/tusi-icons/tree/pack/light) · [吐司玻璃](https://github.com/Brhiza/tusi-icons/tree/pack/glass) · [吐司方物](https://github.com/Brhiza/tusi-icons/tree/pack/fangwu) 等。
+Android 图标包框架，客户端界面基于 Kotlin + Jetpack Compose + [橘子 UI](https://github.com/Brhiza/orange-ui)（`orange-ui`），提供启动组件映射、个性版 APK 签名及静态主题导出。当前支持 12 套产品分支动态接入（由 `tusi-icons-studio/studio/styles.json` 与各分支 `pack.json` 驱动），包括 [吐司拟物](https://github.com/Brhiza/tusi-icons/tree/pack/toast) · [吐司方糖](https://github.com/Brhiza/tusi-icons/tree/pack/sugar) · [吐司像素](https://github.com/Brhiza/tusi-icons/tree/pack/voxel) · [吐司轻拟物](https://github.com/Brhiza/tusi-icons/tree/pack/light) · [吐司玻璃](https://github.com/Brhiza/tusi-icons/tree/pack/glass) · [吐司方物](https://github.com/Brhiza/tusi-icons/tree/pack/fangwu) 等。
 
 ## Java
 

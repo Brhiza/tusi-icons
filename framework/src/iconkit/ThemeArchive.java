@@ -1300,6 +1300,9 @@ public final class ThemeArchive {
             buffer.reset();
             renderer.icon(drawableKey, buffer);
             byte[] png = buffer.toByteArray();
+            if (png.length == 0) {
+                continue;
+            }
             long projected = z.size() + png.length + 128L + path.getBytes(StandardCharsets.UTF_8).length * 2L;
             if (iconByteCap != Long.MAX_VALUE && projected > iconByteCap) {
                 hitByteLimit = true;
