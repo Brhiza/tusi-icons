@@ -16,10 +16,10 @@ public final class ThemeStatusBar {
     static final int SCALE = 4;
     static final int BAR_H = 30;
 
-    private static final Set<String> SOFT_STYLES = Set.of("sugar", "kcute", "plush", "sticker");
-    private static final Set<String> PIXEL_STYLES = Set.of("voxel", "clearvoxel", "dotmatrix", "win95", "mac84");
+    private static final Set<String> SOFT_STYLES = Set.of("sugar", "kcute", "plush", "sticker", "nook", "irasutoya");
+    private static final Set<String> PIXEL_STYLES = Set.of("voxel", "clearvoxel", "dotmatrix", "win95", "mac84", "crossstitch", "perler");
     private static final Set<String> BRAUN_STYLES = Set.of("braun");
-    private static final Set<String> DECO_STYLES = Set.of("line", "origami", "sketch", "blackgold");
+    private static final Set<String> DECO_STYLES = Set.of("line", "origami", "sketch", "blackgold", "push", "doodle", "stainedglass");
 
     private static final double INV_SQRT2 = 0.7071067811865476;
 
