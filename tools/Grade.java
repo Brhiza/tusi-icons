@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 /** Grade originals once at build time. */
 public class Grade {
     static final Path SOURCE=Path.of("res/drawable-nodpi");
+    static final Path SERIES_SOURCE=Path.of("assets/series");
     static final int[] lift=new int[256];
     static {
         for(int i=0;i<256;i++) {
@@ -104,10 +105,12 @@ public class Grade {
     private static Path resolveSource(String name) {
         if(name==null || name.isEmpty()) throw new IllegalArgumentException("空文件名");
         Path candidate=Path.of(name);
-        if(candidate.isAbsolute()) throw new SecurityException("禁止绝对路径: "+name);
         Path base=SOURCE.toAbsolutePath().normalize();
-        Path resolved=base.resolve(candidate).normalize();
-        if(!resolved.startsWith(base) || resolved.equals(base)) {
+        Path seriesBase=SERIES_SOURCE.toAbsolutePath().normalize();
+        Path resolved=candidate.isAbsolute() ? candidate.normalize() : base.resolve(candidate).normalize();
+        boolean inSource=resolved.startsWith(base) && !resolved.equals(base);
+        boolean inSeries=resolved.startsWith(seriesBase) && !resolved.equals(seriesBase);
+        if(!inSource && !inSeries) {
             throw new SecurityException("路径越界: "+name);
         }
         return resolved;
