@@ -1307,16 +1307,8 @@ object StylizedPlateRenderer {
                 if (shStrength > 0f) {
                     BackdropRenderer.drawPlateShadow(canvas, bounds, card, plate!!, paint!!, shStrength)
                 }
-                val cp = canvas.saveLayer(bounds, null)
-                try {
+                BackdropRenderer.drawClippedLayer(canvas, bounds, plate!!) {
                     canvas.drawBitmap(plateBmp, null, card, imgPaint)
-                    val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-                    maskPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-                    maskPaint.color = Color.WHITE
-                    maskPaint.style = Paint.Style.FILL
-                    canvas.drawPath(plate!!, maskPaint)
-                } finally {
-                    canvas.restoreToCount(cp)
                 }
                 if (b.rim > 0) {
                     val rimStrength = b.rim / 100f

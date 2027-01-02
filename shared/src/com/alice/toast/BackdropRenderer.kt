@@ -103,6 +103,33 @@ class BackdropRenderer private constructor() {
         }
 
         @JvmStatic
+        internal fun drawClippedLayer(
+            canvas: Canvas,
+            bounds: RectF,
+            clipPath: Path,
+            drawContent: () -> Unit,
+        ) {
+            val outer = canvas.saveLayer(bounds, null)
+            try {
+                val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+                maskPaint.color = Color.WHITE
+                maskPaint.style = Paint.Style.FILL
+                canvas.drawPath(clipPath, maskPaint)
+
+                val srcInPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+                srcInPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+                val inner = canvas.saveLayer(bounds, srcInPaint)
+                try {
+                    drawContent()
+                } finally {
+                    canvas.restoreToCount(inner)
+                }
+            } finally {
+                canvas.restoreToCount(outer)
+            }
+        }
+
+        @JvmStatic
         internal fun computeNormalizedOpaqueBounds(
             pixels: IntArray,
             width: Int,
@@ -277,7 +304,7 @@ class BackdropRenderer private constructor() {
             } else if (b.style == IconBackdrop.STYLE_POP) {
                 val off = card.width() * (0.044f + 0.016f * ((b.plateDepth - 50) / 50f))
                 val pop = RectF(card.left, card.top, card.right - off, card.bottom - off)
-                maskPath = buildPlatePath(pop, 22, true)
+                maskPath = buildPlatePath(pop, b.corner, b.squircle)
             } else {
                 maskPath = buildPlatePath(card, b.corner, b.squircle)
             }
@@ -771,27 +798,31 @@ class BackdropRenderer private constructor() {
                     paint.setShadowLayer(card.width() * 0.022f, 0f, card.width() * 0.011f, 0x380B1729)
                 }
                 if (!hasPlate && plateCfg.hasCornerClip()) {
-                    val sw = source.width
-                    val sh = source.height
-                    val srcPixels = IntArray(sw * sh)
-                    source.getPixels(srcPixels, 0, sw, 0, 0, sw, sh)
-                    val clipRect = computeOpaqueClipRect(srcPixels, sw, sh, dest, plateCfg.corner)
+                    val isHardware = android.os.Build.VERSION.SDK_INT >= 26 && source.config == Bitmap.Config.HARDWARE
+                    val readableSrc = if (isHardware) source.copy(Bitmap.Config.ARGB_8888, false) else source
+                    val clipRect = try {
+                        if (readableSrc != null && !readableSrc.isRecycled) {
+                            val sw = readableSrc.width
+                            val sh = readableSrc.height
+                            val srcPixels = IntArray(sw * sh)
+                            readableSrc.getPixels(srcPixels, 0, sw, 0, 0, sw, sh)
+                            computeOpaqueClipRect(srcPixels, sw, sh, dest, plateCfg.corner)
+                        } else {
+                            RectF(dest)
+                        }
+                    } finally {
+                        if (readableSrc !== source && readableSrc != null && !readableSrc.isRecycled) {
+                            readableSrc.recycle()
+                        }
+                    }
                     val clipPath = buildPlatePath(clipRect, plateCfg.corner, plateCfg.squircle)
-                    val clipLayer = canvas.saveLayer(bounds, null)
-                    try {
+                    drawClippedLayer(canvas, bounds, clipPath) {
                         canvas.drawBitmap(drawn, null, dest, paint)
                         if (plateCfg.hasOverlay()) {
                             StylizedPlateRenderer.drawTopOverlayEffect(
                                 canvas, bounds, clipRect, clipPath, Paint(Paint.ANTI_ALIAS_FLAG), plateCfg, drawn, dest,
                             )
                         }
-                        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-                        maskPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-                        maskPaint.color = Color.WHITE
-                        maskPaint.style = Paint.Style.FILL
-                        canvas.drawPath(clipPath, maskPaint)
-                    } finally {
-                        canvas.restoreToCount(clipLayer)
                     }
                 } else {
                     canvas.drawBitmap(drawn, null, dest, paint)
