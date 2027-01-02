@@ -419,7 +419,7 @@
   <item component="ComponentInfo{com.yulong.android.compass/com.yulong.android.compass.CompassActivity}" drawable="icon8bc45f6f" />
   <item component="ComponentInfo{com.zui.compass/com.zui.compass.CompassActivity}" drawable="icon8bc45f6f" />
   <item component="ComponentInfo{com.heytap.smarthome/com.heytap.smarthome.LaunchActivity}" drawable="icon2ac7d03b" />
-  <item component="ComponentInfo{com.vivo.vhome/com.vivo.vhome.ui.VHomeActivity}" drawable="icon2ac7d03b" />
+  <item component="ComponentInfo{com.vivo.vhome/com.vivo.vhome.ui.VHomeActivity}" drawable="app_vivo_vhome" />
   <item component="ComponentInfo{com.huawei.smarthome/com.huawei.smarthome.login.LauncherActivity}" drawable="icon2ac7d03b" />
   <item component="ComponentInfo{com.yipiao/com.zt.main.entrance.MainActivity}" drawable="iconcafbfaaf" />
   <item component="ComponentInfo{com.chinamworld.main/com.ccb.start.MainActivity}" drawable="icon7168d3b6" />

@@ -2107,12 +2107,20 @@ internal fun detectGlassContrastWarning(backdrop: IconBackdrop, tone: IconTone):
 }
 
 internal fun shortToneLabel(tone: IconTone, backdrop: IconBackdrop = IconBackdrop.NONE): String {
-    activeUniversalTonePresets().firstOrNull { it.id != "tone_default" && it.matches(tone, backdrop) }?.let { return it.name }
+    val presetName = activeUniversalTonePresets().firstOrNull { it.id != "tone_default" && it.matches(tone, backdrop) }?.name
     val fgTag = tone.foregroundTag()
-    return when {
+    val base = when {
+        presetName != null -> presetName
         fgTag.isNotEmpty() -> fgTag
         tone.hasColorOrFx() -> "已调色"
         backdrop.hasOverlay() -> backdrop.overlayName()
+        else -> ""
+    }
+    val clipTag = if (backdrop.hasCornerClip()) backdrop.cornerLabel() else ""
+    return when {
+        base.isNotEmpty() && clipTag.isNotEmpty() -> "$base · $clipTag"
+        clipTag.isNotEmpty() -> clipTag
+        base.isNotEmpty() -> base
         else -> "默认"
     }
 }
@@ -2188,10 +2196,11 @@ internal fun IconBackdrop.copy(
     plateImageKey: String = this.plateImageKey,
     plateOverlay: Int = this.plateOverlay,
     plateOverlayStrength: Int = this.plateOverlayStrength,
+    clipShape: Boolean = this.clipShape,
 ): IconBackdrop = IconBackdrop(
     style, corner, iconScale, outerInset, official, local, rim, squircle,
     glassTint, fillOpacity, chromatic, brandMode, customColor, plateLightness, plateGradient, innerGlow, shadow,
     lightAngle, rimWidth, ambientGlow, caustics, specularSweep,
     plateTexture, plateTextureStrength, secondaryColor, dualColorPlate, tintOverride,
-    plateVariant, plateDepth, plateImageKey, plateOverlay, plateOverlayStrength,
+    plateVariant, plateDepth, plateImageKey, plateOverlay, plateOverlayStrength, clipShape,
 )

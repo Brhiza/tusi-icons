@@ -4,7 +4,7 @@
 All shapes, fill ratios (280/288 = 0.972 for full-bleed styles, 0.95-0.96 for
 craft/pixel/plateless styles), rims, and overlays are derived directly from the
 empirically audited adapted icons in `toast-worktrees/<style>/res/drawable-nodpi/`
-and official specs in `tusi-studio/studio/styles.json` + `ios6_mask.py`.
+and official specs in `tusi-icons-studio/studio/styles.json` + `ios6_mask.py`.
 
 Each style directory `assets/masks/<style>/` contains:
 - back.png  : 288x288 RGBA background plate
@@ -279,7 +279,7 @@ def gen_braun():
 # ---------------------------------------------------------------------------
 
 def gen_ios6():
-    """Exact mathematical port of `tusi-studio/studio/ios6_mask.py` at 280/288 (0.972) fill."""
+    """Exact mathematical port of `tusi-icons-studio/studio/ios6_mask.py` at 280/288 (0.972) fill."""
     xx, yy = _coords()
     half = FULL_FILL
     corner_ratio = 0.175

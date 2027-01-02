@@ -20,12 +20,16 @@ class AppearanceRecipe private constructor() {
         @JvmField val tone: IconTone,
     ) {
         fun matches(curBackdrop: IconBackdrop?, curTone: IconTone?): Boolean {
+            val curBd = curBackdrop ?: IconBackdrop.NONE
             val bdMatch = if (Product.BACKDROP) {
-                backdrop.matchesPreset(curBackdrop)
+                backdrop.matchesPreset(curBd)
             } else {
-                backdrop.plateOverlay == curBackdrop!!.plateOverlay &&
+                val overlayMatch = backdrop.plateOverlay == curBd.plateOverlay &&
                     (backdrop.plateOverlay == IconBackdrop.OVERLAY_NONE ||
-                        backdrop.plateOverlayStrength == curBackdrop.plateOverlayStrength)
+                        backdrop.plateOverlayStrength == curBd.plateOverlayStrength)
+                val clipMatch = backdrop.clipShape == curBd.clipShape &&
+                    (!backdrop.clipShape || (backdrop.corner == curBd.corner && backdrop.squircle == curBd.squircle))
+                overlayMatch && clipMatch
             }
             return bdMatch && tone.matchesPreset(curTone)
         }
@@ -33,7 +37,11 @@ class AppearanceRecipe private constructor() {
         fun summary(): String {
             val tn = tone.summary()
             if (!Product.BACKDROP) {
-                return if (backdrop.hasOverlay()) "$tn · ${backdrop.overlayName()}" else tn
+                val parts = ArrayList<String>(3)
+                if (tn != "默认") parts.add(tn)
+                if (backdrop.hasCornerClip()) parts.add(backdrop.cornerLabel())
+                if (backdrop.hasOverlay()) parts.add(backdrop.overlayName())
+                return if (parts.isEmpty()) tn else parts.joinToString(" · ")
             }
             if (!backdrop.hasPlate()) {
                 val ov = if (backdrop.hasOverlay()) " · ${backdrop.overlayName()}" else ""
@@ -66,13 +74,46 @@ class AppearanceRecipe private constructor() {
             else -> null
         }
 
+        internal fun packShapeFlags(squircle: Boolean, clipShape: Boolean): Byte =
+            ((if (squircle) 1 else 0) or (if (clipShape) 2 else 0)).toByte()
+
+        internal fun unpackSquircle(flagByte: Int): Boolean = (flagByte and 1) != 0
+
+        internal fun unpackClipShape(flagByte: Int): Boolean = (flagByte and 2) != 0
+
+        internal fun sanitizeBackdropForEncode(b: IconBackdrop?): IconBackdrop = when {
+            b == null -> IconBackdrop.NONE
+            Product.BACKDROP -> b
+            else -> {
+                var base = IconBackdrop.NONE.withOverlay(b.plateOverlay, b.plateOverlayStrength)
+                if (b.clipShape) {
+                    base = base.withCornerClip(b.corner, b.squircle, true)
+                }
+                base
+            }
+        }
+
+        internal fun decodeSolidBackdrop(
+            corner: Int,
+            squircle: Boolean,
+            clipShape: Boolean,
+            plateOverlay: Int,
+            plateOverlayStrength: Int,
+        ): IconBackdrop {
+            var base = if (plateOverlay != IconBackdrop.OVERLAY_NONE && plateOverlayStrength > 0) {
+                IconBackdrop.NONE.withOverlay(plateOverlay, plateOverlayStrength)
+            } else {
+                IconBackdrop.NONE
+            }
+            if (clipShape) {
+                base = base.withCornerClip(corner, squircle, true)
+            }
+            return base
+        }
+
         @JvmStatic
         fun encode(b: IconBackdrop?, t: IconTone?): String {
-            val bd = when {
-                b == null -> IconBackdrop.NONE
-                Product.BACKDROP -> b
-                else -> IconBackdrop.NONE.withOverlay(b.plateOverlay, b.plateOverlayStrength)
-            }
+            val bd = sanitizeBackdropForEncode(b)
             val tn = t ?: IconTone.DEFAULT
             val needsV5 = tn.preShadows != IconTone.DEFAULT_PRE_SHADOWS ||
                 tn.effectMix != IconTone.DEFAULT_EFFECT_MIX ||
@@ -107,7 +148,7 @@ class AppearanceRecipe private constructor() {
             buf[3] = bd.iconScale.toByte()
             buf[4] = bd.outerInset.toByte()
             buf[5] = bd.rim.toByte()
-            buf[6] = if (bd.squircle) 1 else 0
+            buf[6] = packShapeFlags(bd.squircle, bd.clipShape)
             buf[7] = bd.glassTint.toByte()
             buf[8] = bd.fillOpacity.toByte()
             buf[9] = bd.chromatic.toByte()
@@ -225,23 +266,24 @@ class AppearanceRecipe private constructor() {
                     effectMix = u8(buf[56])
                 }
 
+                val squircle = unpackSquircle(u8(buf[6]))
+                val clipShape = unpackClipShape(u8(buf[6]))
                 val backdrop = when {
                     Product.BACKDROP -> {
                         val customColor = readRgb(buf, 11)
                         val lightAngle = (u8(buf[18]) shl 8) or u8(buf[19])
                         IconBackdrop(
                             u8(buf[1]), u8(buf[2]), u8(buf[3]), u8(buf[4]), bOff, bLoc,
-                            u8(buf[5]), (u8(buf[6]) and 1) != 0,
+                            u8(buf[5]), squircle,
                             u8(buf[7]), u8(buf[8]), u8(buf[9]), u8(buf[10]), customColor,
                             u8(buf[14]), u8(buf[15]), u8(buf[16]), u8(buf[17]),
                             lightAngle, u8(buf[20]), u8(buf[21]), u8(buf[22]), u8(buf[23]),
                             plateTexture, plateTextureStrength, secondaryColor, dualColorPlate,
                             0, plateVariant, plateDepth, "", plateOverlay, plateOverlayStrength,
+                            clipShape,
                         )
                     }
-                    plateOverlay != IconBackdrop.OVERLAY_NONE && plateOverlayStrength > 0 ->
-                        IconBackdrop.NONE.withOverlay(plateOverlay, plateOverlayStrength)
-                    else -> IconBackdrop.NONE
+                    else -> decodeSolidBackdrop(u8(buf[2]), squircle, clipShape, plateOverlay, plateOverlayStrength)
                 }
                 val fgCustomColor = readRgb(buf, 30)
                 val fgLightAngle = (u8(buf[38]) shl 8) or u8(buf[39])
