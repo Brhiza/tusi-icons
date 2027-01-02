@@ -1,1 +1,9 @@
-{"style": "dotmatrix", "updates": "toast-dotmatrix", "grade": false, "smartisan": false, "backdrop": true, "release_mode": "on_demand"}
+{
+  "style": "dotmatrix",
+  "updates": "toast-dotmatrix",
+  "grade": false,
+  "smartisan": false,
+  "backdrop": true,
+  "release_mode": "on_demand",
+  "tier": "release"
+}
