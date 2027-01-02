@@ -1,10 +1,13 @@
 import io
 import json
+import os
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'framework'))
@@ -167,6 +170,197 @@ class CommunityToolTests(unittest.TestCase):
                 community.approve_zip(root, zip_path)
             res = community.approve_zip(root, zip_path, require_consent=False)
             self.assertEqual(res['totalIcons'], 2)
+
+    def test_rejects_forged_file_size_and_high_compression_ratio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # Build a zip whose single entry is 6 MiB compressed down via deflate,
+            # then spoof its local header and central directory file_size to 16 bytes.
+            orig = Path(tmp) / 'orig.zip'
+            with ZipFile(orig, 'w', compression=ZIP_DEFLATED) as zf:
+                zf.writestr('community-submission.json', b'A' * (6 * 1024 * 1024))
+            raw = bytearray(orig.read_bytes())
+            lfh = raw.find(b'PK\x03\x04')
+            raw[lfh + 22:lfh + 26] = (16).to_bytes(4, 'little')
+            cd = raw.find(b'PK\x01\x02')
+            raw[cd + 24:cd + 28] = (16).to_bytes(4, 'little')
+            spoofed = Path(tmp) / 'spoofed.zip'
+            spoofed.write_bytes(bytes(raw))
+            with ZipFile(spoofed, 'r') as zf:
+                self.assertEqual(zf.infolist()[0].file_size, 16)
+            with self.assertRaises(ValueError):
+                community.inspect_zip(spoofed)
+
+            # High compression ratio (>100x) below 5 MiB must also be rejected.
+            ratio_zip = Path(tmp) / 'ratio.zip'
+            with ZipFile(ratio_zip, 'w', compression=ZIP_DEFLATED) as zf:
+                zf.writestr('community-submission.json', b'Z' * (2 * 1024 * 1024))
+            with self.assertRaises(ValueError):
+                community.inspect_zip(ratio_zip)
+
+            # Even if a ZipExtFile stream yields more bytes than a spoofed file_size header,
+            # _read_zip_member_limited enforces the real byte cap while streaming.
+            with ZipFile(ratio_zip, 'r') as zf:
+                info = zf.infolist()[0]
+                info.file_size = 16
+                from unittest import mock
+                with mock.patch.object(zf, 'open', return_value=io.BytesIO(b'X' * (6 * 1024 * 1024))):
+                    with self.assertRaises(ValueError):
+                        community._read_zip_member_limited(zf, info, community.MAX_ICON_BYTES, community.MAX_TOTAL_BYTES)
+
+    def test_rejects_symlink_special_file_collision_and_unsafe_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # Symlink entry
+            sym_zip = Path(tmp) / 'sym.zip'
+            _build_zip(sym_zip)
+            with ZipFile(sym_zip, 'a') as zf:
+                info = ZipInfo('icons/link.png')
+                info.create_system = 3
+                info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                zf.writestr(info, b'../secret.png')
+            with self.assertRaises(ValueError):
+                community.inspect_zip(sym_zip)
+
+            # Special FIFO entry
+            fifo_zip = Path(tmp) / 'fifo.zip'
+            _build_zip(fifo_zip)
+            with ZipFile(fifo_zip, 'a') as zf:
+                info = ZipInfo('icons/pipe')
+                info.create_system = 3
+                info.external_attr = (stat.S_IFIFO | 0o644) << 16
+                zf.writestr(info, b'')
+            with self.assertRaises(ValueError):
+                community.inspect_zip(fifo_zip)
+
+            # Case collision
+            col_zip = Path(tmp) / 'col.zip'
+            _build_zip(col_zip)
+            with ZipFile(col_zip, 'a') as zf:
+                zf.writestr('icons/0001.PNG', _png_bytes(128))
+            with self.assertRaises(ValueError):
+                community.inspect_zip(col_zip)
+
+            # Duplicate entry
+            dup_zip = Path(tmp) / 'dup.zip'
+            _build_zip(dup_zip)
+            with ZipFile(dup_zip, 'a') as zf:
+                zf.writestr('icons/0001.png', _png_bytes(128))
+            with self.assertRaises(ValueError):
+                community.inspect_zip(dup_zip)
+
+            for bad in ('C:evil.png', 'icons//0001.png', './icons/a.png', 'icons/./a.png', '.'):
+                self.assertFalse(community._safe_zip_name(bad), f'should reject {bad}')
+
+    def test_rejects_bad_image_oversized_manifest_depth_bad_index_and_bad_pkg(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'tusi-community'
+            # Corrupt PNG bytes
+            bad_img_zip = Path(tmp) / 'badimg.zip'
+            with ZipFile(bad_img_zip, 'w') as zf:
+                manifest = {
+                    'schemaVersion': 1,
+                    'style': 'toast',
+                    'author': {'id': 'abc123def456', 'name': '阿吐'},
+                    'licenseConsent': {'agreed': True, 'license': 'v1'},
+                    'items': [{'index': 1, 'appName': '坏图', 'packageName': 'com.example.bad', 'icon': 'icons/bad.png'}],
+                }
+                zf.writestr('community-submission.json', json.dumps(manifest))
+                zf.writestr('icons/bad.png', b'not-a-valid-png')
+            report = community.inspect_zip(bad_img_zip)
+            self.assertFalse(report['items'][0]['ok'])
+            self.assertIn('error', report['items'][0])
+            with self.assertRaises(ValueError):
+                community.approve_zip(root, bad_img_zip)
+
+            # Oversized image dimensions (> MAX_IMAGE_DIM)
+            self.assertLessEqual(community.Image.MAX_IMAGE_PIXELS, 4096 * 4096)
+
+            # Deeply nested JSON (> MAX_JSON_DEPTH)
+            deep_zip = Path(tmp) / 'deep.zip'
+            nested = '{"a":' * 30 + '1' + '}' * 30
+            with ZipFile(deep_zip, 'w') as zf:
+                zf.writestr('community-submission.json', nested)
+            with self.assertRaises(ValueError):
+                community.inspect_zip(deep_zip)
+
+            # Non-integer index (string / bool)
+            for bad_idx in ('1', True, 1.5, -1):
+                idx_zip = Path(tmp) / 'badidx.zip'
+                with ZipFile(idx_zip, 'w') as zf:
+                    manifest = {
+                        'schemaVersion': 1,
+                        'style': 'toast',
+                        'author': {'id': 'abc123def456', 'name': '阿吐'},
+                        'items': [{'index': bad_idx, 'appName': '测试', 'packageName': 'com.example.ok', 'icon': 'icons/a.png'}],
+                    }
+                    zf.writestr('community-submission.json', json.dumps(manifest))
+                    zf.writestr('icons/a.png', _png_bytes(128))
+                with self.assertRaises(ValueError):
+                    community.inspect_zip(idx_zip)
+
+            # Invalid packageName in approve_zip
+            bad_pkg_zip = Path(tmp) / 'badpkg.zip'
+            with ZipFile(bad_pkg_zip, 'w') as zf:
+                manifest = {
+                    'schemaVersion': 1,
+                    'style': 'toast',
+                    'author': {'id': 'abc123def456', 'name': '阿吐'},
+                    'licenseConsent': {'agreed': True, 'license': 'v1'},
+                    'items': [{'index': 1, 'appName': '非法包', 'packageName': 'bad..pkg!', 'icon': 'icons/a.png'}],
+                }
+                zf.writestr('community-submission.json', json.dumps(manifest))
+                zf.writestr('icons/a.png', _png_bytes(128))
+            with self.assertRaises(ValueError):
+                community.approve_zip(root, bad_pkg_zip)
+
+            # Empty packageName dedupes uniformly by appName across approve_zip and inspect_zip
+            nopkg_zip = Path(tmp) / 'nopkg.zip'
+            with ZipFile(nopkg_zip, 'w') as zf:
+                manifest = {
+                    'schemaVersion': 1,
+                    'style': 'toast',
+                    'author': {'id': 'abc123def456', 'name': '阿吐'},
+                    'licenseConsent': {'agreed': True, 'license': 'v1'},
+                    'items': [{'index': 1, 'appName': '无包应用', 'packageName': '', 'icon': 'icons/a.png'}],
+                }
+                zf.writestr('community-submission.json', json.dumps(manifest))
+                zf.writestr('icons/a.png', _png_bytes(128))
+            res1 = community.approve_zip(root, nopkg_zip)
+            self.assertEqual(res1['totalIcons'], 1)
+            rep_dup = community.inspect_zip(nopkg_zip, root=root)
+            self.assertTrue(rep_dup['items'][0]['duplicate'])
+            res2 = community.approve_zip(root, nopkg_zip)
+            self.assertEqual(res2['totalIcons'], 1)
+
+    def test_publish_stages_only_managed_paths_and_export_skips_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'tusi-community'
+            site = Path(tmp) / 'site'
+            zip_path = Path(tmp) / 'sub.zip'
+            _build_zip(zip_path)
+            community.approve_zip(root, zip_path)
+
+            # Export must skip symlinks placed inside icons/
+            secret = Path(tmp) / 'secret.txt'
+            secret.write_text('top-secret', encoding='utf-8')
+            sym_icon = root / 'icons/toast/evil_link.webp'
+            os.symlink(secret, sym_icon)
+            out = community.export_site(root, site)
+            self.assertFalse((out / 'icons/toast/evil_link.webp').exists())
+            sym_icon.unlink()
+
+            # publish() must commit only managed files/dirs and leave untracked stray files alone
+            subprocess.run(['git', 'init', str(root)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(['git', '-C', str(root), 'config', 'user.email', 'test@example.com'], check=True)
+            subprocess.run(['git', '-C', str(root), 'config', 'user.name', 'Test'], check=True)
+            stray = root / 'stray_secret.txt'
+            stray.write_text('do-not-commit', encoding='utf-8')
+            pub = community.publish(root, message='test publish', push=False)
+            self.assertTrue(pub['committed'])
+            tracked = subprocess.run(
+                ['git', '-C', str(root), 'ls-files'], capture_output=True, text=True, check=True
+            ).stdout.splitlines()
+            self.assertIn('index.json', tracked)
+            self.assertNotIn('stray_secret.txt', tracked)
 
 
 if __name__ == '__main__':

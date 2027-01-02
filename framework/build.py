@@ -150,7 +150,7 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     if product.style == 'glass' and tuning_path.is_file():
         shutil.copyfile(tuning_path, assets / 'glass-icon-tuning.tsv')
     brand_colors_path = ROOT / 'assets/brand-colors.tsv'
-    if product.style == 'line' and brand_colors_path.is_file():
+    if brand_colors_path.is_file():
         shutil.copyfile(brand_colors_path, assets / 'brand-colors.tsv')
     backdrops_dir = ROOT / 'assets/backdrops'
     if product.backdrop and backdrops_dir.is_dir():
@@ -178,7 +178,8 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
                 copied_overlays += 1
         if copied_overlays:
             print(f'打包顶层封层素材 {copied_overlays} 项', flush=True)
-    style_mask_dir = ROOT / 'assets/masks' / product.style
+    mask_style_key = 'ios6' if product.style == 'crystal' else product.style
+    style_mask_dir = ROOT / 'assets/masks' / mask_style_key
     if style_mask_dir.is_dir():
         mask_out = assets / 'mask'
         copied_mask = 0
@@ -190,7 +191,7 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
                 shutil.copyfile(item, mask_out / item.name)
                 copied_mask += 1
         if copied_mask:
-            print(f'打包风格遮罩素材 {copied_mask} 项（{product.style}）', flush=True)
+            print(f'打包风格遮罩素材 {copied_mask} 项（{mask_style_key}）', flush=True)
     dynamic_dir = ROOT / 'assets/dynamic'
     if dynamic_dir.is_dir():
         dynamic_out = assets / 'dynamic'
@@ -286,6 +287,23 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     try:
         pack(graded, res / 'drawable-nodpi', cache, apk_prefix='res/drawable-nodpi-v4/',
              quality=product.webp_quality, method=method, alpha_quality=product.webp_alpha_quality)
+        if style_mask_dir.is_dir():
+            nodpi_out = res / 'drawable-nodpi'
+            nodpi_out.mkdir(parents=True, exist_ok=True)
+            back_src = style_mask_dir / 'back.png'
+            cut_src = style_mask_dir / 'cut.png'
+            upon_src = style_mask_dir / 'upon.png'
+            if back_src.is_file():
+                shutil.copyfile(back_src, nodpi_out / 'toast_mask_back.png')
+            if cut_src.is_file():
+                from PIL import Image
+                with Image.open(cut_src) as cut_im:
+                    inv_a = Image.eval(cut_im.convert('RGBA').getchannel('A'), lambda v: 255 - v)
+                    dst_out = Image.new('RGBA', cut_im.size, (0, 0, 0, 0))
+                    dst_out.putalpha(inv_a)
+                    dst_out.save(nodpi_out / 'toast_mask_cut.png', format='PNG', optimize=True)
+            if upon_src.is_file():
+                shutil.copyfile(upon_src, nodpi_out / 'toast_mask_upon.png')
         if product.smartisan and mat.smartisan_refs:
             pack(work / 'smartisan_src', assets / 'smartisan', cache,
                  apk_prefix='assets/smartisan/', quality=product.webp_quality, method=method,
@@ -351,30 +369,60 @@ def stage_manifest(work):
     queries = root.find('queries')
     if queries is None:
         queries = ET.SubElement(root, 'queries')
-    if pkg:
-        custom_pkg = f'{pkg}.custom'
-        if not any(n.get(name_attr) == custom_pkg for n in queries.findall('package')):
-            ET.SubElement(queries, 'package', {name_attr: custom_pkg})
-    assistant_pkg = 'com.alice.toast.assistant'
-    if not any(n.get(name_attr) == assistant_pkg for n in queries.findall('package')):
-        ET.SubElement(queries, 'package', {name_attr: assistant_pkg})
-    vivo_action = 'vivo.intent.component.LAUNCHER'
-    if not any(
-        a.get(name_attr) == vivo_action
-        for intent_node in queries.findall('intent')
-        for a in intent_node.findall('action')
-    ):
+    existing_pkgs = {n.get(name_attr) for n in queries.findall('package')}
+    required_pkgs = [
+        *([f'{pkg}.custom'] if pkg else []),
+        'com.alice.tusi.custom',
+        'com.alice.toast.assistant',
+        'com.bbk.theme',
+        'com.huawei.android.thememanager',
+        'com.hihonor.android.thememanager',
+        'com.android.thememanager',
+        'com.miui.themestore',
+        'com.heytap.themestore',
+        'com.nearme.themespace',
+        'com.oplus.themestore',
+        'com.oplus.uxdesign',
+        'com.oppo.launcher',
+        'com.oneplus.launcher',
+    ]
+    for q_pkg in required_pkgs:
+        if q_pkg not in existing_pkgs:
+            ET.SubElement(queries, 'package', {name_attr: q_pkg})
+            existing_pkgs.add(q_pkg)
+
+    def _intent_sig(node):
+        acts = tuple(sorted(a.get(name_attr, '') for a in node.findall('action')))
+        cats = tuple(sorted(c.get(name_attr, '') for c in node.findall('category')))
+        data = tuple(sorted(tuple(sorted(d.attrib.items())) for d in node.findall('data')))
+        return acts, cats, data
+
+    existing_intents = {_intent_sig(i) for i in queries.findall('intent')}
+    required_intents = [
+        (['vivo.intent.component.LAUNCHER'], [], []),
+        (['android.intent.action.MAIN'], [], []),
+        (['android.intent.action.MAIN'], ['android.intent.category.LAUNCHER'], []),
+        (['android.intent.action.MAIN'], ['android.intent.category.HOME'], []),
+        (['org.adw.launcher.THEMES'], [], []),
+        (['android.intent.action.SEND'], [], [{f'{{{ns_uri}}}mimeType': 'application/zip'}]),
+        (['android.intent.action.SENDTO'], [], [{f'{{{ns_uri}}}scheme': 'mailto'}]),
+    ]
+    for acts, cats, datas in required_intents:
+        sig = (
+            tuple(sorted(acts)),
+            tuple(sorted(cats)),
+            tuple(sorted(tuple(sorted(d.items())) for d in datas)),
+        )
+        if sig in existing_intents:
+            continue
         intent_node = ET.SubElement(queries, 'intent')
-        ET.SubElement(intent_node, 'action', {name_attr: vivo_action})
-    main_action = 'android.intent.action.MAIN'
-    if not any(
-        [a.get(name_attr) for a in intent_node.findall('action')] == [main_action]
-        and not intent_node.findall('category')
-        and not intent_node.findall('data')
-        for intent_node in queries.findall('intent')
-    ):
-        intent_node = ET.SubElement(queries, 'intent')
-        ET.SubElement(intent_node, 'action', {name_attr: main_action})
+        for act in acts:
+            ET.SubElement(intent_node, 'action', {name_attr: act})
+        for cat in cats:
+            ET.SubElement(intent_node, 'category', {name_attr: cat})
+        for d_attrs in datas:
+            ET.SubElement(intent_node, 'data', d_attrs)
+        existing_intents.add(sig)
     out = work / 'AndroidManifest.xml'
     tree.write(out, encoding='utf-8', xml_declaration=True)
     return out
@@ -440,16 +488,16 @@ def sync_stage(work, stage_dir):
 def compile_app(product, work):
     gen = work / 'gen'
     gen.mkdir(exist_ok=True)
-    (gen / 'Product.java').write_text(product.java(), encoding='utf-8')
+    (gen / 'OfflineProduct.java').write_text(product.java(), encoding='utf-8')
     stage_manifest(work)
     stage_dir = ROOT / '.gradle-stage'
     sync_stage(work, stage_dir)
-    out_dir = ROOT / 'build/outputs/apk/release'
+    out_dir = ROOT / 'app-offline/build/outputs/apk/release'
     if out_dir.exists():
         shutil.rmtree(out_dir)
     cmd = [
         str(ROOT / 'gradlew'),
-        'assembleRelease',
+        ':app-offline:assembleRelease',
         f'-PtoastStageDir={stage_dir.resolve()}',
         f'-PtoastAppId={product.package}',
         f'-PtoastVersionCode={product.code}',
