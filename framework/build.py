@@ -412,6 +412,11 @@ def stage_manifest(work):
         (['android.intent.action.MAIN'], ['android.intent.category.LAUNCHER'], []),
         (['android.intent.action.MAIN'], ['android.intent.category.HOME'], []),
         (['org.adw.launcher.THEMES'], [], []),
+        (['org.adw.ActivityStarter.THEMES'], [], []),
+        (['com.novalauncher.THEME'], [], []),
+        (['com.teslacoilsw.launcher.THEME'], [], []),
+        (['com.anddoes.launcher.THEME'], [], []),
+        (['com.gau.go.launcherex.theme'], [], []),
         (['android.intent.action.SEND'], [], [{f'{{{ns_uri}}}mimeType': 'application/zip'}]),
         (['android.intent.action.SENDTO'], [], [{f'{{{ns_uri}}}scheme': 'mailto'}]),
     ]
