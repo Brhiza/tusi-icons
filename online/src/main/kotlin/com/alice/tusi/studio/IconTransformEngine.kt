@@ -62,4 +62,38 @@ object IconTransformEngine {
         appearanceCode = appearanceCode,
         outputSize = outputSize,
     )
+
+    fun renderStaticLauncherMask(
+        primaryStyleId: String,
+        appearanceCode: String?,
+        size: Int = DEFAULT_OUTPUT_SIZE,
+    ) = ToastAppearanceBridge.renderStaticLauncherMask(
+        primaryStyleId = primaryStyleId,
+        appearanceCode = appearanceCode,
+        size = size,
+    )
+
+    fun renderVendorMaskSlot(
+        slot: String,
+        size: Int,
+        primaryStyleId: String,
+        appearanceCode: String?,
+        vivoOuterMask: Boolean = false,
+    ): ByteArray? = ToastAppearanceBridge.renderVendorMaskSlot(
+        slot = slot,
+        size = size,
+        primaryStyleId = primaryStyleId,
+        appearanceCode = appearanceCode,
+        vivoOuterMask = vivoOuterMask,
+    )
+
+    fun renderMaskPreviewSamples(
+        primaryStyleId: String,
+        appearanceCode: String?,
+        size: Int = 72,
+    ): List<Bitmap> = ToastAppearanceBridge.renderMaskPreviewSamples(
+        primaryStyleId = primaryStyleId,
+        appearanceCode = appearanceCode,
+        size = size,
+    )
 }
