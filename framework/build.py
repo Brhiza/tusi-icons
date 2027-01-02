@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -693,14 +694,34 @@ if __name__ == '__main__':
     os.environ.pop('PYTHONOPTIMIZE', None)
     os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
     start = time.monotonic()
+
+    def _on_term(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    for _sig in (signal.SIGTERM, signal.SIGHUP):
+        try:
+            signal.signal(_sig, _on_term)
+        except (OSError, ValueError):
+            pass
+
     try:
         with (ROOT / 'build.sh').open('rb') as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise ValueError('该工作区正在构建，请等待完成后再试')
-            with tempfile.TemporaryDirectory(dir=ROOT, prefix='.build.') as tmp:
+            # Clean any orphaned .build.* directories left behind by killed runs.
+            for orphan in ROOT.glob('.build.*'):
+                if orphan.is_dir():
+                    shutil.rmtree(orphan, ignore_errors=True)
+            if args.mode == 'check':
+                tmp_ctx = tempfile.TemporaryDirectory(prefix='tusi-check-')
+            else:
+                tmp_ctx = tempfile.TemporaryDirectory(dir=ROOT, prefix='.build.')
+            with tmp_ctx as tmp:
                 build(args, Path(tmp))
         print(f'完成，用时 {time.monotonic() - start:.2f} 秒')
+    except KeyboardInterrupt:
+        parser.exit(130, '构建已中断，已清理临时目录。\n')
     except (OSError, ParseError, ValueError, TypeError, subprocess.CalledProcessError, ImportError) as e:
         parser.exit(1, f'构建中止，请检查产品配置、依赖与上方错误。{e}\n')
