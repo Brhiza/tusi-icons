@@ -1,1 +1,7 @@
-{"style":"toast","updates":"toast-skeuomorphic","grade":true,"smartisan":true}
+{
+  "style": "toast",
+  "updates": "toast-skeuomorphic",
+  "grade": true,
+  "smartisan": true,
+  "tier": "release"
+}
