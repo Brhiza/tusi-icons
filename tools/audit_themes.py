@@ -11,9 +11,12 @@ from io import BytesIO
 import json
 from pathlib import Path
 import re
+import stat
 import struct
 import sys
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
+import zlib
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "framework"))
@@ -26,13 +29,62 @@ except ImportError:  # pragma: no cover
     ImageDraw = None
     ImageFont = None
 
+MIB = 1024 * 1024
+MAX_XML_BYTES = 16 * MIB
+MAX_FONT_BYTES = 16 * MIB
+MAX_IMAGE_BYTES = 32 * MIB
+MAX_SCRIPT_BYTES = 1 * MIB
+MAX_ENTRY_BYTES = 256 * MIB
+MAX_NESTED_ZIP_BYTES = 256 * MIB
+MAX_NESTED_ZIPS = 256
+MAX_AUDIT_TOTAL_BYTES = 1024 * MIB
+MAX_COMPRESSION_RATIO = 100
+RATIO_CHECK_MIN_BYTES = 1 * MIB
+READ_CHUNK_BYTES = 65536
+MAX_IMAGE_DIM = 8192
+MAX_IMAGE_PIXELS = 4096 * 4096
+MAX_FONT_SIZE = 512
+if Image is not None:
+    Image.MAX_IMAGE_PIXELS = min(Image.MAX_IMAGE_PIXELS, MAX_IMAGE_PIXELS) if Image.MAX_IMAGE_PIXELS else MAX_IMAGE_PIXELS
+    _IMAGE_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
+else:  # pragma: no cover
+    _IMAGE_ERRORS = (OSError, ValueError, SyntaxError)
+
+
+class _BudgetExceededError(ValueError):
+    """Raised when a theme archive violates decompression, nesting, or safety limits."""
+
+
+class _AuditBudget:
+    def __init__(
+        self,
+        max_total_bytes: int = MAX_AUDIT_TOTAL_BYTES,
+        max_nested_zips: int = MAX_NESTED_ZIPS,
+    ):
+        self.max_total_bytes = max_total_bytes
+        self.max_nested_zips = max_nested_zips
+        self.total_bytes = 0
+        self.nested_zips = 0
+
+    def consume(self, nbytes: int, label: str = ""):
+        self.total_bytes += nbytes
+        if self.total_bytes > self.max_total_bytes:
+            raise _BudgetExceededError(
+                f"[{label}] 解压总字节数超出预算：{self.total_bytes} > {self.max_total_bytes}"
+            )
+
+    def enter_nested(self, label: str = ""):
+        self.nested_zips += 1
+        if self.nested_zips > self.max_nested_zips:
+            raise _BudgetExceededError(
+                f"[{label}] 嵌套 ZIP 数量超出预算：{self.nested_zips} > {self.max_nested_zips}"
+            )
 HW_WEATHER_FILES = (
     "sunny.png", "cloudy.png", "mostlycloudy.png", "most-cloudy-night.png",
     "rain.png", "showers.png", "snow.png", "fog.png", "haze.png",
     "thundershowers.png", "windy.png", "cold.png", "hot.png", "duststorm.png", "unknown.png",
 )
 
-MIB = 1024 * 1024
 MTZ_DESIGNER_STATION_WARN_BYTES = 80 * MIB
 EDITOR_VERSION_RE = re.compile(r"[0-9]{4,6}")
 ASCII_STEM_RE = re.compile(r"[A-Za-z0-9_ ]+")
@@ -81,7 +133,7 @@ def detect_format(path: Path, explicit: str | None = None) -> str:
         return "itz"
     if "description.xml" in names:
         with ZipFile(path) as zf:
-            text = zf.read("description.xml").decode("utf-8", errors="ignore")
+            text = _safe_read(zf, "description.xml", MAX_XML_BYTES, label=path.name).decode("utf-8", errors="ignore")
         if "<HnTheme" in text:
             return "hnt"
         if "<HwTheme" in text:
@@ -106,10 +158,109 @@ def _check_safe_path(name: str, is_dir: bool) -> str | None:
     return None
 
 
-def _check_zip_container(zf: ZipFile, label: str, errors: list[str]) -> list[str]:
-    bad_crc = zf.testzip()
-    if bad_crc is not None:
-        errors.append(f"[{label}] ZIP CRC 校验失败：{bad_crc}")
+def _is_special_zip_entry(info) -> bool:
+    mode = info.external_attr >> 16
+    ftype = stat.S_IFMT(mode)
+    if stat.S_ISLNK(mode):
+        return True
+    return ftype != 0 and ftype not in (stat.S_IFREG, stat.S_IFDIR)
+
+
+def _safe_read(
+    zf: ZipFile,
+    name: str,
+    max_bytes: int = MAX_IMAGE_BYTES,
+    budget: _AuditBudget | None = None,
+    *,
+    label: str = "",
+) -> bytes:
+    info = zf.getinfo(name)
+    if _is_special_zip_entry(info):
+        raise _BudgetExceededError(f"[{label or name}] 拒绝读取软链或特殊条目：{name}")
+    if info.file_size > max_bytes:
+        raise _BudgetExceededError(f"[{label or name}] 条目超出大小上限：{name} ({info.file_size} > {max_bytes})")
+    chunks: list[bytes] = []
+    size = 0
+    with zf.open(info, "r") as fp:
+        while True:
+            chunk = fp.read(READ_CHUNK_BYTES)
+            if not chunk:
+                break
+            n = len(chunk)
+            size += n
+            if size > max_bytes:
+                raise _BudgetExceededError(f"[{label or name}] 条目解压超出大小上限：{name} (> {max_bytes})")
+            if size >= RATIO_CHECK_MIN_BYTES and (
+                info.compress_size <= 0 or size > info.compress_size * MAX_COMPRESSION_RATIO
+            ):
+                raise _BudgetExceededError(f"[{label or name}] 条目压缩比异常：{name}")
+            if budget is not None:
+                budget.consume(n, label or name)
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _check_zip_crc_budgeted(
+    zf: ZipFile,
+    label: str,
+    errors: list[str],
+    budget: _AuditBudget | None = None,
+):
+    for info in zf.infolist():
+        if info.is_dir():
+            continue
+        if _is_special_zip_entry(info):
+            errors.append(f"[{label}] 禁止包含软链或特殊条目：{info.filename}")
+            continue
+        if info.file_size > MAX_ENTRY_BYTES:
+            raise _BudgetExceededError(
+                f"[{label}] 条目超出大小上限：{info.filename} ({info.file_size} > {MAX_ENTRY_BYTES})"
+            )
+        size = 0
+        try:
+            with zf.open(info, "r") as fp:
+                while True:
+                    chunk = fp.read(READ_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    n = len(chunk)
+                    size += n
+                    if size > MAX_ENTRY_BYTES:
+                        raise _BudgetExceededError(
+                            f"[{label}] 条目解压超出大小上限：{info.filename} (> {MAX_ENTRY_BYTES})"
+                        )
+                    if size >= RATIO_CHECK_MIN_BYTES and (
+                        info.compress_size <= 0 or size > info.compress_size * MAX_COMPRESSION_RATIO
+                    ):
+                        raise _BudgetExceededError(f"[{label}] 条目压缩比异常：{info.filename}")
+                    if budget is not None:
+                        budget.consume(n, label)
+        except _BudgetExceededError:
+            raise
+        except (BadZipFile, RuntimeError, zlib.error, EOFError):
+            errors.append(f"[{label}] ZIP CRC 校验失败：{info.filename}")
+            return
+
+
+def _open_image_checked(raw: bytes):
+    im = Image.open(BytesIO(raw))
+    try:
+        w, h = im.size
+        if w <= 0 or h <= 0 or w > MAX_IMAGE_DIM or h > MAX_IMAGE_DIM or w * h > MAX_IMAGE_PIXELS:
+            raise ValueError(f"图片尺寸超出上限（{MAX_IMAGE_DIM}px / {MAX_IMAGE_PIXELS} 像素）：{w}×{h}")
+        return im
+    except Exception:
+        im.close()
+        raise
+
+
+def _check_zip_container(
+    zf: ZipFile,
+    label: str,
+    errors: list[str],
+    budget: _AuditBudget | None = None,
+) -> list[str]:
+    _check_zip_crc_budgeted(zf, label, errors, budget)
     infos = zf.infolist()
     names = {info.filename for info in infos}
     seen_lower: set[str] = set()
@@ -165,24 +316,75 @@ def _check_zip_container(zf: ZipFile, label: str, errors: list[str]) -> list[str
     return [i.filename for i in infos]
 
 
-def _parse_xml(zf: ZipFile, name: str, label: str, errors: list[str]) -> ET.Element | None:
-    try:
-        raw = zf.read(name)
-    except KeyError:
-        errors.append(f"[{label}] 缺少 XML 文件：{name}")
+def _reject_xml_dtd(*_args, **_kwargs):
+    raise ET.ParseError("禁止 <!DOCTYPE>/<!ENTITY> 声明")
+
+
+def _parse_xml_bytes(raw: bytes, name: str, label: str, errors: list[str]) -> ET.Element | None:
+    if len(raw) > MAX_XML_BYTES:
+        errors.append(f"[{label}] XML 超出大小上限（{name}）：{len(raw)} > {MAX_XML_BYTES}")
         return None
+    builder = ET.TreeBuilder()
+    expat_parser = expat.ParserCreate(None, "}")
+    if hasattr(expat_parser, "SetParamEntityParsing"):
+        expat_parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    expat_parser.buffer_text = True
+    expat_parser.StartDoctypeDeclHandler = _reject_xml_dtd
+    expat_parser.EntityDeclHandler = _reject_xml_dtd
+    expat_parser.UnparsedEntityDeclHandler = _reject_xml_dtd
+    expat_parser.NotationDeclHandler = _reject_xml_dtd
+    expat_parser.ExternalEntityRefHandler = _reject_xml_dtd
+
+    def _ns(tag: str) -> str:
+        return "{" + tag if "}" in tag else tag
+
+    def _start(tag: str, attrs: dict):
+        builder.start(_ns(tag), {_ns(k): v for k, v in attrs.items()})
+
+    def _end(tag: str):
+        builder.end(_ns(tag))
+
+    expat_parser.StartElementHandler = _start
+    expat_parser.EndElementHandler = _end
+    expat_parser.CharacterDataHandler = builder.data
     try:
-        return ET.fromstring(raw)
-    except ET.ParseError as exc:
+        expat_parser.Parse(raw, True)
+        return builder.close()
+    except (expat.ExpatError, ET.ParseError) as exc:
         errors.append(f"[{label}] XML 解析失败（{name}）：{exc}")
         return None
 
 
-def _open_nested(outer: ZipFile, name: str, label: str, errors: list[str]) -> ZipFile | None:
-    if name not in outer.namelist():
+def _parse_xml(
+    zf: ZipFile,
+    name: str,
+    label: str,
+    errors: list[str],
+    budget: _AuditBudget | None = None,
+) -> ET.Element | None:
+    try:
+        raw = _safe_read(zf, name, MAX_XML_BYTES, budget, label=label)
+    except KeyError:
+        errors.append(f"[{label}] 缺少 XML 文件：{name}")
+        return None
+    return _parse_xml_bytes(raw, name, label, errors)
+
+
+def _open_nested(
+    outer: ZipFile,
+    name: str,
+    label: str,
+    errors: list[str],
+    budget: _AuditBudget | None = None,
+) -> ZipFile | None:
+    try:
+        outer.getinfo(name)
+    except KeyError:
         errors.append(f"[{label}] 缺少内嵌模块 ZIP：{name}")
         return None
-    raw = outer.read(name)
+    if budget is not None:
+        budget.enter_nested(f"{label}:{name}")
+    raw = _safe_read(outer, name, MAX_NESTED_ZIP_BYTES, budget, label=f"{label}:{name}")
     try:
         zf = ZipFile(BytesIO(raw))
     except BadZipFile as exc:
@@ -190,11 +392,9 @@ def _open_nested(outer: ZipFile, name: str, label: str, errors: list[str]) -> Zi
         return None
     # 最小 22 字节空 ZIP 不包含任何条目，跳过 create_system 等条目检查，仅校验完整性。
     if zf.infolist():
-        _check_zip_container(zf, f"{label}:{name}", errors)
+        _check_zip_container(zf, f"{label}:{name}", errors, budget)
     else:
-        bad = zf.testzip()
-        if bad is not None:
-            errors.append(f"[{label}:{name}] ZIP CRC 校验失败：{bad}")
+        _check_zip_crc_budgeted(zf, f"{label}:{name}", errors, budget)
     return zf
 
 
@@ -202,18 +402,35 @@ def _png_size(raw: bytes) -> tuple[int, int] | None:
     if len(raw) >= 24 and raw[:8] == b"\x89PNG\r\n\x1a\n" and raw[12:16] == b"IHDR":
         return struct.unpack(">II", raw[16:24])
     if Image is not None:
-        with Image.open(BytesIO(raw)) as im:
-            return im.size
+        try:
+            with _open_image_checked(raw) as im:
+                return im.size
+        except _IMAGE_ERRORS:
+            return None
     return None
 
 
-def _check_image_size(zf: ZipFile, name: str, expected: tuple[int, int], label: str, warnings: list[str]):
-    if Image is None or name not in zf.namelist():
+def _check_image_size(
+    zf: ZipFile,
+    name: str,
+    expected: tuple[int, int],
+    label: str,
+    warnings: list[str],
+    budget: _AuditBudget | None = None,
+):
+    if Image is None:
         return
     try:
-        with Image.open(BytesIO(zf.read(name))) as im:
+        zf.getinfo(name)
+    except KeyError:
+        return
+    try:
+        raw = _safe_read(zf, name, MAX_IMAGE_BYTES, budget, label=label)
+        with _open_image_checked(raw) as im:
             if im.size != expected:
                 warnings.append(f"[{label}] {name} 尺寸为 {im.size[0]}×{im.size[1]}，建议 {expected[0]}×{expected[1]}")
+    except _BudgetExceededError:
+        raise
     except Exception as exc:
         warnings.append(f"[{label}] 无法读取图片尺寸（{name}）：{exc}")
 
@@ -223,7 +440,14 @@ def _color_base_name(name: str) -> str:
     return m.group(1) if m else name
 
 
-def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: bool = False) -> int:
+def _audit_fancy_icons(
+    zf: ZipFile,
+    label: str,
+    errors: list[str],
+    *,
+    is_miui: bool = False,
+    budget: _AuditBudget | None = None,
+) -> int:
     inames = zf.namelist()
     dirs = [n for n in inames if n.startswith("fancy_icons/") and n.endswith("/")]
     files = [n for n in inames if n.startswith("fancy_icons/") and not n.endswith("/")]
@@ -245,7 +469,8 @@ def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: b
         if manifest not in grp_files:
             errors.append(f"[{label}] 动态图标目录缺少 manifest.xml：{prefix}")
         else:
-            root = _parse_xml(zf, manifest, label, errors)
+            raw_manifest = _safe_read(zf, manifest, MAX_XML_BYTES, budget, label=label)
+            root = _parse_xml_bytes(raw_manifest, manifest, label, errors)
             if root is not None and root.tag != "Icon":
                 errors.append(f"[{label}] 动态图标 manifest.xml 根节点须为 <Icon>：{manifest} -> <{root.tag}>")
             elif root is not None:
@@ -281,7 +506,7 @@ def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: b
                             if req_act not in broadcast_actions:
                                 errors.append(f"[{label}] 动态时钟缺少广播绑定 {req_act}：{manifest}")
                 if grp in ("com.miui.weather2", "com.miui.weather"):
-                    raw_xml = zf.read(manifest).decode("utf-8", errors="ignore")
+                    raw_xml = raw_manifest.decode("utf-8", errors="ignore")
                     temp_vars = [el for el in root.findall(".//Variable") if el.get("column") == "temperature"]
                     for el in temp_vars:
                         if el.get("type") != "string":
@@ -315,15 +540,19 @@ def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: b
                         try:
                             ts = int(float(temp_text.get("size") or "0"))
                             pw = int(float(pill_rect.get("w") or "0"))
-                            font = ImageFont.truetype(BytesIO(zf.read(font_entry)), ts)
-                            dr = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-                            max_w = max(
-                                max(float(dr.textbbox((0, 0), s, font=font)[2] - dr.textbbox((0, 0), s, font=font)[0]),
-                                    float(font.getlength(s)))
-                                for s in ("-28°", "100°", "-10°")
-                            )
-                            if pw > 0 and max_w > pw:
-                                errors.append(f"[{label}] 天气温度胶囊宽 {pw}px 小于最宽字形 {max_w:.1f}px：{manifest}")
+                            if 0 < ts <= MAX_FONT_SIZE:
+                                font_bytes = _safe_read(zf, font_entry, MAX_FONT_BYTES, budget, label=label)
+                                font = ImageFont.truetype(BytesIO(font_bytes), ts)
+                                dr = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+                                max_w = max(
+                                    max(float(dr.textbbox((0, 0), s, font=font)[2] - dr.textbbox((0, 0), s, font=font)[0]),
+                                        float(font.getlength(s)))
+                                    for s in ("-28°", "100°", "-10°")
+                                )
+                                if pw > 0 and max_w > pw:
+                                    errors.append(f"[{label}] 天气温度胶囊宽 {pw}px 小于最宽字形 {max_w:.1f}px：{manifest}")
+                        except _BudgetExceededError:
+                            raise
                         except (OSError, ValueError):
                             pass
         if grp in ("com.android.calendar", "com.xiaomi.calendar") and (prefix + "calendar_d_1.png") in grp_files:
@@ -343,8 +572,9 @@ def _audit_fancy_icons(zf: ZipFile, label: str, errors: list[str], *, is_miui: b
 
 
 def _audit_miui_dynamic_flag(icons: ZipFile, tc: ET.Element | None, label: str,
-                             errors: list[str], metrics: dict, *, is_miui: bool = False):
-    groups = _audit_fancy_icons(icons, label, errors, is_miui=is_miui)
+                             errors: list[str], metrics: dict, *, is_miui: bool = False,
+                             budget: _AuditBudget | None = None):
+    groups = _audit_fancy_icons(icons, label, errors, is_miui=is_miui, budget=budget)
     metrics["dynamic_icons"] = groups
     if tc is None:
         return
@@ -360,7 +590,8 @@ def _audit_miui_dynamic_flag(icons: ZipFile, tc: ET.Element | None, label: str,
 
 
 def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str,
-                            errors: list[str], warnings: list[str], metrics: dict):
+                            errors: list[str], warnings: list[str], metrics: dict,
+                            budget: _AuditBudget | None = None):
     inames = icons.namelist()
     dirs = [n for n in inames if n.startswith("dynamic_icons/") and n.endswith("/")]
     files = [n for n in inames if n.startswith("dynamic_icons/") and not n.endswith("/")]
@@ -407,7 +638,8 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
                     errors.append(f"[{label}:icons] 动态天气缺少状态图（前 5 项）：{prefix} -> {', '.join(missing_w[:5])}")
                 if fmt == "hwt" and Image is not None:
                     for fn in sorted(state_pngs):
-                        with Image.open(BytesIO(icons.read(prefix + fn))) as im:
+                        raw_state = _safe_read(icons, prefix + fn, MAX_IMAGE_BYTES, budget, label=f"{label}:icons")
+                        with _open_image_checked(raw_state) as im:
                             alpha = im.convert("RGBA").split()[3]
                             hist = alpha.histogram()
                             cov = sum(hist[128:]) / float(im.size[0] * im.size[1])
@@ -417,12 +649,13 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
                 if fmt == "hwt":
                     errors.append(f"[{label}:icons] 华为 HWT 官方规格不含 ic_weather_background.png：{prefix}")
                 elif Image is not None:
-                    with Image.open(BytesIO(icons.read(prefix + "ic_weather_background.png"))) as im:
+                    raw_bg = _safe_read(icons, prefix + "ic_weather_background.png", MAX_IMAGE_BYTES, budget, label=f"{label}:icons")
+                    with _open_image_checked(raw_bg) as im:
                         if im.convert("RGBA").split()[3].getbbox() is None:
                             errors.append(f"[{label}:icons] 动态天气禁止输出全透明 ic_weather_background.png：{prefix}")
     for f in files:
         if f.endswith(".png"):
-            raw = icons.read(f)
+            raw = _safe_read(icons, f, MAX_IMAGE_BYTES, budget, label=f"{label}:icons")
             sz = _png_size(raw)
             is_hw_hand = fmt == "hwt" and f.endswith((
                 "/ic_deskclock_hour.png", "/ic_deskclock_minute.png", "/ic_deskclock_second.png",
@@ -431,7 +664,7 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
                 if sz != (18, 192):
                     errors.append(f"[{label}:icons] 华为动态时钟指针尺寸须严格为 18×192：{f} -> {sz}")
                 elif Image is not None:
-                    with Image.open(BytesIO(raw)) as im:
+                    with _open_image_checked(raw) as im:
                         alpha = im.convert("RGBA").split()[3]
                         w_im, h_im = im.size
                         left_hit = any(alpha.getpixel((0, y)) > 8 for y in range(h_im))
@@ -441,16 +674,16 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
             elif sz != (192, 192):
                 errors.append(f"[{label}:icons] 动态图标 PNG 尺寸须为 192×192：{f} -> {sz}")
             elif fmt == "hnt" and Image is not None:
-                with Image.open(BytesIO(raw)) as im:
+                with _open_image_checked(raw) as im:
                     bbox = im.convert("RGBA").split()[3].getbbox()
                     if bbox and (bbox[0] < 1 or bbox[1] < 1 or bbox[2] > 191 or bbox[3] > 191):
                         errors.append(f"[{label}:icons] HNT 动态图标边缘存在裁切：{f} -> {bbox}")
     launcher_name = "com.hihonor.android.launcher" if fmt == "hnt" else "com.huawei.android.launcher"
     if launcher_name in outer.namelist():
-        lz = _open_nested(outer, launcher_name, label, errors)
+        lz = _open_nested(outer, launcher_name, label, errors, budget)
         if lz is not None:
             with lz:
-                root = _parse_xml(lz, "theme.xml", f"{label}:{launcher_name}", errors)
+                root = _parse_xml(lz, "theme.xml", f"{label}:{launcher_name}", errors, budget)
                 if root is not None:
                     if root.tag != "resources":
                         errors.append(f"[{label}:{launcher_name}] theme.xml 根节点须为 <resources>，实际为 <{root.tag}>")
@@ -462,7 +695,7 @@ def _audit_hw_dynamic_icons(outer: ZipFile, icons: ZipFile, fmt: str, label: str
                 if fmt == "hwt" and is_icon_only and "night/theme.xml" in lz.namelist():
                     errors.append(f"[{label}:{launcher_name}] 纯图标 HWT 桌面模块禁止包含 night/theme.xml")
                 if fmt == "hnt" and "night/theme.xml" in lz.namelist():
-                    night = _parse_xml(lz, "night/theme.xml", f"{label}:{launcher_name}", errors)
+                    night = _parse_xml(lz, "night/theme.xml", f"{label}:{launcher_name}", errors, budget)
                     if night is not None and night.tag != "resources":
                         errors.append(f"[{label}:{launcher_name}] night/theme.xml 根节点须为 <resources>，实际为 <{night.tag}>")
 
@@ -591,7 +824,15 @@ FULL_THEME_MODULE_NAMES = (
 )
 
 
-def _audit_nested_zip_contents(zf: ZipFile, label: str, fmt: str, errors: list[str], metrics: dict, depth: int = 0):
+def _audit_nested_zip_contents(
+    zf: ZipFile,
+    label: str,
+    fmt: str,
+    errors: list[str],
+    metrics: dict,
+    depth: int = 0,
+    budget: _AuditBudget | None = None,
+):
     mnames = zf.namelist()
     if not mnames:
         errors.append(f"[{label}] 完整主题模块 ZIP 为空")
@@ -600,7 +841,7 @@ def _audit_nested_zip_contents(zf: ZipFile, label: str, fmt: str, errors: list[s
         if entry_name.endswith("/"):
             continue
         if entry_name.lower().endswith(".9.png"):
-            has_nptc = b"npTc" in zf.read(entry_name)
+            has_nptc = b"npTc" in _safe_read(zf, entry_name, MAX_IMAGE_BYTES, budget, label=label)
             if fmt == "itz":
                 if has_nptc:
                     if entry_name.startswith("res/drawable-sw360dp-"):
@@ -612,12 +853,12 @@ def _audit_nested_zip_contents(zf: ZipFile, label: str, fmt: str, errors: list[s
                 if not has_nptc:
                     errors.append(f"[{label}] 编译态 .9.png 缺少 npTc 块：{entry_name}")
         if entry_name.endswith(".xml"):
-            _parse_xml(zf, entry_name, label, errors)
+            _parse_xml(zf, entry_name, label, errors, budget)
         elif depth < 2 and entry_name.lower().endswith((".itz", ".zip")):
-            sub = _open_nested(zf, entry_name, label, errors)
+            sub = _open_nested(zf, entry_name, label, errors, budget)
             if sub is not None:
                 with sub:
-                    _audit_nested_zip_contents(sub, f"{label}:{entry_name}", fmt, errors, metrics, depth + 1)
+                    _audit_nested_zip_contents(sub, f"{label}:{entry_name}", fmt, errors, metrics, depth + 1, budget)
 
 
 FORBIDDEN_CC_PLUGIN_PREFIXES = (
@@ -723,7 +964,8 @@ def _expected_miui_adapters(ui_num: int) -> tuple[str, ...]:
 
 
 def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label: str,
-                              errors: list[str], metrics: dict):
+                              errors: list[str], metrics: dict,
+                              budget: _AuditBudget | None = None):
     name_set = set(names)
     checked = 0
     is_mtz_full = fmt == "mtz" and any(
@@ -784,21 +1026,22 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
 
     if is_hwt_full or is_hnt_full:
         if "unlock/theme.xml" in name_set:
-            ut_raw = outer.read("unlock/theme.xml").decode("utf-8", errors="ignore")
+            ut_raw = _safe_read(outer, "unlock/theme.xml", MAX_XML_BYTES, budget, label=label).decode("utf-8", errors="ignore")
             if 'dynamicPath="lockscreen"' not in ut_raw:
                 errors.append(f"[{label}] v11 动态锁屏 unlock/theme.xml 缺少 dynamicPath=\"lockscreen\"")
         if "unlock/lockscreen/manifest.xml" not in name_set:
             errors.append(f"[{label}] v11 动态锁屏缺少 unlock/lockscreen/manifest.xml")
         else:
-            lroot = _parse_xml(outer, "unlock/lockscreen/manifest.xml", label, errors)
+            raw_ls = _safe_read(outer, "unlock/lockscreen/manifest.xml", MAX_XML_BYTES, budget, label=label)
+            lroot = _parse_xml_bytes(raw_ls, "unlock/lockscreen/manifest.xml", label, errors)
             if lroot is not None:
-                ltxt = outer.read("unlock/lockscreen/manifest.xml").decode("utf-8", errors="ignore")
+                ltxt = raw_ls.decode("utf-8", errors="ignore")
                 if "clock_mode" not in ltxt or "#battery_level" not in ltxt:
                     errors.append(f"[{label}] unlock/lockscreen/manifest.xml 缺少 clock_mode 或 #battery_level")
 
     color_editor_num = 0
     if is_color_full and "themeInfo.xml" in name_set:
-        troot = _parse_xml(outer, "themeInfo.xml", label, errors)
+        troot = _parse_xml(outer, "themeInfo.xml", label, errors, budget)
         if troot is not None:
             try:
                 color_editor_num = int((troot.findtext("EditorVersion") or "").strip())
@@ -811,21 +1054,21 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
         # Skip legacy empty com.miui.home shell in icon-only MTZ packages.
         if mod == "com.miui.home" and outer.getinfo(mod).file_size <= 22:
             continue
-        mz = _open_nested(outer, mod, label, errors)
+        mz = _open_nested(outer, mod, label, errors, budget)
         if mz is None:
             continue
         with mz:
             mnames = mz.namelist()
-            _audit_nested_zip_contents(mz, f"{label}:{mod}", fmt, errors, metrics)
+            _audit_nested_zip_contents(mz, f"{label}:{mod}", fmt, errors, metrics, budget=budget)
             if is_mtz_full and mod not in ("lockscreen", "aod", "clock_2x4", "clock_2x2", "clock_1x2"):
                 tv_day = None
                 tv_night = None
                 if "theme_values.xml" in mnames:
-                    tv_day = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    tv_day = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if tv_day is not None and tv_day.get("template") != "LightTemplate":
                         errors.append(f"[{label}:{mod}] theme_values.xml 缺少 template=\"LightTemplate\"")
                 if "nightmode/theme_values.xml" in mnames:
-                    tv_night = _parse_xml(mz, "nightmode/theme_values.xml", f"{label}:{mod}", errors)
+                    tv_night = _parse_xml(mz, "nightmode/theme_values.xml", f"{label}:{mod}", errors, budget)
                     if tv_night is not None and tv_night.get("template") != "DarkTemplate":
                         errors.append(f"[{label}:{mod}] nightmode/theme_values.xml 缺少 template=\"DarkTemplate\"")
                 mname_set = set(mnames)
@@ -885,7 +1128,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                             if entry not in mname_set:
                                 errors.append(f"[{label}:{mod}] 缺少 HyperOS 3–4 镂空电池资源：{entry}")
                             else:
-                                sz = _png_size(mz.read(entry))
+                                sz = _png_size(_safe_read(mz, entry, MAX_IMAGE_BYTES, budget, label=f"{label}:{mod}"))
                                 if sz != exp_sz:
                                     errors.append(f"[{label}:{mod}] 镂空电池尺寸不符 {exp_sz}：{entry} -> {sz}")
                     for stem, exp_sz in MIUI_SYSUI_TRISTATE_ICONS:
@@ -895,7 +1138,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                                 if entry not in mname_set:
                                     errors.append(f"[{label}:{mod}] 缺少三态状态栏图标：{entry}")
                                 else:
-                                    sz = _png_size(mz.read(entry))
+                                    sz = _png_size(_safe_read(mz, entry, MAX_IMAGE_BYTES, budget, label=f"{label}:{mod}"))
                                     if sz != exp_sz:
                                         errors.append(f"[{label}:{mod}] 状态栏图标尺寸不符 {exp_sz}：{entry} -> {sz}")
                     for notif_png in ("notification_dismiss_normal_bg.png", "btn_clear_all.png"):
@@ -906,7 +1149,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 if any(n.startswith("night/") or "/night/" in n for n in mnames):
                     errors.append(f"[{label}:{mod}] HWT 完整主题不应包含 night/ 目录")
                 if "theme.xml" in mnames:
-                    tx = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors)
+                    tx = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors, budget)
                     if tx is not None and tx.tag != "resources":
                         errors.append(f"[{label}:{mod}] theme.xml 根节点须为 <resources>，实际为 <{tx.tag}>")
                 if mod == "com.android.mms" and "res/drawable-xxhdpi/v_bg_4.9.png" not in mnames:
@@ -915,11 +1158,11 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 tx = None
                 ntx = None
                 if "theme.xml" in mnames:
-                    tx = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors)
+                    tx = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors, budget)
                     if tx is not None and tx.tag != "resources":
                         errors.append(f"[{label}:{mod}] theme.xml 根节点须为 <resources>，实际为 <{tx.tag}>")
                 if "night/theme.xml" in mnames:
-                    ntx = _parse_xml(mz, "night/theme.xml", f"{label}:{mod}", errors)
+                    ntx = _parse_xml(mz, "night/theme.xml", f"{label}:{mod}", errors, budget)
                     if ntx is not None and ntx.tag != "resources":
                         errors.append(f"[{label}:{mod}] night/theme.xml 根节点须为 <resources>，实际为 <{ntx.tag}>")
                 if tx is not None and ntx is not None:
@@ -932,17 +1175,17 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
             elif is_color_full and mod == "assets":
                 if "assets/colors.xml" in mnames:
                     errors.append(f"[{label}:assets] colors.xml 须位于子包根目录，禁止放在 assets/colors.xml")
-                ctext = mz.read("colors.xml").decode("utf-8", errors="ignore") if "colors.xml" in mnames else ""
+                ctext = _safe_read(mz, "colors.xml", MAX_XML_BYTES, budget, label=f"{label}:assets").decode("utf-8", errors="ignore") if "colors.xml" in mnames else ""
                 if "is_immersive_theme" not in ctext or "is_immsersive_theme" not in ctext:
                     errors.append(f"[{label}:assets] colors.xml 须同时包含 is_immersive_theme 与 is_immsersive_theme")
             elif is_color_full and mod == "com.android.contacts" and "assets/colors.xml" in mnames:
-                croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors, budget)
                 if croot is not None and color_editor_num >= 17000:
                     c_ints = {el.get("name"): (el.text or "").strip() for el in croot.findall("integer") if el.get("name")}
                     if c_ints.get("contact_theme_version") != "0":
                         errors.append(f"[{label}:{mod}] ColorOS 17 assets/colors.xml 须含 contact_theme_version=0")
             elif is_color_full and mod == "com.android.systemui" and "assets/colors.xml" in mnames:
-                croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                croot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors, budget)
                 if croot is not None:
                     qs_bool = {el.get("name"): (el.text or "").strip().lower() for el in croot.findall("bool")}
                     qs_cols = {el.get("name") for el in croot.findall("color") if el.get("name")}
@@ -991,13 +1234,13 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     if missing_os17:
                         errors.append(f"[{label}:{mod}] ColorOS 17 状态栏信号 17 枚全有全无组缺失（前 5 项）：{', '.join(missing_os17[:5])}")
             elif is_color_full and mod == "com.coloros.gallery3d" and "assets/colors.xml" in mnames:
-                groot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                groot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors, budget)
                 if groot is not None:
                     bad_slide = sorted(el.get("name") for el in groot.findall("color") if (el.get("name") or "").endswith("_sliding_up"))
                     if bad_slide:
                         errors.append(f"[{label}:{mod}] 不应覆盖 *_sliding_up 默认纯白色键：{bad_slide[:5]}")
             elif is_color_full and mod == "com.android.mms" and "assets/colors.xml" in mnames:
-                mroot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors)
+                mroot = _parse_xml(mz, "assets/colors.xml", f"{label}:{mod}", errors, budget)
                 if mroot is not None:
                     m_keys = {el.get("name") for el in mroot.findall("color") if el.get("name")}
                     if "mms_color_link_out" not in m_keys:
@@ -1006,14 +1249,14 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 if "theme.xml" not in mnames:
                     errors.append(f"[{label}:{mod}] 缺少 theme.xml")
                 else:
-                    nproot = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors)
+                    nproot = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors, budget)
                     if nproot is not None and len(nproot.findall("color")) < 15:
                         errors.append(f"[{label}:{mod}] theme.xml 配色键不足 15 个：{len(nproot.findall('color'))}")
             elif is_hnt_full and mod == "com.android.systemui.notification":
                 if "theme.xml" not in mnames:
                     errors.append(f"[{label}:{mod}] 缺少 theme.xml")
                 else:
-                    nfroot = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors)
+                    nfroot = _parse_xml(mz, "theme.xml", f"{label}:{mod}", errors, budget)
                     if nfroot is not None:
                         nf_names = {el.get("name") for el in nfroot.findall("color") if el.get("name")}
                         if "hnnotification_center_theme_color" not in nf_names:
@@ -1033,14 +1276,14 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 if "advance/manifest.xml" not in mnames:
                     errors.append(f"[{label}:{mod}] 缺少 advance/manifest.xml")
                 else:
-                    mtxt = mz.read("advance/manifest.xml").decode("utf-8", errors="ignore")
+                    mtxt = _safe_read(mz, "advance/manifest.xml", MAX_XML_BYTES, budget, label=f"{label}:{mod}").decode("utf-8", errors="ignore")
                     if "clock_mode" not in mtxt or "#battery_level" not in mtxt:
                         errors.append(f"[{label}:{mod}] advance/manifest.xml 缺少 clock_mode 或 #battery_level")
             elif is_mtz_full and mod in ("clock_2x4", "clock_2x2"):
                 if "advance/manifest.xml" not in mnames:
                     errors.append(f"[{label}:{mod}] 缺少 advance/manifest.xml")
                 else:
-                    ctxt = mz.read("advance/manifest.xml").decode("utf-8", errors="ignore")
+                    ctxt = _safe_read(mz, "advance/manifest.xml", MAX_XML_BYTES, budget, label=f"{label}:{mod}").decode("utf-8", errors="ignore")
                     if "widget_mode" not in ctxt:
                         errors.append(f"[{label}:{mod}] {mod} advance/manifest.xml 缺少 widget_mode")
             elif is_color_full and mod == "lockscreen":
@@ -1053,7 +1296,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     if rel_m not in mnames:
                         errors.append(f"[{label}:{mod}] ColorOS 锁屏缺少官方比例清单：{rel_m}")
                     else:
-                        ltxt = mz.read(rel_m).decode("utf-8", errors="ignore")
+                        ltxt = _safe_read(mz, rel_m, MAX_XML_BYTES, budget, label=f"{label}:{mod}").decode("utf-8", errors="ignore")
                         if "clock_mode" not in ltxt or "#battery_level" not in ltxt:
                             errors.append(f"[{label}:{mod}] {rel_m} 缺少 clock_mode 或 #battery_level")
             elif fmt == "itz" and mod == "lockscreen":
@@ -1062,7 +1305,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 if outer_files != ["lockscreen.itz"]:
                     errors.append(f"[{label}:{mod}] OriginOS 4 锁屏外层 ZIP 须仅含 lockscreen.itz，实际：{outer_files}")
                 if "lockscreen.itz" in mnames:
-                    ls_itz = _open_nested(mz, "lockscreen.itz", f"{label}:{mod}", errors)
+                    ls_itz = _open_nested(mz, "lockscreen.itz", f"{label}:{mod}", errors, budget)
                     if ls_itz is not None:
                         with ls_itz:
                             itz_names = set(ls_itz.namelist())
@@ -1075,20 +1318,20 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                                 if req_ls not in itz_names:
                                     errors.append(f"[{label}:{mod}:lockscreen.itz] 缺少官方锁屏条目：{req_ls}")
                             if "description.xml" in itz_names:
-                                dtxt = ls_itz.read("description.xml").decode("utf-8", errors="ignore")
+                                dtxt = _safe_read(ls_itz, "description.xml", MAX_XML_BYTES, budget, label=f"{label}:{mod}:lockscreen.itz").decode("utf-8", errors="ignore")
                                 if "<![CDATA[-12]]>" not in dtxt:
                                     errors.append(f"[{label}:{mod}:lockscreen.itz] description.xml 缺少引擎代号 <![CDATA[-12]]>")
                                 if "<![CDATA[1720772889149]]>" not in dtxt:
                                     errors.append(f"[{label}:{mod}:lockscreen.itz] description.xml title 须为 <![CDATA[1720772889149]]>")
                             inner_zips = [n for n in ls_itz.namelist() if n.startswith("lockscreen/") and n.endswith(".zip")]
                             if inner_zips:
-                                ls_inner = _open_nested(ls_itz, inner_zips[0], f"{label}:{mod}:lockscreen.itz", errors)
+                                ls_inner = _open_nested(ls_itz, inner_zips[0], f"{label}:{mod}:lockscreen.itz", errors, budget)
                                 if ls_inner is not None:
                                     with ls_inner:
                                         if "manifest.xml" in ls_inner.namelist():
-                                            v_manifest = ls_inner.read("manifest.xml").decode("utf-8", errors="ignore")
+                                            v_manifest = _safe_read(ls_inner, "manifest.xml", MAX_XML_BYTES, budget, label=f"{label}:{mod}:lockscreen.itz").decode("utf-8", errors="ignore")
                 elif "advance/manifest.xml" in mnames:
-                    v_manifest = mz.read("advance/manifest.xml").decode("utf-8", errors="ignore")
+                    v_manifest = _safe_read(mz, "advance/manifest.xml", MAX_XML_BYTES, budget, label=f"{label}:{mod}").decode("utf-8", errors="ignore")
                 if v_manifest is None:
                     errors.append(f"[{label}:{mod}] Vivo 锁屏缺少 manifest.xml")
                 else:
@@ -1112,7 +1355,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 metrics["supercard_obf_count"] = len(obf)
             elif fmt == "itz" and mod == "vivo":
                 if "theme_values.xml" in mnames:
-                    vroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    vroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if vroot is not None:
                         v_keys = {el.get("name") for el in vroot.findall("color") if el.get("name")}
                         for req_oi in ("originui_dialog_background", "originui_button_fill_color_rom13_0"):
@@ -1120,14 +1363,14 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                                 errors.append(f"[{label}:{mod}] theme_values.xml 缺少 OriginUI 总闸门色键：{req_oi}")
             elif fmt == "itz" and mod == "com.android.bbksoundrecorder":
                 if "theme_values.xml" in mnames:
-                    rroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    rroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if rroot is not None:
                         r_keys = {el.get("name") for el in rroot.findall("color") if el.get("name")}
                         if "window_background" in r_keys:
                             errors.append(f"[{label}:{mod}] 禁止覆盖原生纯黑 window_background（请用 white_window_background_color）")
             elif fmt == "itz" and mod in ("com.android.contacts", "com.android.dialer"):
                 if "theme_values.xml" in mnames:
-                    droot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    droot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if droot is not None:
                         d_cols = {el.get("name"): (el.text or "").strip().upper() for el in droot.findall("color") if el.get("name")}
                         bad_fab = "theme_fab_bg_color" if mod == "com.android.dialer" else "dialer_theme_fab_bg_color"
@@ -1135,7 +1378,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                             errors.append(f"[{label}:{mod}] 禁止给 {bad_fab} 填不透明色（原生透明）：{d_cols[bad_fab]}")
             elif fmt == "itz" and mod == "com.android.mms":
                 if "theme_values.xml" in mnames:
-                    mroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    mroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if mroot is not None:
                         m_cols = {el.get("name"): (el.text or "").strip().upper() for el in mroot.findall("color") if el.get("name")}
                         if (
@@ -1146,7 +1389,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                             errors.append(f"[{label}:{mod}] mms_title_text_color 误用强调色（应为主文字色）：{m_cols['mms_title_text_color']}")
             elif fmt == "itz" and mod == "com.android.settings":
                 if "theme_values.xml" in mnames:
-                    sroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    sroot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if sroot is not None:
                         s_keys = {el.get("name") for el in sroot.findall("color") if el.get("name")}
                         for req_os7 in ("origin_settings_bg_rom17", "preference_card_background_rom17_0"):
@@ -1154,7 +1397,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                                 errors.append(f"[{label}:{mod}] theme_values.xml 缺少 OriginOS 7 设置配色键：{req_os7}")
             elif fmt == "itz" and mod == "com.android.filemanager":
                 if "theme_values.xml" in mnames:
-                    froot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    froot = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if froot is not None:
                         f_cols = {el.get("name"): (el.text or "").strip().upper() for el in froot.findall("color") if el.get("name")}
                         if f_cols.get("global_theme_color_black") and f_cols["global_theme_color_black"] != f_cols.get("text_color_primary"):
@@ -1164,7 +1407,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     if fn.startswith("vivo_qs_focus_mode_"):
                         errors.append(f"[{label}:{mod}] v9.0 禁止注入专注模式图标覆盖：{fn}")
                     elif fn.endswith(".png") and fn.startswith(("vivo_battery_", "vivo_save_mode_battery_")):
-                        raw_bat = mz.read(fn)
+                        raw_bat = _safe_read(mz, fn, MAX_IMAGE_BYTES, budget, label=f"{label}:{mod}")
                         if len(raw_bat) >= 24 and raw_bat[:8] == b"\x89PNG\r\n\x1a\n":
                             bw, bh = struct.unpack(">II", raw_bat[16:24])
                             if bh != 30:
@@ -1181,13 +1424,13 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                 imgs = [n for n in mnames if not n.endswith("/") and n.lower().endswith((".png", ".webp"))]
                 metrics["cc_plugin_entries"] = len(imgs)
                 for fn in imgs:
-                    raw = mz.read(fn)
+                    raw = _safe_read(mz, fn, MAX_IMAGE_BYTES, budget, label=f"{label}:{mod}")
                     if not raw:
                         errors.append(f"[{label}:{mod}] 空图片资源：{fn}")
                     elif fn.startswith(FORBIDDEN_CC_PLUGIN_PREFIXES):
                         errors.append(f"[{label}:{mod}] 纯配色控制中心禁止注入开关/专注模式/音乐按钮覆盖图：{fn}")
                 if "theme_values.xml" in mnames:
-                    tv_root = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors)
+                    tv_root = _parse_xml(mz, "theme_values.xml", f"{label}:{mod}", errors, budget)
                     if tv_root is not None:
                         present_cols = {el.get("name") for el in tv_root.findall("color") if el.get("name")}
                         missing_bat = sorted(QS_BATTERY_COLOR_KEYS - present_cols)
@@ -1195,7 +1438,7 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                             errors.append(f"[{label}:{mod}] 缺少省电模式电池配色键：{missing_bat[:5]}")
             checked += 1
     if fmt == "mtz" and "boots/bootanimation.zip" in name_set:
-        bz = _open_nested(outer, "boots/bootanimation.zip", label, errors)
+        bz = _open_nested(outer, "boots/bootanimation.zip", label, errors, budget)
         if bz is not None:
             with bz:
                 binfos = bz.infolist()
@@ -1217,14 +1460,15 @@ def _audit_full_theme_modules(outer: ZipFile, names: list[str], fmt: str, label:
                     if "/" in n and not n.endswith("/") and n.lower().endswith((".png", ".jpg", ".jpeg"))
                 )
     if fmt == "itz" and "lockscreen/manifest.xml" in name_set:
-        _parse_xml(outer, "lockscreen/manifest.xml", label, errors)
+        _parse_xml(outer, "lockscreen/manifest.xml", label, errors, budget)
         checked += 1
     metrics["full_theme_modules"] = checked
 
 
 def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_editor: str | None,
-                 errors: list[str], warnings: list[str], metrics: dict):
-    root = _parse_xml(outer, "themeInfo.xml", label, errors)
+                 errors: list[str], warnings: list[str], metrics: dict,
+                 budget: _AuditBudget | None = None):
+    root = _parse_xml(outer, "themeInfo.xml", label, errors, budget)
     if root is None:
         return
     if root.tag not in ("OplusSmartPhoneThemeInfo", "OppoSmartPhoneThemeInfo"):
@@ -1263,7 +1507,7 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
         if req not in name_set:
             errors.append(f"[{label}] 缺少必备预览文件：{req}")
 
-    wall = _open_nested(outer, "wallpaper", label, errors)
+    wall = _open_nested(outer, "wallpaper", label, errors, budget)
     if wall is not None:
         with wall:
             wnames = set(wall.namelist())
@@ -1274,7 +1518,7 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
                 if req not in wnames:
                     errors.append(f"[{label}:wallpaper] 缺少 {req}")
 
-    icons = _open_nested(outer, "icons", label, errors)
+    icons = _open_nested(outer, "icons", label, errors, budget)
     if icons is not None:
         with icons:
             inames = set(icons.namelist())
@@ -1284,7 +1528,7 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
             metrics["icons"] = len(pngs)
             if not pngs:
                 errors.append(f"[{label}:icons] 未找到 {prefix}*.png 图标")
-            idx = _parse_xml(icons, "allApps.xml", f"{label}:icons", errors)
+            idx = _parse_xml(icons, "allApps.xml", f"{label}:icons", errors, budget)
             if idx is not None:
                 if idx.tag != "iconinfo":
                     errors.append(f"[{label}:icons] allApps.xml 根节点非法：{idx.tag}")
@@ -1298,13 +1542,13 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
                     warnings.append(f"[{label}:icons] 存在 {len(orphans)} 个未被 allApps.xml 引用的孤立 PNG（前 5 项）：{', '.join(orphans[:5])}")
                 pkgs_lower = {el.attrib["package"].lower() for el in idx if el.attrib.get("package")}
                 _check_vendor_aliases(pkgs_lower, COLOROS_ALIASES, "ColorOS", f"{label}:icons", warnings)
-            metrics["dynamic_icons"] = _audit_fancy_icons(icons, f"{label}:icons", errors)
+            metrics["dynamic_icons"] = _audit_fancy_icons(icons, f"{label}:icons", errors, budget=budget)
             if any(n.startswith("fancy_icons/ic_launcher_calendar/") and not n.endswith("/") for n in inames):
                 errors.append(f"[{label}:icons] ColorOS 动态日历不应输出无效冗余目录 fancy_icons/ic_launcher_calendar/")
             if any(n.startswith("fancy_icons/ic_launcher_calender/") and not n.endswith("/") for n in inames):
                 cal_manifest = "fancy_icons/ic_launcher_calender/manifest.xml"
                 if cal_manifest in inames:
-                    cal_xml = icons.read(cal_manifest).decode("utf-8", errors="ignore")
+                    cal_xml = _safe_read(icons, cal_manifest, MAX_XML_BYTES, budget, label=f"{label}:icons").decode("utf-8", errors="ignore")
                     for token in ('width="190"', 'height="190"', 'screenWidth="1080"', 'DateTime.Hour'):
                         if token not in cal_xml:
                             errors.append(f"[{label}:icons] ColorOS 动态日历 manifest.xml 缺少 {token}")
@@ -1316,13 +1560,13 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
                     errors.append(f"[{label}:icons] ColorOS 动态日历图片须位于 {cal_img_prefix}")
                 else:
                     for cp in (cal_imgs[0], cal_imgs[-1]):
-                        sz = _png_size(icons.read(cp))
+                        sz = _png_size(_safe_read(icons, cp, MAX_IMAGE_BYTES, budget, label=f"{label}:icons"))
                         if sz != (190, 190):
                             errors.append(f"[{label}:icons] ColorOS 动态日历尺寸须为 190×190：{cp} -> {sz}")
             if any(n.startswith("fancy_icons/ic_launcher_clock/") and not n.endswith("/") for n in inames):
                 ck_manifest = "fancy_icons/ic_launcher_clock/manifest.xml"
                 if ck_manifest in inames:
-                    c_xml = icons.read(ck_manifest).decode("utf-8", errors="ignore")
+                    c_xml = _safe_read(icons, ck_manifest, MAX_XML_BYTES, budget, label=f"{label}:icons").decode("utf-8", errors="ignore")
                     for token in ('angle=', 'centerX=', 'centerY=', 'frameRate="0"', 'DateTime.Minute'):
                         if token not in c_xml:
                             errors.append(f"[{label}:icons] ColorOS 动态时钟 manifest.xml 缺少 {token}")
@@ -1331,13 +1575,19 @@ def _audit_color(outer: ZipFile, names: list[str], label: str, device_color_edit
                     if ck_path not in inames:
                         errors.append(f"[{label}:icons] ColorOS 动态时钟缺少官方路径文件：{ck_path}")
                     else:
-                        sz = _png_size(icons.read(ck_path))
+                        sz = _png_size(_safe_read(icons, ck_path, MAX_IMAGE_BYTES, budget, label=f"{label}:icons"))
                         if sz != (190, 190):
                             errors.append(f"[{label}:icons] ColorOS 动态时钟尺寸须为 190×190：{ck_path} -> {sz}")
 
 
-def _check_alpha_half(zf: ZipFile, path: str) -> tuple[int, int]:
-    with Image.open(BytesIO(zf.read(path))) as im:
+def _check_alpha_half(
+    zf: ZipFile,
+    path: str,
+    budget: _AuditBudget | None = None,
+    label: str = "",
+) -> tuple[int, int]:
+    raw = _safe_read(zf, path, MAX_IMAGE_BYTES, budget, label=label)
+    with _open_image_checked(raw) as im:
         rgba = im.convert("RGBA")
         a_band = rgba.split()[3]
         w_h, h_h = rgba.size
@@ -1347,7 +1597,8 @@ def _check_alpha_half(zf: ZipFile, path: str) -> tuple[int, int]:
 
 
 def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[str], name_set: set[str],
-                               expected_sz: tuple[int, int] | None, label: str, errors: list[str]):
+                               expected_sz: tuple[int, int] | None, label: str, errors: list[str],
+                               budget: _AuditBudget | None = None):
     vivo_weather_states = (
         "dynamic_weather_sun.png",
         "dynamic_weather_cloudy.png",
@@ -1401,9 +1652,10 @@ def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[s
         if manifest_path not in name_set:
             errors.append(f"[{label}] vivo 动态图标目录缺少 manifest.xml：{grp_prefix}")
             continue
-        c_root = _parse_xml(zf, manifest_path, label, errors)
+        raw_manifest = _safe_read(zf, manifest_path, MAX_XML_BYTES, budget, label=label)
+        c_root = _parse_xml_bytes(raw_manifest, manifest_path, label, errors)
         if grp == "com.android.BBKClock":
-            c_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
+            c_xml = raw_manifest.decode("utf-8", errors="ignore")
             if "<enableClock>true</enableClock>" not in c_xml and "<enableClock>false</enableClock>" not in c_xml:
                 errors.append(f"[{label}] com.android.BBKClock/manifest.xml 须包含 <enableClock>true|false</enableClock>")
             missing_clk = [fn for fn in vivo_clock_required if f"{grp_prefix}{fn}" not in name_set]
@@ -1424,16 +1676,16 @@ def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[s
                 for hp in ("clock_hour.png", "clock_hour_2x2.png"):
                     full_hp = f"{grp_prefix}{hp}"
                     if full_hp in name_set:
-                        top_a, bot_a = _check_alpha_half(zf, full_hp)
+                        top_a, bot_a = _check_alpha_half(zf, full_hp, budget, label)
                         if top_a + bot_a > 0 and top_a > bot_a * 2:
                             errors.append(f"[{label}] com.android.BBKClock {hp} 未旋转至 6 点钟方向（top={top_a}, bot={bot_a}）")
                 min_2x2 = f"{grp_prefix}clock_minute_2x2.png"
                 if min_2x2 in name_set:
-                    top_a, bot_a = _check_alpha_half(zf, min_2x2)
+                    top_a, bot_a = _check_alpha_half(zf, min_2x2, budget, label)
                     if top_a + bot_a > 0 and bot_a > top_a * 2:
                         errors.append(f"[{label}] com.android.BBKClock clock_minute_2x2.png 须朝上 12 点钟方向（top={top_a}, bot={bot_a}）")
         elif grp == "com.bbk.calendar":
-            cal_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
+            cal_xml = raw_manifest.decode("utf-8", errors="ignore")
             if "<calendardate>true</calendardate>" not in cal_xml:
                 errors.append(f"[{label}] com.bbk.calendar/manifest.xml 须包含 <calendardate>true</calendardate>（避免 OS7 隐藏日期数字）")
             if "<dateimage>false</dateimage>" in cal_xml or f"{grp_prefix}calendar_bg.png" in name_set:
@@ -1441,7 +1693,7 @@ def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[s
                 if missing_cal:
                     errors.append(f"[{label}] com.bbk.calendar 缺少 OS4/OS7 动态日历背景素材：{', '.join(missing_cal[:6])}")
         elif grp == "com.vivo.weather":
-            w_xml = zf.read(manifest_path).decode("utf-8", errors="ignore")
+            w_xml = raw_manifest.decode("utf-8", errors="ignore")
             if "<weatherEnabled>true</weatherEnabled>" not in w_xml and "<weatherEnabled>false</weatherEnabled>" not in w_xml:
                 errors.append(f"[{label}] com.vivo.weather/manifest.xml 须包含 <weatherEnabled>true|false</weatherEnabled>")
             if "<version>3</version>" not in w_xml:
@@ -1453,8 +1705,9 @@ def _audit_vivo_dynamic_groups(zf: ZipFile, base_prefix: str, dyn_groups: list[s
                 errors.append(f"[{label}] com.vivo.weather 缺少 OS4/OS7 动态天气素材：{', '.join(missing_w[:6])}")
 
 
-def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict):
-    root = _parse_xml(outer, "description.xml", label, errors)
+def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict,
+               budget: _AuditBudget | None = None):
+    root = _parse_xml(outer, "description.xml", label, errors, budget)
     if root is not None:
         if root.tag != "theme":
             errors.append(f"[{label}] description.xml 根节点必须为 <theme>，实际为 <{root.tag}>")
@@ -1469,7 +1722,7 @@ def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
     if font_files:
         errors.append(f"[{label}] OriginOS 主题禁止携带 fonts/ 目录（共 {len(font_files)} 项）")
     for n in names:
-        if n.lower().endswith(".9.png") and b"npTc" in outer.read(n):
+        if n.lower().endswith(".9.png") and b"npTc" in _safe_read(outer, n, MAX_IMAGE_BYTES, budget, label=label):
             errors.append(f"[{label}] 检测到二进制 npTc 块 .9.png：{n}")
     name_set = set(names)
     for req in ITZ_REQUIRED:
@@ -1483,16 +1736,16 @@ def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
         if cf_path not in name_set:
             errors.append(f"[{label}] 缺少 OriginOS 4–7 防回退分身角标：{cf_path}")
         else:
-            raw_cf = outer.read(cf_path)
+            raw_cf = _safe_read(outer, cf_path, MAX_IMAGE_BYTES, budget, label=label)
             if b"npTc" in raw_cf:
                 errors.append(f"[{label}] 分身角标禁止包含 npTc：{cf_path}")
             sz = _png_size(raw_cf)
             if sz != exp_sz:
                 errors.append(f"[{label}] 分身角标尺寸须为 {exp_sz}：{cf_path} -> {sz}")
     if "launcher/iconsize.xml" in name_set:
-        _parse_xml(outer, "launcher/iconsize.xml", label, errors)
+        _parse_xml(outer, "launcher/iconsize.xml", label, errors, budget)
     if "launcher/xxxhdpi/iconsize.xml" in name_set:
-        _parse_xml(outer, "launcher/xxxhdpi/iconsize.xml", label, errors)
+        _parse_xml(outer, "launcher/xxxhdpi/iconsize.xml", label, errors, budget)
     pngs = [n for n in names if n.startswith("icons/") and n.endswith(".png") and "/" not in n[len("icons/"):]]
     metrics["icons"] = len(pngs)
     if not pngs:
@@ -1512,13 +1765,13 @@ def _audit_itz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
         "icons/dynamic_icon/com.vivo.weather/dynamic_weather_degree.png",
         "icons/dynamic_icon/com.vivo.weather/dynamic_weather_minus.png",
     }
-    expected_sz = _png_size(outer.read(pngs[0])) if pngs else None
-    _audit_vivo_dynamic_groups(outer, "icons/dynamic_icon/", dyn_groups, name_set, expected_sz, label, errors)
+    expected_sz = _png_size(_safe_read(outer, pngs[0], MAX_IMAGE_BYTES, budget, label=label)) if pngs else None
+    _audit_vivo_dynamic_groups(outer, "icons/dynamic_icon/", dyn_groups, name_set, expected_sz, label, errors, budget)
     if dyn_files and pngs:
         for f in dyn_files:
             if not f.endswith(".png"):
                 continue
-            raw = outer.read(f)
+            raw = _safe_read(outer, f, MAX_IMAGE_BYTES, budget, label=label)
             if f in vivo_weather_small_pngs:
                 if not raw or not raw.startswith(b"\x89PNG\r\n\x1a\n"):
                     errors.append(f"[{label}] vivo 动态天气符号图须为非空有效 PNG：{f}")
@@ -1576,10 +1829,11 @@ def _audit_transform_config(tc: ET.Element, label: str, errors: list[str], *, ch
             )
 
 
-def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict):
+def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict,
+               budget: _AuditBudget | None = None):
     ui_num = 15
     ui_parsed = False
-    root = _parse_xml(outer, "description.xml", label, errors)
+    root = _parse_xml(outer, "description.xml", label, errors, budget)
     if root is not None:
         if root.tag != "theme":
             errors.append(f"[{label}] description.xml 根节点必须为 <theme>，实际为 <{root.tag}>")
@@ -1618,14 +1872,14 @@ def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
         if req not in name_set:
             errors.append(f"[{label}] 缺少必备条目：{req}")
     if "com.miui.home" in name_set:
-        home = _open_nested(outer, "com.miui.home", label, errors)
+        home = _open_nested(outer, "com.miui.home", label, errors, budget)
         if home is not None:
             home.close()
-    icons = _open_nested(outer, "icons", label, errors)
+    icons = _open_nested(outer, "icons", label, errors, budget)
     if icons is not None:
         with icons:
             inames = icons.namelist()
-            tc = _parse_xml(icons, "transform_config.xml", f"{label}:icons", errors)
+            tc = _parse_xml(icons, "transform_config.xml", f"{label}:icons", errors, budget)
             if tc is not None:
                 _audit_transform_config(tc, label, errors, check_hyperos_clean=True, ui_num=ui_num)
             prefix = "res/drawable-xxhdpi/"
@@ -1636,22 +1890,23 @@ def _audit_mtz(outer: ZipFile, names: list[str], label: str, errors: list[str], 
             else:
                 _check_hyperos_aliases(pngs, f"{label}:icons", warnings)
                 for sample in (pngs[0], pngs[-1]):
-                    sz = _png_size(icons.read(sample))
+                    sz = _png_size(_safe_read(icons, sample, MAX_IMAGE_BYTES, budget, label=f"{label}:icons"))
                     if sz is not None and (sz[0] > 224 or sz[1] > 224):
                         errors.append(f"[{label}:icons] MTZ 静态图标超出官方上限 224×224：{sample} -> {sz}")
-            _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics, is_miui=True)
+            _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics, is_miui=True, budget=budget)
             if (any(n.startswith("fancy_icons/com.android.calendar/") and not n.endswith("/") for n in inames)
                     and "fancy_icons/com.xiaomi.calendar/manifest.xml" not in inames):
                 errors.append(f"[{label}:icons] MTZ 含动态日历但缺少 fancy_icons/com.xiaomi.calendar/")
 
 
 def _audit_hwt_hnt(outer: ZipFile, names: list[str], fmt: str, path: Path, label: str,
-                   errors: list[str], warnings: list[str], metrics: dict):
+                   errors: list[str], warnings: list[str], metrics: dict,
+                   budget: _AuditBudget | None = None):
     if not ASCII_STEM_RE.fullmatch(path.stem):
         warnings.append(f"[{label}] 文件名含非 ASCII 或连字符，华为/荣耀商店可能反复当成新主题：{path.name}")
     if len(names) > 20000:
         errors.append(f"[{label}] 顶层条目数超过 20000：{len(names)}")
-    root = _parse_xml(outer, "description.xml", label, errors)
+    root = _parse_xml(outer, "description.xml", label, errors, budget)
     if root is not None:
         expected_root = "HwTheme" if fmt == "hwt" else "HnTheme"
         if root.tag != expected_root:
@@ -1689,15 +1944,15 @@ def _audit_hwt_hnt(outer: ZipFile, names: list[str], fmt: str, path: Path, label
             errors.append(f"[{label}] 缺少必备文件：{req}")
     if fmt == "hwt" and any(n.startswith("preview/preview_land_") for n in name_set):
         errors.append(f"[{label}] 华为 HWT 12.0 横屏预览须位于 preview-tablet/，而非 preview/preview_land_*")
-    _check_image_size(outer, "wallpaper/home_wallpaper_0.jpg", (2160, 2160), label, warnings)
+    _check_image_size(outer, "wallpaper/home_wallpaper_0.jpg", (2160, 2160), label, warnings, budget)
     if "unlock/theme.xml" in name_set:
-        uroot = _parse_xml(outer, "unlock/theme.xml", label, errors)
+        uroot = _parse_xml(outer, "unlock/theme.xml", label, errors, budget)
         expected_uroot = "HnTheme" if fmt == "hnt" else "HWTheme"
         if uroot is not None and uroot.tag != expected_uroot:
             errors.append(f"[{label}] unlock/theme.xml 根节点必须为 <{expected_uroot}>，实际为 <{uroot.tag}>")
     if fmt == "hnt" and any(n.startswith("icons/icon_masks/") for n in name_set):
         errors.append(f"[{label}] 荣耀 HNT 禁止携带 icons/icon_masks/ 防止裁切自由造型图标")
-    icons = _open_nested(outer, "icons", label, errors)
+    icons = _open_nested(outer, "icons", label, errors, budget)
     if icons is not None:
         with icons:
             inames = icons.namelist()
@@ -1715,10 +1970,11 @@ def _audit_hwt_hnt(outer: ZipFile, names: list[str], fmt: str, path: Path, label
             else:
                 alias_pairs, alias_label = (HONOR_ALIASES, "荣耀") if fmt == "hnt" else (HUAWEI_ALIASES, "华为")
                 _check_vendor_aliases(_png_stems_lower(pngs), alias_pairs, alias_label, f"{label}:icons", warnings)
-            _audit_hw_dynamic_icons(outer, icons, fmt, label, errors, warnings, metrics)
+            _audit_hw_dynamic_icons(outer, icons, fmt, label, errors, warnings, metrics, budget)
 
 
-def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict):
+def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str], warnings: list[str], metrics: dict,
+                  budget: _AuditBudget | None = None):
     name_set = set(names)
     for req in MAGISK_REQUIRED:
         if req not in name_set:
@@ -1726,7 +1982,7 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
     if "module.prop" in name_set:
         prop = dict(
             line.split("=", 1)
-            for line in outer.read("module.prop").decode("utf-8", errors="replace").splitlines()
+            for line in _safe_read(outer, "module.prop", MAX_SCRIPT_BYTES, budget, label=label).decode("utf-8", errors="replace").splitlines()
             if "=" in line
         )
         mod_id = prop.get("id", "")
@@ -1740,7 +1996,7 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
     for script in ("META-INF/com/google/android/update-binary", "customize.sh", "post-fs-data.sh", "service.sh", "uninstall.sh"):
         if script not in name_set:
             continue
-        raw = outer.read(script)
+        raw = _safe_read(outer, script, MAX_SCRIPT_BYTES, budget, label=label)
         if raw.startswith(b"\xef\xbb\xbf"):
             errors.append(f"[{label}] 脚本含 UTF-8 BOM：{script}")
         if b"\r" in raw:
@@ -1764,20 +2020,20 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
         elif script == "service.sh":
             if b".cache_cleared" not in raw or b"com.xiaomi.market" not in raw:
                 errors.append(f"[{label}] service.sh 缺少云图标与首次桌面缓存清理逻辑")
-    icons = _open_nested(outer, "icons", label, errors)
+    icons = _open_nested(outer, "icons", label, errors, budget)
     if icons is not None:
         with icons:
             inames = icons.namelist()
             prefix = "res/drawable-xxhdpi/"
             pngs = [n for n in inames if n.startswith(prefix) and n.endswith(".png") and "/" not in n[len(prefix):]]
             metrics["icons"] = len(pngs)
-            size = _png_size(icons.read(pngs[0])) if pngs else None
+            size = _png_size(_safe_read(icons, pngs[0], MAX_IMAGE_BYTES, budget, label=f"{label}:icons")) if pngs else None
             if size in ((240, 240), (320, 320)):
                 if "transform_config.xml" in inames:
                     errors.append(f"[{label}:icons] OriginOS Magisk 模块不应包含 transform_config.xml")
                 tc = None
             else:
-                tc = _parse_xml(icons, "transform_config.xml", f"{label}:icons", errors)
+                tc = _parse_xml(icons, "transform_config.xml", f"{label}:icons", errors, budget)
                 if tc is not None:
                     _audit_transform_config(tc, label, errors, check_hyperos_clean=True)
             if not pngs:
@@ -1793,9 +2049,9 @@ def _audit_magisk(outer: ZipFile, names: list[str], label: str, errors: list[str
                 vdyn_files = [n for n in inames if n.startswith("dynamic_icon/") and not n.endswith("/")]
                 vdyn_groups = sorted({n.split("/")[1] for n in vdyn_files if len(n.split("/")) >= 3})
                 metrics["dynamic_icons"] = len(vdyn_groups)
-                _audit_vivo_dynamic_groups(icons, "dynamic_icon/", vdyn_groups, set(inames), size, f"{label}:icons", errors)
+                _audit_vivo_dynamic_groups(icons, "dynamic_icon/", vdyn_groups, set(inames), size, f"{label}:icons", errors, budget)
             else:
-                _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics, is_miui=True)
+                _audit_miui_dynamic_flag(icons, tc, f"{label}:icons", errors, metrics, is_miui=True, budget=budget)
 
 
 def audit_theme(path: Path, fmt: str | None = None, device_color_editor: str | None = None) -> dict:
@@ -1819,23 +2075,34 @@ def audit_theme(path: Path, fmt: str | None = None, device_color_editor: str | N
     cap = FORMAT_MAX_BYTES[detected]
     if cap is not None and metrics["bytes"] > cap:
         errors.append(f"[{target.name}] 文件体积超出上限：{metrics['bytes']} > {cap}")
+        return {
+            "file": str(target),
+            "format": detected,
+            "ok": False,
+            "metrics": metrics,
+            "errors": errors,
+            "warnings": warnings,
+        }
 
+    budget = _AuditBudget()
     try:
         with ZipFile(target) as outer:
-            names = _check_zip_container(outer, target.name, errors)
+            names = _check_zip_container(outer, target.name, errors, budget)
             metrics["entries"] = len(names)
             if detected == "theme":
-                _audit_color(outer, names, target.name, device_color_editor, errors, warnings, metrics)
+                _audit_color(outer, names, target.name, device_color_editor, errors, warnings, metrics, budget)
             elif detected == "itz":
-                _audit_itz(outer, names, target.name, errors, warnings, metrics)
+                _audit_itz(outer, names, target.name, errors, warnings, metrics, budget)
             elif detected == "mtz":
-                _audit_mtz(outer, names, target.name, errors, warnings, metrics)
+                _audit_mtz(outer, names, target.name, errors, warnings, metrics, budget)
             elif detected in ("hwt", "hnt"):
-                _audit_hwt_hnt(outer, names, detected, target, target.name, errors, warnings, metrics)
+                _audit_hwt_hnt(outer, names, detected, target, target.name, errors, warnings, metrics, budget)
             elif detected == "magisk":
-                _audit_magisk(outer, names, target.name, errors, warnings, metrics)
+                _audit_magisk(outer, names, target.name, errors, warnings, metrics, budget)
             if detected in ("theme", "itz", "mtz", "hwt", "hnt"):
-                _audit_full_theme_modules(outer, names, detected, target.name, errors, metrics)
+                _audit_full_theme_modules(outer, names, detected, target.name, errors, metrics, budget)
+    except _BudgetExceededError as exc:
+        errors.append(str(exc))
     except BadZipFile as exc:
         errors.append(f"[{target.name}] 不是有效的 ZIP 文件：{exc}")
 

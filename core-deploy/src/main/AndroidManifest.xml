@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <queries>
+        <package android:name="com.bbk.theme" />
+        <package android:name="com.huawei.android.thememanager" />
+        <package android:name="com.hihonor.android.thememanager" />
+        <package android:name="com.android.thememanager" />
+        <package android:name="com.miui.themestore" />
+        <package android:name="com.heytap.themestore" />
+        <package android:name="com.nearme.themespace" />
+        <package android:name="com.oplus.themestore" />
+        <package android:name="com.oplus.uxdesign" />
+        <package android:name="com.oppo.launcher" />
+        <package android:name="com.oneplus.launcher" />
+
+        <package android:name="com.alice.tusi" />
+        <package android:name="com.alice.tusi.custom" />
+        <package android:name="com.alice.toast.assistant" />
+
+        <package android:name="com.alice.toast" />
+        <package android:name="com.alice.toast.custom" />
+        <package android:name="com.alice.toast.sugar" />
+        <package android:name="com.alice.toast.sugar.custom" />
+        <package android:name="com.alice.toast.voxel" />
+        <package android:name="com.alice.toast.voxel.custom" />
+        <package android:name="com.alice.toast.light" />
+        <package android:name="com.alice.toast.light.custom" />
+        <package android:name="com.alice.toast.fangwu" />
+        <package android:name="com.alice.toast.fangwu.custom" />
+        <package android:name="com.alice.toast.glass" />
+        <package android:name="com.alice.toast.glass.custom" />
+        <package android:name="com.alice.toast.liuli" />
+        <package android:name="com.alice.toast.liuli.custom" />
+        <package android:name="com.alice.toast.ios6" />
+        <package android:name="com.alice.toast.ios6.custom" />
+        <package android:name="com.alice.toast.kcute" />
+        <package android:name="com.alice.toast.kcute.custom" />
+        <package android:name="com.alice.toast.dotmatrix" />
+        <package android:name="com.alice.toast.dotmatrix.custom" />
+        <package android:name="com.alice.toast.sketch" />
+        <package android:name="com.alice.toast.sketch.custom" />
+        <package android:name="com.alice.toast.sticker" />
+        <package android:name="com.alice.toast.sticker.custom" />
+        <package android:name="com.alice.toast.blackgold" />
+        <package android:name="com.alice.toast.blackgold.custom" />
+        <package android:name="com.alice.toast.braun" />
+        <package android:name="com.alice.toast.braun.custom" />
+        <package android:name="com.alice.toast.clear" />
+        <package android:name="com.alice.toast.clear.custom" />
+        <package android:name="com.alice.toast.clearvoxel" />
+        <package android:name="com.alice.toast.clearvoxel.custom" />
+        <package android:name="com.alice.toast.crossstitch" />
+        <package android:name="com.alice.toast.crossstitch.custom" />
+        <package android:name="com.alice.toast.doodle" />
+        <package android:name="com.alice.toast.doodle.custom" />
+        <package android:name="com.alice.toast.irasutoya" />
+        <package android:name="com.alice.toast.irasutoya.custom" />
+        <package android:name="com.alice.toast.layer" />
+        <package android:name="com.alice.toast.layer.custom" />
+        <package android:name="com.alice.toast.line" />
+        <package android:name="com.alice.toast.line.custom" />
+        <package android:name="com.alice.toast.mac84" />
+        <package android:name="com.alice.toast.mac84.custom" />
+        <package android:name="com.alice.toast.minimal" />
+        <package android:name="com.alice.toast.minimal.custom" />
+        <package android:name="com.alice.toast.nook" />
+        <package android:name="com.alice.toast.nook.custom" />
+        <package android:name="com.alice.toast.origami" />
+        <package android:name="com.alice.toast.origami.custom" />
+        <package android:name="com.alice.toast.perler" />
+        <package android:name="com.alice.toast.perler.custom" />
+        <package android:name="com.alice.toast.plush" />
+        <package android:name="com.alice.toast.plush.custom" />
+        <package android:name="com.alice.toast.push" />
+        <package android:name="com.alice.toast.push.custom" />
+        <package android:name="com.alice.toast.spatial" />
+        <package android:name="com.alice.toast.spatial.custom" />
+        <package android:name="com.alice.toast.stainedglass" />
+        <package android:name="com.alice.toast.stainedglass.custom" />
+        <package android:name="com.alice.toast.win95" />
+        <package android:name="com.alice.toast.win95.custom" />
+
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application android:requestLegacyExternalStorage="true" />
+</manifest>

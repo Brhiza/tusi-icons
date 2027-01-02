@@ -1,9 +1,15 @@
 package com.alice.tusi.studio
 
 import com.alice.tusi.catalog.OriginalsCatalogStore
+import com.alice.tusi.catalog.SecurityIo
 import com.alice.tusi.catalog.normalizeStyleId
 import org.json.JSONArray
 import org.json.JSONObject
+
+private val SAFE_STUDIO_ID_RE = Regex("^[a-z0-9_]+$")
+private val SAFE_LOCAL_PNG_RE = Regex("^[A-Za-z0-9_-]+\\.png$")
+private val SAFE_PLATE_ASSET_RE = Regex("^(?:[a-z0-9_]+|custom:plate_[A-Za-z0-9_-]+\\.png)$")
+private const val MAX_RECIPE_NAME_LEN = 40
 
 enum class StudioPlateShape(val id: String, val label: String) {
     SQUIRCLE("squircle", "超椭圆"),
@@ -201,24 +207,27 @@ sealed class IconOverride {
             "style" -> {
                 val style = obj.optString("styleId").trim()
                 val icon = obj.optString("iconId").trim()
-                if (style.isEmpty() || icon.isEmpty()) null
+                val normStyle = normalizeStyleId(style)
+                if (!SAFE_STUDIO_ID_RE.matches(normStyle) || !SAFE_STUDIO_ID_RE.matches(icon)) null
                 else StyleIcon(style, icon, obj.optBoolean("useSeries", false))
             }
             "generic" -> {
                 val style = obj.optString("styleId").trim()
                 val gid = obj.optString("genericId").trim()
-                if (style.isEmpty() || gid.isEmpty()) null
+                val normStyle = normalizeStyleId(style)
+                if (!SAFE_STUDIO_ID_RE.matches(normStyle) || !SAFE_STUDIO_ID_RE.matches(gid)) null
                 else GenericIcon(style, gid)
             }
             "local" -> {
                 val file = obj.optString("fileName").trim()
-                if (file.isEmpty() || file.contains('/') || file.contains("..")) null
+                if (!SAFE_LOCAL_PNG_RE.matches(file)) null
                 else LocalImage(file)
             }
             "official_original" -> {
                 val style = obj.optString("styleId").trim()
                 val ref = obj.optString("originalRef").trim()
-                if (style.isEmpty() || !OriginalsCatalogStore.isValidOriginalRef(ref)) null
+                val normStyle = normalizeStyleId(style)
+                if (!SAFE_STUDIO_ID_RE.matches(normStyle) || !OriginalsCatalogStore.isValidOriginalRef(ref)) null
                 else OriginalIcon(style, ref)
             }
             "masked" -> MaskedOriginal
@@ -493,13 +502,14 @@ data class MixRecipe(
         val um = unadaptedMaskFor(primaryStyleId)
         val raw = "${primaryStyleId}|${ov.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }}|" +
             "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$ac|$tone|$backdrop|$um"
-        return raw.hashCode().toString(16)
+        return SecurityIo.sha256Hex(raw).take(16)
     }
 
     companion object {
         fun fromJsonString(jsonText: String, fallbackId: String = "default"): MixRecipe {
             val obj = JSONObject(jsonText)
-            val primary = obj.optString("primaryStyleId").trim().ifEmpty { "toast" }
+            val rawPrimary = obj.optString("primaryStyleId").trim().ifEmpty { "toast" }
+            val primary = if (SAFE_STUDIO_ID_RE.matches(normalizeStyleId(rawPrimary))) rawPrimary else "toast"
             val normPrimary = normalizeStyleId(primary)
 
             val legacyOv = LinkedHashMap<String, IconOverride>()
@@ -518,47 +528,50 @@ data class MixRecipe(
             if (seriesArr != null) {
                 for (i in 0 until seriesArr.length()) {
                     val s = seriesArr.optString(i).trim()
-                    if (s.isNotEmpty()) legacySeries.add(s)
+                    if (SAFE_STUDIO_ID_RE.matches(s)) legacySeries.add(s)
                 }
             }
 
-            val ovByStyle = LinkedHashMap<String, Map<String, IconOverride>>()
+            // Merge duplicate normalized style keys (e.g. "ios6" + "crystal"); canonical key wins on collision.
+            val ovByStyle = LinkedHashMap<String, LinkedHashMap<String, IconOverride>>()
             val ovByStyleObj = obj.optJSONObject("overridesByStyle")
             if (ovByStyleObj != null) {
-                val sKeys = ovByStyleObj.keys()
-                while (sKeys.hasNext()) {
-                    val rawKey = sKeys.next()
-                    val sid = normalizeStyleId(rawKey)
+                val sKeys = ArrayList<String>().apply {
+                    val it = ovByStyleObj.keys()
+                    while (it.hasNext()) add(it.next())
+                }.sortedBy { raw -> if (normalizeStyleId(raw) == raw.lowercase()) 1 else 0 }
+                for (rawKey in sKeys) {
+                    val sid = normalizeStyleId(rawKey.trim())
+                    if (!SAFE_STUDIO_ID_RE.matches(sid)) continue
                     val innerObj = ovByStyleObj.optJSONObject(rawKey) ?: continue
-                    val map = LinkedHashMap<String, IconOverride>()
+                    val target = ovByStyle.getOrPut(sid) { LinkedHashMap() }
                     val iKeys = innerObj.keys()
                     while (iKeys.hasNext()) {
                         val comp = iKeys.next()
                         val vObj = innerObj.optJSONObject(comp) ?: continue
                         val parsed = IconOverride.fromJson(vObj) ?: continue
-                        map[comp] = parsed
+                        target[comp] = parsed
                     }
-                    ovByStyle[sid] = map
                 }
             }
             if (!ovByStyle.containsKey(normPrimary) && legacyOv.isNotEmpty()) {
                 ovByStyle[normPrimary] = legacyOv
             }
 
-            val seriesByStyle = LinkedHashMap<String, Set<String>>()
+            val seriesByStyle = LinkedHashMap<String, LinkedHashSet<String>>()
             val seriesByStyleObj = obj.optJSONObject("enabledSeriesByStyle")
             if (seriesByStyleObj != null) {
                 val sKeys = seriesByStyleObj.keys()
                 while (sKeys.hasNext()) {
                     val rawKey = sKeys.next()
-                    val sid = normalizeStyleId(rawKey)
+                    val sid = normalizeStyleId(rawKey.trim())
+                    if (!SAFE_STUDIO_ID_RE.matches(sid)) continue
                     val arr = seriesByStyleObj.optJSONArray(rawKey) ?: continue
-                    val set = LinkedHashSet<String>()
+                    val target = seriesByStyle.getOrPut(sid) { LinkedHashSet() }
                     for (i in 0 until arr.length()) {
                         val s = arr.optString(i).trim()
-                        if (s.isNotEmpty()) set.add(s)
+                        if (SAFE_STUDIO_ID_RE.matches(s)) target.add(s)
                     }
-                    seriesByStyle[sid] = set
                 }
             }
             if (!seriesByStyle.containsKey(normPrimary) && legacySeries.isNotEmpty()) {
@@ -571,7 +584,8 @@ data class MixRecipe(
                 val pKeys = preferOrigObj.keys()
                 while (pKeys.hasNext()) {
                     val rawKey = pKeys.next()
-                    val sid = normalizeStyleId(rawKey)
+                    val sid = normalizeStyleId(rawKey.trim())
+                    if (!SAFE_STUDIO_ID_RE.matches(sid)) continue
                     if (preferOrigObj.optBoolean(rawKey, false) &&
                         OriginalsCatalogStore.originalsPoolKeyForStyle(sid) != null
                     ) {
@@ -613,13 +627,15 @@ data class MixRecipe(
             }
             val bgObj = obj.optJSONObject("backdrop")
             val bg = if (bgObj != null) {
+                val rawPlate = bgObj.optString("plateAssetId", "").trim()
+                val safePlate = if (rawPlate.isEmpty() || SAFE_PLATE_ASSET_RE.matches(rawPlate)) rawPlate else ""
                 StudioBackdropConfig(
                     preset = StudioBackdropPreset.fromId(bgObj.optString("preset")),
                     foregroundScalePercent = bgObj.optInt("foregroundScalePercent", 82).coerceIn(55, 100),
                     shape = StudioPlateShape.fromId(bgObj.optString("shape")),
                     cornerPercent = bgObj.optInt("cornerPercent", 26).coerceIn(8, 50),
                     customColorArgb = bgObj.optInt("customColorArgb", 0xFF3B6DF6.toInt()),
-                    plateAssetId = bgObj.optString("plateAssetId", "").trim(),
+                    plateAssetId = safePlate,
                     overlay = StudioPlateOverlay.fromId(bgObj.optString("overlay")),
                     overlayStrength = bgObj.optInt("overlayStrength", 72).coerceIn(0, 100),
                 )
@@ -630,11 +646,15 @@ data class MixRecipe(
             val appByStyle = LinkedHashMap<String, String>()
             val appByStyleObj = obj.optJSONObject("appearanceCodeByStyle")
             if (appByStyleObj != null) {
-                val aKeys = appByStyleObj.keys()
-                while (aKeys.hasNext()) {
-                    val rawKey = aKeys.next()
+                val aKeys = ArrayList<String>().apply {
+                    val it = appByStyleObj.keys()
+                    while (it.hasNext()) add(it.next())
+                }.sortedBy { raw -> if (normalizeStyleId(raw) == raw.lowercase()) 1 else 0 }
+                for (rawKey in aKeys) {
+                    val sid = normalizeStyleId(rawKey.trim())
+                    if (!SAFE_STUDIO_ID_RE.matches(sid)) continue
                     val code = appByStyleObj.optString(rawKey, "").trim()
-                    if (code.isNotEmpty()) appByStyle[normalizeStyleId(rawKey)] = code
+                    if (code.isNotEmpty()) appByStyle[sid] = code
                 }
             }
             if (!appByStyle.containsKey(normPrimary) && legacyAppCode.isNotEmpty()) {
@@ -648,8 +668,10 @@ data class MixRecipe(
                 val mKeys = maskByStyleObj.keys()
                 while (mKeys.hasNext()) {
                     val rawKey = mKeys.next()
+                    val sid = normalizeStyleId(rawKey.trim())
+                    if (!SAFE_STUDIO_ID_RE.matches(sid)) continue
                     if (maskByStyleObj.optBoolean(rawKey, false)) {
-                        maskByStyle[normalizeStyleId(rawKey)] = true
+                        maskByStyle[sid] = true
                     }
                 }
             }
@@ -659,7 +681,8 @@ data class MixRecipe(
 
             val id = obj.optString("id").trim().ifEmpty { fallbackId }
                 .replace(Regex("[^a-zA-Z0-9_-]"), "_")
-            val name = obj.optString("name").trim().ifEmpty { "默认方案" }
+            val name = SecurityIo.sanitizeDisplayText(obj.optString("name"), MAX_RECIPE_NAME_LEN)
+                .ifEmpty { "默认方案" }
             return MixRecipe(
                 id = id,
                 name = name,

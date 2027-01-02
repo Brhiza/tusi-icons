@@ -54,4 +54,41 @@ class HybridIconAssetStoreTest {
         assertTrue(HybridIconAssetStore.isInstalledApkFresh(15L, 14L))
         assertTrue(HybridIconAssetStore.isInstalledApkFresh(1L, 0L))
     }
+
+    @Test
+    fun rejectsTraversalStyleIdAndUntrustedHostsAndSamplesSkinnyImages() {
+        val traversalKey = IconAssetKey("../../files/hub", IconAssetKind.MAIN, "foo")
+        assertFalse(HybridIconAssetStore.isSafeAssetKey(traversalKey))
+        val badUrl = runCatching {
+            HybridIconAssetStore.buildCdnUrl("https://tusi.cc/img", traversalKey, 0L)
+        }
+        assertTrue(badUrl.isFailure)
+
+        val evilBase = runCatching {
+            HybridIconAssetStore.buildCdnUrl(
+                "https://evil.example/img",
+                IconAssetKey("toast", IconAssetKind.MAIN, "foo"),
+                0L,
+            )
+        }
+        assertTrue(evilBase.isFailure)
+
+        // Very tall skinny image must still downsample (OR logic, not AND).
+        val skinnySample = SecurityIo.computeSampleSize(outWidth = 200, outHeight = 30_000, maxPx = 160)
+        assertTrue("Expected large sampleSize for 200x30000, got $skinnySample", skinnySample >= 64)
+
+        val blockedHosts = listOf(
+            "localhost", "localhost.", "127.0.0.1", "127.1", "2130706433", "0x7f000001",
+            "100.64.0.1", "10.0.0.1", "192.168.1.1", "169.254.169.254",
+            "[::ffff:127.0.0.1]", "[::ffff:7f00:1]", "[::1]", "[fe80::1]", "db.internal",
+        )
+        for (h in blockedHosts) {
+            assertTrue("Expected blocked host: $h", SecurityIo.isBlockedHost(h))
+        }
+        assertFalse(SecurityIo.isBlockedHost("tusi.cc"))
+        assertFalse(SecurityIo.isBlockedHost("download.tusi.cc"))
+        assertTrue(SecurityIo.resolveSafeRedirect("https://tusi.cc/a", "https://download.tusi.cc/b", SecurityIo::isTrustedTusiHost) != null)
+        assertTrue(SecurityIo.resolveSafeRedirect("https://tusi.cc/a", "https://evil.example/b", SecurityIo::isTrustedTusiHost) == null)
+        assertTrue(SecurityIo.resolveSafeRedirect("https://tusi.cc/a", "https://user:pass@tusi.cc/b", SecurityIo::isTrustedTusiHost) == null)
+    }
 }
