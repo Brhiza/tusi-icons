@@ -400,6 +400,137 @@ class RemoteCatalogRepositoryTest {
             assertEquals(SyncMode.FULL, fallbackRes.mode)
             assertEquals(2, fullCalls)
             assertEquals(rev2, repo.readLocalDataRev())
+
+            // 4. Reordered pack bitIndex in delta must fail delta and fall back to FULL
+            File(tempDir, "data.rev").writeText(rev1)
+            val twoPackCat = baseCat.copy(
+                packs = listOf(
+                    CatalogPackMeta("toast", "拟物", "拟物", "full", 1, 0, 0, "1.0", "", true, false, false, false, 0),
+                    CatalogPackMeta("sugar", "方糖", "方糖", "full", 1, 0, 0, "1.0", "", true, false, false, false, 1),
+                ),
+            )
+            val reorderedDelta = """
+                {
+                  "schemaVersion": 1,
+                  "fromRev": "$rev1",
+                  "toRev": "$rev2",
+                  "catalog": {
+                    "packs": [
+                      {"id":"sugar","name":"方糖","shortName":"方糖","mode":"full","mainCount":1},
+                      {"id":"toast","name":"拟物","shortName":"拟物","mode":"full","mainCount":1}
+                    ],
+                    "upsertItems": [],
+                    "removeItemIds": []
+                  },
+                  "mapping": {
+                    "schemaVersion": 1
+                  }
+                }
+            """.trimIndent()
+            assertTrue(
+                runCatching {
+                    RemoteCatalogRepository.applyDelta(
+                        twoPackCat,
+                        baseMap,
+                        RemoteCatalogRepository.parseDataDelta(reorderedDelta),
+                    )
+                }.isFailure,
+            )
+
+            // 5. Commit failure must NOT advance data.rev
+            val failCommitRes = repo.syncDataBundleInternal(
+                index = index,
+                cachedCatalog = baseCat,
+                cachedMapping = baseMap,
+                forceRefresh = true,
+                fetchDeltaText = { "{bad" },
+                fetchFullCatalog = { Result.success(ConditionalFetch(baseCat, notModified = false)) },
+                fetchFullMapping = { Result.success(ConditionalFetch(baseMap, notModified = false)) },
+                commitFull = { error("simulated disk failure") },
+            )
+            assertTrue(failCommitRes.isFailure)
+            assertEquals(rev1, repo.readLocalDataRev())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun enforcesTrustedUrlsSha256SchemaVersionAndSafeAppId() = runBlocking {
+        val evilIndex = """
+            {
+              "schemaVersion": 1,
+              "mirrors": [
+                {"name": "Local", "prefix": "https://127.0.0.1/"},
+                {"name": "Ok", "prefix": "https://gh-proxy.com/"}
+              ],
+              "catalogUrl": "http://tusi.cc/preview/data/catalog.json",
+              "mappingUrl": "https://evil.example/appfilter-bundle.json",
+              "imageBaseUrl": "https://192.168.1.1/img",
+              "catalogHashedUrl": "https://evil.example/catalog.json",
+              "mappingHashedUrl": "https://user:pass@tusi.cc/mapping.json",
+              "deltas": {
+                "prev": "https://evil.example/delta.json",
+                "good": "https://tusi.cc/preview/data/deltas/a-b.json"
+              },
+              "packs": []
+            }
+        """.trimIndent()
+        val parsed = RemoteCatalogRepository.parseRemoteIndex(evilIndex)
+        assertEquals(listOf("Ok"), parsed.mirrors.map { it.name })
+        assertEquals(RemoteCatalogRepository.DEFAULT_CATALOG_URL, parsed.catalogUrl)
+        assertEquals(RemoteCatalogRepository.DEFAULT_MAPPING_URL, parsed.mappingUrl)
+        assertEquals(RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL, parsed.imageBaseUrl)
+        assertEquals("", parsed.catalogHashedUrl)
+        assertEquals("", parsed.mappingHashedUrl)
+        assertEquals(setOf("good"), parsed.deltas.keys)
+
+        assertTrue(runCatching { RemoteCatalogRepository.parseRemoteIndex("""{"schemaVersion":2}""") }.isFailure)
+        assertTrue(runCatching { RemoteCatalogRepository.parseMappingBundle("""{"schemaVersion":2}""") }.isFailure)
+        assertTrue(
+            runCatching {
+                RemoteCatalogRepository.parseDataDelta("""{"schemaVersion":2,"catalog":{},"mapping":{"schemaVersion":1}}""")
+            }.isFailure,
+        )
+        assertTrue(
+            runCatching {
+                RemoteCatalogRepository.parseDataDelta("""{"schemaVersion":1,"catalog":{},"mapping":{"schemaVersion":2}}""")
+            }.isFailure,
+        )
+
+        val tempDir = Files.createTempDirectory("tusi-sha-test").toFile()
+        try {
+            val repo = RemoteCatalogRepository(baseDirOverride = tempDir)
+            val cacheFile = File(tempDir, "cat.json")
+            val body = """{"ok":true}"""
+            val prefix12 = SecurityIo.sha256Hex(body).take(12)
+            assertTrue(
+                runCatching {
+                    repo.fetchCachedWithEtag(
+                        cacheFile = cacheFile,
+                        cachedInMemory = null,
+                        forceRefresh = true,
+                        loadCached = { null },
+                        parse = { it },
+                        validate = {},
+                        fetchRemote = { HttpConditionalResponse.Modified(body, "\"e1\"") },
+                        expectedSha256 = "000000000000",
+                    )
+                }.isFailure,
+            )
+            val ok = repo.fetchCachedWithEtag(
+                cacheFile = cacheFile,
+                cachedInMemory = null,
+                forceRefresh = true,
+                loadCached = { null },
+                parse = { it },
+                validate = {},
+                fetchRemote = { HttpConditionalResponse.Modified(body, "\"e1\"") },
+                expectedSha256 = prefix12,
+            )
+            assertEquals(body, ok.value)
+            assertNull(repo.fetchLatestArtifact("../escape"))
+            assertNull(repo.fetchLatestArtifact("bad?id=1"))
         } finally {
             tempDir.deleteRecursively()
         }

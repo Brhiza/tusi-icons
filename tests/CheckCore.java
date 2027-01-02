@@ -347,12 +347,86 @@ public class CheckCore {
         }
     }
 
+    private static void testPackWriterEdgeCases() throws Exception {
+        File tmpDir = Files.createTempDirectory("check-core-packwriter").toFile();
+        try {
+            File srcApk = new File(tmpDir, "src.apk");
+            File outApk = new File(tmpDir, "out.unsigned");
+            byte[] arsc = "ARSC-EDGE".getBytes(StandardCharsets.UTF_8);
+            byte[] tpl = buildTinyTemplate(arsc, 2);
+            byte[] dummyPng = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1};
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(srcApk))) {
+                for (String[] pair : new String[][]{
+                        {"assets/catalog.tsv", "\ntoast_self\t吐司\t系统\tcom.alice.toast\t\n\n"},
+                        {"assets/aliases.tsv", "\n"},
+                        {"assets/official-variants.tsv", "\nshort\trow\n"},
+                        {"assets/launcher-labels.tsv", ""},
+                        {"assets/appfilter.xml", "<resources><item component=\"ComponentInfo{com.alice.toast/com.alice.toast.MainActivity}\" drawable=\"toast_self\"/></resources>"},
+                        {"assets/drawable.xml", "<resources><item drawable=\"toast_self\"/></resources>"},
+                        {"res/xml/drawable.xml", "<resources><item drawable=\"toast_self\"/></resources>"},
+                        {"assets/NOTICE.txt", "test\n"},
+                }) {
+                    zos.putNextEntry(new ZipEntry(pair[0]));
+                    zos.write(pair[1].getBytes(StandardCharsets.UTF_8));
+                    zos.closeEntry();
+                }
+                zos.putNextEntry(new ZipEntry("assets/custom_base.dat"));
+                zos.write(tpl);
+                zos.closeEntry();
+                zos.putNextEntry(new ZipEntry("res/drawable-nodpi-v4/toast_self.png"));
+                zos.write(dummyPng);
+                zos.closeEntry();
+                zos.putNextEntry(new ZipEntry("res/mipmap-xxhdpi-v4/ic_launcher.png"));
+                zos.write(dummyPng);
+                zos.closeEntry();
+            }
+            // Empty lines and short official-variants rows must not crash or pollute images map.
+            PackWriter writer = new PackWriter();
+            int count = writer.build(srcApk.getPath(), outApk, false, Collections.emptyMap(),
+                    Collections.emptyMap(), Collections.emptySet(), s -> {}, null, null, null, false, null, null);
+            check(count == 1, "expected 1 icon after skipping empty lines, got " + count);
+            check(writer.availableDrawable("") == null, "empty id must not be added to images map");
+
+            // Invalid UUID composed of 36 dashes must be rejected.
+            boolean rejectedBadUuid = false;
+            try {
+                Map<String, String> badChoices = Collections.singletonMap(
+                        "com.demo/Main", "u/------------------------------------");
+                new PackWriter().build(srcApk.getPath(), new File(tmpDir, "bad.unsigned"), false,
+                        Collections.emptyMap(), badChoices, Collections.emptySet(), s -> {}, null, tmpDir, null, false, null, null);
+            } catch (IOException expected) {
+                rejectedBadUuid = true;
+            }
+            check(rejectedBadUuid, "PackWriter must reject non-UUID u/----... choice");
+
+            // Cancelled build must not leave a truncated output or leftover temp file.
+            File cancelOut = new File(tmpDir, "cancelled.unsigned");
+            boolean cancelled = false;
+            try {
+                new PackWriter().build(srcApk.getPath(), cancelOut, false,
+                        Collections.emptyMap(), Collections.emptyMap(), Collections.emptySet(), s -> {},
+                        null, null, new java.util.concurrent.atomic.AtomicBoolean(true), false, null, null);
+            } catch (IOException expected) {
+                cancelled = true;
+            }
+            check(cancelled, "cancelled build should throw IOException");
+            check(!cancelOut.exists(), "cancelled build must not create output file");
+            File[] leftovers = tmpDir.listFiles((d, n) -> n.endsWith(".tmp"));
+            check(leftovers == null || leftovers.length == 0, "cancelled build must clean up temp file");
+        } finally {
+            File[] files = tmpDir.listFiles();
+            if (files != null) for (File f : files) f.delete();
+            tmpDir.delete();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         testRegionSeries();
         testPackMapping();
         testThemeArchiveByteCap();
         testResourcesArscAlignment();
         testMaskSlotsAndFallback();
+        testPackWriterEdgeCases();
         System.out.println("CheckCore 核心回归校验通过");
     }
 }

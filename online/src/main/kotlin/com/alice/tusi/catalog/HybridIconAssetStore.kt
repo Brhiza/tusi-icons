@@ -13,10 +13,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.time.Instant
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipFile
@@ -73,15 +72,19 @@ class HybridIconAssetStore(
         private const val MEM_CACHE_BYTES = 18 * 1024 * 1024
         private const val CONNECT_TIMEOUT_MS = 6_000
         private const val READ_TIMEOUT_MS = 12_000
+        private const val MAX_REMOTE_IMAGE_BYTES = 2 * 1024 * 1024
+        private const val MAX_DECODE_EDGE = 4096
+        private const val MAX_DECODED_PIXELS = 4_096L * 4_096L
         private val SAFE_ID_RE = Regex("^[a-z0-9_]+$")
-        private val PNG_MAGIC = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-        private val WEBP_RIFF = byteArrayOf(0x52, 0x49, 0x46, 0x46)
         val DEFAULT_MIRROR_PREFIXES = listOf(
             "https://gh-proxy.com/",
             "https://gh-proxy.org/",
             "https://cdn.gh-proxy.org/",
             "https://edgeone.gh-proxy.org/",
         )
+
+        internal fun isSafeAssetKey(key: IconAssetKey): Boolean =
+            SAFE_ID_RE.matches(key.normalizedStyle) && SAFE_ID_RE.matches(key.iconId)
 
         internal fun parseIsoEpochSeconds(raw: String?): Long {
             val trimmed = raw?.trim().orEmpty()
@@ -100,7 +103,11 @@ class HybridIconAssetStore(
             key: IconAssetKey,
             revisionSec: Long,
         ): String {
-            val base = imageBaseUrl.trimEnd('/')
+            require(isSafeAssetKey(key)) { "Invalid icon asset key" }
+            val base = imageBaseUrl.trim().trimEnd('/')
+            require(SecurityIo.isTrustedHttpsUrl(base, SecurityIo::isTrustedTusiHost)) {
+                "Untrusted image base URL"
+            }
             val path = "$base/${key.normalizedStyle}/${key.kind.pathSegment}/${key.iconId}.png"
             return if (revisionSec > 0L) "$path?v=$revisionSec" else path
         }
@@ -117,17 +124,8 @@ class HybridIconAssetStore(
         internal fun isInstalledApkFresh(installedVersionCode: Long, requiredVersionCode: Long): Boolean =
             requiredVersionCode <= 0L || installedVersionCode >= requiredVersionCode
 
-        internal fun looksLikeImageBytes(bytes: ByteArray): Boolean {
-            if (bytes.size < 16) return false
-            val isPng = PNG_MAGIC.indices.all { bytes[it] == PNG_MAGIC[it] }
-            if (isPng) return true
-            val isWebp = WEBP_RIFF.indices.all { bytes[it] == WEBP_RIFF[it] } &&
-                bytes[8] == 'W'.code.toByte() &&
-                bytes[9] == 'E'.code.toByte() &&
-                bytes[10] == 'B'.code.toByte() &&
-                bytes[11] == 'P'.code.toByte()
-            return isWebp
-        }
+        internal fun looksLikeImageBytes(bytes: ByteArray): Boolean =
+            SecurityIo.looksLikePngOrWebp(bytes)
     }
 
     fun syncCatalogRevisions(catalog: CatalogData?) {
@@ -214,7 +212,7 @@ class HybridIconAssetStore(
     }
 
     suspend fun loadBytes(key: IconAssetKey): ByteArray? = withContext(Dispatchers.IO) {
-        if (!SAFE_ID_RE.matches(key.iconId)) return@withContext null
+        if (!isSafeAssetKey(key)) return@withContext null
         if (localOnly) return@withContext readFromOwnApk(key)
         cleanupLegacyCacheIfNeeded()
 
@@ -223,8 +221,8 @@ class HybridIconAssetStore(
 
         // 2. Local versioned disk cache.
         val rev = revisionFor(key)
-        val cachedFile = diskFileFor(key, rev)
-        if (cachedFile.isFile && cachedFile.length() > 16L) {
+        val cachedFile = runCatching { diskFileFor(key, rev) }.getOrNull() ?: return@withContext null
+        if (cachedFile.isFile && cachedFile.length() in 16L..MAX_REMOTE_IMAGE_BYTES.toLong()) {
             runCatching { cachedFile.readBytes() }
                 .getOrNull()
                 ?.takeIf { looksLikeImageBytes(it) }
@@ -238,15 +236,8 @@ class HybridIconAssetStore(
         networkSemaphore.withPermit {
             val remote = fetchFromCdn(key, rev) ?: fetchFromCdn(key, rev) ?: return@withPermit null
             runCatching {
-                val parent = cachedFile.parentFile
-                parent?.mkdirs()
-                val tmp = File(parent, "${cachedFile.name}.tmp")
-                tmp.writeBytes(remote)
-                if (!tmp.renameTo(cachedFile)) {
-                    tmp.copyTo(cachedFile, overwrite = true)
-                    tmp.delete()
-                }
-                parent?.listFiles()?.forEach { sibling ->
+                SecurityIo.writeAtomicBytes(cachedFile, remote)
+                cachedFile.parentFile?.listFiles()?.forEach { sibling ->
                     if (sibling.isFile && isSiblingVersionFile(sibling.name, key.iconId, cachedFile.name)) {
                         sibling.delete()
                     }
@@ -451,61 +442,85 @@ class HybridIconAssetStore(
     }
 
     private fun fetchFromCdn(key: IconAssetKey, revisionSec: Long = revisionFor(key)): ByteArray? {
+        if (!isSafeAssetKey(key)) return null
         if (key.kind == IconAssetKind.ORIGINAL) {
             val branch = OriginalsCatalogStore.originalsBranchForStyle(key.normalizedStyle) ?: return null
+            if (!SAFE_ID_RE.matches(branch)) return null
             val rawUrl = "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/$branch/assets/smartisan/${key.iconId}.png"
-            val candidates = buildList {
-                mirrorPrefixes.forEach { prefix ->
-                    val clean = prefix.trim()
-                    if (clean.startsWith("https://")) add("${clean.trimEnd('/')}/$rawUrl")
-                }
-                add(rawUrl)
-            }.distinct()
-            for (urlStr in candidates) {
-                val bytes = fetchHttpsImage(urlStr)
+            val validMirrors = mirrorPrefixes.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }
+            val mirrorHosts = validMirrors.mapNotNull { runCatching { SecurityIo.normalizeHost(URI.create(it).host) }.getOrNull() }.toSet()
+            val mirrorAllow: (String) -> Boolean = { host ->
+                SecurityIo.isTrustedGithubAssetHost(host) ||
+                    mirrorHosts.any { SecurityIo.isHostOrSubdomain(host, it) }
+            }
+            for (prefix in validMirrors) {
+                val bytes = fetchHttpsImage(prefix + rawUrl, mirrorAllow)
                 if (bytes != null) return bytes
             }
-            return null
+            return fetchHttpsImage(rawUrl, SecurityIo::isTrustedGithubAssetHost)
         }
 
-        return fetchHttpsImage(buildCdnUrl(key, revisionSec))
+        val url = runCatching { buildCdnUrl(key, revisionSec) }.getOrNull() ?: return null
+        return fetchHttpsImage(url, SecurityIo::isTrustedTusiHost)
     }
 
-    private fun fetchHttpsImage(urlStr: String): ByteArray? = runCatching {
-        val url = URL(urlStr)
-        if (url.protocol != "https") throw IOException("Non-HTTPS blocked")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("User-Agent", "ToastIconAssistant/1.0")
-        }
-        try {
-            if (conn.responseCode !in 200..299) return@runCatching null
-            val bytes = conn.inputStream.use { it.readBytes() }
+    private fun fetchHttpsImage(
+        urlStr: String,
+        allowedHost: (String) -> Boolean,
+    ): ByteArray? = try {
+        SecurityIo.openHttpsWithRedirects(
+            startUrl = urlStr,
+            connectTimeoutMs = CONNECT_TIMEOUT_MS,
+            readTimeoutMs = READ_TIMEOUT_MS,
+            accept = "image/png,image/webp,*/*",
+            userAgent = "ToastIconAssistant/1.0",
+            allowedHost = allowedHost,
+        ).use { resp ->
+            if (resp.contentLength > MAX_REMOTE_IMAGE_BYTES.toLong()) return null
+            val stream = resp.inputStream ?: return null
+            val bytes = SecurityIo.readBytesLimited(stream, MAX_REMOTE_IMAGE_BYTES)
             if (looksLikeImageBytes(bytes)) bytes else null
-        } finally {
-            conn.disconnect()
         }
-    }.getOrNull()
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Exception) {
+        null
+    }
 
     internal fun diskFileFor(key: IconAssetKey, revisionSec: Long = revisionFor(key)): File {
+        require(isSafeAssetKey(key)) { "Invalid icon asset key" }
         val dirStyle = if (key.kind == IconAssetKind.ORIGINAL) {
             OriginalsCatalogStore.originalsPoolKeyForStyle(key.normalizedStyle) ?: key.normalizedStyle
         } else {
             key.normalizedStyle
         }
-        return File(File(diskCacheDir, "$dirStyle/${key.kind.pathSegment}"), diskCacheFileName(key.iconId, revisionSec))
+        require(SAFE_ID_RE.matches(dirStyle)) { "Invalid style directory" }
+        val target = File(File(diskCacheDir, "$dirStyle/${key.kind.pathSegment}"), diskCacheFileName(key.iconId, revisionSec))
+        val rootCanonical = diskCacheDir.canonicalFile.path
+        val targetCanonical = target.canonicalFile.path
+        require(targetCanonical.startsWith(rootCanonical + File.separator)) {
+            "Cache path escapes root directory"
+        }
+        return target
     }
 
     private fun decodeSampled(bytes: ByteArray, maxPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) {
-            sample *= 2
+        if (
+            bounds.outWidth <= 0 ||
+            bounds.outHeight <= 0 ||
+            bounds.outWidth > MAX_DECODE_EDGE ||
+            bounds.outHeight > MAX_DECODE_EDGE
+        ) {
+            return null
         }
+        val sample = SecurityIo.computeSampleSize(
+            outWidth = bounds.outWidth,
+            outHeight = bounds.outHeight,
+            maxPx = maxPx,
+            maxDecodedPixels = MAX_DECODED_PIXELS,
+        )
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888

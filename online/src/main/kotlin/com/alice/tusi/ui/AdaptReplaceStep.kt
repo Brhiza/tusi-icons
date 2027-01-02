@@ -1,5 +1,6 @@
 package com.alice.tusi.ui
 
+import com.alice.tusi.design.CheckIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,17 @@ internal fun AdaptReplaceStep(
     if (catalog == null || mapping == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (hub.config.isOfflinePack) {
-                OrangeEmptyState(title = "正在加载本地图库...")
+                val err = hub.lastError
+                if (err != null && !hub.refreshing) {
+                    OrangeEmptyState(
+                        title = "本地图库加载失败",
+                        description = err,
+                        actionText = "重试",
+                        onAction = { hub.refreshAll(forceRemote = false) },
+                    )
+                } else {
+                    OrangeEmptyState(title = "正在加载本地图库...")
+                }
             } else {
                 OrangeEmptyState(
                     title = "暂无云端图库",

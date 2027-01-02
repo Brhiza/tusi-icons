@@ -143,6 +143,12 @@ public class Check {
         try(java.util.zip.ZipFile src=new java.util.zip.ZipFile(args[0]);
             InputStream xml=src.getInputStream(src.getEntry("assets/appfilter.xml"))) {
             javax.xml.parsers.DocumentBuilderFactory dbf=javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
+            dbf.setFeature("http://xml.org/sax/features/external-general-entities",false);
+            dbf.setFeature("http://xml.org/sax/features/external-parameter-entities",false);
+            dbf.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd",false);
+            dbf.setXIncludeAware(false);
+            dbf.setExpandEntityReferences(false);
             org.w3c.dom.Document doc=dbf.newDocumentBuilder().parse(xml);
             org.w3c.dom.NodeList nodes=doc.getElementsByTagName("item");
             for(int i=0;i<nodes.getLength();i++) {

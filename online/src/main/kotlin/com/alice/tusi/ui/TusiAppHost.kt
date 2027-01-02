@@ -1,5 +1,6 @@
 package com.alice.tusi.ui
 
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,6 +53,9 @@ import com.alice.toast.ToastAppearanceBridge
 import com.alice.toast.TusiToastOverlay
 import com.alice.toast.WizardStepperBar
 import com.alice.toast.wizardStepTransition
+import com.alice.tusi.design.RefreshIcon
+import com.alice.tusi.design.TusiThemeShell
+import com.alice.tusi.packer.DirectThemeDirectoryWriter
 import com.alice.tusi.packer.ThemeExportTarget
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -148,17 +152,23 @@ fun TusiAppHost(
             }
         }
 
+        val requestLegacyStorageLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            hubState.onLegacyStoragePermissionResult(granted)
+        }
+
         val exportMagiskOrPngLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("application/zip"),
         ) { uri ->
             val targetName = hubState.pendingThemeTargetName
             hubState.pendingThemeTargetName = null
             val target = targetName?.let { n -> ThemeExportTarget.entries.firstOrNull { it.name == n } }
-            if (uri != null) {
-                if (target == ThemeExportTarget.MAGISK) {
-                    hubState.exportOnlineTheme(target = ThemeExportTarget.MAGISK, destUri = uri)
-                } else {
-                    hubState.exportPngZipToUri(uri)
+            if (uri != null && target != null) {
+                when (target) {
+                    ThemeExportTarget.MAGISK -> hubState.exportOnlineTheme(target = ThemeExportTarget.MAGISK, destUri = uri)
+                    ThemeExportTarget.PNG_ZIP -> hubState.exportPngZipToUri(uri)
+                    else -> Unit
                 }
             }
         }
@@ -391,6 +401,9 @@ fun TusiAppHost(
                                     hubState.pendingThemeTargetName = ThemeExportTarget.PNG_ZIP.name
                                     exportMagiskOrPngLauncher.launch(suggested)
                                 },
+                                onDirectExportVendorTheme = { target ->
+                                    hubState.requestDirectVendorExport(target)
+                                },
                             )
                         }
                     }
@@ -444,6 +457,47 @@ fun TusiAppHost(
                 ) {
                     OrangeText(
                         text = "安装更新或图标包 APK 需要允许「${config.appTitle}」安装未知应用。授权返回后将自动继续安装。",
+                        color = colors.textSecondary,
+                    )
+                }
+
+                val promptTarget = hubState.directStoragePromptTarget
+                val promptRelDir = promptTarget?.let { DirectThemeDirectoryWriter.directRelativeDirFor(it) }.orEmpty()
+                val promptBody = if (DirectThemeDirectoryWriter.requiresManageAllFilesSettings()) {
+                    "开启「所有文件访问权限」后，可将 .${promptTarget?.extension.orEmpty()} 主题直接写入内部存储 $promptRelDir/，无需手动复制；不想授权可点「改用另存为」。"
+                } else {
+                    "授予存储权限后，可将 .${promptTarget?.extension.orEmpty()} 主题直接写入内部存储 $promptRelDir/，无需手动复制；不想授权可点「改用另存为」。"
+                }
+                OrangeDialog(
+                    visible = promptTarget != null,
+                    onDismissRequest = { hubState.directStoragePromptTarget = null },
+                    title = "授权写入 $promptRelDir/",
+                    confirmText = "去授权",
+                    onConfirm = {
+                        val target = promptTarget ?: return@OrangeDialog
+                        hubState.directStoragePromptTarget = null
+                        hubState.pendingDirectStorageExportTarget = target
+                        if (DirectThemeDirectoryWriter.requiresManageAllFilesSettings()) {
+                            if (!DirectThemeDirectoryWriter.openManageAllFilesSettings(activity)) {
+                                hubState.pendingDirectStorageExportTarget = null
+                                hubState.toast("无法打开权限页，可改用「另存为」")
+                            }
+                        } else {
+                            requestLegacyStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        }
+                    },
+                    dismissText = "改用另存为",
+                    onDismiss = {
+                        val target = promptTarget
+                        hubState.directStoragePromptTarget = null
+                        if (target != null) {
+                            hubState.pendingThemeTargetName = target.name
+                            exportThemeLauncher.launch(target.suggestedFileName(hubState.activeRecipe.primaryStyleId))
+                        }
+                    },
+                ) {
+                    OrangeText(
+                        text = promptBody,
                         color = colors.textSecondary,
                     )
                 }

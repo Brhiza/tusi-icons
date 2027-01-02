@@ -212,9 +212,24 @@ def _cmd_sync(args):
 
 
 def _cmd_build_app(args):
-    task = 'assembleDebug' if args.mode == 'debug' else 'assembleRelease'
+    task = ':app-online:assembleDebug' if args.mode == 'debug' else ':app-online:assembleRelease'
     subprocess.run(
-        [str(ROOT / 'gradlew'), task, '-PtoastMode=online', '--console=plain'],
+        [str(ROOT / 'gradlew'), task, '--console=plain'],
+        cwd=ROOT, check=True,
+    )
+
+
+def _cmd_build_assistant(args):
+    task = ':app-assistant:assembleDebug' if args.mode == 'debug' else ':app-assistant:assembleRelease'
+    subprocess.run(
+        [str(ROOT / 'gradlew'), task, '--console=plain'],
+        cwd=ROOT, check=True,
+    )
+
+
+def _cmd_check_all(args):
+    subprocess.run(
+        [str(ROOT / 'gradlew'), 'verifyUnified', '--console=plain'],
         cwd=ROOT, check=True,
     )
 
@@ -641,9 +656,16 @@ def build_parser():
     ps.add_argument('targets', nargs='*', default=['all'], help='all / release / developing / 风格键')
     ps.set_defaults(func=_cmd_sync)
 
-    pba = sub.add_parser('build-app', help='构建在线吐司图标应用（-PtoastMode=online）')
+    pba = sub.add_parser('build-app', help='构建在线吐司图标应用（:app-online）')
     pba.add_argument('--mode', choices=('debug', 'release'), default='debug')
     pba.set_defaults(func=_cmd_build_app)
+
+    pbas = sub.add_parser('build-assistant', help='构建吐司主题助手（:app-assistant）')
+    pbas.add_argument('--mode', choices=('debug', 'release'), default='debug')
+    pbas.set_defaults(func=_cmd_build_assistant)
+
+    pca = sub.add_parser('check-all', help='运行统一多模块全部单测与编译冒烟校验（verifyUnified）')
+    pca.set_defaults(func=_cmd_check_all)
 
     pb = sub.add_parser('build', help='在对应产品工作区执行构建（支持多目标）')
     pb.add_argument('targets', nargs='+', help='all / release / developing / 风格键')
