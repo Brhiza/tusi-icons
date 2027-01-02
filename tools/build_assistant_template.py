@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the generic self-pack TPL1 template bundled into toast-theme-assistant.
+"""Build the generic self-pack TPL1 template bundled into online app (`online/assets/custom_tusi.dat`).
 
-Generates app/src/main/assets/custom_assistant.dat containing compiled skeleton
+Generates online/assets/custom_tusi.dat containing compiled skeleton
 resources (resources.arsc, AndroidManifest.xml) with 1,024 local
-icon slots and 3 mask layer slots so the assistant can synthesize and v2-sign
+icon slots and 3 mask layer slots so the app can synthesize and v2-sign
 code-free resource-only custom icon pack APKs directly on device without installing
 any full icon pack APK.
 """

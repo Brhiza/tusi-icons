@@ -76,12 +76,24 @@ jobs:
           def run_out(*cmd):
               return subprocess.check_output(cmd, text=True).strip()
 
-          def read_version(branch):
+          def read_pack_meta(branch):
               subprocess.run(['git', 'fetch', '--depth=1', 'origin', branch], check=True)
               xml_text = run_out('git', 'show', 'FETCH_HEAD:AndroidManifest.xml')
               root = ET.fromstring(xml_text)
               ns = '{http://schemas.android.com/apk/res/android}'
-              return (root.get(f'{ns}versionName') or '').strip()
+              ver = (root.get(f'{ns}versionName') or '').strip()
+              tier = None
+              try:
+                  pj_text = run_out('git', 'show', 'FETCH_HEAD:pack.json')
+                  pj = json.loads(pj_text)
+                  if pj.get('tier') in ('release', 'developing'):
+                      tier = pj['tier']
+              except (subprocess.CalledProcessError, ValueError):
+                  tier = None
+              return ver, tier
+
+          def read_version(branch):
+              return read_pack_meta(branch)[0]
 
           raw_styles = os.environ.get('INPUT_STYLES', '').strip()
           refs_out = run_out('git', 'ls-remote', '--heads', 'origin', 'refs/heads/pack/*')
@@ -107,15 +119,17 @@ jobs:
           else:
               chosen = []
               for st in remote_styles:
-                  ver = read_version(f'pack/{st}')
-                  if ver and '-' not in ver:
+                  ver, tier = read_pack_meta(f'pack/{st}')
+                  if tier == 'developing':
+                      print(f'跳过开发中分支：pack/{st} (tier=developing, versionName={ver!r})')
+                  elif ver and '-' not in ver and (tier == 'release' or tier is None):
                       chosen.append(st)
                   else:
-                      print(f'跳过开发/预发布分支：pack/{st} (versionName={ver!r})')
+                      print(f'跳过开发/预发布分支：pack/{st} (tier={tier!r}, versionName={ver!r})')
               if 'toast' in chosen:
                   chosen = ['toast'] + [s for s in chosen if s != 'toast']
               if not chosen:
-                  sys.exit('错误：未发现任何正式 pack/* 分支（versionName 不含 -）')
+                  sys.exit('错误：未发现任何正式 pack/* 分支（tier=release 且 versionName 不含 -）')
 
           tag = os.environ.get('INPUT_TAG', '').strip()
           if not tag:
@@ -191,7 +205,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'settings.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', '**/build.gradle.kts', 'settings.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
       - uses: android-actions/setup-android@v3
         with:
@@ -427,13 +441,58 @@ jobs:
               echo "错误：Release $TAG 已存在且未开启 clobber" >&2
               exit 1
             fi
+            gh release view "$TAG" -R "$REPO" --json body -q .body > release-dist/old-notes.md
+            python3 - <<'PY'
+          from pathlib import Path
+          import re
+          old_p = Path('release-dist/old-notes.md')
+          new_p = Path('release-dist/release-notes.md')
+          old_text = old_p.read_text(encoding='utf-8') if old_p.is_file() else ''
+          new_text = new_p.read_text(encoding='utf-8')
+          row_re = re.compile(r'^\| ([^|]+?) \| v[^|]+ \|')
+          new_rows = {}
+          for ln in new_text.splitlines():
+              m = row_re.match(ln)
+              if m:
+                  new_rows[m.group(1).strip()] = ln
+          if old_text.strip() and '| 图标包 | 版本 | 大小 | SHA-256 |' in old_text and new_rows:
+              merged = []
+              seen = set()
+              inserted = False
+              for ln in old_text.splitlines():
+                  m = row_re.match(ln)
+                  if m:
+                      name = m.group(1).strip()
+                      if name in new_rows:
+                          merged.append(new_rows[name])
+                          seen.add(name)
+                      else:
+                          merged.append(ln)
+                      inserted = True
+                  else:
+                      if inserted and not seen.issuperset(new_rows.keys()) and ln.strip() == '':
+                          for name, rln in new_rows.items():
+                              if name not in seen:
+                                  merged.append(rln)
+                                  seen.add(name)
+                      merged.append(ln)
+              if inserted and not seen.issuperset(new_rows.keys()):
+                  for name, rln in new_rows.items():
+                      if name not in seen:
+                          merged.append(rln)
+              new_p.write_text('\n'.join(merged) + '\n', encoding='utf-8')
+          PY
             gh release upload "$TAG" "${assets[@]}" -R "$REPO" --clobber
             gh release edit "$TAG" -R "$REPO" --notes-file release-dist/release-notes.md
           else
+            TARGET_BRANCH="pack/toast"
+            if ! git ls-remote --exit-code --heads origin "refs/heads/${TARGET_BRANCH}" >/dev/null 2>&1; then
+              TARGET_BRANCH="main"
+            fi
             gh release create "$TAG" "${assets[@]}" -R "$REPO" \
               --title "吐司图标包合集 $TAG" \
               --notes-file release-dist/release-notes.md \
-              --target pack/toast \
+              --target "$TARGET_BRANCH" \
               --latest
           fi
           echo "发布完成：https://github.com/$REPO/releases/tag/$TAG"
