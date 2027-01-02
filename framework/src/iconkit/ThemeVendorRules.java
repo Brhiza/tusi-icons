@@ -444,7 +444,7 @@ public final class ThemeVendorRules {
         new SystemFallback("com.vivo.usercenter", "app_vivo_usercenter", false),
         new SystemFallback("com.vivo.cowork", "app_vivo_cowork", false),
         new SystemFallback("com.vivo.car.networking", "toast_vivo_car", false),
-        new SystemFallback("com.vivo.vhome", "icon2ac7d03b", false),
+        new SystemFallback("com.vivo.vhome", "app_vivo_vhome", false),
         new SystemFallback("com.vivo.easyshare", "icon5fe0b167", false),
         new SystemFallback("com.vivo.wallet", "icon8af3ce61", false),
         new SystemFallback("com.vivo.weather", "icone913221f", false),
