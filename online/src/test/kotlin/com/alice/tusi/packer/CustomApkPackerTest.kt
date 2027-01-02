@@ -269,6 +269,16 @@ class CustomApkPackerTest {
         assertEquals(IconAssetKind.MAIN, extras[0].key.kind)
         assertEquals(IconAssetKind.SERIES, extras[1].key.kind)
         assertEquals("series_item_t2", extras[1].key.iconId)
+
+        val fullExtras = CustomApkPacker.resolveCoreExtras(
+            recipe = recipe,
+            catalog = catalog,
+            mapping = mapping,
+            excludedComponents = setOf("com.t1.installed/A"),
+            excludedPackages = setOf("com.t1.installed"),
+            includeFullCatalog = true,
+        )
+        assertEquals(listOf("item_t1", "item_t2", "item_other"), fullExtras.map { it.itemId })
     }
 
     @Test

@@ -15,7 +15,7 @@ def main():
     parser.add_argument('--pack', type=Path, default=ROOT, help='产品工作区根目录（默认当前目录）')
     parser.add_argument('--dry-run', action='store_true', help='仅预检统计，不写入文件')
     parser.add_argument('--force', action='store_true', help='即使已达标也强制重采样')
-    parser.add_argument('--no-studio', action='store_true', help='不同步更新本机 tusi-studio 记录')
+    parser.add_argument('--no-studio', action='store_true', help='不同步更新本机 tusi-icons-studio 记录')
     parser.add_argument('--jobs', type=int, help='并发进程数')
     args = parser.parse_args()
 
