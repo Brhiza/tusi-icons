@@ -91,4 +91,124 @@ class HybridIconAssetStoreTest {
         assertTrue(SecurityIo.resolveSafeRedirect("https://tusi.cc/a", "https://evil.example/b", SecurityIo::isTrustedTusiHost) == null)
         assertTrue(SecurityIo.resolveSafeRedirect("https://tusi.cc/a", "https://user:pass@tusi.cc/b", SecurityIo::isTrustedTusiHost) == null)
     }
+
+    @Test
+    fun buildGithubRawUrlMapsBranchesAndRejectsTraversal() {
+        assertEquals(
+            "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/ios6/res/drawable-nodpi/iconbe3df197.png",
+            HybridIconAssetStore.buildGithubRawUrl(IconAssetKey("crystal", IconAssetKind.MAIN, "iconbe3df197")),
+        )
+        assertEquals(
+            "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/toast/res/mipmap-xxhdpi/ic_launcher.png",
+            HybridIconAssetStore.buildGithubRawUrl(IconAssetKey("toast", IconAssetKind.MAIN, "toast_self")),
+        )
+        assertEquals(
+            "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/glass/assets/series/series_bank.png",
+            HybridIconAssetStore.buildGithubRawUrl(IconAssetKey("glass", IconAssetKind.SERIES, "series_bank")),
+        )
+        assertEquals(
+            "https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/ios6/assets/smartisan/s_0123456789abcdef0123456789abcdef.png",
+            HybridIconAssetStore.buildGithubRawUrl(
+                IconAssetKey("crystal", IconAssetKind.ORIGINAL, "s_0123456789abcdef0123456789abcdef"),
+            ),
+        )
+        assertEquals(
+            null,
+            HybridIconAssetStore.buildGithubRawUrl(IconAssetKey("glass", IconAssetKind.ORIGINAL, "s_0123456789abcdef0123456789abcdef")),
+        )
+        assertEquals(
+            null,
+            HybridIconAssetStore.buildGithubRawUrl(IconAssetKey("../toast", IconAssetKind.MAIN, "foo")),
+        )
+    }
+
+    @Test
+    fun partitionMirrorsPinsPreferredAndDemotesCooledDown() {
+        val mirrors = listOf(
+            "https://gh-proxy.com/",
+            "https://gh-proxy.org/",
+            "https://cdn.gh-proxy.org/",
+            "http://insecure.example/",
+        )
+        val cooldown = mapOf(
+            "https://gh-proxy.com/" to 2_000L,
+            "https://gh-proxy.org/" to 500L,
+        )
+        val (active, cooled) = HybridIconAssetStore.partitionMirrors(
+            mirrors = mirrors,
+            preferred = "https://cdn.gh-proxy.org/",
+            cooldownUntilMs = cooldown,
+            nowMs = 1_000L,
+        )
+        assertEquals(listOf("https://cdn.gh-proxy.org/", "https://gh-proxy.org/"), active)
+        assertEquals(listOf("https://gh-proxy.com/"), cooled)
+    }
+
+    @Test
+    fun buildAssetTargetsCombinesMirrorsAndJsDelivrAndRejectsUnsafeKeys() {
+        val targets = HybridIconAssetStore.buildAssetTargets(
+            key = IconAssetKey("crystal", IconAssetKind.MAIN, "iconbe3df197"),
+            mirrors = listOf("https://gh-proxy.org/", "http://insecure.example/"),
+        )
+        assertEquals(1 + MirrorRouter.JSDELIVR_HOSTS.size, targets.size)
+        assertEquals(
+            "https://gh-proxy.org/https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/ios6/res/drawable-nodpi/iconbe3df197.png",
+            targets[0].url,
+        )
+        assertTrue(
+            targets.any {
+                it.isJsDelivr &&
+                    it.url == "https://fastly.jsdelivr.net/gh/Brhiza/tusi-icons@pack/ios6/res/drawable-nodpi/iconbe3df197.png"
+            },
+        )
+        val toastTargets = HybridIconAssetStore.buildAssetTargets(
+            key = IconAssetKey("toast", IconAssetKind.MAIN, "toast_self"),
+            mirrors = emptyList(),
+        )
+        assertTrue(
+            toastTargets.any {
+                it.url == "https://cdn.jsdelivr.net/gh/Brhiza/tusi-icons@pack/toast/res/mipmap-xxhdpi/ic_launcher.png"
+            },
+        )
+        assertTrue(
+            HybridIconAssetStore.buildAssetTargets(
+                key = IconAssetKey("../bad", IconAssetKind.MAIN, "icon1"),
+                mirrors = listOf("https://gh-proxy.org/"),
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun buildDynamicAssetTargetsMapsBranchAndRejectsTraversal() {
+        val targets = HybridIconAssetStore.buildDynamicAssetTargets(
+            styleId = "crystal",
+            fileName = "meta.json",
+            mirrors = listOf("https://gh-proxy.org/", "http://insecure.example/"),
+        )
+        assertEquals(1 + MirrorRouter.JSDELIVR_HOSTS.size, targets.size)
+        assertEquals(
+            "https://gh-proxy.org/https://raw.githubusercontent.com/Brhiza/tusi-icons/pack/ios6/assets/dynamic/meta.json",
+            targets[0].url,
+        )
+        assertTrue(
+            targets.any {
+                it.isJsDelivr &&
+                    it.url == "https://fastly.jsdelivr.net/gh/Brhiza/tusi-icons@pack/ios6/assets/dynamic/meta.json"
+            },
+        )
+        assertTrue(
+            HybridIconAssetStore.buildDynamicAssetTargets(
+                styleId = "toast",
+                fileName = "../secret.png",
+                mirrors = listOf("https://gh-proxy.org/"),
+            ).isEmpty(),
+        )
+        assertTrue(
+            HybridIconAssetStore.buildDynamicAssetTargets(
+                styleId = "../toast",
+                fileName = "meta.json",
+                mirrors = listOf("https://gh-proxy.org/"),
+            ).isEmpty(),
+        )
+    }
 }
