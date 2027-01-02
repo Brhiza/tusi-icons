@@ -1,5 +1,6 @@
 package com.alice.tusi.ui
 
+import com.alice.tusi.design.SearchIcon
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -351,7 +352,16 @@ internal fun AppsReplaceTab(
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.primary,
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    val autoMaskOn = recipe.unadaptedMaskFor(primaryStyle)
+                                    OrangeChip(
+                                        label = if (autoMaskOn) "自动遮罩：开" else "自动遮罩：关",
+                                        selected = autoMaskOn,
+                                        minHeight = 30.dp,
+                                        cornerRadius = 8.dp,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                        onClick = { hub.updateUnadaptedMask(!autoMaskOn) },
+                                    )
                                     if (hub.lastAutoAdaptBackup != null && hub.lastAutoAdaptBackup?.recipeId == recipe.id) {
                                         OrangeButton(
                                             text = "撤销",
@@ -419,7 +429,8 @@ internal fun AppsReplaceTab(
                         app = app,
                         resolvedSrc = src,
                         primaryStyleId = recipe.primaryStyleId,
-                        appearanceCode = recipe.appearanceCode,
+                        appearanceCode = recipe.appearanceCodeFor(primaryStyle),
+                        autoMaskEnabled = recipe.unadaptedMaskFor(primaryStyle),
                         onOpenGeneric = {
                             hub.pendingReplaceInitialTab = 2
                             hub.pendingCompareApp = app
@@ -485,9 +496,19 @@ internal fun AppsReplaceTab(
                                 is ResolvedIconSource.MaskedOriginal -> MaskedAppPreviewImage(
                                     packageName = app.packageName,
                                     primaryStyleId = recipe.primaryStyleId,
-                                    appearanceCode = recipe.appearanceCode,
+                                    appearanceCode = recipe.appearanceCodeFor(primaryStyle),
                                     size = 46.dp,
                                 )
+                                ResolvedIconSource.Unadapted -> if (recipe.unadaptedMaskFor(primaryStyle)) {
+                                    MaskedAppPreviewImage(
+                                        packageName = app.packageName,
+                                        primaryStyleId = recipe.primaryStyleId,
+                                        appearanceCode = recipe.appearanceCodeFor(primaryStyle),
+                                        size = 46.dp,
+                                    )
+                                } else {
+                                    SystemAppIconImage(app.packageName, 46.dp)
+                                }
                                 else -> SystemAppIconImage(app.packageName, 46.dp)
                             }
                             if (hasOverride) {
@@ -530,6 +551,7 @@ private fun PendingAppRow(
     resolvedSrc: ResolvedIconSource,
     primaryStyleId: String,
     appearanceCode: String,
+    autoMaskEnabled: Boolean = false,
     onOpenGeneric: () -> Unit,
     onOpenLibrary: () -> Unit,
     onApplyMask: () -> Unit,
@@ -632,16 +654,29 @@ private fun PendingAppRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                SystemAppIconImage(app.packageName, 34.dp)
-                OrangeText(
-                    text = app.label,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                if (autoMaskEnabled) {
+                    MaskedAppPreviewImage(
+                        packageName = app.packageName,
+                        primaryStyleId = primaryStyleId,
+                        appearanceCode = appearanceCode,
+                        size = 34.dp,
+                    )
+                } else {
+                    SystemAppIconImage(app.packageName, 34.dp)
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    OrangeText(
+                        text = app.label,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (autoMaskEnabled) {
+                        OrangeText(text = "自动遮罩", fontSize = 11.sp, color = colors.primary, maxLines = 1)
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),

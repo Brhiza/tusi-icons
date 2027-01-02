@@ -101,6 +101,17 @@ public class Grade {
         g.dispose();
         ImageIO.write(sheet,"png",dir.resolve("toast-color.png").toFile());
     }
+    private static Path resolveSource(String name) {
+        if(name==null || name.isEmpty()) throw new IllegalArgumentException("空文件名");
+        Path candidate=Path.of(name);
+        if(candidate.isAbsolute()) throw new SecurityException("禁止绝对路径: "+name);
+        Path base=SOURCE.toAbsolutePath().normalize();
+        Path resolved=base.resolve(candidate).normalize();
+        if(!resolved.startsWith(base) || resolved.equals(base)) {
+            throw new SecurityException("路径越界: "+name);
+        }
+        return resolved;
+    }
     public static void main(String[] args) throws Exception {
         ImageIO.setUseCache(false);
         if(args.length<1) throw new IllegalArgumentException("用法: Grade build <输出目录> [@清单|文件...] | preview");
@@ -114,10 +125,10 @@ public class Grade {
             for(int i=2;i<args.length;i++) {
                 if(args[i].startsWith("@")) {
                     for(String name:Files.readAllLines(Path.of(args[i].substring(1)),StandardCharsets.UTF_8)) {
-                        if(!name.isEmpty()) inputs.add(SOURCE.resolve(name));
+                        if(!name.isEmpty()) inputs.add(resolveSource(name));
                     }
                 } else {
-                    inputs.add(SOURCE.resolve(args[i]));
+                    inputs.add(resolveSource(args[i]));
                 }
             }
         } else {

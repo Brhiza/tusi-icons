@@ -1,4 +1,4 @@
-package com.alice.tusi.ui
+package com.alice.tusi.design
 
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
@@ -20,7 +20,7 @@ import com.orange.glass.OrangeGlassQuality
 private val TOAST_SEED_COLOR = Color(0xFFB04518)
 
 @Composable
-internal fun TusiThemeShell(
+fun TusiThemeShell(
     activity: ComponentActivity,
     content: @Composable () -> Unit,
 ) {

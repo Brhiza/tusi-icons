@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -26,13 +27,21 @@ from templates import TINY, write_bundle  # noqa: E402
 NS = "{http://schemas.android.com/apk/res/android}"
 LOCAL_SLOT_COUNT = 1024
 PACKAGE_NAME = "com.alice.tusi.custom"
+PKG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$")
 APP_LABEL = "吐司自选"
 DEFAULT_OUT = ROOT / "online" / "assets" / "custom_tusi.dat"
 
 MIN_XML = b'<?xml version="1.0" encoding="utf-8"?>\n<resources/>\n'
 
 
+def _validate_package_name(package_name: str) -> str:
+    if not isinstance(package_name, str) or not PKG_RE.fullmatch(package_name):
+        raise ValueError(f"无效的包名：{package_name}")
+    return package_name
+
+
 def build_manifest_xml(package_name: str = PACKAGE_NAME) -> str:
+    _validate_package_name(package_name)
     return (
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
         f'package="{package_name}" android:versionCode="1" android:versionName="1.0.0">\n'
@@ -135,6 +144,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--package", default=PACKAGE_NAME)
     args = ap.parse_args()
+    _validate_package_name(args.package)
     build_template(args.out, args.package)
     return 0
 

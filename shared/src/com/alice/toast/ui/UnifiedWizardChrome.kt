@@ -1,6 +1,8 @@
 package com.alice.toast
 
 import android.os.Build
+import com.alice.tusi.deploy.OemBrand
+import com.alice.tusi.deploy.OemBrandDetector
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
@@ -257,24 +259,21 @@ internal fun deviceApplyGuideHintForFormat(
     isApk: Boolean,
     isVendorTheme: Boolean,
 ): String {
-    val brand = (Build.BRAND ?: "").lowercase(Locale.ROOT)
-    val maker = (Build.MANUFACTURER ?: "").lowercase(Locale.ROOT)
-    val combined = "$brand $maker"
     if (isApk) {
-        return when {
-            "oppo" in combined || "oneplus" in combined || "realme" in combined || "oplus" in combined ->
+        return when (OemBrandDetector.detectCurrent()) {
+            OemBrand.OPPO ->
                 "启用路径：设置 → 壁纸与个性化 → 图标 → 选择已安装的图标包"
-            "vivo" in combined || "iqoo" in combined ->
+            OemBrand.VIVO ->
                 "启用路径：OriginOS 7 设置 → 桌面、锁屏与壁纸 → 图标（旧版请改用 .itz）"
-            "samsung" in combined ->
+            OemBrand.SAMSUNG ->
                 "启用路径：Good Lock → Theme Park → 图标 → 选择已安装的图标包"
-            "xiaomi" in combined || "redmi" in combined || "poco" in combined || "blackshark" in combined ->
+            OemBrand.XIAOMI ->
                 "提示：澎湃 / MIUI 系统桌面通常不支持直接选图标包，建议改用 .mtz 主题或第三方桌面"
-            "huawei" in combined ->
+            OemBrand.HUAWEI ->
                 "提示：鸿蒙 / EMUI 系统桌面通常不支持直接选图标包，建议改用 .hwt 主题"
-            "honor" in combined || "hihonor" in combined ->
+            OemBrand.HONOR ->
                 "提示：MagicOS 系统桌面通常不支持直接选图标包，建议改用 .hnt 主题"
-            else -> "启用路径：在系统或桌面启动器的图标设置中选择已安装的图标包即可生效"
+            OemBrand.GENERIC -> "启用路径：在系统或桌面启动器的图标设置中选择已安装的图标包即可生效"
         }
     }
     if (!isVendorTheme) {
