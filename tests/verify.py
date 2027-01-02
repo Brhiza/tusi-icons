@@ -184,6 +184,11 @@ for path in cli.apks:
                 staged_names = {p.name for p in cli.graded_dir.glob('*.png')}
                 extras = staged_names - src_names
                 allowed_extras = {f'calendar_d{i}.png' for i in range(1, 32)} if has_dynamic_cal else set()
+                mask_dir = assets / 'masks' / product.style
+                if mask_dir.is_dir():
+                    for src_name, dst_name in (('back.png', 'toast_mask_back.png'), ('cut.png', 'toast_mask_cut.png'), ('upon.png', 'toast_mask_upon.png')):
+                        if (mask_dir / src_name).is_file():
+                            allowed_extras.add(dst_name)
                 if not src_names <= staged_names or not extras <= allowed_extras:
                     raise ValueError(f'暂存图标目录与源图不符：缺少 {len(src_names - staged_names)}，多余 {sorted(extras - allowed_extras)[:10]}')
                 for name in src_names:
