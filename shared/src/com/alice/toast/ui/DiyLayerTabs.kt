@@ -754,6 +754,7 @@ internal fun DiyBackdropTab(
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary,
                         )
+                        val imageClipped = backdrop.clipShape || backdrop.squircle
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -762,11 +763,12 @@ internal fun DiyBackdropTab(
                                 val nextCorner = if (cut && (backdrop.corner == 0 || backdrop.corner >= 48)) 25
                                 else backdrop.corner
                                 val previewBd = remember(backdrop, cut, nextCorner) {
-                                    backdrop.copy(squircle = cut, corner = nextCorner)
+                                    if (cut) backdrop.copy(clipShape = true, corner = nextCorner)
+                                    else backdrop.copy(clipShape = false, squircle = false)
                                 }
                                 DiyRenderedSampleCard(
                                     label = label,
-                                    selected = backdrop.squircle == cut,
+                                    selected = imageClipped == cut,
                                     darkStage = IconBackdrop.needsDarkPreview(previewBd, tone),
                                     renderer = renderer,
                                     backdrop = previewBd,
@@ -783,6 +785,7 @@ internal fun DiyBackdropTab(
             }
         }
 
+        val imageClipped = backdrop.clipShape || backdrop.squircle
         OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 OrangeText(
@@ -791,38 +794,48 @@ internal fun DiyBackdropTab(
                     fontWeight = FontWeight.SemiBold,
                     color = colors.textPrimary,
                 )
-                if (!backdrop.isImagePlate() || backdrop.squircle) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        CORNER_PRESETS.forEach { cp ->
-                            val previewBd = remember(backdrop, cp.corner, cp.squircle) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CORNER_PRESETS.forEach { cp ->
+                        val previewBd = remember(backdrop, cp.corner, cp.squircle) {
+                            if (backdrop.isImagePlate()) {
+                                backdrop.copy(corner = cp.corner, squircle = cp.squircle, clipShape = true)
+                            } else {
                                 backdrop.copy(corner = cp.corner, squircle = cp.squircle)
                             }
-                            DiyRenderedSampleCard(
-                                label = cp.label,
-                                selected = backdrop.corner == cp.corner && backdrop.squircle == cp.squircle,
-                                darkStage = IconBackdrop.needsDarkPreview(previewBd, tone),
-                                renderer = renderer,
-                                backdrop = previewBd,
-                                tone = tone,
-                                modifier = Modifier.weight(1f),
-                                previewHeight = COMPACT_PREVIEW_HEIGHT,
-                                iconSize = COMPACT_ICON_SIZE,
-                                onClick = { onEmit(previewBd, tone) },
-                            )
                         }
+                        DiyRenderedSampleCard(
+                            label = cp.label,
+                            selected = (!backdrop.isImagePlate() || imageClipped) &&
+                                backdrop.corner == cp.corner && backdrop.squircle == cp.squircle,
+                            darkStage = IconBackdrop.needsDarkPreview(previewBd, tone),
+                            renderer = renderer,
+                            backdrop = previewBd,
+                            tone = tone,
+                            modifier = Modifier.weight(1f),
+                            previewHeight = COMPACT_PREVIEW_HEIGHT,
+                            iconSize = COMPACT_ICON_SIZE,
+                            onClick = { onEmit(previewBd, tone) },
+                        )
                     }
-                    DiyResettableSlider(
-                        label = "底板圆角",
-                        valueText = "${backdrop.corner}",
-                        value = backdrop.corner,
-                        defaultValue = defPreset.corner,
-                        range = 0..50,
-                        onChange = { onEmit(backdrop.copy(corner = it), tone) },
-                    )
                 }
+                DiyResettableSlider(
+                    label = "底板圆角",
+                    valueText = "${backdrop.corner}",
+                    value = backdrop.corner,
+                    defaultValue = defPreset.corner,
+                    range = 0..50,
+                    onChange = {
+                        val nextBd = if (backdrop.isImagePlate()) {
+                            backdrop.copy(corner = it, clipShape = true)
+                        } else {
+                            backdrop.copy(corner = it)
+                        }
+                        onEmit(nextBd, tone)
+                    },
+                )
 
                 DiyResettableSlider(
                     label = "图标占比",
@@ -1009,6 +1022,75 @@ internal fun DiyFineTuneTab(
                         selected = true,
                         minHeight = 26.dp,
                         onClick = { onEmit(backdrop, contrastWarn.fixTone(tone)) },
+                    )
+                }
+            }
+        }
+
+        if (!hasBackdrop) {
+            OrangeCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        OrangeText(
+                            text = "图标圆角",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                        )
+                        if (backdrop.hasCornerClip()) {
+                            OrangeText(
+                                text = "还原",
+                                fontSize = 11.5.sp,
+                                color = colors.primary,
+                                modifier = Modifier
+                                    .clip(G2RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        onEmit(
+                                            backdrop.withCornerClip(IconBackdrop.DEFAULT_CORNER, false, enabled = false),
+                                            tone,
+                                        )
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CORNER_PRESETS.forEach { cp ->
+                            val previewBd = remember(backdrop, cp.corner, cp.squircle) {
+                                backdrop.withCornerClip(cp.corner, cp.squircle, enabled = true)
+                            }
+                            DiyRenderedSampleCard(
+                                label = cp.label,
+                                selected = backdrop.hasCornerClip() &&
+                                    backdrop.corner == cp.corner &&
+                                    backdrop.squircle == cp.squircle,
+                                darkStage = IconBackdrop.needsDarkPreview(previewBd, tone),
+                                renderer = renderer,
+                                backdrop = previewBd,
+                                tone = tone,
+                                modifier = Modifier.weight(1f),
+                                previewHeight = COMPACT_PREVIEW_HEIGHT,
+                                iconSize = COMPACT_ICON_SIZE,
+                                onClick = { onEmit(previewBd, tone) },
+                            )
+                        }
+                    }
+                    DiyResettableSlider(
+                        label = "圆角大小",
+                        valueText = if (backdrop.hasCornerClip()) "${backdrop.corner}" else "原样",
+                        value = backdrop.corner,
+                        defaultValue = IconBackdrop.DEFAULT_CORNER,
+                        range = 0..50,
+                        onChange = {
+                            onEmit(backdrop.withCornerClip(it, backdrop.squircle, enabled = true), tone)
+                        },
                     )
                 }
             }

@@ -26,6 +26,7 @@ import iconkit.ThemeArchive
 import iconkit.ThemeVendorRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -33,6 +34,8 @@ import java.nio.file.Files
 import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
 
@@ -403,6 +406,48 @@ object OnlineThemeExporter {
         protectedPackages,
     )
 
+    internal data class ThemeCompressionPlan(
+        val compressInstalled: Boolean,
+        val compressExtras: Boolean,
+    )
+
+    internal fun planThemeCompression(
+        format: ThemeArchive.Format,
+        installedUniqueCount: Int,
+        extraUniqueCount: Int,
+        includeFullCatalog: Boolean,
+    ): ThemeCompressionPlan {
+        val canvas = format.canvas()
+        val estRgbaBytes = when {
+            canvas <= 192 -> 36_000L
+            canvas <= 224 -> 46_000L
+            else -> 54_000L
+        }
+        val maxBytes = format.maxBytes()
+        if (maxBytes == Long.MAX_VALUE) {
+            return ThemeCompressionPlan(
+                compressInstalled = false,
+                compressExtras = includeFullCatalog && extraUniqueCount > 800,
+            )
+        }
+        val safeInstalled = installedUniqueCount.toLong().coerceAtLeast(0L)
+        val safeExtras = extraUniqueCount.toLong().coerceAtLeast(0L)
+        val installedBytes = safeInstalled * estRgbaBytes
+        val totalBytes = (safeInstalled + safeExtras) * estRgbaBytes
+        return ThemeCompressionPlan(
+            compressInstalled = installedBytes > (maxBytes * 0.45).toLong(),
+            compressExtras = totalBytes > (maxBytes * 0.75).toLong() || (includeFullCatalog && extraUniqueCount > 800),
+        )
+    }
+
+    private data class ThemeRenderJob(
+        val source: ResolvedIconSource,
+        val pkg: String?,
+        val compressToPng8: Boolean,
+    )
+
+    private const val SHARED_ENCODED_CACHE_BYTES = 16L * 1024L * 1024L
+
     suspend fun exportThemeToFile(
         context: Context,
         target: ThemeExportTarget,
@@ -414,12 +459,13 @@ object OnlineThemeExporter {
         mapping: MappingBundle,
         assetStore: HybridIconAssetStore,
         studioRepo: StudioRepository,
-        includeCoreApps: Boolean = false,
+        includeCoreApps: Boolean = true,
+        includeFullCatalog: Boolean = false,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<OnlineThemeResult> = withContext(Dispatchers.IO) {
         val archiveDir = Files.createTempDirectory(context.cacheDir.toPath(), "theme-export-").toFile()
-        val stagedIconsDir = File(archiveDir, "icons").apply { mkdirs() }
+        var renderPool: java.util.concurrent.ExecutorService? = null
         try {
             ToastAppearanceBridge.init(context)
             val format = resolveArchiveFormat(target, options)
@@ -430,6 +476,7 @@ object OnlineThemeExporter {
             val effAppearance = recipe.appearanceCodeFor(recipe.primaryStyleId)
             val maskEnabled = recipe.unadaptedMaskFor(recipe.primaryStyleId)
             val recipeHasPlate = ToastAppearanceBridge.hasPlate(effAppearance)
+            val localOnly = assetStore.isLocalOnly
 
             val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val sourceByRenderKey = LinkedHashMap<String, ResolvedIconSource>()
@@ -446,7 +493,7 @@ object OnlineThemeExporter {
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
                 val include = when (src) {
                     is ResolvedIconSource.RemoteAsset -> {
-                        remoteNeeded.add(src.key)
+                        if (!localOnly) remoteNeeded.add(src.key)
                         true
                     }
                     is ResolvedIconSource.LocalFile,
@@ -493,7 +540,7 @@ object OnlineThemeExporter {
                     )
                     val rKey = renderKeyForSource(src, item.id)
                     sourceByRenderKey.putIfAbsent(rKey, src)
-                    remoteNeeded.add(key)
+                    if (!localOnly) remoteNeeded.add(key)
                     rKey
                 },
                 expandedInstalled,
@@ -511,9 +558,12 @@ object OnlineThemeExporter {
                     mapping = mapping,
                     excludedComponents = emptySet(),
                     excludedPackages = rawInstalledPackages,
+                    includeFullCatalog = includeFullCatalog,
                 ).also { extras ->
-                    for (entry in extras) {
-                        if (entry.packages.isNotEmpty()) remoteNeeded.add(entry.key)
+                    if (!localOnly) {
+                        for (entry in extras) {
+                            if (entry.packages.isNotEmpty()) remoteNeeded.add(entry.key)
+                        }
                     }
                 }
             } else {
@@ -523,43 +573,124 @@ object OnlineThemeExporter {
                 throw IllegalStateException("未匹配到可导出的图标，请检查网络或切换主风格")
             }
 
-            onProgress("拉取图标 0 / ${remoteNeeded.size}", 12)
-            val fetched = assetStore.prefetch(remoteNeeded.toList()) { done, total ->
-                val pct = 12 + ((done * 58f) / total.coerceAtLeast(1)).toInt()
-                onProgress("拉取图标 $done / $total", pct)
+            val fetched = if (localOnly) {
+                onProgress("正在准备本地全量图标…", 14)
+                emptyMap()
+            } else {
+                onProgress("拉取图标 0 / ${remoteNeeded.size}", 12)
+                assetStore.prefetch(remoteNeeded.toList()) { done, total ->
+                    val pct = 12 + ((done * 42f) / total.coerceAtLeast(1)).toInt()
+                    onProgress("拉取图标 $done / $total", pct)
+                }
             }
             if (cancelled.get()) error("已取消导出")
 
-            val iconFilesByKey = LinkedHashMap<String, File>()
-            val transformedKeys = HashSet<String>()
-            val platedKeys = HashSet<String>()
-            var fileSeq = 0
-            fun writeStagedIcon(bytes: ByteArray): File {
-                val f = File(stagedIconsDir, "i_${fileSeq++}.png")
-                f.writeBytes(bytes)
-                return f
+            val maxThemeEntries = format.maxIcons()
+            val installedUniqueKeys = dedupedKeys.values.toHashSet()
+            val candidateExtras = ArrayList<Pair<CoreExtraEntry, List<String>>>()
+            val seenPlannedLower = HashSet<String>(dedupedKeys.size + coreExtras.size)
+            for (entryName in dedupedKeys.keys) {
+                seenPlannedLower.add(entryName.lowercase(Locale.ROOT))
             }
-            for ((rKey, src) in sourceByRenderKey) {
+            var plannedTotal = dedupedKeys.size
+            for (entry in coreExtras) {
                 if (cancelled.get()) error("已取消导出")
+                if (plannedTotal >= maxThemeEntries) break
+                val remainingPkgs = entry.packages.filter { pkg ->
+                    VALID_CLASS.matcher(pkg).matches() && pkg.lowercase(Locale.ROOT) !in seenPlannedLower
+                }
+                if (remainingPkgs.isEmpty()) continue
+                val available = if (localOnly) assetStore.hasLocalAsset(entry.key) else entry.key in fetched
+                if (!available) continue
+                val takeCount = minOf(remainingPkgs.size, maxThemeEntries - plannedTotal)
+                val accepted = if (takeCount == remainingPkgs.size) remainingPkgs else remainingPkgs.take(takeCount)
+                for (pkg in accepted) seenPlannedLower.add(pkg.lowercase(Locale.ROOT))
+                candidateExtras.add(entry to accepted)
+                plannedTotal += accepted.size
+            }
+
+            val compressionPlan = planThemeCompression(
+                format = format,
+                installedUniqueCount = installedUniqueKeys.size,
+                extraUniqueCount = candidateExtras.size,
+                includeFullCatalog = includeFullCatalog,
+            )
+
+            val renderJobByKey = LinkedHashMap<String, ThemeRenderJob>(sourceByRenderKey.size + candidateExtras.size)
+            for ((rKey, src) in sourceByRenderKey) {
+                if (rKey !in installedUniqueKeys) continue
+                val available = when (src) {
+                    is ResolvedIconSource.RemoteAsset -> if (localOnly) assetStore.hasLocalAsset(src.key) else src.key in fetched
+                    is ResolvedIconSource.LocalFile -> true
+                    is ResolvedIconSource.MaskedOriginal, ResolvedIconSource.Unadapted -> pkgByRenderKey[rKey] != null
+                    ResolvedIconSource.KeepOriginal -> false
+                }
+                if (!available) continue
+                renderJobByKey[rKey] = ThemeRenderJob(
+                    source = src,
+                    pkg = pkgByRenderKey[rKey],
+                    compressToPng8 = compressionPlan.compressInstalled,
+                )
+            }
+
+            val iconKeys = LinkedHashMap<String, String>(plannedTotal.coerceAtLeast(dedupedKeys.size))
+            for ((entryName, rKey) in dedupedKeys) {
+                if (rKey in renderJobByKey) {
+                    iconKeys[entryName] = rKey
+                }
+            }
+            val addedCorePackages = ArrayList<String>(candidateExtras.size)
+            for ((entry, pkgs) in candidateExtras) {
+                val sharedKey = "core_${entry.itemId}"
+                renderJobByKey[sharedKey] = ThemeRenderJob(
+                    source = ResolvedIconSource.RemoteAsset(
+                        key = entry.key,
+                        brandHex = entry.brandHex,
+                        regionBadge = null,
+                    ),
+                    pkg = pkgs.firstOrNull(),
+                    compressToPng8 = compressionPlan.compressExtras,
+                )
+                for (pkg in pkgs) {
+                    if (iconKeys.size >= maxThemeEntries) break
+                    iconKeys[pkg] = sharedKey
+                    addedCorePackages.add(pkg)
+                }
+            }
+
+            if (iconKeys.isEmpty()) {
+                throw IllegalStateException("未获取到可用图标，请稍后重试")
+            }
+
+            val keyRefCounts = HashMap<String, Int>(renderJobByKey.size)
+            for (rKey in iconKeys.values) {
+                keyRefCounts[rKey] = (keyRefCounts[rKey] ?: 0) + 1
+            }
+
+            fun decodeJobToStyledBitmap(job: ThemeRenderJob): Pair<Bitmap, Int>? {
                 var wasTransformed = false
                 var wasPlated = false
+                val src = job.source
                 val finalBytes = when (src) {
-                    is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { raw ->
-                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                        if (IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
-                            wasTransformed = true
-                            wasPlated = recipeHasPlate
-                            IconTransformEngine.transformPngBytes(
-                                normalized,
-                                effAppearance,
-                                src.key.styleId,
-                                src.key.iconId,
-                                src.brandHex,
-                                src.regionBadge,
-                                canvasSize,
-                            )
-                        } else {
-                            normalized
+                    is ResolvedIconSource.RemoteAsset -> {
+                        val raw = if (localOnly) assetStore.loadLocalBytesBlocking(src.key) else fetched[src.key]
+                        raw?.let {
+                            val normalized = IconCanvasNormalizer.normalizePngBytesTo288(it)
+                            if (IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
+                                wasTransformed = true
+                                wasPlated = recipeHasPlate
+                                IconTransformEngine.transformPngBytes(
+                                    normalized,
+                                    effAppearance,
+                                    src.key.styleId,
+                                    src.key.iconId,
+                                    src.brandHex,
+                                    src.regionBadge,
+                                    canvasSize,
+                                )
+                            } else {
+                                normalized
+                            }
                         }
                     }
                     is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { raw ->
@@ -582,64 +713,51 @@ object OnlineThemeExporter {
                     }
                     is ResolvedIconSource.MaskedOriginal,
                     ResolvedIconSource.Unadapted,
-                    -> {
-                        val pkg = pkgByRenderKey[rKey]
-                        if (pkg == null) null else {
-                            wasTransformed = true
-                            wasPlated = recipeHasPlate
-                            renderMaskedPackageBytes(context, pkg, recipe, canvasSize)
-                        }
+                    -> job.pkg?.let { pkg ->
+                        wasTransformed = true
+                        wasPlated = recipeHasPlate
+                        renderMaskedPackageBytes(context, pkg, recipe, canvasSize)
                     }
                     ResolvedIconSource.KeepOriginal -> null
-                } ?: continue
-                iconFilesByKey[rKey] = writeStagedIcon(finalBytes)
-                if (wasTransformed) transformedKeys.add(rKey)
-                if (wasPlated) platedKeys.add(rKey)
+                } ?: return null
+                val bmp = BitmapFactory.decodeByteArray(finalBytes, 0, finalBytes.size) ?: return null
+                val mode = when {
+                    wasPlated -> 2
+                    wasTransformed -> 1
+                    else -> 0
+                }
+                return bmp to mode
             }
 
-            val iconKeys = LinkedHashMap<String, String>(dedupedKeys.size)
-            for ((entryName, rKey) in dedupedKeys) {
-                if (rKey in iconFilesByKey) {
-                    iconKeys[entryName] = rKey
+            fun encodeJobBytes(job: ThemeRenderJob): ByteArray? {
+                val (bmp, mode) = decodeJobToStyledBitmap(job) ?: return null
+                val canvasBmp = try {
+                    when (mode) {
+                        2 -> IconCanvasNormalizer.renderPlatedThemeBitmap(bmp, format)
+                        1 -> IconCanvasNormalizer.renderPreStyledThemeBitmap(bmp, format, recipe.primaryStyleId)
+                        else -> IconCanvasNormalizer.renderNormalizedThemeBitmap(bmp, format)
+                    }
+                } finally {
+                    bmp.recycle()
                 }
-            }
-
-            val maxCoreEntries = minOf(1950, format.maxIcons())
-            for (entry in coreExtras) {
-                if (cancelled.get()) error("已取消导出")
-                if (iconKeys.size >= maxCoreEntries) break
-                val remainingPkgs = entry.packages.filter { it !in iconKeys }
-                if (remainingPkgs.isEmpty()) continue
-                val raw = fetched[entry.key] ?: continue
-                val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                val wasTransformed = IconTransformEngine.needsTransform(effAppearance, null)
-                val finalBytes = if (wasTransformed) {
-                    IconTransformEngine.transformPngBytes(
-                        normalized,
-                        effAppearance,
-                        entry.key.styleId,
-                        entry.key.iconId,
-                        entry.brandHex,
-                        null,
-                        canvasSize,
-                    )
-                } else {
-                    normalized
+                return try {
+                    fun encodeRgba(): ByteArray {
+                        val out = ByteArrayOutputStream(24 * 1024)
+                        canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        return out.toByteArray()
+                    }
+                    if (!job.compressToPng8) {
+                        encodeRgba()
+                    } else {
+                        val w = canvasBmp.width
+                        val h = canvasBmp.height
+                        val pixels = IntArray(w * h)
+                        canvasBmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                        ThemePngEncoder.encodeAdaptivePng(pixels, w, h, true, ::encodeRgba)
+                    }
+                } finally {
+                    canvasBmp.recycle()
                 }
-                val sharedKey = "core_${entry.itemId}"
-                iconFilesByKey[sharedKey] = writeStagedIcon(finalBytes)
-                if (wasTransformed) {
-                    transformedKeys.add(sharedKey)
-                    if (recipeHasPlate) platedKeys.add(sharedKey)
-                }
-                for (pkg in remainingPkgs) {
-                    if (iconKeys.size >= maxCoreEntries) break
-                    iconKeys[pkg] = sharedKey
-                }
-            }
-
-            if (iconKeys.isEmpty()) {
-                throw IllegalStateException("未获取到可用图标，请稍后重试")
             }
 
             val packMeta = catalog.packById[recipe.primaryStyleId]
@@ -648,6 +766,36 @@ object OnlineThemeExporter {
             val orderedKeys = iconKeys.keys.toList()
             val maskAssetCache = ConcurrentHashMap<String, ByteArray>()
             val maskAssetMisses = ConcurrentHashMap.newKeySet<String>()
+            val batchCache = HashMap<String, ByteArray>()
+            var sharedCacheBytes = 0L
+            val sharedCache = object : LinkedHashMap<String, ByteArray>(256, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?): Boolean {
+                    if (sharedCacheBytes > SHARED_ENCODED_CACHE_BYTES && eldest != null) {
+                        sharedCacheBytes -= eldest.value.size.toLong()
+                        return true
+                    }
+                    return false
+                }
+            }
+            val pool = Executors.newFixedThreadPool(
+                minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors() / 2)),
+            ) { r ->
+                Thread(r, "tusi-theme-render").apply { isDaemon = true }
+            }
+            renderPool = pool
+            val totalRenderCount = iconKeys.size.coerceAtLeast(1)
+            val progressStartPct = if (localOnly) 18 else 55
+            val progressSpan = if (localOnly) 74 else 37
+            var renderedCount = 0
+            fun reportRenderProgress() {
+                renderedCount++
+                if (renderedCount == 1 || renderedCount % 40 == 0 || renderedCount == totalRenderCount) {
+                    val pct = (progressStartPct + (renderedCount.toLong() * progressSpan / totalRenderCount)).toInt().coerceAtMost(95)
+                    val modeHint = if (compressionPlan.compressExtras) "（智能压缩）" else ""
+                    onProgress("正在合成图标$modeHint $renderedCount / $totalRenderCount", pct)
+                }
+            }
+
             val renderer = object : ThemeArchive.Renderer {
                 override fun renderUnadaptedMaskAsset(slot: String?, targetSize: Int): ByteArray? {
                     if (!maskEnabled || slot.isNullOrBlank() || targetSize <= 0) return null
@@ -671,20 +819,36 @@ object OnlineThemeExporter {
                     return null
                 }
 
+                override fun prepareBatch(keys: MutableList<String>) {
+                    batchCache.clear()
+                    val unique = keys.distinct().filter { it !in sharedCache && it in renderJobByKey }
+                    if (unique.size <= 1) return
+                    val futures = LinkedHashMap<String, Future<ByteArray?>>(unique.size)
+                    for (key in unique) {
+                        val job = renderJobByKey[key] ?: continue
+                        futures[key] = pool.submit<ByteArray?> { encodeJobBytes(job) }
+                    }
+                    for ((key, future) in futures) {
+                        val bytes = future.get()
+                        if (bytes != null && bytes.isNotEmpty()) {
+                            batchCache[key] = bytes
+                        }
+                    }
+                }
+
                 override fun icon(key: String, out: OutputStream) {
-                    val file = iconFilesByKey[key] ?: return
-                    val bmp = BitmapFactory.decodeFile(file.path) ?: return
-                    val canvasBmp = when (key) {
-                        in platedKeys -> IconCanvasNormalizer.renderPlatedThemeBitmap(bmp, format)
-                        in transformedKeys -> IconCanvasNormalizer.renderPreStyledThemeBitmap(bmp, format, recipe.primaryStyleId)
-                        else -> IconCanvasNormalizer.renderNormalizedThemeBitmap(bmp, format)
+                    reportRenderProgress()
+                    sharedCache[key]?.let {
+                        out.write(it)
+                        return
                     }
-                    try {
-                        canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    } finally {
-                        canvasBmp.recycle()
-                        bmp.recycle()
+                    val bytes = batchCache.remove(key) ?: renderJobByKey[key]?.let { encodeJobBytes(it) } ?: return
+                    if (bytes.isEmpty()) return
+                    if ((keyRefCounts[key] ?: 0) > 1 && bytes.size.toLong() <= SHARED_ENCODED_CACHE_BYTES / 4L) {
+                        sharedCacheBytes += bytes.size.toLong()
+                        sharedCache[key] = bytes
                     }
+                    out.write(bytes)
                 }
 
                 override fun preview(offset: Int, cols: Int, rows: Int, w: Int, h: Int, png: Boolean, out: OutputStream) {
@@ -703,8 +867,8 @@ object OnlineThemeExporter {
                             val keyIdx = offset + i
                             if (keyIdx >= orderedKeys.size) break
                             val assetKey = iconKeys[orderedKeys[keyIdx]] ?: continue
-                            val file = iconFilesByKey[assetKey] ?: continue
-                            val bmp = BitmapFactory.decodeFile(file.path) ?: continue
+                            val job = renderJobByKey[assetKey] ?: continue
+                            val bmp = decodeJobToStyledBitmap(job)?.first ?: continue
                             val c = i % cols
                             val r = i / cols
                             val cx = padX + c * cellW + cellW / 2f
@@ -726,14 +890,13 @@ object OnlineThemeExporter {
                 }
             }
 
-            onProgress("封装 .${target.extension} 文件…", 82)
-            outputFile.parentFile?.mkdirs()
-            val tmp = File(outputFile.parentFile, "${outputFile.name}.tmp")
             val protectedPackages = buildProtectedPackages(
                 rawInstalledPackages = rawInstalledPackages,
                 mapping = mapping,
-                coreExtraPackages = coreExtras.flatMap { it.packages },
+                coreExtraPackages = addedCorePackages,
             )
+            outputFile.parentFile?.mkdirs()
+            val tmp = File(outputFile.parentFile, "${outputFile.name}.tmp")
             val res = try {
                 FileOutputStream(tmp).use { fos ->
                     writeThemeArchive(
@@ -772,6 +935,7 @@ object OnlineThemeExporter {
         } catch (e: Throwable) {
             Result.failure(e)
         } finally {
+            renderPool?.shutdownNow()
             archiveDir.deleteRecursively()
         }
     }

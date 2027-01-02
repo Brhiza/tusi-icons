@@ -691,7 +691,7 @@ def build_parser():
     ptr.add_argument('--recursive', action='store_true', help='与 --dir 配合，递归处理子目录')
     ptr.add_argument('--dry-run', action='store_true', help='仅预检统计，不写入文件')
     ptr.add_argument('--force', action='store_true', help='即使已达标也强制重采样')
-    ptr.add_argument('--no-studio', action='store_true', help='不同步更新本机 tusi-studio 记录')
+    ptr.add_argument('--no-studio', action='store_true', help='不同步更新本机 tusi-icons-studio 记录')
     ptr.add_argument('--jobs', type=int, help='单包内并发进程数')
     ptr.set_defaults(func=_cmd_trim)
 
