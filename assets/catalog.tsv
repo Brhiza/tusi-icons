@@ -58,7 +58,7 @@ icona8c3af5e	WPS Office	办公	cn.wps.moffice_eng com.kingsoft.moffice_pro cn.wp
 cn_qqmail	QQ邮箱	办公	com.tencent.androidqqmail	s_b4bba81203f709ac0cd5b182226c5ab1
 cn_dingtalk	钉钉	办公	com.alibaba.android.rimet com.alibaba.dingtalk.global	s_dc9a969eb19c7cffe66d735a90392a62
 cn_scanking	夸克扫描王	工具	com.quark.scanking	
-cn_qdrive	夸克网盘	工具	com.quark.clouddrive	
+cn_qdrive	夸克网盘	工具	com.quark.clouddrive cn.quarkdrive.lite	
 cn_quark	夸克	工具	com.quark.browser	s_29b48121794a7cbd088e04ab38de642c
 icon4d69d827	番茄免费小说	新闻阅读	com.dragon.read com.dragon.read.oversea.gp	
 icon5fe0b167	互传	工具	com.vivo.easyshare	
@@ -3982,7 +3982,7 @@ app_assistant_ongoingcle	固定通知隐藏	工具	com.assistant.ongoingclear
 app_axj_smarthome	安心加Lite	工具	com.axj.smarthome	
 app_blam_resplash	Resplash	工具	com.b_lam.resplash	
 app_apps_pregnancy	宝宝树孕育	工具	com.babytree.apps.pregnancy	
-app_baidu_carlifevehicle	百度 CarLife	出行	com.baidu.carlifevehicle	
+app_baidu_carlifevehicle	百度 CarLife	出行	com.baidu.carlifevehicle com.mukele.carlife	
 app_bar_iconpack	Bar 图标包	个性化	com.bar.iconpack	
 app_unlimited_connect	CyBear VPN	玩机工具	com.bear.vpn.super.fast.unlimited.connect	
 app_bigboy_zao	造物	工具	com.bigboy.zao	
@@ -4505,7 +4505,7 @@ app_apexdesigns_pb3	复仇3	工具	net.apex_designs.pb3
 app_emp_enduser	移动办公	工具	net.whir.emp.enduser	
 app_uhvhd_mec	91看片	工具	olk.cbdul.uhvhd.mec	
 app_onsiteservice_esaisj	奇兵到家	工具	onsiteservice.esaisj.com.app	
-app_abwxzeq_dbffge	manwa4	工具	ore.abwxzeq.dbffge swv.kompwjt.srdvau tcq.hazxziq.muncpd lpq.szqivrm.onjylp	
+app_abwxzeq_dbffge	manwa4	工具	ore.abwxzeq.dbffge swv.kompwjt.srdvau tcq.hazxziq.muncpd lpq.szqivrm.onjylp cmc.utxdqut.sxyqhi	
 app_adblockplus_adblockp	三星浏览器专用 ABP	个性化	org.adblockplus.adblockplussbrowser org.adblockplus.adblockplussbrowser.cn	
 app_nx2a_supermarioodyss	Super Mario Odyssey	工具	org.nx2a.supermarioodyssey	
 app_thunderdog_challegra	Telegram X	社交	org.thunderdog.challegram	
@@ -5235,7 +5235,7 @@ app_ngp_footballmanagerm_d9e9fc	FM26 Mobile	游戏	com.netflix.NGP.FootballManag
 app_neusoft_qdriveauto_b80925	萌驾出行	办公	com.neusoft.qdriveauto	
 app_oneplus_hz165_f5e503	全局165Hz	工具	com.oneplus.hz165	
 app_panpandada_oxygenos1_7d2db1	氧OS15	工具	com.panpandada.oxygenos15	
-app_paokeji_yiqu_dcbef8	喵趣漫画	新闻阅读	com.paokeji.yiqu	
+app_paokeji_yiqu_dcbef8	喵趣漫画	新闻阅读	com.paokeji.yiqu com.example.sheep_flutter.ds	
 app_powersi_zhrs_6f4442	智慧人社	工具	com.powersi.zhrs	
 app_sd007_sports_13ccfa	闪电体育	工具	com.sd007.sports	
 app_sennheiser_control_7ff84a	Smart Control	娱乐	com.sennheiser.control com.sonova.chb.control	
@@ -7280,7 +7280,7 @@ app_mdz_dotask	米多多	生活	com.mdz.dotask
 app_melodis_midomimusicide	SoundHound ∞	音乐	com.melodis.midomiMusicIdentifier	
 app_mercury_cloudrouter	水星WiFi	工具	com.mercury.cloudrouter	
 app_miui_home_kashi	HyperLauncherExt	系统	com.miui.home.kashi.ext	
-app_mjy_agriculture_midm	Mi动漫	影音	com.mjy.agriculture.midm	
+app_mjy_agriculture_midm	Mi动漫	影音	com.mjy.agriculture.midm com.ds.dsyx.apex	
 app_mobaso_bxsw	果冻试玩	生活	com.mobaso.bxsw	
 app_msd_consumerchinese	MSD Manual Home	健康	com.msd.consumerChinese	
 app_mubei	墓碑	玩机工具	com.mubei.android	
@@ -9354,3 +9354,38 @@ app_pianomax_app_cd5311	PianoMax	音乐	com.pianomax.app
 app_openselena_libreget_8b6df4	LibreGet	工具	com.openselena.libreget	
 app_filmvinyl_music_74e758	黑胶之声	音乐	com.filmvinyl.music	
 app_vivo_vhome	vivo 智慧生活	智能设备	com.vivo.vhome	
+app_qqglassnav_replica	底栏模块	工具	io.github.qqglassnav.replica	
+app_wmdhs_juzi	橘子提权	玩机工具	com.wmdhs.juzi	
+app_dazzlehem_bno	跨界对决	游戏	com.DazzleHM.BNO	
+app_bustrip_tianjin	天津公交	出行	com.mapsoft.bustrip_tianjin	
+app_kernelelevate_main	KernelElevate	玩机工具	com.kernelelevate.main.release	
+app_kernelrebirth	KernelRebirth	玩机工具	com.kernelelevate.kernelrebirth.release	
+app_liuqiuyu	LiuqiuYu	玩机工具	io.liuqiuyu.app	
+app_talkin_learn	Talkin	教育	com.talkin.learn	
+app_gameplier_theghost	The Ghost	游戏	com.Gameplier.TheGhost	
+app_slay_workshopnative	Workshop Native	影音	com.slay.workshopnative	
+app_nb666_quiz	XxtZddt	教育	com.nb666.quiz	
+app_hmap_app	氢地图	出行	com.hmap.app	
+app_okinc_okex	欧易	金融	com.okinc.okex.gp	
+app_eusoft_recite_de	德语背单词	教育	com.eusoft.recite.de	
+app_eusoft_recite_en	欧路背单词	教育	com.eusoft.recite.en	
+app_eusoft_ting_fr	每日法语听力	教育	com.eusoft.ting.fr	
+app_eusoft_ting_es	每日西语听力	教育	com.eusoft.ting.es	
+app_eusoft_recite_fr	法语背单词	教育	com.eusoft.recite.fr	
+app_eusoft_eshelper	西语助手	教育	com.eusoft.eshelper	
+app_eusoft_recite_es	西语背单词	教育	com.eusoft.recite.es	
+app_idreamsky_klbqm	卡拉彼丘	游戏	com.idreamsky.klbqm	
+app_srvr_virtumic	SR 音效轮盘（Shizuku麦）	工具	com.srvr.mobile.virtumic	
+app_bj_ldschool	联大学堂	教育	com.bj.ldschool	
+app_williamplayer	William Player	影音	com.android.williamplayer	
+app_andtmios_he	AndmiOS	玩机工具	com.AndtmiOS.He	
+app_just_player	Just Player	影音	com.brouken.player	
+app_gripsense_caller	智感握姿来电	工具	com.gripsense.caller	
+app_kanade_tachiyomi	Tachiyomi	阅读	eu.kanade.tachiyomi	
+app_pb3_byfendiy	复仇3模组版	游戏	net.apex_designs.pb3.byfendiy	
+app_qingjing_camera	奇迹一瞬	摄影	cn.qingjing.camera	
+app_atk0_re3r	生化危机3重制版	游戏	com.atk0.re3r	
+app_kuaipu_vue	快普	办公	com.kuaipu.vue	
+app_dm_metro	麦德龙	购物	com.dm.metro	
+app_seculink_app	小眯眼	工具	com.seculink.app	
+app_ovopark_lanfun	LanFun	工具	com.ovopark.fxcf.lazy	

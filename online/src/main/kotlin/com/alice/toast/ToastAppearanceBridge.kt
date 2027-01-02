@@ -2,9 +2,16 @@ package com.alice.toast
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import com.alice.tusi.studio.IconCanvasNormalizer
+import iconkit.ThemeArchive
 import java.io.ByteArrayOutputStream
+import java.util.function.BooleanSupplier
 
 /**
  * Public facade exposing the migrated original Toast appearance engine (`com.alice.toast`)
@@ -340,6 +347,165 @@ object ToastAppearanceBridge {
             val styled = pair.second
             if (styled !== raw && !raw.isRecycled) raw.recycle()
             styled?.takeIf { !it.isRecycled }
+        }
+    }
+
+    private fun scaledDynamicDst(
+        raw: Bitmap?,
+        targetSize: Int,
+        targetInset: Int,
+        active: IconTone?,
+    ): RectF {
+        val baseSide = (targetSize - targetInset * 2).coerceAtLeast(16).toFloat()
+        val userScale = active?.scaleFactor() ?: 1f
+        val fill = if (raw != null) DynamicIconStyle.measureOpaqueFill(raw) else 0.9f
+        val scaledSide = if (userScale <= 1f) {
+            (baseSide * userScale).coerceAtLeast(1f)
+        } else {
+            DynamicIconStyle.clampScaledSide(targetSize, baseSide, fill, userScale)
+        }
+        val half = scaledSide / 2f
+        val cx = targetSize / 2f
+        val cy = targetSize / 2f
+        return RectF(cx - half, cy - half, cx + half, cy + half)
+    }
+
+    fun adaptDynamicMeta(rawJson: ByteArray?, appearanceCode: String?): ByteArray? = synchronized(styleLock) {
+        val (bd, tn) = decodePair(appearanceCode)
+        val effBg = if (bd.isEnabled) bd else null
+        val effTn = if (!tn.isDefault) tn else null
+        DynamicIconStyle.adaptDynamicMetaJson(rawJson, effBg, effTn, effBg, effTn)
+    }
+
+    fun renderStyledCalendarDay(
+        bgBytes: ByteArray,
+        day: Int,
+        typeface: Typeface,
+        meta: ThemeArchive.DynamicMeta,
+        format: ThemeArchive.Format,
+        targetSize: Int,
+        targetInset: Int,
+        styleId: String,
+        appearanceCode: String?,
+        cancelled: BooleanSupplier? = null,
+    ): ByteArray? = synchronized(styleLock) {
+        Product.setActiveStyle(styleId)
+        val bg = BitmapFactory.decodeByteArray(bgBytes, 0, bgBytes.size) ?: return null
+        val canvasBmp = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
+        try {
+            val (bd, tn) = decodePair(appearanceCode)
+            val effBg = if (bd.isEnabled) bd else null
+            val effTn = if (!tn.isDefault) tn else null
+            val dst = scaledDynamicDst(bg, targetSize, targetInset, effTn)
+            val c = Canvas(canvasBmp)
+            DynamicIconStyle.drawCalendarDayStyled(
+                canvas = c,
+                targetSize = targetSize,
+                targetInset = targetInset,
+                format = format,
+                bg = bg,
+                day = day,
+                tf = typeface,
+                meta = meta,
+                unplatedDst = dst,
+                active = effTn,
+                bd = effBg,
+                cancelled = cancelled,
+            )
+            val out = ByteArrayOutputStream(16 * 1024)
+            if (canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, out)) out.toByteArray() else null
+        } finally {
+            if (!bg.isRecycled) bg.recycle()
+            if (!canvasBmp.isRecycled) canvasBmp.recycle()
+        }
+    }
+
+    fun renderVivoWeatherSprite(
+        rawBytes: ByteArray,
+        format: ThemeArchive.Format,
+        targetSize: Int,
+        targetInset: Int,
+        styleId: String,
+        appearanceCode: String?,
+        cancelled: BooleanSupplier? = null,
+    ): ByteArray? = synchronized(styleLock) {
+        Product.setActiveStyle(styleId)
+        val raw = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return null
+        val canvasBmp = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
+        try {
+            val (bd, tn) = decodePair(appearanceCode)
+            val effBg = if (bd.isEnabled) bd else null
+            val effTn = if (!tn.isDefault) tn else null
+            val dst = scaledDynamicDst(raw, targetSize, targetInset, effTn)
+            val c = Canvas(canvasBmp)
+            val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            DynamicIconStyle.drawBaseLayer(c, targetSize, targetInset, format, raw, dst, effTn, effBg, p, false, cancelled)
+            val out = ByteArrayOutputStream(16 * 1024)
+            if (canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, out)) out.toByteArray() else null
+        } finally {
+            if (!raw.isRecycled) raw.recycle()
+            if (!canvasBmp.isRecycled) canvasBmp.recycle()
+        }
+    }
+
+    fun renderDynamicAsset(
+        relPath: String,
+        rawBytes: ByteArray,
+        refBaseBytes: ByteArray?,
+        hasClockBg: Boolean,
+        format: ThemeArchive.Format,
+        targetSize: Int,
+        targetInset: Int,
+        rotateDegrees: Int,
+        styleId: String,
+        appearanceCode: String?,
+        cancelled: BooleanSupplier? = null,
+    ): ByteArray? = synchronized(styleLock) {
+        Product.setActiveStyle(styleId)
+        val raw = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return null
+        var refBase: Bitmap? = null
+        val canvasBmp = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
+        try {
+            val (bd, tn) = decodePair(appearanceCode)
+            val effBg = if (bd.isEnabled) bd else null
+            val effTn = if (!tn.isDefault) tn else null
+            val c = Canvas(canvasBmp)
+            if (rotateDegrees != 0) {
+                c.rotate(rotateDegrees.toFloat(), targetSize / 2f, targetSize / 2f)
+            }
+            val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            val role = DynamicIconStyle.classifyThemeAsset(relPath, !format.vivo() && hasClockBg)
+            val dst = scaledDynamicDst(raw, targetSize, targetInset, effTn)
+            if (role == DynamicIconStyle.Role.OVERLAY_CLOCK || role == DynamicIconStyle.Role.OVERLAY_CALENDAR_DIGIT) {
+                val isClock = role == DynamicIconStyle.Role.OVERLAY_CLOCK
+                refBase = refBaseBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                var surfLum = Float.NaN
+                if (isClock && refBase != null &&
+                    ((effBg != null && effBg.hasPlate()) || (effTn != null && (effTn.hasPixelEffect() || effTn.hasPreGrade())))
+                ) {
+                    val dialDst = scaledDynamicDst(refBase, targetSize, targetInset, effTn)
+                    surfLum = DynamicIconStyle.measureRenderedClockLum(
+                        targetSize = targetSize,
+                        targetInset = targetInset,
+                        format = format,
+                        dialBase = refBase,
+                        unplatedDst = dialDst,
+                        active = effTn,
+                        bg = effBg,
+                        cancelled = cancelled,
+                    )
+                }
+                DynamicIconStyle.drawOverlayLayer(c, targetSize, targetInset, format, raw, refBase, dst, effTn, effBg, p, isClock, surfLum, cancelled)
+            } else {
+                val lockCenter = role == DynamicIconStyle.Role.BASE_CLOCK
+                DynamicIconStyle.drawBaseLayer(c, targetSize, targetInset, format, raw, dst, effTn, effBg, p, lockCenter, cancelled)
+            }
+            val out = ByteArrayOutputStream(16 * 1024)
+            if (canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, out)) out.toByteArray() else null
+        } finally {
+            refBase?.let { if (!it.isRecycled) it.recycle() }
+            if (!raw.isRecycled) raw.recycle()
+            if (!canvasBmp.isRecycled) canvasBmp.recycle()
         }
     }
 

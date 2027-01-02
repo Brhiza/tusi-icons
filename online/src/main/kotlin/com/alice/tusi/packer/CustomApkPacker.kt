@@ -3,6 +3,7 @@ package com.alice.tusi.packer
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -25,6 +26,7 @@ import com.alice.tusi.studio.MixRecipe
 import com.alice.tusi.studio.StudioRepository
 import iconkit.ApkV2Signer
 import iconkit.PackMapping
+import iconkit.ThemeVendorRules
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -59,6 +61,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CancellationException
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.CRC32
 import java.util.zip.Deflater
@@ -111,7 +115,7 @@ sealed class ResolvedIconSource {
 
 /**
  * Synthesizes and APK-v2-signs a lightweight custom icon pack APK (com.alice.tusi.custom)
- * directly from the bundled TPL1 skeleton template (custom_tusi.dat, 1,024 slots).
+ * directly from the bundled TPL1 skeleton template (custom_tusi.dat, 12,288 slots).
  */
 class CustomApkPacker(
     private val context: Context? = null,
@@ -120,14 +124,28 @@ class CustomApkPacker(
         File(it.filesDir, "hub").apply { mkdirs() }
     }
 
-    private fun snapshotFileFor(styleId: String?): File? {
+    private fun snapshotFileFor(targetKey: String?): File? {
         val dir = hubDir ?: return null
-        val seg = styleId?.let { safeStyleSegment(it) }.orEmpty()
-        return if (seg.isEmpty()) {
-            File(dir, "custom_pack_snapshot.json")
-        } else {
-            File(dir, "custom_pack_snapshot_$seg.json")
+        val key = targetKey?.trim().orEmpty()
+        if (key.isEmpty() || key == TEMPLATE_PACKAGE_NAME) {
+            return File(dir, "custom_pack_snapshot.json")
         }
+        if (key.startsWith("$TEMPLATE_PACKAGE_NAME.")) {
+            val seg = key.removePrefix("$TEMPLATE_PACKAGE_NAME.")
+            if (seg.isNotEmpty() && '.' !in seg && safeStyleSegment(seg) == seg) {
+                return File(dir, "custom_pack_snapshot_$seg.json")
+            }
+            return File(dir, "custom_pack_snapshot_pkg_${sha256Hex(key.toByteArray(StandardCharsets.UTF_8)).take(16)}.json")
+        }
+        if ('.' !in key) {
+            val seg = safeStyleSegment(key)
+            return if (seg.isEmpty()) {
+                File(dir, "custom_pack_snapshot.json")
+            } else {
+                File(dir, "custom_pack_snapshot_$seg.json")
+            }
+        }
+        return File(dir, "custom_pack_snapshot_pkg_${sha256Hex(key.toByteArray(StandardCharsets.UTF_8)).take(16)}.json")
     }
 
     data class StaticMaskAssets(
@@ -147,6 +165,17 @@ class CustomApkPacker(
         const val TEMPLATE_PACKAGE_NAME = "com.alice.tusi.custom"
         const val TEMPLATE_APP_LABEL = "吐司自选"
         internal const val ASSET_BATCH_SIZE = 12
+        internal const val DEFAULT_COMMON_EXTRA_LIMIT = 4000
+        private val DAILY_COMMON_CATEGORIES = setOf(
+            "系统", "AI助手", "社交", "购物", "金融", "出行", "生活服务",
+            "娱乐", "阅读", "新闻阅读", "生活", "支付", "外卖", "地图", "影音",
+        )
+        private val SYSTEM_PACKAGE_PREFIXES = arrayOf(
+            "com.android.", "com.vivo.", "com.bbk.", "com.iqoo.",
+            "com.miui.", "com.xiaomi.", "com.huawei.", "com.hihonor.", "com.honor.",
+            "com.coloros.", "com.oplus.", "com.heytap.", "com.oppo.", "com.oneplus.",
+            "com.samsung.", "com.sec.android.", "com.google.android.", "com.meizu.", "com.flyme.",
+        )
         private const val KEYSTORE_ALIAS = "tusi-custom-v1"
         private const val DRAWABLE_PREFIX = "res/drawable-nodpi-v4/"
         private const val STALE_TEMP_MS = 60L * 60L * 1000L
@@ -163,7 +192,78 @@ class CustomApkPacker(
             "volatile", "while", "true", "false", "null",
         )
 
-        private fun sha256Hex(bytes: ByteArray): String {
+        private fun isPngBytes(bytes: ByteArray): Boolean =
+            bytes.size >= 8 &&
+                bytes[0] == 0x89.toByte() &&
+                bytes[1] == 0x50.toByte() &&
+                bytes[2] == 0x4E.toByte() &&
+                bytes[3] == 0x47.toByte()
+
+        private fun processExtraIconBytes(
+            raw: ByteArray,
+            effAppearance: String,
+            styleId: String,
+            iconId: String,
+            brandHex: String?,
+            compressLargePng: Boolean,
+        ): ByteArray {
+            val needTransform = IconTransformEngine.needsTransform(effAppearance, null)
+            if (compressLargePng && !needTransform) {
+                val pair = IconCanvasNormalizer.normalizeToBitmap288(raw) ?: return raw
+                val (bmp, alreadyNormalized) = pair
+                return try {
+                    if (alreadyNormalized && isPngBytes(raw) && raw.size <= 14_000) {
+                        return raw
+                    }
+                    val w = bmp.width
+                    val h = bmp.height
+                    val pixels = IntArray(w * h)
+                    bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                    ThemePngEncoder.encodeAdaptivePng(pixels, w, h, true) {
+                        if (alreadyNormalized && isPngBytes(raw)) {
+                            raw
+                        } else {
+                            val out = ByteArrayOutputStream(24 * 1024)
+                            if (bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) out.toByteArray() else raw
+                        }
+                    }
+                } catch (_: Throwable) {
+                    if (alreadyNormalized && isPngBytes(raw)) raw else IconCanvasNormalizer.normalizePngBytesTo288(raw)
+                } finally {
+                    if (!bmp.isRecycled) bmp.recycle()
+                }
+            }
+            val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
+            val transformed = if (needTransform) {
+                IconTransformEngine.transformPngBytes(
+                    normalized,
+                    effAppearance,
+                    styleId,
+                    iconId,
+                    brandHex,
+                    null,
+                )
+            } else {
+                normalized
+            }
+            if (!compressLargePng || transformed.size <= 14_000 || !isPngBytes(transformed)) {
+                return transformed
+            }
+            val bmp = BitmapFactory.decodeByteArray(transformed, 0, transformed.size) ?: return transformed
+            return try {
+                val w = bmp.width
+                val h = bmp.height
+                val pixels = IntArray(w * h)
+                bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+                ThemePngEncoder.encodeAdaptivePng(pixels, w, h, true) { transformed }
+            } catch (_: Throwable) {
+                transformed
+            } finally {
+                if (!bmp.isRecycled) bmp.recycle()
+            }
+        }
+
+        internal fun sha256Hex(bytes: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             val hex = StringBuilder(digest.size * 2)
             for (b in digest) {
@@ -217,8 +317,9 @@ class CustomApkPacker(
             assetStore: HybridIconAssetStore,
             keys: List<IconAssetKey>,
             cancelled: AtomicBoolean,
+            allowWorkerFallback: Boolean = true,
         ): Map<IconAssetKey, ByteArray> =
-            loadAssetBatchWithLoader(keys, cancelled) { key -> assetStore.loadBytes(key) }
+            loadAssetBatchWithLoader(keys, cancelled) { key -> assetStore.loadBytes(key, allowWorkerFallback) }
 
         internal suspend fun loadAssetBatchWithLoader(
             keys: List<IconAssetKey>,
@@ -263,10 +364,83 @@ class CustomApkPacker(
             return if (seg.isEmpty()) TEMPLATE_PACKAGE_NAME else "$TEMPLATE_PACKAGE_NAME.$seg"
         }
 
+        fun validateExportPackageError(raw: String, hostPackage: String? = null): String? {
+            val clean = raw.trim()
+            if (clean.isEmpty()) return null
+            if (clean.length > 127) return "包名长度不能超过 127 个字符"
+            if (!PACKAGE_NAME_RE.matches(clean)) {
+                return "包名需为多段英文标识（如 com.demo.icons），仅含字母、数字和下划线"
+            }
+            if (clean.split('.').any { it in JAVA_KEYWORDS }) {
+                return "包名各段不能使用 Java 关键字"
+            }
+            val lower = clean.lowercase(Locale.ROOT)
+            if (!hostPackage.isNullOrBlank() && lower == hostPackage.trim().lowercase(Locale.ROOT)) {
+                return "包名不能与当前应用相同"
+            }
+            if (lower == "android" || lower.startsWith("com.android.")) {
+                return "包名不能使用系统保留前缀"
+            }
+            if (lower == "com.alice.tusi" ||
+                lower == "com.alice.toast" ||
+                lower == "com.alice.toast.assistant" ||
+                lower == "com.alice.toast.launcher" ||
+                (lower.startsWith("com.alice.toast.") && !lower.endsWith(".custom"))
+            ) {
+                return "包名不能与吐司官方应用包名冲突"
+            }
+            return null
+        }
+
+        fun resolveTargetPackageName(recipe: MixRecipe, hostPackage: String? = null): String {
+            val raw = recipe.exportPackageName.trim()
+            if (raw.isEmpty()) return customPackageNameForStyle(recipe.primaryStyleId)
+            validateExportPackageError(raw, hostPackage)?.let { throw IOException(it) }
+            return raw
+        }
+
+        fun previewTargetPackageName(recipe: MixRecipe, hostPackage: String? = null): String {
+            val raw = recipe.exportPackageName.trim()
+            return if (raw.isNotEmpty() && validateExportPackageError(raw, hostPackage) == null) {
+                raw
+            } else {
+                customPackageNameForStyle(recipe.primaryStyleId)
+            }
+        }
+
+        fun suggestCoexistPackageName(recipe: MixRecipe, existingPackages: Set<String>): String {
+            val seg = safeStyleSegment(recipe.primaryStyleId).ifEmpty { "pack" }
+            val base = "$TEMPLATE_PACKAGE_NAME.$seg"
+            val existingLower = existingPackages.mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
+            if (base.lowercase(Locale.ROOT) !in existingLower && validateExportPackageError(base) == null) {
+                return base
+            }
+            for (i in 2..999) {
+                val cand = "${base}_$i"
+                if (cand.length <= 127 &&
+                    cand.lowercase(Locale.ROOT) !in existingLower &&
+                    validateExportPackageError(cand) == null
+                ) {
+                    return cand
+                }
+            }
+            val suffix = java.util.UUID.randomUUID().toString().replace("-", "").take(6)
+            return "${base}_$suffix"
+        }
+
+        fun safeApkFileSegment(targetPackage: String, styleId: String): String {
+            if (targetPackage == customPackageNameForStyle(styleId)) {
+                return safeStyleSegment(styleId)
+            }
+            return "p_" + sha256Hex(targetPackage.toByteArray(StandardCharsets.UTF_8)).take(16)
+        }
+
         fun isCustomPackPackage(packageName: String): Boolean =
             packageName == TEMPLATE_PACKAGE_NAME || packageName.startsWith("$TEMPLATE_PACKAGE_NAME.")
 
         fun resolveCustomAppLabel(recipe: MixRecipe, catalog: CatalogData): String {
+            val custom = recipe.exportAppLabel.trim()
+            if (custom.isNotEmpty()) return truncateUtf16Safe(custom, 40)
             val baseName = (catalog.packById[normalizeStyleId(recipe.primaryStyleId)]?.name ?: "吐司图标")
                 .removeSuffix("图标包")
                 .trim()
@@ -548,9 +722,46 @@ class CustomApkPacker(
             return ResolvedIconSource.Unadapted
         }
 
+        internal data class KeepOriginalExclusions(
+            val packagesLower: Set<String>,
+            val activitiesLower: Set<String>,
+        ) {
+            val hasKeepOriginal: Boolean get() = packagesLower.isNotEmpty()
+        }
+
+        internal fun collectKeepOriginalExclusions(
+            resolvedEntries: List<Pair<InstalledAppEntry, ResolvedIconSource>>,
+        ): KeepOriginalExclusions {
+            val rawPkgs = LinkedHashSet<String>()
+            val rawActs = LinkedHashSet<String>()
+            for ((app, src) in resolvedEntries) {
+                if (src !is ResolvedIconSource.KeepOriginal) continue
+                val pkg = app.packageName.trim()
+                if (pkg.isNotEmpty()) rawPkgs.add(pkg)
+                val act = app.activityName.trim()
+                if (act.isNotEmpty()) {
+                    val fullCls = if (act.startsWith(".")) "$pkg$act" else act
+                    rawActs.add(fullCls.lowercase(Locale.ROOT))
+                }
+            }
+            if (rawPkgs.isEmpty()) {
+                return KeepOriginalExclusions(emptySet(), emptySet())
+            }
+            val expandedPkgs = LinkedHashSet<String>()
+            for (pkg in rawPkgs) expandedPkgs.add(pkg.lowercase(Locale.ROOT))
+            for (pkg in ThemeVendorRules.expandInstalledPackages(rawPkgs)) {
+                if (pkg.isNotBlank()) expandedPkgs.add(pkg.lowercase(Locale.ROOT))
+            }
+            return KeepOriginalExclusions(expandedPkgs, rawActs)
+        }
+
+        internal fun shouldEmitGlobalApkMask(maskEnabled: Boolean, hasKeepOriginal: Boolean): Boolean =
+            maskEnabled && !hasKeepOriginal
+
         /**
-         * Resolves uninstalled T1/T2 popular apps (T1 first, then T2) so exported packs stay
-         * useful as users install common apps later.
+         * Resolves uninstalled common apps (T1/T2/T3, system/OEM incl. component-only, 14-series,
+         * multi-channel, curated aliases, and daily high-frequency categories) up to
+         * `commonExtraLimit` when `includeFullCatalog` is false, or the full catalog when true.
          */
         fun resolveCoreExtras(
             recipe: MixRecipe,
@@ -559,11 +770,33 @@ class CustomApkPacker(
             excludedComponents: Set<String>,
             excludedPackages: Set<String>,
             includeFullCatalog: Boolean = false,
+            commonExtraLimit: Int = DEFAULT_COMMON_EXTRA_LIMIT,
+            excludedActivities: Set<String> = emptySet(),
         ): List<CoreExtraEntry> {
             val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
             val bitIdx = catalog.packBitIndex(primaryStyle)
             val enabledSeries = recipe.enabledSeriesFor(primaryStyle)
             val preferOriginals = recipe.preferOriginalsFor(primaryStyle)
+            val excludedCompLower = excludedComponents.mapTo(HashSet(excludedComponents.size)) { it.lowercase(Locale.ROOT) }
+            val excludedPkgLower = excludedPackages.mapTo(HashSet(excludedPackages.size)) { it.lowercase(Locale.ROOT) }
+            val excludedActLower = excludedActivities.mapTo(HashSet(excludedActivities.size)) { it.lowercase(Locale.ROOT) }
+
+            fun isCompExcluded(comp: String): Boolean {
+                if (comp.lowercase(Locale.ROOT) in excludedCompLower) return true
+                val slash = comp.indexOf('/')
+                if (slash <= 0 || slash >= comp.length - 1) return false
+                val pkg = comp.substring(0, slash)
+                if (pkg.lowercase(Locale.ROOT) in excludedPkgLower) return true
+                if (excludedActLower.isNotEmpty()) {
+                    val rawCls = comp.substring(slash + 1)
+                    val fullCls = if (rawCls.startsWith(".")) "$pkg$rawCls" else rawCls
+                    if (fullCls.lowercase(Locale.ROOT) in excludedActLower) return true
+                }
+                return false
+            }
+
+            fun filterAllowedPackages(pkgs: Iterable<String>): List<String> =
+                pkgs.filter { it.lowercase(Locale.ROOT) !in excludedPkgLower }
 
             val compByBase = HashMap<String, MutableList<String>>()
             for ((comp, raw) in mapping.componentToDrawable) {
@@ -576,52 +809,111 @@ class CustomApkPacker(
                 pkgByBase.getOrPut(base) { LinkedHashSet() }.add(pkg)
             }
 
-            val coreItems = if (includeFullCatalog) {
-                catalog.items.sortedBy {
+            fun resolveAssetKeyForItem(item: com.alice.tusi.catalog.CatalogItem): IconAssetKey? = when {
+                item.series != null && item.series.groupId in enabledSeries && item.hasSeriesIn(bitIdx) ->
+                    IconAssetKey(primaryStyle, IconAssetKind.SERIES, item.series.stem)
+                preferOriginals -> {
+                    val origRef = OriginalsCatalogStore.resolveDefaultOriginalRef(primaryStyle, item.id, item.id)
+                    when {
+                        origRef != null -> IconAssetKey(primaryStyle, IconAssetKind.ORIGINAL, origRef)
+                        item.hasMainIn(bitIdx) -> IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id)
+                        else -> null
+                    }
+                }
+                item.hasMainIn(bitIdx) -> IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id)
+                else -> null
+            }
+
+            if (includeFullCatalog) {
+                val sorted = catalog.items.sortedBy {
                     when (it.tier) {
                         "T1" -> 0
                         "T2" -> 1
-                        else -> 2
+                        "T3" -> 2
+                        else -> 3
                     }
                 }
-            } else {
-                catalog.items
-                    .filter { it.tier == "T1" || it.tier == "T2" }
-                    .sortedBy { if (it.tier == "T1") 0 else 1 }
+                val result = ArrayList<CoreExtraEntry>(sorted.size)
+                for (item in sorted) {
+                    val key = resolveAssetKeyForItem(item) ?: continue
+                    val comps = compByBase[item.id]
+                        .orEmpty()
+                        .filter { !isCompExcluded(it) }
+                        .distinct()
+                    val pkgs = filterAllowedPackages(
+                        LinkedHashSet<String>().apply {
+                            addAll(item.packages)
+                            addAll(pkgByBase[item.id].orEmpty())
+                        },
+                    )
+                    if (comps.isNotEmpty() || pkgs.isNotEmpty()) {
+                        result.add(CoreExtraEntry(item.id, key, mapping.brandColors[item.id], comps, pkgs))
+                    }
+                }
+                return result
             }
 
-            val result = ArrayList<CoreExtraEntry>(coreItems.size)
-            for (item in coreItems) {
-                val key: IconAssetKey = when {
-                    item.series != null && item.series.groupId in enabledSeries && item.hasSeriesIn(bitIdx) ->
-                        IconAssetKey(primaryStyle, IconAssetKind.SERIES, item.series.stem)
-                    preferOriginals -> {
-                        val origRef = OriginalsCatalogStore.resolveDefaultOriginalRef(primaryStyle, item.id, item.id)
-                        when {
-                            origRef != null -> IconAssetKey(primaryStyle, IconAssetKind.ORIGINAL, origRef)
-                            item.hasMainIn(bitIdx) -> IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id)
-                            else -> continue
-                        }
-                    }
-                    item.hasMainIn(bitIdx) -> IconAssetKey(primaryStyle, IconAssetKind.MAIN, item.id)
-                    else -> continue
-                }
-
-                val comps = compByBase[item.id]
-                    .orEmpty()
-                    .filter { it !in excludedComponents }
-                    .distinct()
-                val pkgs = LinkedHashSet<String>().apply {
+            if (commonExtraLimit <= 0) return emptyList()
+            data class RankedExtra(
+                val rank: Int,
+                val rawCompCount: Int,
+                val pkgCount: Int,
+                val updatedAtSec: Long,
+                val originalIndex: Int,
+                val entry: CoreExtraEntry,
+            )
+            val ranked = ArrayList<RankedExtra>()
+            for ((idx, item) in catalog.items.withIndex()) {
+                if (item.isGeneric) continue
+                val key = resolveAssetKeyForItem(item) ?: continue
+                val rawComps = compByBase[item.id].orEmpty()
+                val rawCompCount = rawComps.size
+                val allPkgs = LinkedHashSet<String>().apply {
                     addAll(item.packages)
                     addAll(pkgByBase[item.id].orEmpty())
-                    removeAll(excludedPackages)
-                }.toList()
-
-                if (comps.isNotEmpty() || pkgs.isNotEmpty()) {
-                    result.add(CoreExtraEntry(item.id, key, mapping.brandColors[item.id], comps, pkgs))
+                    for (comp in rawComps) {
+                        val compPkg = comp.substringBefore('/', "")
+                        if (compPkg.isNotEmpty()) add(compPkg)
+                    }
                 }
+                val isSys = allPkgs.any { pkg -> SYSTEM_PACKAGE_PREFIXES.any { pkg.startsWith(it) } }
+                val comps = rawComps.filter { !isCompExcluded(it) }.distinct()
+                val pkgs = filterAllowedPackages(allPkgs)
+                if (comps.isEmpty() && pkgs.isEmpty()) continue
+                val rank = when {
+                    item.tier == "T1" -> 0
+                    item.tier == "T2" -> 1
+                    item.tier == "T3" -> 2
+                    isSys || item.category == "系统" -> 3
+                    item.series != null && rawCompCount >= 2 -> 4
+                    rawCompCount >= 3 -> 5
+                    item.series != null -> 6
+                    rawCompCount >= 2 -> 7
+                    item.aliases.isNotEmpty() -> 8
+                    item.category in DAILY_COMMON_CATEGORIES -> 9
+                    else -> continue
+                }
+                ranked.add(
+                    RankedExtra(
+                        rank = rank,
+                        rawCompCount = rawCompCount,
+                        pkgCount = allPkgs.size,
+                        updatedAtSec = item.updatedAtSec,
+                        originalIndex = idx,
+                        entry = CoreExtraEntry(item.id, key, mapping.brandColors[item.id], comps, pkgs),
+                    ),
+                )
             }
-            return result
+            ranked.sortWith(
+                compareBy(
+                    { it.rank },
+                    { -it.rawCompCount },
+                    { -it.pkgCount },
+                    { -it.updatedAtSec },
+                    { it.originalIndex },
+                ),
+            )
+            return ranked.take(commonExtraLimit).map { it.entry }
         }
 
         /**
@@ -1058,7 +1350,7 @@ class CustomApkPacker(
         catalog: CatalogData,
         mapping: MappingBundle,
     ): Int {
-        val snap = loadSnapshot(recipe.primaryStyleId) ?: return 0
+        val snap = loadSnapshot(previewTargetPackageName(recipe, context?.packageName)) ?: return 0
         val maskEnabled = recipe.unadaptedMaskFor(recipe.primaryStyleId)
         var delta = 0
         for (app in installedApps) {
@@ -1139,14 +1431,16 @@ class CustomApkPacker(
                 val src = resolveSourceForApp(app, recipe, catalog, mapping)
                 resolvedEntries.add(app to src)
             }
+            val keepExcl = collectKeepOriginalExclusions(resolvedEntries)
             val coreExtras = if (includeCoreApps) {
                 resolveCoreExtras(
                     recipe = recipe,
                     catalog = catalog,
                     mapping = mapping,
                     excludedComponents = installedCompSet,
-                    excludedPackages = emptySet(),
+                    excludedPackages = keepExcl.packagesLower,
                     includeFullCatalog = includeFullCatalog,
+                    excludedActivities = keepExcl.activitiesLower,
                 ).filter { it.components.isNotEmpty() }
             } else {
                 emptyList()
@@ -1301,82 +1595,139 @@ class CustomApkPacker(
             }
 
             var coreAddedSlots = 0
-            if (coreExtras.isNotEmpty()) {
-                val totalCore = coreExtras.size.coerceAtLeast(1)
-                var processedCore = 0
-                for (batch in coreExtras.chunked(ASSET_BATCH_SIZE)) {
-                    coroutineContext.ensureActive()
-                    if (cancelled.get()) throw IOException("已取消打包")
-                    val canAddMore = slotFiles.size < bundle.placeholderCount
-                    if (!canAddMore) {
-                        for (entry in batch) {
-                            val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
-                            val existingSlot = slotByRenderKey[rk] ?: continue
-                            for (comp in entry.components) {
-                                componentToSlot.putIfAbsent(comp, existingSlot)
-                            }
-                        }
-                        processedCore += batch.size
-                        continue
-                    }
-                    val batchKeys = LinkedHashSet<IconAssetKey>()
-                    for (entry in batch) {
-                        val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
-                        if (rk !in slotByRenderKey && entry.components.any { it !in componentToSlot }) {
-                            batchKeys.add(entry.key)
-                        }
-                    }
-                    val fetched = if (batchKeys.isNotEmpty()) {
-                        loadAssetBatch(assetStore, batchKeys.toList(), cancelled)
-                    } else {
-                        emptyMap()
-                    }
-                    for (entry in batch) {
+            val compressExtras = coreExtras.size > 600
+            val extraBatchSize = if (compressExtras) 64 else ASSET_BATCH_SIZE
+            val extraPool = if (compressExtras) {
+                Executors.newFixedThreadPool(
+                    minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors() / 2)),
+                ) { r ->
+                    Thread(r, "tusi-apk-extra").apply { isDaemon = true }
+                }
+            } else {
+                null
+            }
+            try {
+                if (coreExtras.isNotEmpty()) {
+                    val totalCore = coreExtras.size.coerceAtLeast(1)
+                    val extraPhasePrefix = if (includeFullCatalog) "正在附加全量图标" else "正在附加常用图标"
+                    var processedCore = 0
+                    var consecutiveEmptyExtraBatches = 0
+                    for (batch in coreExtras.chunked(extraBatchSize)) {
                         coroutineContext.ensureActive()
                         if (cancelled.get()) throw IOException("已取消打包")
-                        if (processedCore % 16 == 0) {
-                            val pct = 83 + ((processedCore * 8f) / totalCore).toInt()
-                            onProgress("正在附加常用图标 ${processedCore + 1} / ${coreExtras.size}", pct)
-                        }
-                        processedCore++
-                        val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
-                        val existingSlot = slotByRenderKey[rk]
-                        if (existingSlot != null) {
-                            for (comp in entry.components) {
-                                componentToSlot.putIfAbsent(comp, existingSlot)
+                        val remainingSlots = (bundle.placeholderCount - slotFiles.size).coerceAtLeast(0)
+                        if (remainingSlots <= 0) {
+                            for (entry in batch) {
+                                val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
+                                val existingSlot = slotByRenderKey[rk] ?: continue
+                                for (comp in entry.components) {
+                                    componentToSlot.putIfAbsent(comp, existingSlot)
+                                }
                             }
+                            processedCore += batch.size
                             continue
                         }
-                        if (slotFiles.size >= bundle.placeholderCount) continue
-                        if (entry.components.none { it !in componentToSlot }) continue
-                        val raw = fetched[entry.key] ?: continue
-                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                        val processed = if (IconTransformEngine.needsTransform(effAppearance, null)) {
-                            IconTransformEngine.transformPngBytes(
-                                normalized,
-                                effAppearance,
-                                entry.key.styleId,
-                                entry.key.iconId,
-                                entry.brandHex,
-                                null,
-                            )
+                        val batchKeys = LinkedHashSet<IconAssetKey>()
+                        val queuedRks = LinkedHashSet<String>()
+                        for (entry in batch) {
+                            val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
+                            if (rk !in slotByRenderKey && rk !in queuedRks && entry.components.any { it !in componentToSlot }) {
+                                if (queuedRks.size >= remainingSlots) break
+                                queuedRks.add(rk)
+                                batchKeys.add(entry.key)
+                            }
+                        }
+                        val fetched = if (batchKeys.isNotEmpty()) {
+                            loadAssetBatch(assetStore, batchKeys.toList(), cancelled, allowWorkerFallback = false)
                         } else {
-                            normalized
+                            emptyMap()
                         }
-                        val slotIdx = slotFiles.size
-                        var linked = 0
-                        for (comp in entry.components) {
-                            if (componentToSlot.putIfAbsent(comp, slotIdx) == null) linked++
+                        if (batchKeys.isNotEmpty()) {
+                            if (fetched.isEmpty()) {
+                                consecutiveEmptyExtraBatches++
+                                if (consecutiveEmptyExtraBatches >= 2) break
+                            } else {
+                                consecutiveEmptyExtraBatches = 0
+                            }
                         }
-                        if (linked > 0) {
-                            val file = File(slotTempDir, "slot_$slotIdx.png")
-                            file.writeBytes(processed)
-                            slotFiles.add(file)
-                            slotByRenderKey[rk] = slotIdx
-                            coreAddedSlots++
+                        val renderedByRk = HashMap<String, ByteArray>(queuedRks.size)
+                        if (extraPool != null && queuedRks.size > 1) {
+                            val futures = LinkedHashMap<String, Future<ByteArray?>>(queuedRks.size)
+                            val submitted = HashSet<String>(queuedRks.size)
+                            for (entry in batch) {
+                                val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
+                                if (rk !in queuedRks || !submitted.add(rk)) continue
+                                val raw = fetched[entry.key] ?: continue
+                                futures[rk] = extraPool.submit<ByteArray?> {
+                                    if (cancelled.get()) return@submit null
+                                    processExtraIconBytes(
+                                        raw = raw,
+                                        effAppearance = effAppearance,
+                                        styleId = entry.key.styleId,
+                                        iconId = entry.key.iconId,
+                                        brandHex = entry.brandHex,
+                                        compressLargePng = compressExtras,
+                                    )
+                                }
+                            }
+                            try {
+                                for ((rk, future) in futures) {
+                                    coroutineContext.ensureActive()
+                                    if (cancelled.get()) throw IOException("已取消打包")
+                                    val bytes = future.get()
+                                    if (bytes != null) renderedByRk[rk] = bytes
+                                }
+                            } catch (e: Throwable) {
+                                for (f in futures.values) f.cancel(true)
+                                throw e
+                            }
+                        }
+                        for (entry in batch) {
+                            coroutineContext.ensureActive()
+                            if (cancelled.get()) throw IOException("已取消打包")
+                            if (processedCore % 16 == 0) {
+                                val pct = 83 + ((processedCore * 8f) / totalCore).toInt()
+                                onProgress("$extraPhasePrefix ${processedCore + 1} / ${coreExtras.size}", pct)
+                            }
+                            processedCore++
+                            val rk = "r|${entry.key.cacheKey}|${entry.brandHex.orEmpty()}|"
+                            val existingSlot = slotByRenderKey[rk]
+                            if (existingSlot != null) {
+                                for (comp in entry.components) {
+                                    componentToSlot.putIfAbsent(comp, existingSlot)
+                                }
+                                continue
+                            }
+                            if (slotFiles.size >= bundle.placeholderCount) continue
+                            if (entry.components.none { it !in componentToSlot }) continue
+                            val processed = renderedByRk.remove(rk) ?: run {
+                                val raw = fetched[entry.key] ?: return@run null
+                                processExtraIconBytes(
+                                    raw = raw,
+                                    effAppearance = effAppearance,
+                                    styleId = entry.key.styleId,
+                                    iconId = entry.key.iconId,
+                                    brandHex = entry.brandHex,
+                                    compressLargePng = compressExtras,
+                                )
+                            } ?: continue
+                            val slotIdx = slotFiles.size
+                            var linked = 0
+                            for (comp in entry.components) {
+                                if (componentToSlot.putIfAbsent(comp, slotIdx) == null) linked++
+                            }
+                            if (linked > 0) {
+                                val file = File(slotTempDir, "slot_$slotIdx.png")
+                                file.writeBytes(processed)
+                                slotFiles.add(file)
+                                slotByRenderKey[rk] = slotIdx
+                                coreAddedSlots++
+                            }
                         }
                     }
                 }
+            } finally {
+                extraPool?.shutdownNow()
             }
             runCatching { assetStore.trimDiskCacheIfNeeded() }
 
@@ -1390,9 +1741,9 @@ class CustomApkPacker(
 
             onProgress("正在封装并签名图标包 APK…", 92)
             val customLabel = resolveCustomAppLabel(recipe, catalog)
-            val styleSeg = safeStyleSegment(recipe.primaryStyleId)
-            val targetPackage = customPackageNameForStyle(recipe.primaryStyleId)
-            val staticMask = if (maskEnabled) {
+            val targetPackage = resolveTargetPackageName(recipe, ctx.packageName)
+            val apkSeg = safeApkFileSegment(targetPackage, recipe.primaryStyleId)
+            val staticMask = if (shouldEmitGlobalApkMask(maskEnabled, keepExcl.hasKeepOriginal)) {
                 runCatching {
                     val layers = IconTransformEngine.renderStaticLauncherMask(
                         primaryStyleId = recipe.primaryStyleId,
@@ -1410,7 +1761,7 @@ class CustomApkPacker(
                 null
             }
             val tmpUnsigned = File.createTempFile("custom_unsigned_", ".apk", ctx.cacheDir)
-            val outputFile = ApkInstallProvider.customApkFile(ctx, styleSeg)
+            val outputFile = ApkInstallProvider.customApkFile(ctx, apkSeg)
             try {
                 val written = writeUnsignedApkMappedFiles(
                     bundle = bundle,
@@ -1437,11 +1788,15 @@ class CustomApkPacker(
                     overflowComponents = overflowComponents.toSet(),
                 )
                 if (commitSnapshot) {
-                    saveSnapshot(recipe.primaryStyleId, snapshot)
+                    saveSnapshot(targetPackage, snapshot)
                 }
                 onProgress("打包完成", 100)
                 val sizeMb = String.format("%.1f", outputFile.length() / 1048576.0)
-                val corePart = if (coreAddedSlots > 0) "含常用 $coreAddedSlots 枚，" else ""
+                val corePart = if (coreAddedSlots > 0) {
+                    if (includeFullCatalog) "含图库 $coreAddedSlots 枚，" else "含常用 $coreAddedSlots 枚，"
+                } else {
+                    ""
+                }
                 val overflowPart = if (overflowComponents.isNotEmpty()) "，超出上限 ${overflowComponents.size} 款未写入" else ""
                 val msg = "已打包 $written 枚图标（${corePart}$sizeMb MB$overflowPart）"
                 Result.success(
