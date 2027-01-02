@@ -25,29 +25,37 @@ import org.xml.sax.helpers.DefaultHandler;
 public final class PackMapping {
     private static final Pattern VALID_CLASS=Pattern.compile("[a-zA-Z0-9_$]+(\\.[a-zA-Z0-9_$]+)*");
     private static final String[] SHARED_SDK_ACTIVITY_PREFIXES={
-            "io.dcloud.",
+            "io.dcloud.pandoraentry",
+            "io.dcloud.pandoraentryactivity",
+            "io.dcloud.uniappxv.",
+            "io.dcloud.uniapp.",
+            "io.dcloud.feature.",
+            "io.dcloud.common.",
             "com.unity3d.player.",
             "org.cocos2dx.",
             "com.netease.ntunisdk.",
-            "org.chromium.webapk.",
+            "org.chromium.webapk.shell_apk.",
             "com.godot.game.",
             "cn.ommiao.iconpacktemplate.",
             "com.template.iconpack.",
             "com.yitong.mobile.biz.launcher.",
             "com.yitong.mbank.app.",
-            "com.sinyee.babybus.",
+            "com.sinyee.babybus.splashact",
+            "com.sinyee.babybus.android.",
             "com.salmon.film.",
             "com.dragon.read.pages.splash.",
             "com.ss.android.ugc.aweme.splash.",
             "com.alipay.mobile.quinox.",
             "com.mc10086.cmcc.base.",
-            "com.alice.toast.",
+            "com.alice.toast.mainactivity",
+            "com.alice.toast.ui.",
             "android.app.appdetailsactivity",
             "com.tencent.gcloud.msdk.",
             "com.tencent.a.setupinfoactivity",
-            "com.follow.clash.",
+            "com.follow.clash.mainactivity",
+            "com.follow.clash.aliasdefault",
             "com.e4a.runtime.",
-            "io.legado.app.",
+            "io.legado.app.ui.",
             "com.tencent.wework.launch.",
             "com.google.firebase.messagingunityplayeractivity",
             "com.epicgames.ue4.",
@@ -60,7 +68,7 @@ public final class PackMapping {
             "net.fusionapp.",
             "com.uzmap.pkg.",
             "com.milu.sdk.",
-            "com.chaozh.ireader."
+            "com.chaozh.ireader.ui."
     };
     private final List<String> scales=new ArrayList<>();
     private String iconBack, iconMask, iconUpon, scaleOverride;
@@ -435,26 +443,18 @@ public final class PackMapping {
 
     /**
      * Resolve theme icon entries. When allowActivityNames is true (HWT/HNT/ITZ/MTZ/Magisk),
-     * multi-icon packages are rescued using full Activity class names, and unambiguous
-     * Activity entries are also emitted for manual choices, device-only visible apps,
-     * and installed hidden system packages.
+     * activity class names are emitted only when necessary: multi-icon packages and manual
+     * multi-entry conflicts; single-icon packages emit only their package name.
      */
     public Map<String,String> themeEntries(Set<String> visible, Set<String> installedPackages,
                                            boolean allowActivityNames,
                                            Set<String> conflicts) throws IOException {
-        Map<String,String> pkgMap=new java.util.TreeMap<>(unique);
-        for(Map.Entry<String,String> e:manual.entrySet()) {
-            String p=e.getKey();
-            // For activity-aware theme formats, keep the multi-launcher sentinel ("") so
-            // sibling activities in the same package still get rescued; manual.get(p) serves as package fallback.
-            if(allowActivityNames && "".equals(unique.get(p))) continue;
-            pkgMap.put(p,e.getValue());
-        }
         Set<String> normalizedVisible=null;
         Set<String> visiblePkgs=null;
+        Set<String> allowed=null;
         if(visible!=null) {
             visiblePkgs=new HashSet<>();
-            Set<String> allowed=new HashSet<>();
+            allowed=new HashSet<>();
             normalizedVisible=new HashSet<>();
             for(String entry:visible) {
                 String comp=normalize(entry);
@@ -468,6 +468,59 @@ public final class PackMapping {
                     if(p!=null && !p.isEmpty()) allowed.add(p);
                 }
             }
+        }
+        // Detect packages where manual choices do not uniformly cover all known entries.
+        Set<String> partialManualPkgs=new HashSet<>();
+        if(allowActivityNames && !manual.isEmpty()) {
+            Map<String,Set<String>> pkgAllEntries=new HashMap<>();
+            for(String comp:items.keySet()) {
+                if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+                String p=pkg(comp);
+                if(!manual.containsKey(p)) continue;
+                if(normalizedVisible!=null && !normalizedVisible.contains(comp)
+                        && !(installedPackages!=null && !visiblePkgs.contains(p) && installedPackages.contains(p))) continue;
+                pkgAllEntries.computeIfAbsent(p,k->new HashSet<>()).add(comp);
+            }
+            for(String comp:installedComponents) {
+                if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+                String p=pkg(comp);
+                if(!manual.containsKey(p)) continue;
+                if(normalizedVisible!=null && !normalizedVisible.contains(comp)
+                        && !(installedPackages!=null && !visiblePkgs.contains(p) && installedPackages.contains(p))) continue;
+                pkgAllEntries.computeIfAbsent(p,k->new HashSet<>()).add(comp);
+            }
+            if(normalizedVisible!=null) {
+                for(String comp:normalizedVisible) {
+                    if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
+                    String p=pkg(comp);
+                    if(!manual.containsKey(p)) continue;
+                    pkgAllEntries.computeIfAbsent(p,k->new HashSet<>()).add(comp);
+                }
+            }
+            for(Map.Entry<String,String> e:manual.entrySet()) {
+                String p=e.getKey(), mIcon=e.getValue();
+                // Keep existing behavior for originally multi-icon packages (unique == "").
+                if(mIcon.isEmpty() || "".equals(unique.get(p))) continue;
+                Set<String> entries=pkgAllEntries.get(p);
+                if(entries==null) continue;
+                for(String comp:entries) {
+                    String cIcon=items.get(comp);
+                    if(cIcon==null || cIcon.isEmpty() || !mIcon.equals(cIcon)) {
+                        partialManualPkgs.add(p);
+                        break;
+                    }
+                }
+            }
+        }
+        Map<String,String> pkgMap=new java.util.TreeMap<>(unique);
+        for(Map.Entry<String,String> e:manual.entrySet()) {
+            String p=e.getKey();
+            // For activity-aware theme formats, keep the package-level fallback intact when
+            // siblings differ or remain unadapted; manual entries are emitted by class name below.
+            if(allowActivityNames && ("".equals(unique.get(p)) || partialManualPkgs.contains(p))) continue;
+            pkgMap.put(p,e.getValue());
+        }
+        if(allowed!=null) {
             pkgMap.keySet().retainAll(allowed);
         }
         Set<String> multiPkgs=new java.util.TreeSet<>();
@@ -476,6 +529,13 @@ public final class PackMapping {
             multiPkgs.add(e.getKey());
             return true;
         });
+        if(allowActivityNames) {
+            for(String p:partialManualPkgs) {
+                if(allowed==null || allowed.contains(p)) {
+                    multiPkgs.add(p);
+                }
+            }
+        }
         if(!allowActivityNames) {
             conflicts.addAll(multiPkgs);
             return pkgMap;
@@ -489,7 +549,7 @@ public final class PackMapping {
         }
         for(Map.Entry<String,String> e:manual.entrySet()) {
             String p=e.getKey(), pLow=p.toLowerCase(Locale.ROOT);
-            if("".equals(unique.get(p))) {
+            if("".equals(unique.get(p)) || partialManualPkgs.contains(p)) {
                 knownPkgIconsLower.put(pLow,"");
             } else {
                 knownPkgIconsLower.put(pLow,e.getValue());
@@ -521,7 +581,6 @@ public final class PackMapping {
             }
         }
         Map<String,String> globalClsOwners=new HashMap<>();
-        Map<String,Set<String>> singlePkgClasses=new HashMap<>();
         for(Map.Entry<String,String> entry:items.entrySet()) {
             String comp=entry.getKey(), icon=entry.getValue();
             if(icon==null || icon.isEmpty()) continue;
@@ -532,9 +591,6 @@ public final class PackMapping {
             if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
             String lowCls=fullCls.toLowerCase(Locale.ROOT);
             globalClsOwners.merge(lowCls,icon,PackMapping::agree);
-            if(!multiPkgs.contains(p)) {
-                singlePkgClasses.computeIfAbsent(p,k->new HashSet<>()).add(lowCls);
-            }
         }
         recordUnadaptedClassOwners(installedComponents,globalClsOwners);
         if(normalizedVisible!=null) {
@@ -587,19 +643,23 @@ public final class PackMapping {
                     result.put(fullCls,icon);
                     added++;
                 }
-                if(preferDialer) {
-                    if(fallback==null && isDialerActivity(fullCls)) fallback=icon;
-                } else if(!isDialerActivity(fullCls)) {
-                    if(!isSecondaryShortcutActivity(fullCls)) {
-                        if(fallback==null) fallback=icon;
-                    } else if(secondaryFallback==null) {
-                        secondaryFallback=icon;
+                boolean skipForFallback=partialManualPkgs.contains(p) && manualItems.containsKey(comp);
+                if(!skipForFallback) {
+                    if(preferDialer) {
+                        if(fallback==null && isDialerActivity(fullCls)) fallback=icon;
+                    } else if(!isDialerActivity(fullCls)) {
+                        if(!isSecondaryShortcutActivity(fullCls)) {
+                            if(fallback==null) fallback=icon;
+                        } else if(secondaryFallback==null) {
+                            secondaryFallback=icon;
+                        }
                     }
                 }
             }
             if(fallback==null) fallback=secondaryFallback;
             String manualIcon=manual.get(p);
-            String pkgFallback=(manualIcon!=null && !manualIcon.isEmpty())?manualIcon:fallback;
+            String pkgFallback=(!partialManualPkgs.contains(p) && manualIcon!=null && !manualIcon.isEmpty())
+                    ?manualIcon:fallback;
             if(pkgFallback!=null && !result.containsKey(p)) {
                 result.put(p,pkgFallback);
                 added++;
@@ -615,6 +675,7 @@ public final class PackMapping {
                 if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
                 if(normalizedVisible!=null && !normalizedVisible.contains(comp)) continue;
                 String p=pkg(comp);
+                if(!multiPkgs.contains(p) && !"".equals(manual.get(p))) continue;
                 int slash=comp.indexOf('/');
                 String fullCls=comp.substring(slash+1,comp.length()-1);
                 if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
@@ -623,31 +684,6 @@ public final class PackMapping {
                         && existingLower.add(lowCls)) {
                     result.put(fullCls,icon);
                 }
-            }
-        }
-        for(Map.Entry<String,String> entry:items.entrySet()) {
-            String comp=entry.getKey(), icon=entry.getValue();
-            if(icon==null || icon.isEmpty()) continue;
-            if(!comp.startsWith("ComponentInfo{") || !comp.endsWith("}")) continue;
-            String p=pkg(comp);
-            if(multiPkgs.contains(p)) continue;
-            int slash=comp.indexOf('/');
-            String fullCls=comp.substring(slash+1,comp.length()-1);
-            if(!VALID_CLASS.matcher(fullCls).matches() || fullCls.equals(p)) continue;
-            Set<String> clsSet=singlePkgClasses.get(p);
-            boolean multiAlias=clsSet!=null && clsSet.size()>=2;
-            if(normalizedVisible!=null) {
-                boolean emit=normalizedVisible.contains(comp)
-                        || (installedPackages!=null && !visiblePkgs.contains(p) && installedPackages.contains(p))
-                        || (multiAlias && visiblePkgs.contains(p));
-                if(!emit) continue;
-            } else {
-                if(!multiAlias || !result.containsKey(p)) continue;
-            }
-            String lowCls=fullCls.toLowerCase(Locale.ROOT);
-            if(canEmitActivityKey(p,fullCls,icon,globalClsOwners,clsDeclarersLower,knownPkgIconsLower)
-                    && existingLower.add(lowCls)) {
-                result.put(fullCls,icon);
             }
         }
         return result;

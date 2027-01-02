@@ -27,8 +27,9 @@ internal object OfflinePackCatalogLoader {
     }
 
     private fun build(ctx: Context): Pair<CatalogData, MappingBundle> {
+        Product.configureOffline(OfflineProduct.STYLE, OfflineProduct.BACKDROP, OfflineProduct.SMARTISAN)
         val snap = PackAssetsRepository.load(ctx)
-        val styleId = normalizeStyleId(Product.STYLE)
+        val styleId = normalizeStyleId(OfflineProduct.STYLE)
         val seriesByAppId = HashMap<String, SeriesIcons.Entry>()
         for (entry in snap.seriesIcons.entries()) {
             seriesByAppId.putIfAbsent(entry.iconId, entry)
@@ -90,8 +91,8 @@ internal object OfflinePackCatalogLoader {
 
         val packMeta = CatalogPackMeta(
             id = styleId,
-            name = Product.NAME,
-            shortName = Product.NAME.removePrefix("吐司").ifEmpty { Product.NAME },
+            name = OfflineProduct.NAME,
+            shortName = OfflineProduct.NAME.removePrefix("吐司").ifEmpty { OfflineProduct.NAME },
             mode = "full",
             mainCount = items.size,
             seriesCount = snap.seriesIcons.entries().size,
@@ -99,7 +100,7 @@ internal object OfflinePackCatalogLoader {
             version = "",
             downloadUrl = "",
             hasSeries = !snap.seriesIcons.isEmpty,
-            isGlass = Product.BACKDROP,
+            isGlass = OfflineProduct.BACKDROP,
             isFangwu = styleId == "fangwu",
             needsDarkBg = styleId == "line" || styleId == "minimal" || styleId == "dotmatrix",
             bitIndex = 0,

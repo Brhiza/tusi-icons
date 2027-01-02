@@ -2,15 +2,8 @@ package com.alice.toast
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
 import android.net.Uri
-import com.alice.tusi.studio.StudioAssetsStore
+import com.alice.tusi.studio.IconCanvasNormalizer
 import java.io.ByteArrayOutputStream
 
 /**
@@ -25,6 +18,9 @@ object ToastAppearanceBridge {
     private var brandColors: BrandColorTable = BrandColorTable.EMPTY
 
     @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
     private var initialized = false
 
     // Serializes reads/writes against mutable legacy Product.STYLE globals so background
@@ -33,6 +29,7 @@ object ToastAppearanceBridge {
 
     fun init(context: Context) {
         val app = context.applicationContext ?: context
+        appContext = app
         BackdropImageStore.init(app)
         if (!initialized) {
             synchronized(this) {
@@ -233,7 +230,10 @@ object ToastAppearanceBridge {
         regionBadge: String? = null,
         outputSize: Int = 288,
     ): ByteArray {
-        val raw = BitmapFactory.decodeByteArray(srcBytes, 0, srcBytes.size) ?: return srcBytes
+        val raw = IconCanvasNormalizer.decodeBoundedBitmap(
+            srcBytes,
+            targetMaxPx = maxOf(outputSize * 2, IconCanvasNormalizer.STANDARD_CANVAS * 2),
+        ) ?: return srcBytes
         val rendered = renderBitmap(
             src = raw,
             appearanceCode = appearanceCode,
@@ -261,69 +261,86 @@ object ToastAppearanceBridge {
     ): Bitmap = synchronized(styleLock) {
         Product.setActiveStyle(primaryStyleId)
         val (bd, tn) = decodePair(appearanceCode)
+        UnadaptedIconMask.stylizeAppIcon(
+            ctx = appContext,
+            rawApp = src,
+            targetSize = outputSize,
+            inset = 0,
+            style = primaryStyleId,
+            globalBg = if (bd.isEnabled) bd else null,
+            globalTone = if (!tn.isDefault) tn else null,
+            accentColor = 0,
+        ) ?: src
+    }
 
-        // When user has not enabled a custom plate, use the migrated real 3-layer per-style mask.
-        if (!bd.isEnabled) {
-            val maskBundle = StudioAssetsStore.loadStyleMask(primaryStyleId)
-            if (maskBundle != null) {
-                val result = Bitmap.createBitmap(outputSize, outputSize, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(result)
-                val full = RectF(0f, 0f, outputSize.toFloat(), outputSize.toFloat())
-                val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                canvas.drawBitmap(maskBundle.back, null, full, p)
-
-                val layer = canvas.saveLayer(full, null)
-                val pad = outputSize * maskBundle.innerPad
-                val drawRect = RectF(pad, pad, outputSize - pad, outputSize - pad)
-                val ratio = maxOf(
-                    drawRect.width() / src.width.coerceAtLeast(1),
-                    drawRect.height() / src.height.coerceAtLeast(1),
-                )
-                val rw = src.width * ratio
-                val rh = src.height * ratio
-                val dstRect = RectF(
-                    drawRect.centerX() - rw / 2f,
-                    drawRect.centerY() - rh / 2f,
-                    drawRect.centerX() + rw / 2f,
-                    drawRect.centerY() + rh / 2f,
-                )
-                canvas.drawBitmap(src, null, dstRect, p)
-                if (maskBundle.cut != null && !maskBundle.cut.isRecycled) {
-                    val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-                    }
-                    canvas.drawBitmap(maskBundle.cut, null, full, maskPaint)
-                }
-                canvas.restoreToCount(layer)
-                if (maskBundle.upon != null && !maskBundle.upon.isRecycled) {
-                    canvas.drawBitmap(maskBundle.upon, null, full, p)
-                }
-                return@synchronized if (!tn.isDefault || bd.hasOverlay()) {
-                    val graded = renderInternal(result, bd, tn, primaryStyleId, outputSize = outputSize)
-                    if (graded !== result && !result.isRecycled) result.recycle()
-                    graded
-                } else {
-                    result
-                }
-            }
-        }
-
-        val fallbackBd = if (bd.isEnabled) {
-            bd
-        } else {
-            when (primaryStyleId.lowercase()) {
-                "glass", "crystal", "ios6", "liuli" -> IconBackdrop.HYPER_GLASS
-                "sugar", "voxel" -> IconBackdrop.CERAMIC_SQUIRCLE
-                else -> IconBackdrop.PASTEL_SQUIRCLE
-            }
-        }
-        renderInternal(
-            src = src,
-            backdrop = fallbackBd,
-            tone = tn,
-            styleId = primaryStyleId,
-            outputSize = outputSize,
+    fun renderStaticLauncherMask(
+        primaryStyleId: String,
+        appearanceCode: String?,
+        size: Int = 288,
+    ): UnadaptedIconMask.StaticLayers = synchronized(styleLock) {
+        Product.setActiveStyle(primaryStyleId)
+        val (bd, tn) = decodePair(appearanceCode)
+        UnadaptedIconMask.renderStaticLayers(
+            ctx = appContext,
+            size = size,
+            style = primaryStyleId,
+            globalBg = if (bd.isEnabled) bd else null,
+            globalTone = if (!tn.isDefault) tn else null,
+            accentColor = 0,
         )
+    }
+
+    fun renderVendorMaskSlot(
+        slot: String,
+        size: Int,
+        primaryStyleId: String,
+        appearanceCode: String?,
+        vivoOuterMask: Boolean = false,
+    ): ByteArray? = synchronized(styleLock) {
+        Product.setActiveStyle(primaryStyleId)
+        val (bd, tn) = decodePair(appearanceCode)
+        val effBg = if (bd.isEnabled) bd else null
+        if (vivoOuterMask && slot == "mask") {
+            UnadaptedIconMask.renderVivoOuterMask(
+                ctx = appContext,
+                size = size,
+                style = primaryStyleId,
+                globalBg = effBg,
+            )
+        } else {
+            UnadaptedIconMask.renderVendorSlot(
+                ctx = appContext,
+                slot = slot,
+                size = size,
+                style = primaryStyleId,
+                globalBg = effBg,
+                globalTone = if (!tn.isDefault) tn else null,
+                accentColor = 0,
+            )
+        }
+    }
+
+    fun renderMaskPreviewSamples(
+        primaryStyleId: String,
+        appearanceCode: String?,
+        size: Int = 72,
+    ): List<Bitmap> = synchronized(styleLock) {
+        val ctx = appContext ?: return emptyList()
+        Product.setActiveStyle(primaryStyleId)
+        val (bd, tn) = decodePair(appearanceCode)
+        UnadaptedIconMask.renderPreviewSamples(
+            ctx = ctx,
+            style = primaryStyleId,
+            globalBg = if (bd.isEnabled) bd else null,
+            globalTone = if (!tn.isDefault) tn else null,
+            accentColor = 0,
+            px = size,
+        ).mapNotNull { pair ->
+            val raw = pair.first
+            val styled = pair.second
+            if (styled !== raw && !raw.isRecycled) raw.recycle()
+            styled?.takeIf { !it.isRecycled }
+        }
     }
 
     private fun parseBrandHex(raw: String?): Int {

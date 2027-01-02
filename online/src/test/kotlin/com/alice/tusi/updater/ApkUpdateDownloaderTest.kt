@@ -57,6 +57,13 @@ class ApkUpdateDownloaderTest {
             MirrorSource("GH-Proxy", "https://gh-proxy.com/"),
             MirrorSource("HTTPBad", "http://bad.example/"),
             MirrorSource("PathBad", "https://bad.example/sub/"),
+            MirrorSource("Loopback", "https://127.0.0.1/"),
+            MirrorSource("LocalDot", "https://localhost./"),
+            MirrorSource("MappedV6", "https://[::ffff:127.0.0.1]/"),
+            MirrorSource("CGNAT", "https://100.64.0.1/"),
+            MirrorSource("NumericIP", "https://2130706433/"),
+            MirrorSource("Internal", "https://metadata.google.internal/"),
+            MirrorSource("UserInfo", "https://user:pass@gh-proxy.org/"),
             MirrorSource("GH-Proxy-Dup", "https://gh-proxy.com/"),
         )
         val routes = ApkUpdateDownloader.buildCandidateRoutes(fakeArtifact(), mirrors)
@@ -69,6 +76,12 @@ class ApkUpdateDownloaderTest {
             routes.map { it.url },
         )
         assertEquals(listOf("GH-Proxy", "吐司加速", "GitHub 直链"), routes.map { it.label })
+
+        val badPrimaryQuery = fakeArtifact(
+            apkUrl = "https://download.tusi.cc/apps/tusi-app/android/1.0.5/tusi-app-1.0.5.apk?x=1",
+            fallbackUrl = "https://evil.example/a.apk",
+        )
+        assertTrue(ApkUpdateDownloader.buildCandidateRoutes(badPrimaryQuery, mirrors).isEmpty())
 
         val badFallback = fakeArtifact(
             apkUrl = "https://evil.example/a.apk",

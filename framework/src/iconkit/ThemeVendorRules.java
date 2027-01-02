@@ -56,6 +56,7 @@ public final class ThemeVendorRules {
         {"com.xiaomi.calendar", "com.android.calendar"},
         {"com.android.calendar", "com.android.providers.calendar"},
         {"com.miui.fm", "com.miui.fmradio"},
+        {"com.miui.fmradio", "com.miui.fm"},
         {"com.miui.findmy", "com.xiaomi.finddevice"},
         {"com.miui.findmy", "com.xiaomi.xmsf.FindDevice"},
         {"com.miui.cloudservice", "com.miui.micloudsync"},
@@ -83,6 +84,7 @@ public final class ThemeVendorRules {
         {"com.android.deskclock", "com.miui.deskclock"},
         {"com.android.fileexplorer", "com.mi.android.globalFileexplorer"},
         {"com.miui.securitycenter", "com.miui.securitycenter.MainActivity"},
+        {"com.miui.securitycenter", "com.miui.securityscan.MainActivity"},
         {"com.miui.themestore", "com.miui.thememanagerstore.ThemeResourceTabActivity"},
         {"com.android.thememanager", "com.miui.thememanagerstore.ThemeResourceTabActivity"},
         {"com.miui.camera", "com.android.camera"},
@@ -90,7 +92,6 @@ public final class ThemeVendorRules {
         {"com.android.camera", "com.miui.camera"},
         {"com.android.mms", "com.android.providers.telephony"},
         {"com.android.mms", "com.xiaomi.xmsf.CloudMessaging"},
-        {"com.xiaomi.shop", "com.xiaomi.shop.activity.MainTabActivity"},
         {"com.xiaomi.shop", "com.xiaomi.padshop"},
         {"com.xiaomi.gamecenter", "com.xiaomi.gamecenter.pad"},
         {"com.miui.voiceassist", "com.android.voicedialer"},
@@ -105,7 +106,6 @@ public final class ThemeVendorRules {
         {"com.android.providers.downloads", "com.android.providers.downloads.ui"},
         {"com.miui.passwords", "com.miui.password"},
         {"com.miui.securitycenter", "com.miui.securitymanager"},
-        {"com.miui.fmradio", "com.miui.fm"},
         {"com.miui.fmradio", "com.miui.fmservice"},
         {"com.miui.findmy", "com.xiaomi.tag"},
         {"com.hipu.yidian", "com.yidian.xiaomi"},
@@ -113,6 +113,7 @@ public final class ThemeVendorRules {
         {"com.android.settings", "com.xiaomi.misettings"},
         {"com.miui.deskclock", "com.android.deskclock"},
         {"com.miui.videoplayer", "com.miui.video"},
+        {"com.miui.securityadd", "com.miui.gamebooster.GameBoosterLauncherAlias"},
     };
     static final SystemFallback[] HYPEROS_FALLBACKS = new SystemFallback[]{
         new SystemFallback("status_bar_toggle_lock", "icon8ac90cfc", true),
@@ -265,6 +266,7 @@ public final class ThemeVendorRules {
         {"com.huawei.android.totemweather", "com.huawei.hmsapp.totemweather"},
         {"com.android.contacts", "com.ohos.contacts"},
         {"com.android.mms", "com.ohos.mms"},
+        {"com.huawei.HwMultiScreenShot", "com.android.systemui.flashlight.FlashlightActivity"},
     };
     static final SystemFallback[] HUAWEI_FALLBACKS = new SystemFallback[]{
         new SystemFallback("com.huawei.hinote", "icon10af872e", false),
@@ -408,6 +410,7 @@ public final class ThemeVendorRules {
         {"com.vivo.notes", "com.android.notes"},
         {"com.vivo.video", "com.android.VideoPlayer"},
         {"com.vivo.health", "com.vivo.exhealth"},
+        {"com.vivo.gallery", "com.android.gallery3d.vivo.GalleryTabActivity"},
     };
     static final SystemFallback[] VIVO_FALLBACKS = new SystemFallback[]{
         new SystemFallback("com.android.camera.packet.CameraPacketActivity", "app_vivo_camera_packet", false),
@@ -577,6 +580,8 @@ public final class ThemeVendorRules {
         new SystemFallback("com.oplus.camera", "iconf7872952", false),
         new SystemFallback("com.android.camera", "iconf7872952", false),
         new SystemFallback("com.heytap.market", "toast13_1_04", false),
+        new SystemFallback("com.heytap.vip", "iconbaba5f1d", false),
+        new SystemFallback("com.android.stk", "icon6c952945", false),
     };
 
     static String vendorKey(ThemeArchive.Format format) {
@@ -958,16 +963,34 @@ public final class ThemeVendorRules {
         return out;
     }
 
-    private static String ownerPkg(String keyLower, Set<String> installedLower) {
-        int us = keyLower.indexOf('_');
-        String base = us > 0 ? keyLower.substring(0, us) : keyLower;
-        if (installedLower.contains(base)) return base;
-        String cand = base;
+    private static final String[] SIZE_VARIANT_SUFFIXES = new String[]{
+        "_b_s0_2x1", "_b_s0_1x2", "_b_s0_2x2",
+        "_single_1x1", "_single_2x1", "_single_1x2", "_single_2x2", "_single",
+        "_1x1_0", "_1x1_1", "_1x2_0", "_1x2_1",
+        "_1x1", "_2x1", "_1x2", "_2x2"
+    };
+
+    private static String matchPackageBySegments(String cand, Set<String> installedLower) {
+        if (installedLower.contains(cand)) return cand;
+        String cur = cand;
         while (true) {
-            int dot = cand.lastIndexOf('.');
+            int dot = cur.lastIndexOf('.');
             if (dot <= 0) break;
-            cand = cand.substring(0, dot);
-            if (installedLower.contains(cand)) return cand;
+            cur = cur.substring(0, dot);
+            if (installedLower.contains(cur)) return cur;
+        }
+        return null;
+    }
+
+    private static String ownerPkg(String keyLower, Set<String> installedLower) {
+        String matched = matchPackageBySegments(keyLower, installedLower);
+        if (matched != null) return matched;
+        for (String suffix : SIZE_VARIANT_SUFFIXES) {
+            if (keyLower.endsWith(suffix) && keyLower.length() > suffix.length()) {
+                String stripped = keyLower.substring(0, keyLower.length() - suffix.length());
+                matched = matchPackageBySegments(stripped, installedLower);
+                if (matched != null) return matched;
+            }
         }
         return keyLower;
     }

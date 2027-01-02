@@ -113,6 +113,7 @@ public final class PackWriter {
         try(BufferedReader rows=new BufferedReader(new InputStreamReader(source.getInputStream(entry), StandardCharsets.UTF_8))) {
             String line;
             while((line=rows.readLine())!=null) {
+                if(line.isEmpty()) continue;
                 String[] fields=line.split("\t",-1);
                 if(fields.length==2) {
                     if(smartisanPath(source,fields[1])!=null) {
@@ -121,6 +122,7 @@ public final class PackWriter {
                     continue;
                 }
                 if(isVariants) {
+                    if(fields.length<5) continue;
                     String ref=fields[4];
                     String smPath=smartisanPath(source,ref);
                     if(smPath!=null) {
@@ -162,7 +164,7 @@ public final class PackWriter {
         Map<String,String> result=new LinkedHashMap<>();
         for(Map.Entry<String,String> e:choices.entrySet()) {
             String key=e.getValue();
-            if(key!=null && key.matches("u/[0-9a-f-]{36}")) {
+            if(key!=null && key.matches("u/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
                 if(localDirectory==null || local.size()>=LOCAL_ICON_LIMIT)
                     throw new IOException("无法导出自选导入图，请检查导入数量");
                 File file=new File(localDirectory,key.substring(2)+".png");
@@ -559,10 +561,16 @@ public final class PackWriter {
               Transform transform,File localDirectory,AtomicBoolean cancelled,boolean deviceOnly,
               RegionRenderer regionRenderer,MaskSpec maskSpec) throws Exception {
         Map<String,File> local=new LinkedHashMap<>();
-        try(ZipFile source=new ZipFile(apk);
-            CountingOutputStream counter=new CountingOutputStream(new BufferedOutputStream(new FileOutputStream(unsigned),65536));
-            ZipOutputStream out=new ZipOutputStream(counter)) {
-            checkCancel(cancelled);
+        File parent=unsigned.getParentFile();
+        if(parent!=null) parent.mkdirs();
+        File tmpUnsigned=File.createTempFile(unsigned.getName()+".",".tmp",parent);
+        int totalWritten;
+        try {
+            try(FileOutputStream fos=new FileOutputStream(tmpUnsigned);
+                ZipFile source=new ZipFile(apk);
+                CountingOutputStream counter=new CountingOutputStream(new BufferedOutputStream(fos,65536));
+                ZipOutputStream out=new ZipOutputStream(counter)) {
+                checkCancel(cancelled);
             if(deviceOnly && (installed==null || installed.isEmpty()) && (choices==null || choices.isEmpty()))
                 throw new IOException("未读取到本机应用列表，请改选「完整图库」或刷新应用列表后重试");
             PackMapping mapping=prepare(source,useOriginals,seriesOverrides,choices,installed,localDirectory,local,regionRenderer!=null,deviceOnly);
@@ -862,12 +870,24 @@ public final class PackWriter {
                     pool.shutdownNow();
                     try { pool.awaitTermination(5,java.util.concurrent.TimeUnit.SECONDS); }
                     catch(InterruptedException ignored) { Thread.currentThread().interrupt(); }
-                    for(ZipFile wz:workerZips) {
-                        try { wz.close(); } catch(IOException ignored) {}
+                    synchronized(workerZips) {
+                        for(ZipFile wz:workerZips) {
+                            try { wz.close(); } catch(IOException ignored) {}
+                        }
                     }
                 }
             }
-            return allIcons.size()+local.size()+regionSlots.size()+unadaptedWritten;
+                totalWritten=allIcons.size()+local.size()+regionSlots.size()+unadaptedWritten;
+                out.finish();
+                counter.flush();
+                fos.getFD().sync();
+            }
+            if(!tmpUnsigned.renameTo(unsigned)) {
+                throw new IOException("无法写入未签名安装包："+unsigned.getName());
+            }
+            return totalWritten;
+        } finally {
+            if(tmpUnsigned.exists()) tmpUnsigned.delete();
         }
     }
 }

@@ -14,10 +14,10 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.text.Collator
 import java.util.Locale
+import java.util.concurrent.CancellationException
 
 /**
  * Result of a conditional HTTP fetch supporting ETag / 304 Not Modified.
@@ -54,10 +54,19 @@ class RemoteCatalogRepository(
         const val DEFAULT_IMAGE_BASE_URL = "https://tusi.cc/img"
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 18_000
+        private const val SUPPORTED_SCHEMA_VERSION = 1
+        private const val MAX_JSON_BYTES = 16 * 1024 * 1024
         private val SHA256_RE = Regex("^[a-fA-F0-9]{64}$")
+
+        private fun isTrustedTusiUrl(urlStr: String?): Boolean =
+            SecurityIo.isTrustedHttpsUrl(urlStr, SecurityIo::isTrustedTusiHost)
 
         fun parseRemoteIndex(jsonText: String): RemoteIndex {
             val root = JSONObject(jsonText)
+            val schemaVersion = root.optInt("schemaVersion", 1)
+            if (schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+                throw IOException("不支持的索引版本：$schemaVersion")
+            }
             val mirrors = mutableListOf<MirrorSource>()
             val mirrorsArr = root.optJSONArray("mirrors")
             if (mirrorsArr != null) {
@@ -65,7 +74,7 @@ class RemoteCatalogRepository(
                     val m = mirrorsArr.optJSONObject(i) ?: continue
                     val name = m.optString("name").trim()
                     val prefix = m.optString("prefix").trim()
-                    if (name.isNotEmpty() && prefix.startsWith("https://") && prefix.endsWith("/")) {
+                    if (name.isNotEmpty() && SecurityIo.isValidMirrorPrefix(prefix)) {
                         mirrors.add(MirrorSource(name = name, prefix = prefix))
                     }
                 }
@@ -88,26 +97,33 @@ class RemoteCatalogRepository(
                 while (keys.hasNext()) {
                     val fromRev = keys.next().trim()
                     val url = deltasObj.optString(fromRev).trim()
-                    if (fromRev.isNotEmpty() && url.startsWith("https://")) {
+                    if (fromRev.isNotEmpty() && isTrustedTusiUrl(url)) {
                         deltas[fromRev] = url
                     }
                 }
             }
+            val rawCatalogUrl = root.optString("catalogUrl", DEFAULT_CATALOG_URL).trim()
+            val rawMappingUrl = root.optString("mappingUrl", DEFAULT_MAPPING_URL).trim()
+            val rawImageBaseUrl = root.optString("imageBaseUrl", DEFAULT_IMAGE_BASE_URL).trim()
+            val catalogSha = root.optString("catalogSha").trim().lowercase(Locale.ROOT)
+                .takeIf { SecurityIo.isValidSha256PrefixOrFull(it) }.orEmpty()
+            val mappingSha = root.optString("mappingSha").trim().lowercase(Locale.ROOT)
+                .takeIf { SecurityIo.isValidSha256PrefixOrFull(it) }.orEmpty()
             return RemoteIndex(
-                schemaVersion = root.optInt("schemaVersion", 1),
+                schemaVersion = schemaVersion,
                 generatedAt = root.optString("generatedAt"),
                 mirrors = mirrors,
-                catalogUrl = root.optString("catalogUrl", DEFAULT_CATALOG_URL).ifBlank { DEFAULT_CATALOG_URL },
-                mappingUrl = root.optString("mappingUrl", DEFAULT_MAPPING_URL).ifBlank { DEFAULT_MAPPING_URL },
-                imageBaseUrl = root.optString("imageBaseUrl", DEFAULT_IMAGE_BASE_URL).ifBlank { DEFAULT_IMAGE_BASE_URL },
+                catalogUrl = rawCatalogUrl.takeIf { isTrustedTusiUrl(it) } ?: DEFAULT_CATALOG_URL,
+                mappingUrl = rawMappingUrl.takeIf { isTrustedTusiUrl(it) } ?: DEFAULT_MAPPING_URL,
+                imageBaseUrl = rawImageBaseUrl.takeIf { isTrustedTusiUrl(it) } ?: DEFAULT_IMAGE_BASE_URL,
                 assistant = assistant,
                 packs = packs,
                 tusiApp = tusiApp,
                 dataRev = root.optString("dataRev").trim(),
-                catalogSha = root.optString("catalogSha").trim(),
-                mappingSha = root.optString("mappingSha").trim(),
-                catalogHashedUrl = root.optString("catalogHashedUrl").trim().takeIf { it.startsWith("https://") }.orEmpty(),
-                mappingHashedUrl = root.optString("mappingHashedUrl").trim().takeIf { it.startsWith("https://") }.orEmpty(),
+                catalogSha = catalogSha,
+                mappingSha = mappingSha,
+                catalogHashedUrl = root.optString("catalogHashedUrl").trim().takeIf { isTrustedTusiUrl(it) }.orEmpty(),
+                mappingHashedUrl = root.optString("mappingHashedUrl").trim().takeIf { isTrustedTusiUrl(it) }.orEmpty(),
                 deltas = deltas,
             )
         }
@@ -272,6 +288,10 @@ class RemoteCatalogRepository(
 
         fun parseMappingBundle(jsonText: String): MappingBundle {
             val root = JSONObject(jsonText)
+            val schemaVersion = root.optInt("schemaVersion", 1)
+            if (schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+                throw IOException("不支持的映射表版本：$schemaVersion")
+            }
             val compMap = LinkedHashMap<String, String>()
             val compArr = root.optJSONArray("components")
             if (compArr != null) {
@@ -517,10 +537,18 @@ class RemoteCatalogRepository(
 
         fun parseDataDelta(jsonText: String): DataDeltaPatch {
             val root = JSONObject(jsonText)
+            val schemaVersion = root.optInt("schemaVersion", 1)
+            if (schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+                throw IOException("不支持的增量补丁版本：$schemaVersion")
+            }
             val catObj = root.getJSONObject("catalog")
             val mapObj = root.getJSONObject("mapping")
+            val mappingSchemaVersion = mapObj.optInt("schemaVersion", 1)
+            if (mappingSchemaVersion != SUPPORTED_SCHEMA_VERSION) {
+                throw IOException("不支持的增量映射版本：$mappingSchemaVersion")
+            }
             return DataDeltaPatch(
-                schemaVersion = root.optInt("schemaVersion", 1),
+                schemaVersion = schemaVersion,
                 fromRev = root.optString("fromRev").trim(),
                 toRev = root.optString("toRev").trim(),
                 updatedAt = root.optString("updatedAt").trim(),
@@ -532,7 +560,7 @@ class RemoteCatalogRepository(
                     removeItemIds = parseStringList(catObj.optJSONArray("removeItemIds")),
                 ),
                 mapping = MappingDelta(
-                    schemaVersion = mapObj.optInt("schemaVersion", 1),
+                    schemaVersion = mappingSchemaVersion,
                     upsertComponents = parsePairsList(mapObj.optJSONArray("upsertComponents")),
                     removeComponents = parseStringList(mapObj.optJSONArray("removeComponents")),
                     upsertPackages = parsePairsList(mapObj.optJSONArray("upsertPackages")),
@@ -572,9 +600,19 @@ class RemoteCatalogRepository(
             for ((id, item) in upsertItems) {
                 if (seenItems.add(id)) nextItems.add(item)
             }
+            val nextPacks = patch.catalog.packs.ifEmpty { baseCatalog.packs }
+            if (patch.catalog.packs.isNotEmpty() && baseCatalog.packs.isNotEmpty()) {
+                val nextBitById = nextPacks.associate { it.id to it.bitIndex }
+                for (oldPack in baseCatalog.packs) {
+                    val newBit = nextBitById[oldPack.id]
+                    if (newBit != oldPack.bitIndex) {
+                        throw IOException("增量补丁包位索引变更（${oldPack.id}），回退全量同步")
+                    }
+                }
+            }
             val nextCatalog = CatalogData(
                 updatedAt = patch.updatedAt.ifBlank { baseCatalog.updatedAt },
-                packs = patch.catalog.packs.ifEmpty { baseCatalog.packs },
+                packs = nextPacks,
                 seriesGroups = patch.catalog.seriesGroups.ifEmpty { baseCatalog.seriesGroups },
                 categories = patch.catalog.categories.ifEmpty { baseCatalog.categories },
                 items = nextItems,
@@ -790,8 +828,11 @@ class RemoteCatalogRepository(
         catalogUrl: String = DEFAULT_CATALOG_URL,
         cachedInMemory: CatalogData? = null,
         forceRefresh: Boolean = false,
+        expectedSha256: String? = null,
     ): Result<ConditionalFetch<CatalogData>> = withContext(Dispatchers.IO) {
         runCatching {
+            val safeUrl = catalogUrl.trim().takeIf { isTrustedTusiUrl(it) }
+                ?: throw IOException("拒绝不受信任的图库地址")
             fetchCachedWithEtag(
                 cacheFile = catalogCacheFile,
                 cachedInMemory = cachedInMemory,
@@ -801,9 +842,10 @@ class RemoteCatalogRepository(
                 validate = { parsed ->
                     if (parsed.items.isEmpty()) throw IOException("云端图库索引为空，请稍后重试")
                 },
-                fetchRemote = { etag -> httpGetConditional(catalogUrl, etag) },
+                expectedSha256 = expectedSha256,
+                fetchRemote = { etag -> httpGetConditional(safeUrl, etag) },
             )
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     fun readLocalDataRev(): String = readCached(dataRevCacheFile)?.trim().orEmpty()
@@ -817,15 +859,72 @@ class RemoteCatalogRepository(
         }
     }
 
+    private fun commitCatalogAndMappingAtomically(
+        catalogBody: String?,
+        mappingBody: String?,
+        catalogEtag: String?,
+        mappingEtag: String?,
+        clearEtags: Boolean,
+        nextRev: String,
+    ) {
+        val catTemp = catalogBody?.let { SecurityIo.createStagedTempFile(catalogCacheFile, it.toByteArray(StandardCharsets.UTF_8)) }
+        val mapTemp = try {
+            mappingBody?.let { SecurityIo.createStagedTempFile(mappingCacheFile, it.toByteArray(StandardCharsets.UTF_8)) }
+        } catch (t: Throwable) {
+            catTemp?.delete()
+            throw t
+        }
+        val catBackup = if (catTemp != null && catalogCacheFile.isFile) {
+            runCatching { SecurityIo.createStagedTempFile(catalogCacheFile, catalogCacheFile.readBytes()) }.getOrNull()
+        } else {
+            null
+        }
+        var catReplaced = false
+        try {
+            if (catTemp != null) {
+                SecurityIo.atomicReplace(catTemp, catalogCacheFile)
+                catReplaced = true
+            }
+            if (mapTemp != null) {
+                SecurityIo.atomicReplace(mapTemp, mappingCacheFile)
+            }
+            if (clearEtags) {
+                etagFileFor(catalogCacheFile).delete()
+                etagFileFor(mappingCacheFile).delete()
+            } else {
+                if (catalogBody != null) writeEtag(catalogCacheFile, catalogEtag)
+                if (mappingBody != null) writeEtag(mappingCacheFile, mappingEtag)
+            }
+            if (nextRev.isNotEmpty()) {
+                writeLocalDataRev(nextRev)
+            }
+        } catch (t: Throwable) {
+            if (catReplaced && catBackup != null && catBackup.isFile) {
+                runCatching { SecurityIo.atomicReplace(catBackup, catalogCacheFile) }
+            }
+            throw t
+        } finally {
+            catTemp?.takeIf { it.exists() }?.delete()
+            mapTemp?.takeIf { it.exists() }?.delete()
+            catBackup?.takeIf { it.exists() }?.delete()
+        }
+    }
+
     suspend fun syncDataBundle(
         index: RemoteIndex?,
         cachedCatalog: CatalogData?,
         cachedMapping: MappingBundle?,
         forceRefresh: Boolean = true,
     ): Result<DataSyncResult> = withContext(Dispatchers.IO) {
-        val catalogUrl = index?.catalogHashedUrl?.ifBlank { index.catalogUrl } ?: DEFAULT_CATALOG_URL
-        val mappingUrl = index?.mappingHashedUrl?.ifBlank { index.mappingUrl } ?: DEFAULT_MAPPING_URL
-        syncDataBundleInternal(
+        val catalogUrl = (index?.catalogHashedUrl?.ifBlank { index.catalogUrl } ?: DEFAULT_CATALOG_URL).trim()
+        val mappingUrl = (index?.mappingHashedUrl?.ifBlank { index.mappingUrl } ?: DEFAULT_MAPPING_URL).trim()
+        val expectedCatSha = index?.catalogSha?.trim().orEmpty()
+        val expectedMapSha = index?.mappingSha?.trim().orEmpty()
+        var pendingCatRaw: Pair<String, String?>? = null
+        var pendingMapRaw: Pair<String, String?>? = null
+        var committedByFullStage = false
+
+        val result = syncDataBundleInternal(
             index = index,
             cachedCatalog = cachedCatalog,
             cachedMapping = cachedMapping,
@@ -837,20 +936,82 @@ class RemoteCatalogRepository(
                 }
             },
             fetchFullCatalog = { force ->
-                fetchCatalogConditional(
-                    catalogUrl = catalogUrl,
-                    cachedInMemory = cachedCatalog,
-                    forceRefresh = force,
-                )
+                runCatching {
+                    val safeUrl = catalogUrl.takeIf { isTrustedTusiUrl(it) }
+                        ?: throw IOException("拒绝不受信任的图库地址")
+                    val fallback = cachedCatalog ?: loadCachedCatalog()
+                    if (!force && fallback != null) {
+                        ConditionalFetch(fallback, notModified = true)
+                    } else {
+                        val savedEtag = if (fallback != null) readEtag(catalogCacheFile) else null
+                        when (val resp = httpGetConditional(safeUrl, savedEtag)) {
+                            HttpConditionalResponse.NotModified -> {
+                                if (fallback == null) throw IOException("缓存已失效，请重新同步")
+                                if (expectedCatSha.isNotEmpty() && !SecurityIo.matchesExpectedSha(catalogCacheFile, expectedCatSha)) {
+                                    throw IOException("图库缓存校验失败，请重试")
+                                }
+                                ConditionalFetch(fallback, notModified = true)
+                            }
+                            is HttpConditionalResponse.Modified -> {
+                                if (expectedCatSha.isNotEmpty() && !SecurityIo.matchesExpectedSha(resp.body.toByteArray(StandardCharsets.UTF_8), expectedCatSha)) {
+                                    throw IOException("图库 SHA-256 校验失败")
+                                }
+                                val parsed = parseCatalog(resp.body)
+                                if (parsed.items.isEmpty()) throw IOException("云端图库索引为空，请稍后重试")
+                                pendingCatRaw = resp.body to resp.etag
+                                ConditionalFetch(parsed, notModified = false)
+                            }
+                        }
+                    }
+                }.onFailure { if (it is CancellationException) throw it }
             },
             fetchFullMapping = { force ->
-                fetchMappingConditional(
-                    mappingUrl = mappingUrl,
-                    cachedInMemory = cachedMapping,
-                    forceRefresh = force,
+                runCatching {
+                    val safeUrl = mappingUrl.takeIf { isTrustedTusiUrl(it) }
+                        ?: throw IOException("拒绝不受信任的映射地址")
+                    val fallback = cachedMapping ?: loadCachedMapping()
+                    if (!force && fallback != null) {
+                        ConditionalFetch(fallback, notModified = true)
+                    } else {
+                        val savedEtag = if (fallback != null) readEtag(mappingCacheFile) else null
+                        when (val resp = httpGetConditional(safeUrl, savedEtag)) {
+                            HttpConditionalResponse.NotModified -> {
+                                if (fallback == null) throw IOException("缓存已失效，请重新同步")
+                                if (expectedMapSha.isNotEmpty() && !SecurityIo.matchesExpectedSha(mappingCacheFile, expectedMapSha)) {
+                                    throw IOException("映射缓存校验失败，请重试")
+                                }
+                                ConditionalFetch(fallback, notModified = true)
+                            }
+                            is HttpConditionalResponse.Modified -> {
+                                if (expectedMapSha.isNotEmpty() && !SecurityIo.matchesExpectedSha(resp.body.toByteArray(StandardCharsets.UTF_8), expectedMapSha)) {
+                                    throw IOException("映射 SHA-256 校验失败")
+                                }
+                                val parsed = parseMappingBundle(resp.body)
+                                if (parsed.componentToDrawable.isEmpty()) throw IOException("云端入口映射表为空，请稍后重试")
+                                pendingMapRaw = resp.body to resp.etag
+                                ConditionalFetch(parsed, notModified = false)
+                            }
+                        }
+                    }
+                }.onFailure { if (it is CancellationException) throw it }
+            },
+            commitFull = { remoteRev ->
+                committedByFullStage = true
+                commitCatalogAndMappingAtomically(
+                    catalogBody = pendingCatRaw?.first,
+                    mappingBody = pendingMapRaw?.first,
+                    catalogEtag = pendingCatRaw?.second,
+                    mappingEtag = pendingMapRaw?.second,
+                    clearEtags = false,
+                    nextRev = remoteRev,
                 )
             },
         )
+        if (result.isFailure && !committedByFullStage) {
+            pendingCatRaw = null
+            pendingMapRaw = null
+        }
+        result.onFailure { if (it is CancellationException) throw it }
     }
 
     internal suspend fun syncDataBundleInternal(
@@ -861,6 +1022,7 @@ class RemoteCatalogRepository(
         fetchDeltaText: (String) -> String,
         fetchFullCatalog: suspend (Boolean) -> Result<ConditionalFetch<CatalogData>>,
         fetchFullMapping: suspend (Boolean) -> Result<ConditionalFetch<MappingBundle>>,
+        commitFull: ((remoteRev: String) -> Unit)? = null,
     ): Result<DataSyncResult> = runCatching {
         val baseCatalog = cachedCatalog ?: loadCachedCatalog()
         val baseMapping = cachedMapping ?: loadCachedMapping()
@@ -874,7 +1036,9 @@ class RemoteCatalogRepository(
             baseCatalog != null &&
             baseMapping != null &&
             catalogCacheFile.isFile &&
-            mappingCacheFile.isFile
+            catalogCacheFile.length() > 2L &&
+            mappingCacheFile.isFile &&
+            mappingCacheFile.length() > 2L
         ) {
             return@runCatching DataSyncResult(
                 catalog = baseCatalog,
@@ -891,7 +1055,7 @@ class RemoteCatalogRepository(
             baseCatalog != null &&
             baseMapping != null
         ) {
-            index?.deltas?.get(localRev)?.trim()?.takeIf { it.startsWith("https://") }
+            index?.deltas?.get(localRev)?.trim()?.takeIf { isTrustedTusiUrl(it) }
         } else {
             null
         }
@@ -899,6 +1063,9 @@ class RemoteCatalogRepository(
             val appliedRes = runCatching {
                 val deltaText = fetchDeltaText(deltaUrl)
                 val patch = parseDataDelta(deltaText)
+                if (patch.schemaVersion != SUPPORTED_SCHEMA_VERSION || patch.mapping.schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+                    throw IOException("增量补丁版本不支持")
+                }
                 if (patch.fromRev != localRev || patch.toRev != remoteRev) {
                     throw IOException("增量补丁版本不匹配")
                 }
@@ -909,11 +1076,14 @@ class RemoteCatalogRepository(
                 if (nextMapping.componentToDrawable.isEmpty()) {
                     throw IOException("增量补丁映射结果为空")
                 }
-                writeAtomic(catalogCacheFile, serializeCatalog(nextCatalog))
-                writeAtomic(mappingCacheFile, serializeMappingBundle(nextMapping))
-                etagFileFor(catalogCacheFile).delete()
-                etagFileFor(mappingCacheFile).delete()
-                writeLocalDataRev(remoteRev)
+                commitCatalogAndMappingAtomically(
+                    catalogBody = serializeCatalog(nextCatalog),
+                    mappingBody = serializeMappingBundle(nextMapping),
+                    catalogEtag = null,
+                    mappingEtag = null,
+                    clearEtags = true,
+                    nextRev = remoteRev,
+                )
                 DataSyncResult(
                     catalog = nextCatalog,
                     mapping = nextMapping,
@@ -921,13 +1091,13 @@ class RemoteCatalogRepository(
                     mode = SyncMode.DELTA,
                 )
             }
+            appliedRes.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val applied = appliedRes.getOrNull()
             if (applied != null) return@runCatching applied
         }
 
         // 3. Fallback to immutable full snapshots in parallel.
-        if (remoteRev.isNotEmpty() && localRev != remoteRev) {
-            // Clear stale ETags when switching to a new hashed snapshot URL.
+        if (remoteRev.isNotEmpty() && localRev != remoteRev && commitFull == null) {
             etagFileFor(catalogCacheFile).delete()
             etagFileFor(mappingCacheFile).delete()
         }
@@ -939,7 +1109,9 @@ class RemoteCatalogRepository(
         }
         val catFetch = catRes.getOrElse { throw it }
         val mapFetch = mapRes.getOrElse { throw it }
-        if (remoteRev.isNotEmpty()) {
+        if (commitFull != null) {
+            commitFull(remoteRev)
+        } else if (remoteRev.isNotEmpty()) {
             writeLocalDataRev(remoteRev)
         }
         DataSyncResult(
@@ -960,8 +1132,11 @@ class RemoteCatalogRepository(
         mappingUrl: String = DEFAULT_MAPPING_URL,
         cachedInMemory: MappingBundle? = null,
         forceRefresh: Boolean = false,
+        expectedSha256: String? = null,
     ): Result<ConditionalFetch<MappingBundle>> = withContext(Dispatchers.IO) {
         runCatching {
+            val safeUrl = mappingUrl.trim().takeIf { isTrustedTusiUrl(it) }
+                ?: throw IOException("拒绝不受信任的映射地址")
             fetchCachedWithEtag(
                 cacheFile = mappingCacheFile,
                 cachedInMemory = cachedInMemory,
@@ -971,9 +1146,10 @@ class RemoteCatalogRepository(
                 validate = { parsed ->
                     if (parsed.componentToDrawable.isEmpty()) throw IOException("云端入口映射表为空，请稍后重试")
                 },
-                fetchRemote = { etag -> httpGetConditional(mappingUrl, etag) },
+                expectedSha256 = expectedSha256,
+                fetchRemote = { etag -> httpGetConditional(safeUrl, etag) },
             )
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     internal fun <T : Any> fetchCachedWithEtag(
@@ -984,7 +1160,9 @@ class RemoteCatalogRepository(
         parse: (String) -> T,
         validate: (T) -> Unit,
         fetchRemote: (etag: String?) -> HttpConditionalResponse,
+        expectedSha256: String? = null,
     ): ConditionalFetch<T> {
+        val cleanExpectedSha = expectedSha256?.trim().orEmpty()
         val fallback = cachedInMemory ?: loadCached()
         if (!forceRefresh && fallback != null) {
             return ConditionalFetch(fallback, notModified = true)
@@ -992,13 +1170,18 @@ class RemoteCatalogRepository(
         val savedEtag = if (fallback != null) readEtag(cacheFile) else null
         return when (val resp = fetchRemote(savedEtag)) {
             HttpConditionalResponse.NotModified -> {
-                if (fallback != null) {
-                    ConditionalFetch(fallback, notModified = true)
-                } else {
+                if (fallback == null) {
                     throw IOException("缓存已失效，请重新同步")
                 }
+                if (cleanExpectedSha.isNotEmpty() && !SecurityIo.matchesExpectedSha(cacheFile, cleanExpectedSha)) {
+                    throw IOException("缓存校验失败，请重新同步")
+                }
+                ConditionalFetch(fallback, notModified = true)
             }
             is HttpConditionalResponse.Modified -> {
+                if (cleanExpectedSha.isNotEmpty() && !SecurityIo.matchesExpectedSha(resp.body.toByteArray(StandardCharsets.UTF_8), cleanExpectedSha)) {
+                    throw IOException("响应 SHA-256 校验失败")
+                }
                 val parsed = parse(resp.body)
                 validate(parsed)
                 writeAtomic(cacheFile, resp.body)
@@ -1098,23 +1281,20 @@ class RemoteCatalogRepository(
     }
 
     private fun writeAtomic(dest: File, content: String) {
-        val tmp = File(dest.parentFile, "${dest.name}.tmp")
-        tmp.writeText(content, StandardCharsets.UTF_8)
-        if (!tmp.renameTo(dest)) {
-            tmp.copyTo(dest, overwrite = true)
-            tmp.delete()
-        }
+        SecurityIo.writeAtomicText(dest, content)
     }
 
     suspend fun fetchLatestArtifact(appId: String): RemoteArtifactInfo? = withContext(Dispatchers.IO) {
         val cleanId = appId.trim()
-        if (cleanId.isEmpty()) return@withContext null
+        if (!SecurityIo.isSafeIdentifier(cleanId)) return@withContext null
         val endpoints = listOf(
             "https://download.tusi.cc/apps/$cleanId/android/latest.json",
             "https://tusi.cc/apps/$cleanId/android/latest.json",
         )
         for (url in endpoints) {
-            val resp = runCatching { httpGetConditional(url, cachedEtag = null) }.getOrNull()
+            val resp = runCatching { httpGetConditional(url, cachedEtag = null) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
             if (resp is HttpConditionalResponse.Modified) {
                 parseSingleLatestManifest(resp.body)?.let { return@withContext it }
             }
@@ -1123,33 +1303,26 @@ class RemoteCatalogRepository(
     }
 
     private fun httpGetConditional(urlStr: String, cachedEtag: String?): HttpConditionalResponse {
-        val url = URL(urlStr)
-        if (url.protocol != "https") {
-            throw IOException("仅允许 HTTPS 地址：$urlStr")
-        }
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "ToastIconAssistant/1.0")
-            if (!cachedEtag.isNullOrBlank()) {
-                setRequestProperty("If-None-Match", cachedEtag)
-            }
-        }
-        try {
-            val code = conn.responseCode
-            if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+        val headers = if (!cachedEtag.isNullOrBlank()) mapOf("If-None-Match" to cachedEtag) else emptyMap()
+        SecurityIo.openHttpsWithRedirects(
+            startUrl = urlStr,
+            connectTimeoutMs = CONNECT_TIMEOUT_MS,
+            readTimeoutMs = READ_TIMEOUT_MS,
+            accept = "application/json",
+            userAgent = "ToastIconAssistant/1.0",
+            allowedHost = SecurityIo::isTrustedTusiHost,
+            extraHeaders = headers,
+            allowNotModified = true,
+        ).use { resp ->
+            if (resp.code == HttpURLConnection.HTTP_NOT_MODIFIED) {
                 return HttpConditionalResponse.NotModified
             }
-            if (code !in 200..299) {
-                throw IOException("请求失败（HTTP $code），请检查网络后重试")
+            if (resp.contentLength > MAX_JSON_BYTES.toLong()) {
+                throw IOException("响应内容超出大小上限")
             }
-            val body = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-            val etag = conn.getHeaderField("ETag")?.trim()?.takeIf { it.isNotEmpty() }
-            return HttpConditionalResponse.Modified(body, etag)
-        } finally {
-            conn.disconnect()
+            val stream = resp.inputStream ?: throw IOException("响应内容为空")
+            val body = String(SecurityIo.readBytesLimited(stream, MAX_JSON_BYTES), StandardCharsets.UTF_8)
+            return HttpConditionalResponse.Modified(body, resp.etag)
         }
     }
 }
