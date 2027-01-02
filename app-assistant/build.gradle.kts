@@ -11,8 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.alice.toast.assistant"
-        versionCode = 21
-        versionName = "1.0.1"
+        versionCode = 22
+        versionName = "1.0.2"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
