@@ -120,4 +120,9 @@ class IconCanvasNormalizerTest {
         assertEquals(10f, hnt[0], 0.01f)
         assertEquals(182f, hnt[2], 0.01f)
     }
+
+    @Test
+    fun opaqueBoundsRejectsOversizedDimensionsWithoutOverflow() {
+        assertNull(IconCanvasNormalizer.computeOpaqueBounds(IntArray(4), 65536, 65536))
+    }
 }

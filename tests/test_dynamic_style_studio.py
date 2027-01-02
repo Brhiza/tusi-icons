@@ -399,8 +399,15 @@ class DynamicStyleStudioTests(unittest.TestCase):
             harness.write_text(JAVA_HARNESS, encoding="utf-8")
 
             # Compile ALL app-core shared/src/com/alice/toast/*.{java,kt} + src/com/alice/toast/*.{java,kt} + framework/src/iconkit/*.java against ANDROID_JAR
-            # Exclude Compose/AndroidX entrypoints that require Gradle dependencies.
-            excluded_kt = {"MainActivity.kt", "PreviewWallpaper.kt"}
+            # Exclude Compose/AndroidX entrypoints and Gradle-only offline host adapters.
+            excluded_kt = {
+                "MainActivity.kt",
+                "PreviewWallpaper.kt",
+                "FeedbackProvider.kt",
+                "UpdateProvider.kt",
+                "OfflinePackCatalogLoader.kt",
+                "PackAssetsRepository.kt",
+            }
             shared_toast_dir = ROOT / "shared/src/com/alice/toast"
             toast_dir = ROOT / "src/com/alice/toast"
             toast_sources = sorted(
@@ -452,10 +459,12 @@ class DynamicStyleStudioTests(unittest.TestCase):
         self._compile_and_run("toast", True, False)
 
     def test_compose_preview_uses_no_clip_scale_clamp(self):
-        src = (ROOT / "src/com/alice/toast/ui/ToastIconsCompose.kt").read_text(encoding="utf-8")
-        self.assertIn("IconTone.measureOpaqueBounds(current)", src)
-        self.assertIn("IconTone.clampScaleFactorForBounds(", src)
-        self.assertIn("IconTone.clampScaleFactor(source, targetPx, targetPx,", src)
+        tone_src = (ROOT / "shared/src/com/alice/toast/IconTone.kt").read_text(encoding="utf-8")
+        backdrop_src = (ROOT / "shared/src/com/alice/toast/BackdropRenderer.kt").read_text(encoding="utf-8")
+        self.assertIn("fun measureOpaqueBounds(", tone_src)
+        self.assertIn("fun clampScaleFactorForBounds(", tone_src)
+        self.assertIn("clampScaleFactor(source, w, h, t.scaleFactor())", tone_src)
+        self.assertIn("IconTone.clampScaleFactor(", backdrop_src)
 
 
 if __name__ == "__main__":

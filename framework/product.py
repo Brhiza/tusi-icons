@@ -145,4 +145,4 @@ class Product:
         constants.append('    static final boolean DEVELOPMENT='+str('-dev' in self.version).lower()+';')
         constants.append('    static final boolean SMARTISAN='+str(self.smartisan).lower()+';')
         constants.append('    static final boolean BACKDROP='+str(self.backdrop).lower()+';')
-        return 'package com.alice.toast;\nfinal class Product {\n'+'\n'.join(constants)+'\n    static void setActiveStyle(String styleId) {}\n}\n'
+        return 'package com.alice.toast;\nfinal class OfflineProduct {\n'+'\n'.join(constants)+'\n}\n'

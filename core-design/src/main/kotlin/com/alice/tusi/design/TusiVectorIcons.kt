@@ -1,4 +1,4 @@
-package com.alice.tusi.ui
+package com.alice.tusi.design
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun BackIcon(tint: Color, size: Dp = 18.dp) {
+fun BackIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         val p = Path().apply {
@@ -29,7 +29,7 @@ internal fun BackIcon(tint: Color, size: Dp = 18.dp) {
 }
 
 @Composable
-internal fun RefreshIcon(tint: Color, size: Dp = 18.dp) {
+fun RefreshIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         val s = Stroke(width = 2.1f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -60,7 +60,7 @@ internal fun RefreshIcon(tint: Color, size: Dp = 18.dp) {
 }
 
 @Composable
-internal fun InfoIcon(tint: Color, size: Dp = 18.dp) {
+fun InfoIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         val s = Stroke(width = 2.0f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -86,7 +86,7 @@ internal fun InfoIcon(tint: Color, size: Dp = 18.dp) {
 }
 
 @Composable
-internal fun SparkleIcon(tint: Color, size: Dp = 16.dp) {
+fun SparkleIcon(tint: Color, size: Dp = 16.dp) {
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         val star = Path().apply {
@@ -111,7 +111,7 @@ internal fun SparkleIcon(tint: Color, size: Dp = 16.dp) {
 }
 
 @Composable
-internal fun SearchIcon(tint: Color, size: Dp = 18.dp) {
+fun SearchIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val s = Stroke(width = w * 0.095f, cap = StrokeCap.Round)
@@ -132,7 +132,7 @@ internal fun SearchIcon(tint: Color, size: Dp = 18.dp) {
 }
 
 @Composable
-internal fun TuneIcon(tint: Color, size: Dp = 18.dp) {
+fun TuneIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val sw = w * 0.09f
@@ -145,7 +145,7 @@ internal fun TuneIcon(tint: Color, size: Dp = 18.dp) {
 }
 
 @Composable
-internal fun CheckIcon(tint: Color, size: Dp = 18.dp) {
+fun CheckIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val p = Path().apply {
@@ -158,7 +158,7 @@ internal fun CheckIcon(tint: Color, size: Dp = 18.dp) {
 }
 
 @Composable
-internal fun ThemeFileIcon(tint: Color, size: Dp = 20.dp) {
+fun ThemeFileIcon(tint: Color, size: Dp = 20.dp) {
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val s = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -176,7 +176,7 @@ internal fun ThemeFileIcon(tint: Color, size: Dp = 20.dp) {
 }
 
 @Composable
-internal fun PackageIcon(tint: Color, size: Dp = 20.dp) {
+fun PackageIcon(tint: Color, size: Dp = 20.dp) {
     Canvas(Modifier.size(size)) {
         val w = this.size.width
         val s = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -197,7 +197,7 @@ internal fun PackageIcon(tint: Color, size: Dp = 20.dp) {
 }
 
 @Composable
-internal fun HeartIcon(tint: Color, size: Dp = 18.dp) {
+fun HeartIcon(tint: Color, size: Dp = 18.dp) {
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         val p = Path().apply {

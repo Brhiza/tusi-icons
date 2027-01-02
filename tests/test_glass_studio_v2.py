@@ -1218,19 +1218,26 @@ class GlassStudioV2Tests(unittest.TestCase):
         ):
             self.assertTrue((shared_ui / required).is_file(), f'shared/ui/{required} missing')
         for required in (
-            'UiTokens.kt',
-            'AppearanceStudioPage.kt',
-            'SingleIconStudioPage.kt',
-            'ExportCenterPage.kt',
-            'SeriesPage.kt',
-            'ToastUiModels.kt',
-            'WallpaperHarmony.kt',
-            'ToastCommunityState.kt',
-            'ToastExportState.kt',
-            'ToastVectorIcons.kt',
-            'StudioPreviewComponents.kt',
+            'core-design/src/main/kotlin/com/alice/tusi/design/TusiThemeShell.kt',
+            'core-design/src/main/kotlin/com/alice/tusi/design/TusiVectorIcons.kt',
+            'core-deploy/src/main/kotlin/com/alice/tusi/deploy/DirectStorageDeployer.kt',
+            'core-deploy/src/main/kotlin/com/alice/tusi/deploy/OemBrandDetector.kt',
+            'core-deploy/src/main/kotlin/com/alice/tusi/deploy/ThemeArchiveValidator.kt',
+            'core-deploy/src/main/kotlin/com/alice/tusi/deploy/ToastEcosystem.kt',
+            'online/src/main/kotlin/com/alice/tusi/ui/TusiAppHost.kt',
+            'online/src/main/kotlin/com/alice/tusi/ui/ExportCenterScreen.kt',
+            'online/src/main/kotlin/com/alice/tusi/ui/DiyStudioStep.kt',
+            'online/src/main/kotlin/com/alice/tusi/ui/AdaptReplaceStep.kt',
+            'online/src/main/kotlin/com/alice/tusi/ui/StyleSelectStep.kt',
         ):
-            self.assertTrue((ui / required).is_file(), f'{required} missing')
+            self.assertTrue((ROOT / required).is_file(), f'{required} missing')
+        for removed in (
+            'online/src/main/kotlin/com/alice/tusi/ui/TusiTheme.kt',
+            'online/src/main/kotlin/com/alice/tusi/ui/TusiIcons.kt',
+            'app-assistant/src/main/kotlin/com/alice/toast/assistant/ui/AssistantTheme.kt',
+            'app-assistant/src/main/kotlin/com/alice/toast/assistant/ui/AssistantIcons.kt',
+        ):
+            self.assertFalse((ROOT / removed).exists(), f'Duplicate legacy file still exists: {removed}')
         for legacy in (
             'GlassStylesPage.kt',
             'ToneStudioPage.kt',
