@@ -9228,7 +9228,7 @@ app_pinkcore_majo_erolab_16d79b	MAJO：魔女之夜	游戏	com.pinkcore.majo.ero
 app_valofe_laotw_ero_de02cb	LAST ORIGIN	游戏	com.valofe.laotw.ero	
 app_blog_reimu_app_bf4749	灵梦御所	阅读	blog.reimu.app	
 app_baidu_input_mishivid_c5aafb	丝视频	影音	com.baidu.input_mishivido	
-app_boy0w0_l9lrp_dc2cf1	Huluwa	影音	com.boy0w0.l9lrp com.o18zo8.m9u5mun	
+app_boy0w0_l9lrp_dc2cf1	Huluwa	影音	com.boy0w0.l9lrp com.o18zo8.m9u5mun com.e06jzb.uh62o	
 app_hjbs_igs_70e3df	N号房	影音	com.hjbs.igs	
 app_mypg_mypgallery_0104bd	MyPGallery	影音	com.mypg.mypgallery	
 app_pdd_pdd_a103_dd516b	欲火	影音	com.pdd.pdd_a103	
@@ -9261,3 +9261,95 @@ app_speed_haiou_d69a25	海鸥加速器	工具	com.speed.haiou
 app_liangpei_app_9f8acf	良配	生活服务	com.liangpei.app	
 app_yixin_puzefund_71dddb	普泽基金	金融	com.yixin.puzefund	
 app_creditwealth_client_969f2f	宜人优选	金融	com.creditwealth.client	
+app_garfieldhan_holmes_2400b5	Holmes	玩机工具	me.garfieldhan.holmes	
+app_liankong_riskdetecto_2400b5	Risk Detector	玩机工具	io.liankong.riskdetector	
+app_fivexgames_g15002003_103092	漫画群星：大集结	游戏	com.fivexgames.g15002003.android	
+app_w4n_port_f86796	张豪提权	玩机工具	com.w4n.port	
+app_orilab_ec048e	OriLab	工具	com.orilab	
+app_efweyj_rcgygq_tojmkc_59b599	51社区	社交	efweyj.rcgygq.tojmkc	
+app_ylzinfo_gad_gdhrss_a06457	广东人社	政务生活	com.ylzinfo.gad.gdhrss	
+app_umpay_wallet_c34690	好易付	金融	com.umpay.wallet	
+app_huifu_merchant_651d4b	汇来米	金融	com.huifu.merchant	
+app_uni94bf32f_955f8e	快汇宝	金融	uni.UNI94BF32F	
+app_antbyte_collectionor_dbeeee	乐乾付	金融	com.antbyte.collectionorder_dy	
+app_esou_eaacf8	闪电侠	工具	app.esou	
+app_tailg_myapplication2_23a64d	台铃智控	出行	com.tailg.myapplication2	
+app_liandong_payment_wal_f6435b	享云付	金融	com.liandong.payment.wallet	
+app_helipay_life_6db588	小利生活	生活服务	com.helipay.life	
+app_eeepay_eeepay_v2_ysb_a283ef	银盛宝	金融	com.eeepay.eeepay_v2_ysb	
+app_ysepay_merchant_8d904a	银盛小Y管家	金融	com.ysepay.merchant	
+app_movie_store_d23e84	影视仓	影音	com.movie.store	
+app_github_gxl946_hypero_2d0cec	HyperOS4For1	玩机工具	io.github.gxl946.hyperos4for1	
+app_dark_ofzkj_rnmci_7d6724	51吃瓜	娱乐	dark.OfZkJ.rNMCi	
+app_aliveclean_2169d1	Alive 壁纸	个性化	org.aliveclean	
+app_c17_notify_replace_4e3d1c	C17 通知替换	玩机工具	com.c17.notify.replace	
+app_example_lspempty_02e4c2	GTBoost	玩机工具	com.example.lspempty	
+app_buildings_holidays_b3e4f6	HPD	影音	com.buildings.holidays	
+app_zhenxi_hunter_0eb75c	Hunter	玩机工具	com.zhenxi.hunter	
+app_jndapp_linex_white_i_3230f8	LineX White	个性化	com.jndapp.linex.white.iconpack	
+app_linzin_linzindeskclo_eed8a8	Linzin 桌面时钟	工具	com.linzin.linzindeskclock	
+app_github_xiaoyu_liquid_77853f	LiquidTab	个性化	io.github.xiaoyu.liquidtab	
+app_xuhr_musicdl_5c4ffe	musicdl 音乐	音乐	com.xuhr.musicdl	
+app_oiad_liangzi_b4afb7	oi壁纸	个性化	com.oiad.liangzi	
+app_github_lengsukq_opal_5dd661	OpalCast	工具	io.github.lengsukq.opalcast	
+app_oplus_logtrial_3f534c	OS 众测	玩机工具	com.oplus.logtrial	
+app_blooming298k_tradio_5dd3d4	T Radio	音乐	com.blooming298k.tradio	
+app_doubao_pixelstretch_5fcb53	像素拉伸	工具	com.doubao.pixelstretch	
+app_qsc_battery_281f1c	充电控制	玩机工具	com.qsc.battery	
+app_kobbin_leica_wmrebui_11914c	光影随行	摄影	com.kobbin.leica.wmrebuild.e	
+app_bilibili_bilithings_586cef	哔哩哔哩小件	娱乐	com.bilibili.bilithings	
+app_sunshine_sdpro_50bdd5	声音定向播放	工具	com.sunshine.sdpro	
+app_atmos_weather_0c60cd	天气	工具	com.atmos.weather	
+app_perfect_icons17_280f71	完美图标 17 椭圆	个性化	local.perfect.icons17	
+app_perfect_icons17_squa_444adc	完美图标 17 方版	个性化	local.perfect.icons17.square	
+app_ruanmei_zuihuimai_823d27	最会买	购物	com.ruanmei.zuihuimai	
+app_kimi_hotapply_90e161	模块热应用	玩机工具	com.kimi.hotapply	
+app_github_hexue3_oupao_187306	欧泡小窗优化	玩机工具	io.github.hexue3.oupao	
+app_csxcl_fkambientweath_816282	氛围天气	工具	cc.csxcl.fkambientweather	
+app_xiyinli_hongguoassis_76e969	红果助手	工具	com.xiyinli.hongguoassistant	
+app_codex_pixellab_8f8c9d	纯色像素	个性化	com.codex.pixellab	
+app_oldxu_exifpro_963e2c	老徐exif editor	摄影	com.oldxu.exifpro	
+app_mtd10375260126_t1935_27beed	蜜桃视频	影音	com.mtD10375260126.t193508	
+app_doubao_video2live_8c4042	视频转Live图	摄影	com.doubao.video2live	
+app_chinatower_tthd_d92bde	铁塔换电	出行	com.chinatower.tthd	
+app_tencent_wemeet_tv_eae16e	阿里TV	影音	com.tencent.wemeet.tv	
+app_oplus_cameradetectio_0bdd27	隐藏摄像头检测	工具	com.oplus.cameradetection	
+app_snowdock_2142fc	雪坞	玩机工具	com.snowdock	
+app_harmony_icons_a2047c	鸿蒙-润泽	个性化	com.harmony.icons	
+app_touchtv_touchtv_a258b5	粤TV	影音	com.touchtv.touchtv	
+app_github_qwq233_keyatt_8e0509	密钥认证	玩机工具	io.github.qwq233.keyattestation	
+app_github_sultlus_color_115681	ColorGlass	个性化	io.github.sultlus.colorglass	
+app_lingqing_detector_c78202	LingQingDetector	玩机工具	com.lingqing.detector	
+app_reveny_nativecheck_6458ab	Native Detector	玩机工具	com.reveny.nativecheck	
+app_android_nativetest_138a84	Native Test	玩机工具	com.android.nativetest	
+app_panbot_desktop_v2_989f46	PanBot 功能版	玩机工具	com.panbot.desktop.v2	
+app_netease_wotb_aligame_9ad970	坦克世界闪击战	游戏	com.netease.wotb.aligames	
+app_whxinna_userplatform_0de07a	住理生活	生活服务	com.whxinna.userplatform	
+app_garena_game_mho_fa058c	MHOutlanders	游戏	com.garena.game.mho	
+app_maheshtechnicals_sea_74293e	Seal Plus	工具	com.maheshtechnicals.sealplus	
+app_feralinteractive_tom_b1cfd8	Tomb Raider	游戏	com.feralinteractive.tombraider_android	
+app_github_cyrilpeng_ven_4fb7af	VeneraNext	阅读	com.github.cyrilpeng.veneranext	
+app_congjing_temuseller_32a585	Temu卖家中心	购物	com.congjing.temuseller	
+app_com_servyou_sichuan_fc1a52	四川税务	政务生活	cn.com.servyou.sichuan	
+app_icbc_rspbank_52005c	工银兴农通	金融	com.icbc.rspbank	
+app_shineyue_cdgjj_56f1ff	成都住房公积金	政务生活	com.shineyue.cdgjj	
+app_byd_sea_601ab4	比亚迪海洋	出行	com.byd.sea	
+app_rytong_hnair_b9408e	海南航空	出行	com.rytong.hnair	
+app_tophub_app_8d0d01	今日热榜	新闻阅读	today.tophub.app	
+app_tool_electric_measur_64e58b	幕悦时光	娱乐	com.tool.electric.measure.three	
+app_netease_hkpatch_4d35b6	HKPatch	玩机工具	com.netease.hkpatch	
+app_ommiao_iconpacktempl_4e3d2d	IOS27	个性化	cn.ommiao.iconpacktemplatf	
+app_koreplay_mobile_d519c2	Koreplay	影音	com.koreplay.mobile	
+app_margbug_mydouyin_and_514fcb	MyDouyin	影音	dev.margbug.mydouyin.android	
+app_reelflow_app_383bfb	ReelFlow	影音	com.reelflow.app	
+app_leguandev_sollin_v2_97eb93	Sollin	音乐	com.leguandev.sollin.v2	
+app_leguandev_sollin_v3_193ea5	Sollin V3	音乐	com.leguandev.sollin.v3	
+app_tencent_fvb_offline_8f5099	比特大爆炸：重启W	游戏	com.tencent.fvb.offline	
+app_nexon_crazyacade_a6654c	泡泡堂	游戏	com.nexon.crazyacade	
+app_tencent_p99_988cd4	天天酷跑	游戏	com.tencent.p99	
+app_xjskp_gztv21_hnsd2_73d38f	向僵尸开炮	游戏	com.xjskp.gztv21.hnsd2	
+app_panpandada_pixelart_bf834f	像素图标包	个性化	com.panpandada.pixelart.pay	
+app_gty_ios27_0c8787	IOS 27	个性化	com.gty.ios27	
+app_pianomax_app_cd5311	PianoMax	音乐	com.pianomax.app	
+app_openselena_libreget_8b6df4	LibreGet	工具	com.openselena.libreget	
+app_filmvinyl_music_74e758	黑胶之声	音乐	com.filmvinyl.music	

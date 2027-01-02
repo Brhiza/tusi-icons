@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -57,24 +58,27 @@ import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.IconSearchEngine
 import com.alice.tusi.catalog.normalizeStyleId
+import com.alice.tusi.design.TusiThemeShell
 import com.alice.tusi.studio.StudioRepository
 import com.alice.tusi.ui.AppShellConfig
 import com.alice.tusi.ui.HubState
 import com.alice.tusi.ui.TusiAppHost
-import com.alice.tusi.ui.TusiThemeShell
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
 import com.orange.ui.OrangeDivider
+import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeText
 import com.orange.ui.OrangeTextField
 import com.orange.ui.OrangeTopAppBar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 
 /**
@@ -87,6 +91,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Product.configureOffline(OfflineProduct.STYLE, OfflineProduct.BACKDROP, OfflineProduct.SMARTISAN)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
@@ -121,10 +126,10 @@ class MainActivity : ComponentActivity() {
 
         val config = AppShellConfig(
             isOfflinePack = true,
-            appTitle = Product.NAME,
-            fixedStyleId = Product.STYLE,
-            fixedStyleHasBackdrop = Product.BACKDROP,
-            updateAppId = Product.UPDATES,
+            appTitle = OfflineProduct.NAME,
+            fixedStyleId = OfflineProduct.STYLE,
+            fixedStyleHasBackdrop = OfflineProduct.BACKDROP,
+            updateAppId = OfflineProduct.UPDATES,
             localCatalogLoader = OfflinePackCatalogLoader::load,
         )
 
@@ -154,19 +159,31 @@ class MainActivity : ComponentActivity() {
         @Volatile private var cachedAppearanceCode: String = ""
         @Volatile private var cachedRepo: StudioRepository? = null
 
-        override fun onCreate(): Boolean = true
+        override fun onCreate(): Boolean {
+            Product.configureOffline(OfflineProduct.STYLE, OfflineProduct.BACKDROP, OfflineProduct.SMARTISAN)
+            return true
+        }
         override fun getType(uri: Uri): String = "image/png"
 
         private fun activeAppearanceCode(ctx: android.content.Context, styleId: String): String {
             val recipesDir = File(ctx.filesDir, "recipes")
             val activeFile = File(recipesDir, ".active_id")
             val activeId = if (activeFile.isFile) runCatching { activeFile.readText(Charsets.UTF_8).trim() }.getOrDefault("default") else "default"
-            val recipeFile = File(recipesDir, "${activeId.ifEmpty { "default" }}.json")
-            val stamp = "$activeId|${recipeFile.lastModified()}|${recipeFile.length()}"
+            val safeId = activeId.ifEmpty { "default" }
+            val recipeFile = File(recipesDir, "$safeId.json")
+            val fileStamp = if (recipeFile.isFile && recipeFile.length() in 1L..(512L * 1024L)) {
+                runCatching {
+                    val digest = MessageDigest.getInstance("SHA-256").digest(recipeFile.readBytes())
+                    digest.joinToString("") { "%02x".format(it) }
+                }.getOrElse { "${recipeFile.lastModified()}|${recipeFile.length()}" }
+            } else {
+                "${recipeFile.lastModified()}|${recipeFile.length()}"
+            }
+            val stamp = "$safeId|$fileStamp"
             if (stamp == cachedRecipeStamp) return cachedAppearanceCode
             val repo = cachedRepo ?: StudioRepository(ctx).also { cachedRepo = it }
             val activeRecipe = repo.listRecipes().let { list ->
-                list.firstOrNull { it.id == activeId } ?: list.firstOrNull()
+                list.firstOrNull { it.id == safeId } ?: list.firstOrNull()
             }
             val code = activeRecipe?.appearanceCodeFor(styleId).orEmpty()
             cachedRecipeStamp = stamp
@@ -176,7 +193,7 @@ class MainActivity : ComponentActivity() {
 
         private fun validKey(uri: Uri): String {
             val path = uri.path ?: throw FileNotFoundException()
-            val pattern = if (Product.SMARTISAN) Regex("/[tsr]/[a-zA-Z0-9_]+") else Regex("/[tr]/[a-zA-Z0-9_]+")
+            val pattern = if (OfflineProduct.SMARTISAN) Regex("/[tsr]/[a-zA-Z0-9_]+") else Regex("/[tr]/[a-zA-Z0-9_]+")
             if (!path.matches(pattern)) throw FileNotFoundException()
             return path.substring(1)
         }
@@ -219,6 +236,7 @@ class MainActivity : ComponentActivity() {
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             if (mode != "r") throw FileNotFoundException()
+            Product.configureOffline(OfflineProduct.STYLE, OfflineProduct.BACKDROP, OfflineProduct.SMARTISAN)
             val key = validKey(uri)
             val ctx = context ?: throw FileNotFoundException()
             ToastAppearanceBridge.init(ctx)
@@ -229,39 +247,56 @@ class MainActivity : ComponentActivity() {
                 key
             }
             val preOpened = openLocalIcon(ctx, baseKey)
-            val styleId = normalizeStyleId(Product.STYLE)
+            val styleId = normalizeStyleId(OfflineProduct.STYLE)
             val appearanceCode = activeAppearanceCode(ctx, styleId)
-            return openPipeHelper(uri, getType(uri), null, preOpened) { fd, _, _, _, stream ->
-                try {
-                    ParcelFileDescriptor.AutoCloseOutputStream(fd).use { dest ->
-                        stream.use { src ->
-                            val bitmap = BitmapFactory.decodeStream(src) ?: return@openPipeHelper
-                            var transformed: Bitmap? = null
-                            try {
-                                val out = if (ToastAppearanceBridge.needsTransform(appearanceCode, regionSpec?.badge)) {
-                                    transformed = ToastAppearanceBridge.renderBitmap(
-                                        src = bitmap,
-                                        appearanceCode = appearanceCode,
-                                        styleId = styleId,
-                                        iconId = baseKey.substring(2),
-                                        regionBadge = regionSpec?.badge,
-                                        outputSize = 288,
-                                    )
-                                    transformed
-                                } else {
-                                    bitmap
-                                }
-                                out.compress(Bitmap.CompressFormat.PNG, 100, dest)
-                            } finally {
-                                if (transformed != null && transformed !== bitmap && !transformed.isRecycled) {
-                                    transformed.recycle()
-                                }
-                                if (!bitmap.isRecycled) bitmap.recycle()
-                            }
+            return try {
+                openPipeHelper(uri, getType(uri), null, preOpened) { fd, _, _, _, stream ->
+                    var bitmap: Bitmap? = null
+                    var transformed: Bitmap? = null
+                    var dest: ParcelFileDescriptor.AutoCloseOutputStream? = null
+                    var closedWithError = false
+                    try {
+                        bitmap = stream.use { src -> BitmapFactory.decodeStream(src) }
+                        if (bitmap == null) {
+                            closedWithError = true
+                            runCatching { fd.closeWithError("图标解码失败") }
+                            return@openPipeHelper
                         }
+                        val out = if (ToastAppearanceBridge.needsTransform(appearanceCode, regionSpec?.badge)) {
+                            transformed = ToastAppearanceBridge.renderBitmap(
+                                src = bitmap,
+                                appearanceCode = appearanceCode,
+                                styleId = styleId,
+                                iconId = baseKey.substring(2),
+                                regionBadge = regionSpec?.badge,
+                                outputSize = 288,
+                            )
+                            transformed
+                        } else {
+                            bitmap
+                        }
+                        dest = ParcelFileDescriptor.AutoCloseOutputStream(fd)
+                        if (!out.compress(Bitmap.CompressFormat.PNG, 100, dest)) {
+                            throw IOException("图标编码失败")
+                        }
+                    } catch (e: IOException) {
+                        closedWithError = true
+                        runCatching { fd.closeWithError(e.message ?: "图标读取失败") }
+                        runCatching { dest?.close() }
+                        dest = null
+                    } finally {
+                        if (!closedWithError) {
+                            runCatching { dest?.close() }
+                        }
+                        if (transformed != null && transformed !== bitmap && !transformed.isRecycled) {
+                            transformed.recycle()
+                        }
+                        if (bitmap != null && !bitmap.isRecycled) bitmap.recycle()
                     }
-                } catch (_: IOException) {
                 }
+            } catch (e: Throwable) {
+                runCatching { preOpened.close() }
+                throw e
             }
         }
 
@@ -306,17 +341,31 @@ private fun OfflineIconPickerScreen(
     onClose: () -> Unit,
 ) {
     val colors = OrangeTheme.colors
-    val styleId = remember { normalizeStyleId(Product.STYLE) }
+    val styleId = remember { normalizeStyleId(OfflineProduct.STYLE) }
     val assetStore = remember { HybridIconAssetStore(activity.applicationContext, localOnly = true) }
     var catalog by remember { mutableStateOf<CatalogData?>(null) }
     var searchIndex by remember { mutableStateOf<com.alice.tusi.catalog.CatalogSearchIndex?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
 
-    LaunchedEffect(Unit) {
-        val loaded = withContext(Dispatchers.IO) { OfflinePackCatalogLoader.load(activity.applicationContext).first }
-        catalog = loaded
-        searchIndex = withContext(Dispatchers.Default) { IconSearchEngine.buildIndex(loaded) }
+    LaunchedEffect(reloadKey) {
+        loading = true
+        loadError = null
+        try {
+            val loaded = withContext(Dispatchers.IO) { OfflinePackCatalogLoader.load(activity.applicationContext).first }
+            val idx = withContext(Dispatchers.Default) { IconSearchEngine.buildIndex(loaded) }
+            catalog = loaded
+            searchIndex = idx
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            loadError = e.message?.takeIf { it.isNotBlank() } ?: "本地图库加载失败，请重试"
+        } finally {
+            loading = false
+        }
     }
 
     LaunchedEffect(catalog, searchIndex, query) {
@@ -343,7 +392,7 @@ private fun OfflineIconPickerScreen(
             .windowInsetsPadding(WindowInsets.systemBars),
     ) {
         OrangeTopAppBar(
-            title = "选择${Product.NAME}图标",
+            title = "选择${OfflineProduct.NAME}图标",
             compact = true,
             applyStatusBarsPadding = false,
             actions = {
@@ -365,46 +414,65 @@ private fun OfflineIconPickerScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         )
         OrangeDivider()
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 72.dp),
-            modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(results, key = { it.id }) { item ->
-                val bmp by produceState<Bitmap?>(initialValue = null, item.id) {
-                    value = assetStore.loadBitmap(IconAssetKey(styleId, IconAssetKind.MAIN, item.id), maxPx = 128)
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(G2RoundedCornerShape(10.dp))
-                        .clickable { onPicked(item.id) }
-                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    val b = bmp
-                    if (b != null && !b.isRecycled) {
-                        Image(
-                            bitmap = b.asImageBitmap(),
-                            contentDescription = item.name,
-                            modifier = Modifier.size(44.dp),
-                            contentScale = ContentScale.Fit,
-                        )
-                    } else {
-                        Box(modifier = Modifier.size(44.dp))
+        if (loading) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                OrangeEmptyState(title = "正在加载本地图库...")
+            }
+        } else if (loadError != null) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                OrangeEmptyState(
+                    title = "本地图库加载失败",
+                    description = loadError,
+                    actionText = "重试",
+                    onAction = { reloadKey++ },
+                )
+            }
+        } else if (results.isEmpty()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                OrangeEmptyState(title = if (query.isBlank()) "暂无可选图标" else "未找到匹配图标")
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 72.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().orangeOverScroll(),
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(results, key = { it.id }) { item ->
+                    val bmp by produceState<Bitmap?>(initialValue = null, item.id) {
+                        value = assetStore.loadBitmap(IconAssetKey(styleId, IconAssetKind.MAIN, item.id), maxPx = 128)
                     }
-                    OrangeText(
-                        text = item.name,
-                        fontSize = 10.sp,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(G2RoundedCornerShape(10.dp))
+                            .clickable { onPicked(item.id) }
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val b = bmp
+                        if (b != null && !b.isRecycled) {
+                            Image(
+                                bitmap = b.asImageBitmap(),
+                                contentDescription = item.name,
+                                modifier = Modifier.size(44.dp),
+                                contentScale = ContentScale.Fit,
+                            )
+                        } else {
+                            Box(modifier = Modifier.size(44.dp))
+                        }
+                        OrangeText(
+                            text = item.name,
+                            fontSize = 10.sp,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

@@ -8,6 +8,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.alice.tusi.catalog.RemoteArtifactInfo
+import com.alice.tusi.deploy.DirectStorageDeployer
+import com.alice.tusi.deploy.OemBrand
+import com.alice.tusi.deploy.OemBrandDetector
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.ThemeExportTarget
 import com.alice.tusi.provider.ApkInstallProvider
@@ -78,8 +81,30 @@ class PackInstallManager(context: Context) {
 
         internal fun verifySignerPin(packageName: String?, certSha256s: List<String>): Boolean {
             if (packageName.isNullOrBlank()) return false
-            val expectedPin = PINNED_SIGNER_SHA256[packageName] ?: return certSha256s.isNotEmpty()
-            return certSha256s.any { it.equals(expectedPin, ignoreCase = true) }
+            val expectedPin = PINNED_SIGNER_SHA256[packageName] ?: return false
+            return certSha256s.size == 1 && certSha256s[0].equals(expectedPin, ignoreCase = true)
+        }
+
+        internal fun verifyArchiveMetadata(
+            archivePackageName: String?,
+            archiveVersionCode: Long,
+            expectedPackageName: String,
+            expectedVersionCode: Long?,
+            certSha256s: List<String>,
+        ): String? {
+            if (expectedPackageName.isBlank()) {
+                return "安装包期望标识无效，已拒绝安装"
+            }
+            if (archivePackageName != expectedPackageName) {
+                return "安装包标识不匹配（期望 $expectedPackageName，实际 ${archivePackageName ?: "未知"}）"
+            }
+            if (expectedVersionCode != null && (expectedVersionCode <= 0L || archiveVersionCode != expectedVersionCode)) {
+                return "安装包版本不匹配（期望 $expectedVersionCode，实际 $archiveVersionCode）"
+            }
+            if (!verifySignerPin(archivePackageName, certSha256s)) {
+                return "安装包签名校验未通过，非官方发行包或尚未登记签名指纹"
+            }
+            return null
         }
 
         internal fun sha256Hex(bytes: ByteArray): String {
@@ -121,17 +146,18 @@ class PackInstallManager(context: Context) {
     fun isPackageInstalled(packageName: String): Boolean = lastUpdateTimeOf(packageName) > 0L
 
     fun tryOpenApplySettings(target: ThemeExportTarget): Boolean {
+        when (target) {
+            ThemeExportTarget.HUAWEI_HWT ->
+                return DirectStorageDeployer.openThemeManager(appContext, DirectStorageDeployer.HUAWEI_THEME_PKG)
+            ThemeExportTarget.HONOR_HNT ->
+                return DirectStorageDeployer.openThemeManager(appContext, DirectStorageDeployer.HONOR_THEME_PKG)
+            else -> Unit
+        }
         val candidates: List<Intent> = when (target) {
             ThemeExportTarget.XIAOMI_MTZ -> listOf(
                 Intent().setClassName("com.android.thememanager", "com.android.thememanager.ThemeResourceTabActivity"),
                 appContext.packageManager.getLaunchIntentForPackage("com.android.thememanager"),
             ).filterNotNull()
-            ThemeExportTarget.HUAWEI_HWT -> listOfNotNull(
-                appContext.packageManager.getLaunchIntentForPackage("com.huawei.android.thememanager"),
-            )
-            ThemeExportTarget.HONOR_HNT -> listOfNotNull(
-                appContext.packageManager.getLaunchIntentForPackage("com.hihonor.android.thememanager"),
-            )
             ThemeExportTarget.VIVO_ITZ -> listOfNotNull(
                 appContext.packageManager.getLaunchIntentForPackage("com.bbk.theme"),
             )
@@ -140,12 +166,12 @@ class PackInstallManager(context: Context) {
                 appContext.packageManager.getLaunchIntentForPackage("com.oplus.themestore"),
             )
             ThemeExportTarget.CUSTOM_APK -> {
-                val brand = "${Build.BRAND} ${Build.MANUFACTURER}".lowercase()
+                val brand = OemBrandDetector.detectCurrent()
                 buildList {
-                    if ("oppo" in brand || "oneplus" in brand || "realme" in brand || "oplus" in brand) {
+                    if (brand == OemBrand.OPPO) {
                         add(Intent().setClassName("com.oplus.uxdesign", "com.oplus.uxdesign.icon.IconStyleActivity"))
                         add(Intent(Settings.ACTION_DISPLAY_SETTINGS))
-                    } else if ("vivo" in brand || "iqoo" in brand) {
+                    } else if (brand == OemBrand.VIVO) {
                         add(Intent(Settings.ACTION_DISPLAY_SETTINGS))
                     }
                     add(Intent(Settings.ACTION_SETTINGS))
@@ -272,7 +298,8 @@ class PackInstallManager(context: Context) {
     fun installVerifiedApk(
         apkFile: File,
         expectedSha256: String,
-        expectedPackageName: String? = null,
+        expectedPackageName: String,
+        expectedVersionCode: Long? = null,
     ): InstallOutcome {
         val cleanSha = expectedSha256.trim().lowercase()
         val expectedName = "$cleanSha.apk"
@@ -294,18 +321,18 @@ class PackInstallManager(context: Context) {
         val archiveInfo = runCatching {
             appContext.packageManager.getPackageArchiveInfo(apkFile.path, flags)
         }.getOrNull() ?: return InstallOutcome.Failed("无法解析安装包信息，已拒绝安装")
-        val archivePkg = archiveInfo.packageName
-        if (!expectedPackageName.isNullOrBlank() && archivePkg != expectedPackageName) {
-            return InstallOutcome.Failed("安装包标识不匹配（期望 $expectedPackageName，实际 ${archivePkg ?: "未知"}）")
-        }
         val certDigests = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             archiveInfo.signingInfo?.apkContentsSigners?.map { sha256Hex(it.toByteArray()) }.orEmpty()
         } else {
             archiveInfo.signatures?.map { sha256Hex(it.toByteArray()) }.orEmpty()
         }
-        if (!verifySignerPin(archivePkg, certDigests)) {
-            return InstallOutcome.Failed("安装包签名校验未通过，非官方发行包已拒绝安装")
-        }
+        verifyArchiveMetadata(
+            archivePackageName = archiveInfo.packageName,
+            archiveVersionCode = versionCodeOf(archiveInfo),
+            expectedPackageName = expectedPackageName,
+            expectedVersionCode = expectedVersionCode,
+            certSha256s = certDigests,
+        )?.let { return InstallOutcome.Failed(it) }
         if (!canRequestPackageInstalls()) {
             return InstallOutcome.NeedsUnknownSourcePermission("请先开启「允许安装未知应用」权限后再继续")
         }

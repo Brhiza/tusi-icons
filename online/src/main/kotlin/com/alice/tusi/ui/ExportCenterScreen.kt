@@ -1,8 +1,13 @@
 package com.alice.tusi.ui
 
+import com.alice.tusi.design.CheckIcon
+import com.alice.tusi.design.PackageIcon
+import com.alice.tusi.design.ThemeFileIcon
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,22 +22,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alice.toast.ToastAppearanceBridge
 import com.alice.toast.UnifiedBottomStepBar
 import com.alice.tusi.packer.CustomApkPacker
+import com.alice.tusi.packer.DirectThemeDirectoryWriter
 import com.alice.tusi.packer.OnlineThemeExporter
 import com.alice.tusi.packer.ThemeExportTarget
+import com.alice.tusi.studio.IconTransformEngine
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -59,6 +75,7 @@ internal fun ExportCenterScreen(
     onPrev: () -> Unit,
     onExportThemeFile: (ThemeExportTarget, String) -> Unit,
     onExportPngZip: (String) -> Unit,
+    onDirectExportVendorTheme: (ThemeExportTarget) -> Unit,
 ) {
     val colors = OrangeTheme.colors
     val layoutDir = LocalLayoutDirection.current
@@ -97,8 +114,8 @@ internal fun ExportCenterScreen(
     fun targetSubtitle(t: ThemeExportTarget): String = when (t) {
         ThemeExportTarget.VIVO_ITZ -> ".itz · ${if (hub.vivoCompat192) "192 px" else "320 px"} · 导入需自行查找第三方主题教程"
         ThemeExportTarget.XIAOMI_MTZ -> ".mtz · ${if (hub.miuiUiVersion < 15) "MIUI 12–14" else if (hub.miuiUiVersion >= 17) "澎湃 3–4" else "澎湃 1–2"} · 导入需自行查找第三方主题教程"
-        ThemeExportTarget.HUAWEI_HWT -> ".hwt · EMUI / 鸿蒙 2–4 · 复制到本地目录即可导入"
-        ThemeExportTarget.HONOR_HNT -> ".hnt · MagicOS 7–11 · 复制到本地目录即可导入"
+        ThemeExportTarget.HUAWEI_HWT -> ".hwt · EMUI / 鸿蒙 2–4 · 直出 Huawei/Themes"
+        ThemeExportTarget.HONOR_HNT -> ".hnt · MagicOS 7–11 · 直出 Honor/Themes"
         ThemeExportTarget.COLOR_THEME -> ".theme · ColorOS ${hub.colorEditorVersion.take(2)} · 建议优先使用图标包 APK"
         ThemeExportTarget.CUSTOM_APK -> "支持 ColorOS（OPPO / 一加 / 真我）、OriginOS 7（vivo / iQOO）、三星 One UI 及第三方桌面"
         ThemeExportTarget.MAGISK -> "模块 ZIP"
@@ -106,9 +123,10 @@ internal fun ExportCenterScreen(
     }
 
     fun executePrimary() {
-        when (selected) {
-            ThemeExportTarget.CUSTOM_APK -> hub.buildAndInstallCustomApk()
-            ThemeExportTarget.PNG_ZIP -> onExportPngZip(selected.suggestedFileName(recipe.primaryStyleId))
+        when {
+            selected == ThemeExportTarget.CUSTOM_APK -> hub.buildAndInstallCustomApk()
+            selected == ThemeExportTarget.PNG_ZIP -> onExportPngZip(selected.suggestedFileName(recipe.primaryStyleId))
+            DirectThemeDirectoryWriter.supportsDirectDirectoryExport(selected) -> onDirectExportVendorTheme(selected)
             else -> onExportThemeFile(selected, selected.suggestedFileName(recipe.primaryStyleId))
         }
     }
@@ -123,6 +141,7 @@ internal fun ExportCenterScreen(
             if (hub.pendingRefreshAppsCount > 0) "增量打包并安装 APK" else "打包并安装 APK"
         selected == ThemeExportTarget.MAGISK -> "导出 Magisk 模块"
         selected == ThemeExportTarget.PNG_ZIP -> "导出透明 PNG ZIP"
+        DirectThemeDirectoryWriter.supportsDirectDirectoryExport(selected) -> "直出 .${selected.extension} 主题"
         else -> "导出 .${selected.extension} 主题文件"
     }
 
@@ -136,6 +155,9 @@ internal fun ExportCenterScreen(
         val activeOvCount = recipe.overridesFor().size
         if (activeOvCount > 0) {
             append(" · 替换 $activeOvCount")
+        }
+        if (recipe.unadaptedMaskFor()) {
+            append(" · 遮罩开")
         }
     }
 
@@ -380,14 +402,14 @@ internal fun ExportCenterScreen(
                                     }
                                     ThemeExportTarget.HUAWEI_HWT -> {
                                         OrangeText(
-                                            text = "导入教程：1. 将导出的 .hwt 文件复制到内部存储 Huawei/Themes 目录；2. 打开系统「主题」→ 我的 → 混搭 → 图标，选择吐司图标应用（未出现时彻底关闭主题 App 重开）。",
+                                            text = "导出将直接写入内部存储 Huawei/Themes/（首次需授权文件访问，也可点「另存为」）；完成后打开系统「主题」→ 我的 → 混搭 → 图标应用（未出现时彻底关闭主题 App 重开）。",
                                             fontSize = 11.5.sp,
                                             color = colors.textSecondary,
                                         )
                                     }
                                     ThemeExportTarget.HONOR_HNT -> {
                                         OrangeText(
-                                            text = "导入教程：1. 将导出的 .hnt 文件复制到内部存储 Honor/Themes 目录；2. 打开系统「主题」→ 我的 → 混搭 → 图标，选择吐司图标应用（未出现时彻底关闭主题 App 重开）。",
+                                            text = "导出将直接写入内部存储 Honor/Themes/（首次需授权文件访问，也可点「另存为」）；完成后打开系统「主题」→ 我的 → 混搭 → 图标应用（部分新版 MagicOS 仅认沙盒目录时可配合主题助手写入）。",
                                             fontSize = 11.5.sp,
                                             color = colors.textSecondary,
                                         )
@@ -454,7 +476,8 @@ internal fun ExportCenterScreen(
                         )
                     }
 
-                    val extraCoreCount = remember(
+                    val extraCoreCount by produceState(
+                        initialValue = 0,
                         hub.catalogData,
                         hub.mappingBundle,
                         hub.installedApps,
@@ -462,43 +485,136 @@ internal fun ExportCenterScreen(
                         recipe.enabledSeriesByStyle,
                         recipe.preferOriginalsByStyle,
                     ) {
-                        val cat = hub.catalogData ?: return@remember 0
-                        val map = hub.mappingBundle ?: return@remember 0
-                        CustomApkPacker.resolveCoreExtras(
-                            recipe = recipe,
-                            catalog = cat,
-                            mapping = map,
-                            excludedComponents = hub.installedApps.mapTo(HashSet()) { it.flatComponent },
-                            excludedPackages = emptySet(),
-                        ).count { it.components.isNotEmpty() }
+                        val cat = hub.catalogData
+                        val map = hub.mappingBundle
+                        if (cat == null || map == null) {
+                            value = 0
+                            return@produceState
+                        }
+                        val appsSnap = hub.installedApps
+                        val recipeSnap = recipe
+                        value = withContext(Dispatchers.Default) {
+                            val excludedComps = appsSnap.mapTo(HashSet()) { it.flatComponent }
+                            val excludedPkgs = appsSnap.mapTo(HashSet()) { it.packageName }
+                            CustomApkPacker.resolveCoreExtras(
+                                recipe = recipeSnap,
+                                catalog = cat,
+                                mapping = map,
+                                excludedComponents = excludedComps,
+                                excludedPackages = excludedPkgs,
+                            ).count { it.components.isNotEmpty() }
+                        }
+                    }
+                    val ctx = LocalContext.current
+                    val maskEnabled = recipe.unadaptedMaskFor()
+                    val effAppearance = recipe.appearanceCodeFor()
+                    val maskSamples by produceState(
+                        initialValue = emptyList<Bitmap>(),
+                        maskEnabled,
+                        recipe.primaryStyleId,
+                        effAppearance,
+                    ) {
+                        if (!maskEnabled) {
+                            value = emptyList()
+                            return@produceState
+                        }
+                        val styleId = recipe.primaryStyleId
+                        val code = effAppearance
+                        value = withContext(Dispatchers.Default) {
+                            runCatching {
+                                ToastAppearanceBridge.init(ctx)
+                                IconTransformEngine.renderMaskPreviewSamples(styleId, code, 72)
+                            }.getOrDefault(emptyList())
+                        }
                     }
                     OrangeCard(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
-                        onClick = { hub.updateIncludeCoreApps(!hub.includeCoreApps) },
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 40.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                OrangeText(
-                                    text = "附带常用图标",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.textPrimary,
-                                )
-                                OrangeText(
-                                    text = if (extraCoreCount > 0) "额外打包 $extraCoreCount 款热门应用，新装常用软件免重打" else "额外打包热门常用应用，减少重新打包频率",
-                                    fontSize = 11.5.sp,
-                                    color = colors.textSecondary,
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .sizeIn(minHeight = 40.dp)
+                                    .clickable { hub.updateIncludeCoreApps(!hub.includeCoreApps) },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    OrangeText(
+                                        text = "附带常用图标",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                    )
+                                    OrangeText(
+                                        text = if (extraCoreCount > 0) "额外打包 $extraCoreCount 款热门应用，新装常用软件免重打" else "额外打包热门常用应用，减少重新打包频率",
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                OrangeSwitch(
+                                    checked = hub.includeCoreApps,
+                                    onCheckedChange = { hub.updateIncludeCoreApps(it) },
                                 )
                             }
-                            OrangeSwitch(
-                                checked = hub.includeCoreApps,
-                                onCheckedChange = { hub.updateIncludeCoreApps(it) },
-                            )
+                            OrangeDivider(modifier = Modifier.padding(vertical = 7.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .sizeIn(minHeight = 40.dp)
+                                    .clickable { hub.updateUnadaptedMask(!maskEnabled) },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    OrangeText(
+                                        text = "未适配图标遮罩",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                    )
+                                    OrangeText(
+                                        text = if (maskEnabled) "自动风格化未适配应用，并写入桌面与主题遮罩" else "开启后自动为未适配与新装应用套用当前风格遮罩",
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                OrangeSwitch(
+                                    checked = maskEnabled,
+                                    onCheckedChange = { hub.updateUnadaptedMask(it) },
+                                )
+                            }
+                            AnimatedVisibility(
+                                visible = maskEnabled && maskSamples.isNotEmpty(),
+                                enter = expandVertically(),
+                                exit = shrinkVertically(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OrangeText(
+                                        text = "当前风格遮罩效果",
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    maskSamples.forEach { bmp ->
+                                        if (!bmp.isRecycled) {
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(28.dp),
+                                                contentScale = ContentScale.Fit,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -612,6 +728,13 @@ internal fun ExportCenterScreen(
                             color = colors.textSecondary,
                         )
                     }
+                    if (completion.directWrittenPath != null) {
+                        OrangeChip(
+                            label = "打开主题",
+                            minHeight = 32.dp,
+                            onClick = { hub.openApplySettingsForLastExport() },
+                        )
+                    }
                     OrangeChip(
                         label = "关闭",
                         minHeight = 32.dp,
@@ -631,13 +754,18 @@ internal fun ExportCenterScreen(
             },
             extraLabel = when {
                 isVerifiedApkDone -> "重打"
+                DirectThemeDirectoryWriter.supportsDirectDirectoryExport(selected) -> "另存为"
                 selected == ThemeExportTarget.VIVO_ITZ && hub.isThemeAssistantInstalled -> "助手导入"
                 else -> null
             },
             extraEnabled = !hub.packingBusy,
             onExtra = {
-                if (isVerifiedApkDone) executePrimary()
-                else hub.exportOnlineTheme(ThemeExportTarget.VIVO_ITZ, sendToAssistant = true)
+                when {
+                    isVerifiedApkDone -> executePrimary()
+                    DirectThemeDirectoryWriter.supportsDirectDirectoryExport(selected) ->
+                        onExportThemeFile(selected, selected.suggestedFileName(recipe.primaryStyleId))
+                    else -> hub.exportOnlineTheme(ThemeExportTarget.VIVO_ITZ, sendToAssistant = true)
+                }
             },
             contentPadding = PaddingValues(
                 start = startPad,

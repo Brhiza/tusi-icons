@@ -103,12 +103,19 @@ public final class CommunityPolicy {
         return SAFE_ASSET_PATH.matcher(path).matches();
     }
 
+    private static boolean isForbiddenControlChar(char c) {
+        if (c < 0x20 || c == 0x7f || (c >= 0x80 && c <= 0x9f)) return true;
+        if (c == '\u061C' || c == '\uFEFF') return true;
+        return (c >= '\u200E' && c <= '\u200F')
+                || (c >= '\u2028' && c <= '\u202E')
+                || (c >= '\u2066' && c <= '\u2069');
+    }
+
     static boolean isSafeZipEntryName(String name) {
-        if (name == null || name.isEmpty()) return false;
+        if (name == null || name.isEmpty() || name.length() > 256) return false;
         if (name.startsWith("/") || name.startsWith("\\") || name.contains("\\")) return false;
         for (int i = 0; i < name.length(); i++) {
-            char c = name.charAt(i);
-            if (c < 0x20 || c == 0x7f) return false;
+            if (isForbiddenControlChar(name.charAt(i))) return false;
         }
         String[] parts = name.split("/", -1);
         for (String part : parts) {
@@ -207,8 +214,8 @@ public final class CommunityPolicy {
         StringBuilder sb = new StringBuilder(Math.min(raw.length(), maxLen));
         for (int i = 0; i < raw.length(); i++) {
             char c = raw.charAt(i);
-            if (c < 0x20 || c == 0x7f) {
-                if (c == '\t' || c == '\n' || c == '\r') sb.append(' ');
+            if (isForbiddenControlChar(c)) {
+                if (c == '\t' || c == '\n' || c == '\r' || c == '\u2028' || c == '\u2029') sb.append(' ');
                 continue;
             }
             sb.append(c);

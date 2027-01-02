@@ -770,29 +770,37 @@ def parse_mapping(xml_bytes: bytes, aliases: dict[str, str] | None = None):
 
 
 SHARED_SDK_ACTIVITY_PREFIXES = (
-    "io.dcloud.",
+    "io.dcloud.pandoraentry",
+    "io.dcloud.pandoraentryactivity",
+    "io.dcloud.uniappxv.",
+    "io.dcloud.uniapp.",
+    "io.dcloud.feature.",
+    "io.dcloud.common.",
     "com.unity3d.player.",
     "org.cocos2dx.",
     "com.netease.ntunisdk.",
-    "org.chromium.webapk.",
+    "org.chromium.webapk.shell_apk.",
     "com.godot.game.",
     "cn.ommiao.iconpacktemplate.",
     "com.template.iconpack.",
     "com.yitong.mobile.biz.launcher.",
     "com.yitong.mbank.app.",
-    "com.sinyee.babybus.",
+    "com.sinyee.babybus.splashact",
+    "com.sinyee.babybus.android.",
     "com.salmon.film.",
     "com.dragon.read.pages.splash.",
     "com.ss.android.ugc.aweme.splash.",
     "com.alipay.mobile.quinox.",
     "com.mc10086.cmcc.base.",
-    "com.alice.toast.",
+    "com.alice.toast.mainactivity",
+    "com.alice.toast.ui.",
     "android.app.appdetailsactivity",
     "com.tencent.gcloud.msdk.",
     "com.tencent.a.setupinfoactivity",
-    "com.follow.clash.",
+    "com.follow.clash.mainactivity",
+    "com.follow.clash.aliasdefault",
     "com.e4a.runtime.",
-    "io.legado.app.",
+    "io.legado.app.ui.",
     "com.tencent.wework.launch.",
     "com.google.firebase.messagingunityplayeractivity",
     "com.epicgames.ue4.",
@@ -805,7 +813,7 @@ SHARED_SDK_ACTIVITY_PREFIXES = (
     "net.fusionapp.",
     "com.uzmap.pkg.",
     "com.milu.sdk.",
-    "com.chaozh.ireader.",
+    "com.chaozh.ireader.ui.",
 )
 
 
@@ -898,19 +906,6 @@ def resolve_entries(pkg_keys, pkg_items, allow_activity: bool, installed_lower: 
             key = next(iter(keys))
             entries[package] = key
             existing_lower.add(package.lower())
-            if allow_activity and installed_lower is not None and package.lower() in installed_lower:
-                for cls, item_key in pkg_items.get(package, ()):
-                    if item_key != key or not VALID_NAME.fullmatch(cls) or cls == package:
-                        continue
-                    low = cls.lower()
-                    if (
-                        _can_emit_activity_key(
-                            package, cls, key, global_cls_owners, cls_declarers_lower, known_pkg_icons_lower
-                        )
-                        and low not in existing_lower
-                    ):
-                        entries[cls] = key
-                        existing_lower.add(low)
             continue
         if not allow_activity:
             rows.append((package, "多图跳过", " ".join(sorted(keys))))
@@ -986,10 +981,14 @@ def supplement_system_slots(
 def expand_vendor_aliases(fmt: str, entries: dict[str, str], vivo_style=None) -> dict[str, str]:
     out = dict(entries)
     existing_lower = {k.lower() for k in out}
-    for src, alias in _vendor_aliases(fmt, vivo_style):
-        if src in out and alias.lower() not in existing_lower:
-            out[alias] = out[src]
-            existing_lower.add(alias.lower())
+    changed = True
+    while changed:
+        changed = False
+        for src, alias in _vendor_aliases(fmt, vivo_style):
+            if src in out and alias.lower() not in existing_lower:
+                out[alias] = out[src]
+                existing_lower.add(alias.lower())
+                changed = True
     if fmt == "theme":
         # HeyTapThemeEditor 6.3.5 cleanIcons blackList excludes com.google.android.apps.messaging.
         out = {k: v for k, v in out.items() if k.lower() != "com.google.android.apps.messaging"}
@@ -1357,9 +1356,46 @@ def collect_samples(apk: ZipFile, entries: dict[str, str], size: int, inset: int
     return samples
 
 
+def _load_apk_mask_layers(apk: ZipFile) -> dict[str, bytes] | None:
+    """Read bundled positive-polarity mask layers from assets/mask/ inside an APK."""
+    names = set(apk.namelist())
+    out: dict[str, bytes] = {}
+    for slot in ("back", "cut", "upon"):
+        entry = f"assets/mask/{slot}.png"
+        if entry in names:
+            data = apk.read(entry)
+            if data:
+                out[slot] = data
+    return out or None
+
+
+def _resize_mask_png(raw: bytes, size: int) -> bytes:
+    with Image.open(BytesIO(raw)) as im:
+        rgba = im.convert("RGBA")
+        if rgba.size != (size, size):
+            rgba = rgba.resize((size, size), Image.Resampling.LANCZOS)
+        buf = BytesIO()
+        rgba.save(buf, format="PNG", optimize=True)
+        return buf.getvalue()
+
+
+def _outer_silhouette_png(raw_back: bytes, size: int) -> bytes:
+    """Convert back.png alpha into a full-size solid black silhouette for OriginOS launcher/icon_mask.png."""
+    with Image.open(BytesIO(raw_back)) as im:
+        rgba = im.convert("RGBA")
+        if rgba.size != (size, size):
+            rgba = rgba.resize((size, size), Image.Resampling.LANCZOS)
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.putalpha(rgba.getchannel("A"))
+        buf = BytesIO()
+        out.save(buf, format="PNG", optimize=True)
+        return buf.getvalue()
+
+
 def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fmt: str,
                 style, max_icons: int, reserve_bytes: int = 0, use_dynamic: bool = False,
-                core_keys: set[str] | None = None, legacy_miui: bool = False):
+                core_keys: set[str] | None = None, legacy_miui: bool = False,
+                protected_packages: set[str] | None = None):
     prefix, size, inset = dimensions(fmt, style)
     pack_style = load_pack_style(apk)
     draw_side = pack_draw_side(fmt, style, pack_style)
@@ -1371,8 +1407,9 @@ def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fm
     written = 0
     hit_limit = False
     byte_cap = None if archive.max_bytes is None else max(0, archive.max_bytes - reserve_bytes)
+    protected_lower = {p.lower() for p in protected_packages} if protected_packages else set()
     ordered = sorted(
-        (n for n in entries if not _is_shared_sdk_activity_name(n)),
+        (n for n in entries if n.lower() in protected_lower or not _is_shared_sdk_activity_name(n)),
         key=lambda n: (
             0 if is_vendor_system_key(fmt, n, style) else (1 if core_keys and n in core_keys else 2),
             n,
@@ -1458,6 +1495,32 @@ def write_icons(apk: ZipFile, entries: dict[str, str], archive: CompliantZip, fm
             deflate=True,
         ):
             raise ValueError("transform_config.xml 写入失败，超出容量上限")
+
+    mask_layers = _load_apk_mask_layers(apk)
+    if mask_layers:
+        if fmt == "theme":
+            if "cut" in mask_layers:
+                archive.put_bytes("res/drawable-xxhdpi/icon_mask.png", _resize_mask_png(mask_layers["cut"], size), deflate=False)
+            if "back" in mask_layers:
+                archive.put_bytes("res/drawable-xxhdpi/icon_bg.png", _resize_mask_png(mask_layers["back"], size), deflate=False)
+            if "upon" in mask_layers:
+                archive.put_bytes("res/drawable-xxhdpi/icon_border.png", _resize_mask_png(mask_layers["upon"], size), deflate=False)
+        elif fmt == "mtz" or (fmt == "magisk" and style is not True):
+            if "cut" in mask_layers:
+                archive.put_bytes("res/drawable-xxhdpi/icon_mask.png", _resize_mask_png(mask_layers["cut"], size), deflate=False)
+            if "back" in mask_layers:
+                back_resized = _resize_mask_png(mask_layers["back"], size)
+                archive.put_bytes("res/drawable-xxhdpi/icon_pattern.png", back_resized, deflate=False)
+                archive.put_bytes("res/drawable-xxhdpi/icon_background.png", back_resized, deflate=False)
+            if "upon" in mask_layers:
+                archive.put_bytes("res/drawable-xxhdpi/icon_border.png", _resize_mask_png(mask_layers["upon"], size), deflate=False)
+        elif fmt in ("hwt", "hnt"):
+            if "cut" in mask_layers:
+                archive.put_bytes("icon_mask.png", _resize_mask_png(mask_layers["cut"], size), deflate=False)
+            if "back" in mask_layers:
+                archive.put_bytes("icon_background.png", _resize_mask_png(mask_layers["back"], size), deflate=False)
+            if "upon" in mask_layers:
+                archive.put_bytes("icon_border.png", _resize_mask_png(mask_layers["upon"], size), deflate=False)
     return rows, written
 
 
@@ -1589,9 +1652,14 @@ def verify(path: Path, fmt: str, rows, style, max_icons: int, full_theme: bool =
         assert icons.testzip() is None
         if nested_bytes is not None:
             check_headers(icons, f"{path.name}:icons")
+        static_mask_names = {
+            "icon_mask.png", "icon_bg.png", "icon_border.png",
+            "icon_pattern.png", "icon_background.png",
+        }
         png_names = [
             n for n in icons.namelist()
             if n.startswith(prefix) and n.endswith(".png") and "/" not in n[len(prefix):]
+            and n[len(prefix):] not in static_mask_names
             and not (fmt == "hwt" and n == "icon_stack_largefolder_background.png")
         ]
         if fmt == "theme":
@@ -1721,7 +1789,7 @@ def main():
                 if args.dynamic_icons:
                     dynamic_groups = _theme_dynamic.write_vivo_dynamic(
                         apk, outer, size, inset, vivo_legacy_1x1_hands=(not args.vivo_os7_1x1_hands))
-                rows, written = write_icons(apk, entries, outer, fmt, args.vivo_style, max_icons, reserve_bytes=icon_reserve, core_keys=core_keys)
+                rows, written = write_icons(apk, entries, outer, fmt, args.vivo_style, max_icons, reserve_bytes=icon_reserve, core_keys=core_keys, protected_packages=set(pkg_keys.keys()))
                 if not written:
                     raise ValueError("没有可导出的图标")
                 if use_full:
@@ -1740,7 +1808,17 @@ def main():
                     else:
                         outer.put_bytes("launcher/iconsize.xml", VIVO_ICONSIZE, deflate=True)
                         outer.put_bytes("launcher/xxxhdpi/iconsize.xml", VIVO_ICONSIZE_XXXHDPI, deflate=True)
-                    outer.put_bytes("launcher/icon_mask.png", _theme_full._encode_mask_168())
+                    mask_layers = _load_apk_mask_layers(apk)
+                    if mask_layers and "back" in mask_layers:
+                        outer.put_bytes("launcher/icon_mask.png", _outer_silhouette_png(mask_layers["back"], 168))
+                        back_240 = _resize_mask_png(mask_layers["back"], 240)
+                        outer.put_bytes("launcher/icon_bg_default.png", back_240)
+                        outer.put_bytes("launcher/icon_bg_one.png", back_240)
+                        outer.put_bytes("launcher/icon_pattern.png", back_240)
+                    else:
+                        outer.put_bytes("launcher/icon_mask.png", _theme_full._encode_mask_168())
+                    if mask_layers and "upon" in mask_layers:
+                        outer.put_bytes("launcher/icon_cover.png", _resize_mask_png(mask_layers["upon"], 240))
                     for cf_path, cf_bytes in _theme_full.vivo_clone_flag_files(apk).items():
                         outer.put_bytes(cf_path, cf_bytes, deflate=False)
                     outer.put_bytes("preview/preview_launcher_0.jpg", render_grid(samples, 0, 4, 8, 1080, 2376))
@@ -1819,7 +1897,7 @@ def main():
                     if args.dynamic_icons:
                         dynamic_groups = _theme_dynamic.write_inner_dynamic(
                             apk, inner, fmt, args.vivo_style, vivo_legacy_1x1_hands=(not args.vivo_os7_1x1_hands))
-                    rows, written = write_icons(apk, entries, inner, fmt, args.vivo_style, max_icons, reserve, dynamic_groups > 0, core_keys=core_keys, legacy_miui=legacy_miui)
+                    rows, written = write_icons(apk, entries, inner, fmt, args.vivo_style, max_icons, reserve, dynamic_groups > 0, core_keys=core_keys, legacy_miui=legacy_miui, protected_packages=set(pkg_keys.keys()))
                     if fmt == "hwt":
                         try:
                             from theme_full_huawei_honor import render_large_folder_plate

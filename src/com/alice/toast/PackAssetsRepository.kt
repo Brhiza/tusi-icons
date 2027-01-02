@@ -41,7 +41,7 @@ class PackAssetsRepository private constructor() {
         fun populateLabels(labels: PackMapping.Labels) {
             for (row in catalogRows) labels.readRow(row)
             for (row in aliasRows) labels.readRow(row)
-            if (Product.SMARTISAN) {
+            if (OfflineProduct.SMARTISAN) {
                 for (row in officialPreferredRows) labels.readRow(row)
             }
         }
@@ -76,7 +76,7 @@ class PackAssetsRepository private constructor() {
                     catalogLines.add(line)
                     val row = TAB.split(line, -1)
                     catalogRows.add(row)
-                    if (Product.SMARTISAN && row.size >= 5 && row[4].isNotEmpty()) {
+                    if (OfflineProduct.SMARTISAN && row.size >= 5 && row[4].isNotEmpty()) {
                         originalRefs[row[0]] = row[4]
                     }
                 }
@@ -93,7 +93,7 @@ class PackAssetsRepository private constructor() {
                         if (row.size >= 2 && row[0].isNotEmpty() && row[1].isNotEmpty()) {
                             aliasToBase[row[0]] = row[1]
                         }
-                        if (Product.SMARTISAN && row.size >= 3 && row[2].isNotEmpty()) {
+                        if (OfflineProduct.SMARTISAN && row.size >= 3 && row[2].isNotEmpty()) {
                             originalRefs[row[0]] = row[2]
                         }
                     }
@@ -103,7 +103,7 @@ class PackAssetsRepository private constructor() {
 
             val officialVariantLines = ArrayList<String>()
             val officialPreferredRows = ArrayList<Array<String>>()
-            if (Product.SMARTISAN) {
+            if (OfflineProduct.SMARTISAN) {
                 try {
                     assets.open("official-variants.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
                         for (line in lines) if (line.isNotEmpty()) officialVariantLines.add(line)
