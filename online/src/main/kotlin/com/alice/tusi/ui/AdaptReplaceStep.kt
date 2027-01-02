@@ -39,10 +39,11 @@ import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeEmptyState
 import com.orange.ui.OrangeSegmentedTabRow
 
-private val REPLACE_MODES = listOf("应用", "系列", "社区")
+private val REPLACE_MODES = listOf("应用", "图库", "系列", "社区")
 
 /**
  * Step 2: Unified tabs — 应用 (apps + originals toggle + pending cards),
+ * 图库 (full catalog + generic + originals browsing),
  * 系列 (visualized 14 series + region badges + per-app toggle + diff), and 社区 (shown when available).
  */
 @Composable
@@ -97,7 +98,7 @@ internal fun AdaptReplaceStep(
         }
     }
     val replaceModes = remember(hasCommunity) {
-        if (hasCommunity) REPLACE_MODES else listOf("应用", "系列")
+        if (hasCommunity) REPLACE_MODES else listOf("应用", "图库", "系列")
     }
     val effectiveModeTab = modeTab.coerceIn(0, replaceModes.lastIndex)
 
@@ -106,7 +107,11 @@ internal fun AdaptReplaceStep(
             OrangeSegmentedTabRow(
                 tabs = replaceModes,
                 selectedIndex = effectiveModeTab,
-                onTabSelected = { hub.replaceModeTab = it },
+                onTabSelected = { next ->
+                    if (next != 0) hub.pendingCompareApp = null
+                    if (next != 1) hub.pendingLibrarySelection = null
+                    hub.replaceModeTab = next
+                },
                 accentSelected = true,
                 height = 32.dp,
                 cornerRadius = 10.dp,
@@ -122,7 +127,12 @@ internal fun AdaptReplaceStep(
                         startPad = sPad,
                         endPad = ePad,
                     )
-                    1 -> SeriesVisualTab(
+                    1 -> CatalogLibraryTab(
+                        hub = hub,
+                        startPad = sPad,
+                        endPad = ePad,
+                    )
+                    2 -> SeriesVisualTab(
                         hub = hub,
                         startPad = sPad,
                         endPad = ePad,
@@ -145,8 +155,35 @@ internal fun AdaptReplaceStep(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 masterPane = { masterContent(startPad, 6.dp) },
                 detailPane = {
+                    val selectedLibrary = hub.pendingLibrarySelection
                     val selectedApp = hub.pendingCompareApp
-                    if (selectedApp != null) {
+                    if (effectiveModeTab == 1) {
+                        if (selectedLibrary != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(start = 6.dp, end = endPad, top = 6.dp, bottom = 4.dp),
+                            ) {
+                                LibraryIconDetailPanel(
+                                    hub = hub,
+                                    selection = selectedLibrary,
+                                    inlineMode = true,
+                                    onSaveSingleIcon = onSaveSingleIcon,
+                                    onClose = { hub.pendingLibrarySelection = null },
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier.fillMaxSize().padding(end = endPad),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                OrangeEmptyState(
+                                    title = "点选左侧图标预览或应用",
+                                    description = "展开屏下可直接在右侧保存 PNG 或替换本机应用",
+                                )
+                            }
+                        }
+                    } else if (selectedApp != null) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -210,6 +247,13 @@ internal fun AdaptReplaceStep(
                     hub.pendingCompareApp = null
                     onPickLocalIcon()
                 },
+                onSaveSingleIcon = onSaveSingleIcon,
+            )
+        }
+        hub.pendingLibrarySelection?.let { sel ->
+            LibraryIconDetailSheet(
+                hub = hub,
+                selection = sel,
                 onSaveSingleIcon = onSaveSingleIcon,
             )
         }

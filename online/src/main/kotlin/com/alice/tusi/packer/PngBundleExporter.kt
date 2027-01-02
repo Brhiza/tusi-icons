@@ -25,6 +25,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CancellationException
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -113,13 +115,22 @@ object PngBundleExporter {
             val effAppearance = recipe.appearanceCodeFor(recipe.primaryStyleId)
             val resolved = ArrayList<Pair<InstalledAppEntry, ResolvedIconSource>>()
             val installedPkgSet = HashSet<String>(installedApps.size)
+            val keepOriginalPkgs = LinkedHashSet<String>()
             val seenAppPkgsLower = HashSet<String>(installedApps.size)
             for (app in installedApps) {
                 installedPkgSet.add(app.packageName)
                 if (!isSafeEntryBase(app.packageName)) continue
                 if (!seenAppPkgsLower.add(app.packageName.lowercase(Locale.ROOT))) continue
                 val src = CustomApkPacker.resolveSourceForApp(app, recipe, catalog, mapping)
+                if (src is ResolvedIconSource.KeepOriginal) {
+                    keepOriginalPkgs.add(app.packageName)
+                }
                 resolved.add(app to src)
+            }
+            val keepOriginalExpanded = if (keepOriginalPkgs.isEmpty()) {
+                emptySet()
+            } else {
+                iconkit.ThemeVendorRules.expandInstalledPackages(keepOriginalPkgs)
             }
             val coreExtras = if (includeCoreApps) {
                 CustomApkPacker.resolveCoreExtras(
@@ -127,7 +138,7 @@ object PngBundleExporter {
                     catalog = catalog,
                     mapping = mapping,
                     excludedComponents = emptySet(),
-                    excludedPackages = installedPkgSet,
+                    excludedPackages = installedPkgSet + keepOriginalExpanded,
                     includeFullCatalog = includeFullCatalog,
                 )
             } else {
@@ -144,6 +155,8 @@ object PngBundleExporter {
             try {
                 BufferedOutputStream(FileOutputStream(tmpZip), 32 * 1024).use { buffered ->
                     ZipOutputStream(buffered).use { zos ->
+                        // PNGs are already compressed; store directly to skip redundant Deflate CPU cost.
+                        zos.setLevel(0)
                         for (batch in resolved.chunked(CustomApkPacker.ASSET_BATCH_SIZE)) {
                             coroutineContext.ensureActive()
                             if (cancelled.get()) throw IOException("已取消导出")
@@ -229,58 +242,125 @@ object PngBundleExporter {
                             }
                         }
 
-                        for (batch in coreExtras.chunked(CustomApkPacker.ASSET_BATCH_SIZE)) {
-                            coroutineContext.ensureActive()
-                            if (cancelled.get()) throw IOException("已取消导出")
-                            val batchKeys = LinkedHashSet<IconAssetKey>()
-                            val candidates = ArrayList<Pair<CoreExtraEntry, String>>(batch.size)
-                            for (entry in batch) {
-                                val primaryPkg = entry.packages.firstOrNull {
-                                    isSafeEntryBase(it) && "$it.png".lowercase(Locale.ROOT) !in seenNamesLower
-                                }
-                                if (primaryPkg == null) {
-                                    processedSteps++
-                                    continue
-                                }
-                                candidates.add(entry to primaryPkg)
-                                val cacheKey = "r|${entry.key.cacheKey}|${entry.brandHex}|null"
-                                if (renderCache.get(cacheKey) == null) batchKeys.add(entry.key)
+                        val extraPool = if (coreExtras.isNotEmpty()) {
+                            Executors.newFixedThreadPool(
+                                minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors() / 2)),
+                            ) { r ->
+                                Thread(r, "tusi-png-extra").apply { isDaemon = true }
                             }
-                            val fetched = CustomApkPacker.loadAssetBatch(assetStore, batchKeys.toList(), cancelled)
-                            for ((entry, primaryPkg) in candidates) {
+                        } else {
+                            null
+                        }
+                        try {
+                            var consecutiveEmptyExtraBatches = 0
+                            for (batch in coreExtras.chunked(64)) {
                                 coroutineContext.ensureActive()
                                 if (cancelled.get()) throw IOException("已取消导出")
-                                processedSteps++
-                                if (processedSteps % 10 == 0 || processedSteps == totalSteps) {
-                                    val pct = 10 + (processedSteps * 82 / totalSteps)
-                                    onProgress("正在导出 $processedSteps / $totalSteps", pct)
-                                }
-                                val entryName = "$primaryPkg.png"
-                                val entryKey = entryName.lowercase(Locale.ROOT)
-                                if (entryKey in seenNamesLower) continue
-                                val cacheKey = "r|${entry.key.cacheKey}|${entry.brandHex}|null"
-                                val bytes = renderCache.get(cacheKey) ?: fetched[entry.key]?.let { raw ->
-                                    val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                                    if (IconTransformEngine.needsTransform(effAppearance, null)) {
-                                        IconTransformEngine.transformPngBytes(
-                                            normalized,
-                                            effAppearance,
-                                            entry.key.styleId,
-                                            entry.key.iconId,
-                                            entry.brandHex,
-                                            null,
-                                        )
-                                    } else {
-                                        normalized
+                                val batchKeys = LinkedHashSet<IconAssetKey>()
+                                val candidates = ArrayList<Pair<CoreExtraEntry, String>>(batch.size)
+                                for (entry in batch) {
+                                    val primaryPkg = entry.packages.firstOrNull {
+                                        isSafeEntryBase(it) && "$it.png".lowercase(Locale.ROOT) !in seenNamesLower
                                     }
-                                } ?: continue
-                                renderCache.putIfAbsent(cacheKey, bytes)
-                                if (!seenNamesLower.add(entryKey)) continue
-                                zos.putNextEntry(ZipEntry(entryName))
-                                zos.write(bytes)
-                                zos.closeEntry()
-                                count++
+                                    if (primaryPkg == null) {
+                                        processedSteps++
+                                        continue
+                                    }
+                                    candidates.add(entry to primaryPkg)
+                                    val cacheKey = "r|${entry.key.cacheKey}|${entry.brandHex}|null"
+                                    if (renderCache.get(cacheKey) == null) batchKeys.add(entry.key)
+                                }
+                                val fetched = if (batchKeys.isNotEmpty()) {
+                                    CustomApkPacker.loadAssetBatch(
+                                        assetStore = assetStore,
+                                        keys = batchKeys.toList(),
+                                        cancelled = cancelled,
+                                        allowWorkerFallback = false,
+                                    )
+                                } else {
+                                    emptyMap()
+                                }
+                                if (batchKeys.isNotEmpty()) {
+                                    if (fetched.isEmpty()) {
+                                        consecutiveEmptyExtraBatches++
+                                        if (consecutiveEmptyExtraBatches >= 2) break
+                                    } else {
+                                        consecutiveEmptyExtraBatches = 0
+                                    }
+                                }
+                                val renderedByKey = HashMap<String, ByteArray>(candidates.size)
+                                if (extraPool != null && candidates.size > 1) {
+                                    val futures = LinkedHashMap<String, Future<ByteArray?>>(candidates.size)
+                                    for ((entry, _) in candidates) {
+                                        val cacheKey = "r|${entry.key.cacheKey}|${entry.brandHex}|null"
+                                        if (renderCache.get(cacheKey) != null || cacheKey in futures) continue
+                                        val raw = fetched[entry.key] ?: continue
+                                        futures[cacheKey] = extraPool.submit<ByteArray?> {
+                                            if (cancelled.get()) return@submit null
+                                            val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
+                                            if (IconTransformEngine.needsTransform(effAppearance, null)) {
+                                                IconTransformEngine.transformPngBytes(
+                                                    normalized,
+                                                    effAppearance,
+                                                    entry.key.styleId,
+                                                    entry.key.iconId,
+                                                    entry.brandHex,
+                                                    null,
+                                                )
+                                            } else {
+                                                normalized
+                                            }
+                                        }
+                                    }
+                                    try {
+                                        for ((cacheKey, future) in futures) {
+                                            coroutineContext.ensureActive()
+                                            if (cancelled.get()) throw IOException("已取消导出")
+                                            val bytes = future.get()
+                                            if (bytes != null) renderedByKey[cacheKey] = bytes
+                                        }
+                                    } catch (e: Throwable) {
+                                        for (f in futures.values) f.cancel(true)
+                                        throw e
+                                    }
+                                }
+                                for ((entry, primaryPkg) in candidates) {
+                                    coroutineContext.ensureActive()
+                                    if (cancelled.get()) throw IOException("已取消导出")
+                                    processedSteps++
+                                    if (processedSteps % 16 == 0 || processedSteps == totalSteps) {
+                                        val pct = 10 + (processedSteps * 82 / totalSteps)
+                                        onProgress("正在导出 $processedSteps / $totalSteps", pct)
+                                    }
+                                    val entryName = "$primaryPkg.png"
+                                    val entryKey = entryName.lowercase(Locale.ROOT)
+                                    if (entryKey in seenNamesLower) continue
+                                    val cacheKey = "r|${entry.key.cacheKey}|${entry.brandHex}|null"
+                                    val bytes = renderCache.get(cacheKey) ?: renderedByKey[cacheKey] ?: fetched[entry.key]?.let { raw ->
+                                        val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
+                                        if (IconTransformEngine.needsTransform(effAppearance, null)) {
+                                            IconTransformEngine.transformPngBytes(
+                                                normalized,
+                                                effAppearance,
+                                                entry.key.styleId,
+                                                entry.key.iconId,
+                                                entry.brandHex,
+                                                null,
+                                            )
+                                        } else {
+                                            normalized
+                                        }
+                                    } ?: continue
+                                    renderCache.putIfAbsent(cacheKey, bytes)
+                                    if (!seenNamesLower.add(entryKey)) continue
+                                    zos.putNextEntry(ZipEntry(entryName))
+                                    zos.write(bytes)
+                                    zos.closeEntry()
+                                    count++
+                                }
                             }
+                        } finally {
+                            extraPool?.shutdownNow()
                         }
                     }
                 }
