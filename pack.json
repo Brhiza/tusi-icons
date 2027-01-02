@@ -1,1 +1,8 @@
-{"style": "light", "updates": "toast-light", "grade": false, "smartisan": true, "release_mode": "on_demand"}
+{
+  "style": "light",
+  "updates": "toast-light",
+  "grade": false,
+  "smartisan": true,
+  "release_mode": "on_demand",
+  "tier": "release"
+}
