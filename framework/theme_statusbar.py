@@ -17,11 +17,11 @@ import zlib
 SCALE = 4
 BAR_H = 30
 
-SLEEK_STYLES = frozenset({"toast", "light", "fangwu", "minimal", "spatial", "glass", "liuli", "ios6"})
-SOFT_STYLES = frozenset({"sugar", "kcute", "plush", "sticker"})
-PIXEL_STYLES = frozenset({"voxel", "clearvoxel", "dotmatrix", "win95", "mac84"})
+SLEEK_STYLES = frozenset({"toast", "light", "fangwu", "minimal", "spatial", "glass", "liuli", "ios6", "layer", "clear"})
+SOFT_STYLES = frozenset({"sugar", "kcute", "plush", "sticker", "nook", "irasutoya"})
+PIXEL_STYLES = frozenset({"voxel", "clearvoxel", "dotmatrix", "win95", "mac84", "crossstitch", "perler"})
 BRAUN_STYLES = frozenset({"braun"})
-DECO_STYLES = frozenset({"line", "origami", "sketch", "blackgold"})
+DECO_STYLES = frozenset({"line", "origami", "sketch", "blackgold", "push", "doodle", "stainedglass"})
 
 
 def style_family(style: str | None) -> str:
