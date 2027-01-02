@@ -286,7 +286,7 @@ def _trim_custom_originals(pack_root: Path, *, canvas_size, target_content, alph
 def _sync_studio_records(style: str, drawable_dir: Path, changed_ids: set[str], *, studio_root: Path | None, dry_run: bool) -> int:
     if not changed_ids:
         return 0
-    sroot = Path(studio_root) if studio_root else (Path(__file__).resolve().parents[2] / 'tusi-studio/studio')
+    sroot = Path(studio_root) if studio_root else (Path(__file__).resolve().parents[2] / 'tusi-icons-studio/studio')
     sp = sroot / 'packs' / style
     approved_path = sp / 'approved.tsv'
     if not approved_path.is_file():

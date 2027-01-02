@@ -234,16 +234,9 @@ class HubState(
             savedStateHandle?.set("selected_export_target", value.name)
         }
 
-    var includeCoreApps by mutableStateOf(exportPrefs.getBoolean("include_core_apps", false))
-        private set
     var vivoCompat192 by mutableStateOf(false)
     var miuiUiVersion by mutableIntStateOf(OnlineThemeExporter.defaultMiuiUiVersion())
     var colorEditorVersion by mutableStateOf(OnlineThemeExporter.defaultColorEditorVersion())
-
-    fun updateIncludeCoreApps(enabled: Boolean) {
-        includeCoreApps = enabled
-        exportPrefs.edit().putBoolean("include_core_apps", enabled).apply()
-    }
 
     // Waitlist & feedback
     var waitlist by mutableStateOf<List<WaitlistItem>>(feedbackManager.loadWaitlist())
@@ -1849,7 +1842,8 @@ class HubState(
                     mapping = map,
                     assetStore = assetStore,
                     studioRepo = studioRepo,
-                    includeCoreApps = includeCoreApps,
+                    includeCoreApps = true,
+                    includeFullCatalog = config.isOfflinePack,
                     cancelled = cancelFlag,
                     onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
                 )
@@ -1970,7 +1964,8 @@ class HubState(
                     mapping = map,
                     assetStore = assetStore,
                     studioRepo = studioRepo,
-                    includeCoreApps = includeCoreApps,
+                    includeCoreApps = true,
+                    includeFullCatalog = config.isOfflinePack,
                     commitSnapshot = saveCopyUri != null,
                     cancelled = cancelFlag,
                     onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
@@ -2119,7 +2114,8 @@ class HubState(
                     mapping = map,
                     assetStore = assetStore,
                     studioRepo = studioRepo,
-                    includeCoreApps = includeCoreApps,
+                    includeCoreApps = true,
+                    includeFullCatalog = config.isOfflinePack,
                     cancelled = cancelFlag,
                     onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
                 )
