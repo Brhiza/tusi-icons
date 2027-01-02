@@ -7124,3 +7124,4 @@ app_gty_ios27_0c8787	com.gty.ios27	com.template.iconpack.MainActivity	mailjan02a
 app_pianomax_app_cd5311	com.pianomax.app	com.pianomax.app.MainActivity	mailjan02a 反馈 1.0.0-rc.2.1，图像 SHA-256 cd5311f0deceda974bf0379ec2c38b46e00fbc3cd50e5e36aae04c893e5db46b；干净去角标规范化重绘
 app_openselena_libreget_8b6df4	com.openselena.libreget	com.openselena.libreget.app.MainActivity	mailjan02a 反馈 1.0.2，图像 SHA-256 8b6df4bc0e7953b33e536b7ee7cda99b0475bec34e9c7328fff8566ee6d1176b；干净去角标规范化重绘
 app_filmvinyl_music_74e758	com.filmvinyl.music	com.filmvinyl.music.MainActivity	mailjan02a 反馈 4.8.4，图像 SHA-256 74e75885cd92e19f3c04946251d1bf26973585069c6459d33a701cb4d69d063d；干净去角标规范化重绘
+app_vivo_vhome	com.vivo.vhome	com.vivo.vhome.ui.VHomeActivity	实机提取 7.2.0.0 · 启动入口 · vivo X Fold 6

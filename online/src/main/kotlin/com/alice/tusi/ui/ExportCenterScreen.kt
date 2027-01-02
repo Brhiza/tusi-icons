@@ -476,35 +476,6 @@ internal fun ExportCenterScreen(
                         )
                     }
 
-                    val extraCoreCount by produceState(
-                        initialValue = 0,
-                        hub.catalogData,
-                        hub.mappingBundle,
-                        hub.installedApps,
-                        recipe.primaryStyleId,
-                        recipe.enabledSeriesByStyle,
-                        recipe.preferOriginalsByStyle,
-                    ) {
-                        val cat = hub.catalogData
-                        val map = hub.mappingBundle
-                        if (cat == null || map == null) {
-                            value = 0
-                            return@produceState
-                        }
-                        val appsSnap = hub.installedApps
-                        val recipeSnap = recipe
-                        value = withContext(Dispatchers.Default) {
-                            val excludedComps = appsSnap.mapTo(HashSet()) { it.flatComponent }
-                            val excludedPkgs = appsSnap.mapTo(HashSet()) { it.packageName }
-                            CustomApkPacker.resolveCoreExtras(
-                                recipe = recipeSnap,
-                                catalog = cat,
-                                mapping = map,
-                                excludedComponents = excludedComps,
-                                excludedPackages = excludedPkgs,
-                            ).count { it.components.isNotEmpty() }
-                        }
-                    }
                     val ctx = LocalContext.current
                     val maskEnabled = recipe.unadaptedMaskFor()
                     val effAppearance = recipe.appearanceCodeFor()
@@ -532,33 +503,6 @@ internal fun ExportCenterScreen(
                         contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .sizeIn(minHeight = 40.dp)
-                                    .clickable { hub.updateIncludeCoreApps(!hub.includeCoreApps) },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    OrangeText(
-                                        text = "附带常用图标",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.textPrimary,
-                                    )
-                                    OrangeText(
-                                        text = if (extraCoreCount > 0) "额外打包 $extraCoreCount 款热门应用，新装常用软件免重打" else "额外打包热门常用应用，减少重新打包频率",
-                                        fontSize = 11.5.sp,
-                                        color = colors.textSecondary,
-                                    )
-                                }
-                                OrangeSwitch(
-                                    checked = hub.includeCoreApps,
-                                    onCheckedChange = { hub.updateIncludeCoreApps(it) },
-                                )
-                            }
-                            OrangeDivider(modifier = Modifier.padding(vertical = 7.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

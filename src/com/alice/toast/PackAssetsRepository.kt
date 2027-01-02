@@ -26,6 +26,7 @@ class PackAssetsRepository private constructor() {
         @JvmField val seriesIcons: SeriesIcons,
         @JvmField val regionSeries: RegionSeries,
         @JvmField val rawAppFilter: PackMapping.RawAppFilter,
+        coreTiers: Map<String, String> = emptyMap(),
     ) {
         @JvmField val catalogLines: List<String> = Collections.unmodifiableList(catalogLines)
         @JvmField val officialVariantLines: List<String> = Collections.unmodifiableList(officialVariantLines)
@@ -37,6 +38,7 @@ class PackAssetsRepository private constructor() {
         @JvmField val aliasRows: List<Array<String>> = Collections.unmodifiableList(aliasRows)
         @JvmField val officialPreferredRows: List<Array<String>> = Collections.unmodifiableList(officialPreferredRows)
         @JvmField val launcherLabelRows: List<Array<String>> = Collections.unmodifiableList(launcherLabelRows)
+        @JvmField val coreTiers: Map<String, String> = Collections.unmodifiableMap(coreTiers)
 
         fun populateLabels(labels: PackMapping.Labels) {
             for (row in catalogRows) labels.readRow(row)
@@ -169,6 +171,25 @@ class PackAssetsRepository private constructor() {
             } catch (_: IOException) {
             }
 
+            val coreTiers = HashMap<String, String>()
+            try {
+                assets.open("core-apps.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    for (line in lines) {
+                        val trimmed = line.trim()
+                        if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+                        val row = TAB.split(trimmed, -1)
+                        if (row.size >= 2) {
+                            val id = row[0].trim()
+                            val tier = row[1].trim()
+                            if (id.isNotEmpty() && (tier == "T1" || tier == "T2")) {
+                                coreTiers[id] = tier
+                            }
+                        }
+                    }
+                }
+            } catch (_: IOException) {
+            }
+
             val rawAppFilter = try {
                 assets.open("appfilter.xml").use { input -> PackMapping.parse(input) }
             } catch (e: IOException) {
@@ -179,7 +200,7 @@ class PackAssetsRepository private constructor() {
 
             return Snapshot(catalogLines, officialVariantLines, aliasToBase, searchAliases,
                 noLauncherNotes, originalRefs, catalogRows, aliasRows, officialPreferredRows,
-                launcherLabelRows, seriesIcons, regionSeries, rawAppFilter)
+                launcherLabelRows, seriesIcons, regionSeries, rawAppFilter, coreTiers)
         }
     }
 }
