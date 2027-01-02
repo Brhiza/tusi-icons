@@ -1,1 +1,7 @@
-{"style":"voxel","updates":"toast-voxel","grade":true,"smartisan":false}
+{
+  "style": "voxel",
+  "updates": "toast-voxel",
+  "grade": true,
+  "smartisan": false,
+  "tier": "release"
+}
