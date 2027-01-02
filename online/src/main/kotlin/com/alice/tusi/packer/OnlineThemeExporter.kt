@@ -15,6 +15,8 @@ import com.alice.tusi.catalog.IconAssetKey
 import com.alice.tusi.catalog.InstalledAppEntry
 import com.alice.tusi.catalog.MappingBundle
 import com.alice.tusi.catalog.normalizeStyleId
+import com.alice.tusi.deploy.OemBrand
+import com.alice.tusi.deploy.OemBrandDetector
 import com.alice.tusi.studio.IconCanvasNormalizer
 import com.alice.tusi.studio.IconTransformEngine
 import com.alice.tusi.studio.MixRecipe
@@ -30,6 +32,7 @@ import java.io.OutputStream
 import java.nio.file.Files
 import java.util.Locale
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
 
@@ -77,16 +80,13 @@ object OnlineThemeExporter {
     fun detectDeviceTarget(): ThemeExportTarget = detectDeviceTarget(Build.BRAND, Build.MANUFACTURER)
 
     internal fun detectDeviceTarget(brandRaw: String?, manufacturerRaw: String?): ThemeExportTarget {
-        val brand = (brandRaw ?: "").lowercase(Locale.ROOT)
-        val maker = (manufacturerRaw ?: "").lowercase(Locale.ROOT)
-        val combined = "$brand $maker"
-        return when {
-            "vivo" in combined || "iqoo" in combined -> ThemeExportTarget.VIVO_ITZ
-            "xiaomi" in combined || "redmi" in combined || "poco" in combined || "blackshark" in combined -> ThemeExportTarget.XIAOMI_MTZ
-            "honor" in combined || "hihonor" in combined -> ThemeExportTarget.HONOR_HNT
-            "huawei" in combined -> ThemeExportTarget.HUAWEI_HWT
-            "oppo" in combined || "oneplus" in combined || "realme" in combined || "oplus" in combined -> ThemeExportTarget.COLOR_THEME
-            else -> ThemeExportTarget.CUSTOM_APK
+        return when (OemBrandDetector.detect(brandRaw, manufacturerRaw)) {
+            OemBrand.VIVO -> ThemeExportTarget.VIVO_ITZ
+            OemBrand.XIAOMI -> ThemeExportTarget.XIAOMI_MTZ
+            OemBrand.HONOR -> ThemeExportTarget.HONOR_HNT
+            OemBrand.HUAWEI -> ThemeExportTarget.HUAWEI_HWT
+            OemBrand.OPPO -> ThemeExportTarget.COLOR_THEME
+            OemBrand.SAMSUNG, OemBrand.GENERIC -> ThemeExportTarget.CUSTOM_APK
         }
     }
 
@@ -120,7 +120,7 @@ object OnlineThemeExporter {
         val styled = IconTransformEngine.renderMaskedAppBitmap(
             src = raw,
             primaryStyleId = recipe.primaryStyleId,
-            appearanceCode = recipe.appearanceCode,
+            appearanceCode = recipe.appearanceCodeFor(recipe.primaryStyleId),
             outputSize = outputSize,
         )
         try {
@@ -240,10 +240,17 @@ object OnlineThemeExporter {
             knownPkgIconsLower[pLow] = if (keys.size == 1) keys.first() else ""
         }
 
+        val iconKeys = LinkedHashMap<String, String>()
+        val pkgPriority = HashMap<String, Int>()
+        val existingLower = HashSet<String>()
+        val nullSiblingPkgsLower = HashSet<String>()
         val candidatePkgIcons = HashMap<String, String>()
         val globalClsOwners = HashMap<String, String>()
         for (cand in candidates) {
             val pLow = cand.pkg.lowercase(Locale.ROOT)
+            if (cand.renderKey == null) {
+                nullSiblingPkgsLower.add(pLow)
+            }
             val pkgToken = cand.renderKey ?: "\u0000unadapted:${cand.pkg}"
             mergeAgree(candidatePkgIcons, pLow, pkgToken)
             val fullCls = normalizeActivityClass(cand.pkg, cand.activityName)
@@ -269,76 +276,132 @@ object OnlineThemeExporter {
             }
         }
 
-        val iconKeys = LinkedHashMap<String, String>()
-        val pkgPriority = HashMap<String, Int>()
-        val existingLower = HashSet<String>()
-        for (cand in candidates) {
+        val multiIconPkgsLower = HashSet<String>()
+        for ((pLow, token) in candidatePkgIcons) {
+            if (token.isEmpty()) multiIconPkgsLower.add(pLow)
+        }
+        for ((pLow, keys) in mappingPkgKeys) {
+            if (keys.size > 1) multiIconPkgsLower.add(pLow)
+        }
+        val canEmitByIndex = BooleanArray(candidates.size)
+        if (supportsActivityNames) {
+            for (i in candidates.indices) {
+                val cand = candidates[i]
+                if (cand.pkg.lowercase(Locale.ROOT) !in multiIconPkgsLower) continue
+                val rKey = cand.renderKey ?: continue
+                val fullCls = normalizeActivityClass(cand.pkg, cand.activityName)
+                if (fullCls.isEmpty()) continue
+                canEmitByIndex[i] = PackMapping.canEmitActivityKey(
+                    cand.pkg,
+                    fullCls,
+                    rKey,
+                    globalClsOwners,
+                    clsDeclarersLower,
+                    knownPkgIconsLower,
+                )
+            }
+        }
+
+        for (i in candidates.indices) {
+            val cand = candidates[i]
             val rKey = cand.renderKey ?: continue
+            val pLow = cand.pkg.lowercase(Locale.ROOT)
+            // Keep package slot empty when another entry in the same package is KeepOriginal/null
+            // so activity-aware launchers never fall back to the sibling's overridden icon.
+            if (supportsActivityNames && pLow in nullSiblingPkgsLower) continue
             val fullCls = normalizeActivityClass(cand.pkg, cand.activityName)
             val dialerPkg = isDialerPackage(cand.pkg)
-            val priority = when {
+            val basePriority = when {
                 dialerPkg && isDialerActivity(fullCls) -> 3
                 !dialerPkg && !isDialerActivity(fullCls) && !isSecondaryShortcutActivity(fullCls) -> 3
                 !dialerPkg && !isDialerActivity(fullCls) -> 2
                 else -> 1
             }
+            // In multi-icon packages, prefer an entry whose class cannot be emitted as the package
+            // fallback so it is never masked by an earlier sibling's emitted activity icon.
+            val unemittableBoost = if (supportsActivityNames && pLow in multiIconPkgsLower && !canEmitByIndex[i]) 4 else 0
+            val priority = basePriority + unemittableBoost
             val prev = pkgPriority[cand.pkg] ?: 0
             if (priority > prev || cand.pkg !in iconKeys) {
                 iconKeys[cand.pkg] = rKey
                 pkgPriority[cand.pkg] = priority
-                existingLower.add(cand.pkg.lowercase(Locale.ROOT))
+                existingLower.add(pLow)
             }
         }
         if (supportsActivityNames) {
-            for (cand in candidates) {
+            for (i in candidates.indices) {
+                if (!canEmitByIndex[i]) continue
+                val cand = candidates[i]
                 val rKey = cand.renderKey ?: continue
                 val fullCls = normalizeActivityClass(cand.pkg, cand.activityName)
-                if (fullCls.isEmpty()) continue
-                if (PackMapping.canEmitActivityKey(
-                        cand.pkg,
-                        fullCls,
-                        rKey,
-                        globalClsOwners,
-                        clsDeclarersLower,
-                        knownPkgIconsLower,
-                    )
-                ) {
-                    val lowCls = fullCls.lowercase(Locale.ROOT)
-                    if (existingLower.add(lowCls)) {
-                        iconKeys[fullCls] = rKey
-                    }
+                val lowCls = fullCls.lowercase(Locale.ROOT)
+                if (existingLower.add(lowCls)) {
+                    iconKeys[fullCls] = rKey
                 }
             }
         }
         return iconKeys
     }
 
-    internal fun assignThemeKeys(
-        iconKeys: MutableMap<String, String>,
-        pkgPriority: MutableMap<String, Int>,
-        pkg: String,
-        activityName: String,
-        renderKey: String,
-        supportsActivityNames: Boolean,
-    ) {
-        val validCls = activityName.isNotEmpty() && activityName != pkg
-            && PackMapping.isSafeActivityClassName(activityName)
-        if (supportsActivityNames && validCls) {
-            iconKeys.putIfAbsent(activityName, renderKey)
+    internal fun buildProtectedPackages(
+        rawInstalledPackages: Set<String>,
+        mapping: MappingBundle,
+        coreExtraPackages: Collection<String> = emptyList(),
+    ): Set<String> {
+        val out = LinkedHashSet<String>(
+            rawInstalledPackages.size + mapping.packageToDrawable.size + mapping.componentToDrawable.size + coreExtraPackages.size,
+        )
+        for (pkg in rawInstalledPackages) {
+            if (pkg.isNotEmpty()) out.add(pkg)
         }
-        val dialerPkg = isDialerPackage(pkg)
-        val priority = when {
-            dialerPkg && isDialerActivity(activityName) -> 3
-            !dialerPkg && !isDialerActivity(activityName) && !isSecondaryShortcutActivity(activityName) -> 3
-            !dialerPkg && !isDialerActivity(activityName) -> 2
-            else -> 1
+        for (pkg in mapping.packageToDrawable.keys) {
+            if (pkg.isNotEmpty()) out.add(pkg)
         }
-        val prev = pkgPriority[pkg] ?: 0
-        if (priority > prev || pkg !in iconKeys) {
-            iconKeys[pkg] = renderKey
-            pkgPriority[pkg] = priority
+        for (comp in mapping.componentToDrawable.keys) {
+            val slash = comp.indexOf('/')
+            if (slash > 0) {
+                out.add(comp.substring(0, slash))
+            }
         }
+        for (pkg in coreExtraPackages) {
+            if (pkg.isNotEmpty()) out.add(pkg)
+        }
+        return out
     }
+
+    internal fun writeThemeArchive(
+        out: OutputStream,
+        format: ThemeArchive.Format,
+        title: String,
+        asciiTitle: String,
+        author: String,
+        version: String,
+        options: ThemeExportOptions,
+        iconKeys: Map<String, String>,
+        renderer: ThemeArchive.Renderer,
+        archiveDir: File?,
+        cancelled: AtomicBoolean,
+        protectedPackages: Set<String>,
+    ): ThemeArchive.Result = ThemeArchive.write(
+        out,
+        format,
+        title,
+        asciiTitle,
+        author,
+        version,
+        options.colorEditorVersion,
+        iconKeys,
+        renderer,
+        archiveDir,
+        { cancelled.get() },
+        false,
+        false,
+        false,
+        options.miuiUiVersion < 15,
+        options.vivoLegacy1x1ClockHands,
+        options.miuiUiVersion,
+        protectedPackages,
+    )
 
     suspend fun exportThemeToFile(
         context: Context,
@@ -358,12 +421,15 @@ object OnlineThemeExporter {
         val archiveDir = Files.createTempDirectory(context.cacheDir.toPath(), "theme-export-").toFile()
         val stagedIconsDir = File(archiveDir, "icons").apply { mkdirs() }
         try {
+            ToastAppearanceBridge.init(context)
             val format = resolveArchiveFormat(target, options)
             val canvasSize = format.canvas()
             val supportsActivities = format.supportsActivityNames()
             val primaryStyle = normalizeStyleId(recipe.primaryStyleId)
             val primaryBit = catalog.packBitIndex(primaryStyle)
-            val recipeHasPlate = ToastAppearanceBridge.hasPlate(recipe.appearanceCode)
+            val effAppearance = recipe.appearanceCodeFor(recipe.primaryStyleId)
+            val maskEnabled = recipe.unadaptedMaskFor(recipe.primaryStyleId)
+            val recipeHasPlate = ToastAppearanceBridge.hasPlate(effAppearance)
 
             val remoteNeeded = LinkedHashSet<IconAssetKey>()
             val sourceByRenderKey = LinkedHashMap<String, ResolvedIconSource>()
@@ -386,7 +452,7 @@ object OnlineThemeExporter {
                     is ResolvedIconSource.LocalFile,
                     is ResolvedIconSource.MaskedOriginal,
                     -> true
-                    ResolvedIconSource.Unadapted -> recipe.unadaptedMask
+                    ResolvedIconSource.Unadapted -> maskEnabled
                     ResolvedIconSource.KeepOriginal -> false
                 }
                 if (!include) {
@@ -480,12 +546,12 @@ object OnlineThemeExporter {
                 val finalBytes = when (src) {
                     is ResolvedIconSource.RemoteAsset -> fetched[src.key]?.let { raw ->
                         val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                        if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                        if (IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
                             wasTransformed = true
                             wasPlated = recipeHasPlate
                             IconTransformEngine.transformPngBytes(
                                 normalized,
-                                recipe.appearanceCode,
+                                effAppearance,
                                 src.key.styleId,
                                 src.key.iconId,
                                 src.brandHex,
@@ -498,12 +564,12 @@ object OnlineThemeExporter {
                     }
                     is ResolvedIconSource.LocalFile -> studioRepo.localIconBytes(src.fileName)?.let { raw ->
                         val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                        if (IconTransformEngine.needsTransform(recipe.appearanceCode, src.regionBadge)) {
+                        if (IconTransformEngine.needsTransform(effAppearance, src.regionBadge)) {
                             wasTransformed = true
                             wasPlated = recipeHasPlate
                             IconTransformEngine.transformPngBytes(
                                 normalized,
-                                recipe.appearanceCode,
+                                effAppearance,
                                 recipe.primaryStyleId,
                                 null,
                                 src.brandHex,
@@ -546,11 +612,11 @@ object OnlineThemeExporter {
                 if (remainingPkgs.isEmpty()) continue
                 val raw = fetched[entry.key] ?: continue
                 val normalized = IconCanvasNormalizer.normalizePngBytesTo288(raw)
-                val wasTransformed = IconTransformEngine.needsTransform(recipe.appearanceCode, null)
+                val wasTransformed = IconTransformEngine.needsTransform(effAppearance, null)
                 val finalBytes = if (wasTransformed) {
                     IconTransformEngine.transformPngBytes(
                         normalized,
-                        recipe.appearanceCode,
+                        effAppearance,
                         entry.key.styleId,
                         entry.key.iconId,
                         entry.brandHex,
@@ -580,7 +646,31 @@ object OnlineThemeExporter {
             val packName = (packMeta?.name ?: "吐司图标").removeSuffix("图标包")
             val title = "$packName · ${recipe.name}"
             val orderedKeys = iconKeys.keys.toList()
+            val maskAssetCache = ConcurrentHashMap<String, ByteArray>()
+            val maskAssetMisses = ConcurrentHashMap.newKeySet<String>()
             val renderer = object : ThemeArchive.Renderer {
+                override fun renderUnadaptedMaskAsset(slot: String?, targetSize: Int): ByteArray? {
+                    if (!maskEnabled || slot.isNullOrBlank() || targetSize <= 0) return null
+                    val cacheKey = "$slot@$targetSize@${format.vivo()}"
+                    maskAssetCache[cacheKey]?.let { return it }
+                    if (cacheKey in maskAssetMisses) return null
+                    val bytes = runCatching {
+                        IconTransformEngine.renderVendorMaskSlot(
+                            slot = slot,
+                            size = targetSize,
+                            primaryStyleId = recipe.primaryStyleId,
+                            appearanceCode = effAppearance,
+                            vivoOuterMask = format.vivo(),
+                        )
+                    }.getOrNull()
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        maskAssetCache[cacheKey] = bytes
+                        return bytes
+                    }
+                    maskAssetMisses.add(cacheKey)
+                    return null
+                }
+
                 override fun icon(key: String, out: OutputStream) {
                     val file = iconFilesByKey[key] ?: return
                     val bmp = BitmapFactory.decodeFile(file.path) ?: return
@@ -639,26 +729,26 @@ object OnlineThemeExporter {
             onProgress("封装 .${target.extension} 文件…", 82)
             outputFile.parentFile?.mkdirs()
             val tmp = File(outputFile.parentFile, "${outputFile.name}.tmp")
+            val protectedPackages = buildProtectedPackages(
+                rawInstalledPackages = rawInstalledPackages,
+                mapping = mapping,
+                coreExtraPackages = coreExtras.flatMap { it.packages },
+            )
             val res = try {
                 FileOutputStream(tmp).use { fos ->
-                    ThemeArchive.write(
-                        fos,
-                        format,
-                        title,
-                        "tusi-${recipe.primaryStyleId}",
-                        "Tusi Icons",
-                        packMeta?.version ?: "1.0.0",
-                        options.colorEditorVersion,
-                        iconKeys,
-                        renderer,
-                        archiveDir,
-                        { cancelled.get() },
-                        false,
-                        false,
-                        false,
-                        options.miuiUiVersion < 15,
-                        options.vivoLegacy1x1ClockHands,
-                        options.miuiUiVersion,
+                    writeThemeArchive(
+                        out = fos,
+                        format = format,
+                        title = title,
+                        asciiTitle = "tusi-${recipe.primaryStyleId}",
+                        author = "Tusi Icons",
+                        version = packMeta?.version ?: "1.0.0",
+                        options = options,
+                        iconKeys = iconKeys,
+                        renderer = renderer,
+                        archiveDir = archiveDir,
+                        cancelled = cancelled,
+                        protectedPackages = protectedPackages,
                     )
                 }.also {
                     if (!tmp.renameTo(outputFile)) {

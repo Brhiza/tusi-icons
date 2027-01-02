@@ -44,7 +44,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'settings.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'settings.gradle.kts', '**/build.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
       - uses: android-actions/setup-android@v3
         with:
@@ -74,8 +74,8 @@ jobs:
           (stage / 'assets').mkdir(parents=True, exist_ok=True)
           shutil.copyfile('assets/region-series.tsv', stage / 'assets/region-series.tsv')
           (stage / 'gen').mkdir(parents=True, exist_ok=True)
-          (stage / 'gen/Product.java').write_text(
-              'package com.alice.toast;\nfinal class Product {\n'
+          (stage / 'gen/OfflineProduct.java').write_text(
+              'package com.alice.toast;\nfinal class OfflineProduct {\n'
               'static final String STYLE="toast", NAME="吐司拟物", CUSTOM="拟物 · 自选", UPDATES="toast", PREFIX="toast",'
               ' ORIGINALS_LABEL="锤子原版", ORIGINALS_COPYRIGHT="锤子原版图标版权归锤子科技所有";\n'
               'static final boolean DEVELOPMENT=false, SMARTISAN=true, BACKDROP=true;\n}\n', encoding='utf-8')
@@ -88,10 +88,10 @@ jobs:
           for u in list(m.findall('uses-sdk')): m.remove(u)
           ET.ElementTree(m).write(stage / 'AndroidManifest.xml', encoding='utf-8', xml_declaration=True)
           PY
-          ./gradlew compileReleaseKotlin -PtoastStageDir=/tmp/toast-ci-stage -PtoastAppId=com.alice.toast -PtoastVersionCode=1 -PtoastVersionName=1.0.0
-      - name: 在线应用编译与单测冒烟检查
+          ./gradlew :app-offline:compileReleaseKotlin -PtoastStageDir=/tmp/toast-ci-stage -PtoastAppId=com.alice.toast -PtoastVersionCode=1 -PtoastVersionName=1.0.0
+      - name: 统一多模块单测与在线/助手编译冒烟检查
         if: hashFiles('pack.json') == '' && !startsWith(github.base_ref || github.ref_name, 'pack/')
-        run: ./gradlew compileDebugKotlin testDebugUnitTest -PtoastMode=online --console=plain
+        run: ./gradlew verifyUnified --console=plain
       - name: 创建临时调试签名
         if: hashFiles('pack.json') != '' || startsWith(github.base_ref || github.ref_name, 'pack/')
         run: |

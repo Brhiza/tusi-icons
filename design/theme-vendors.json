@@ -183,6 +183,10 @@
           "com.miui.fmradio"
         ],
         [
+          "com.miui.fmradio",
+          "com.miui.fm"
+        ],
+        [
           "com.miui.findmy",
           "com.xiaomi.finddevice"
         ],
@@ -291,6 +295,10 @@
           "com.miui.securitycenter.MainActivity"
         ],
         [
+          "com.miui.securitycenter",
+          "com.miui.securityscan.MainActivity"
+        ],
+        [
           "com.miui.themestore",
           "com.miui.thememanagerstore.ThemeResourceTabActivity"
         ],
@@ -317,10 +325,6 @@
         [
           "com.android.mms",
           "com.xiaomi.xmsf.CloudMessaging"
-        ],
-        [
-          "com.xiaomi.shop",
-          "com.xiaomi.shop.activity.MainTabActivity"
         ],
         [
           "com.xiaomi.shop",
@@ -380,10 +384,6 @@
         ],
         [
           "com.miui.fmradio",
-          "com.miui.fm"
-        ],
-        [
-          "com.miui.fmradio",
           "com.miui.fmservice"
         ],
         [
@@ -409,6 +409,10 @@
         [
           "com.miui.videoplayer",
           "com.miui.video"
+        ],
+        [
+          "com.miui.securityadd",
+          "com.miui.gamebooster.GameBoosterLauncherAlias"
         ]
       ],
       "fallbacks": [
@@ -1078,6 +1082,10 @@
         [
           "com.android.mms",
           "com.ohos.mms"
+        ],
+        [
+          "com.huawei.HwMultiScreenShot",
+          "com.android.systemui.flashlight.FlashlightActivity"
         ]
       ],
       "fallbacks": [
@@ -1638,6 +1646,10 @@
         [
           "com.vivo.health",
           "com.vivo.exhealth"
+        ],
+        [
+          "com.vivo.gallery",
+          "com.android.gallery3d.vivo.GalleryTabActivity"
         ]
       ],
       "fallbacks": [
@@ -2359,6 +2371,16 @@
         {
           "target": "com.heytap.market",
           "drawable": "toast13_1_04",
+          "always": false
+        },
+        {
+          "target": "com.heytap.vip",
+          "drawable": "iconbaba5f1d",
+          "always": false
+        },
+        {
+          "target": "com.android.stk",
+          "drawable": "icon6c952945",
           "always": false
         }
       ]

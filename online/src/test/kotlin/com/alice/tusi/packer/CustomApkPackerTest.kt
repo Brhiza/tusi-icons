@@ -1,21 +1,33 @@
 package com.alice.tusi.packer
 
+import com.alice.toast.UnadaptedIconMask
 import com.alice.tusi.catalog.CatalogData
 import com.alice.tusi.catalog.CatalogItem
 import com.alice.tusi.catalog.CatalogPackMeta
 import com.alice.tusi.catalog.CatalogSeriesRef
 import com.alice.tusi.catalog.IconAssetKind
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.provider.ApkInstallProvider
 import com.alice.tusi.studio.MixRecipe
+import iconkit.PackMapping
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.math.BigInteger
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.security.KeyPairGenerator
 import java.util.Date
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import org.bouncycastle.asn1.x500.X500Name
@@ -368,5 +380,406 @@ class CustomApkPackerTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun safeStyleSegmentPreventsCollisionsAndTrailingUnderscore() {
+        val defSeg = CustomApkPacker.safeStyleSegment("default")
+        val sDefSeg = CustomApkPacker.safeStyleSegment("s_default")
+        assertEquals("s_default", defSeg)
+        assertNotEquals(defSeg, sDefSeg)
+        assertTrue(sDefSeg.matches(Regex("^[a-z][a-z0-9_]{0,31}$")))
+        assertFalse(sDefSeg.endsWith("_"))
+
+        val claySeg = CustomApkPacker.safeStyleSegment("3d-clay")
+        val sClaySeg = CustomApkPacker.safeStyleSegment("s_3d_clay")
+        assertEquals("s_3d_clay", claySeg)
+        assertNotEquals(claySeg, sClaySeg)
+        assertTrue(sClaySeg.matches(Regex("^[a-z][a-z0-9_]{0,31}$")))
+
+        val longA = CustomApkPacker.safeStyleSegment("a".repeat(25) + "_bcdefghij")
+        val longB = CustomApkPacker.safeStyleSegment("a".repeat(25) + "_bcdefghik")
+        assertNotEquals(longA, longB)
+        assertTrue(longA.length <= 32 && !longA.endsWith("_"))
+        assertTrue(longB.length <= 32 && !longB.endsWith("_"))
+    }
+
+    @Test
+    fun apkProviderAllowsPerStyleCustomNamesAndTracksActiveShas() {
+        assertTrue(ApkInstallProvider.isAllowedFileName("custom_pack.apk"))
+        assertTrue(ApkInstallProvider.isAllowedFileName("custom_pack_toast.apk"))
+        assertTrue(ApkInstallProvider.isAllowedFileName("custom_pack_s_3d_clay.apk"))
+        assertFalse(ApkInstallProvider.isAllowedFileName("custom_pack_.apk"))
+        assertFalse(ApkInstallProvider.isAllowedFileName("custom_pack_1bad.apk"))
+        assertFalse(ApkInstallProvider.isAllowedFileName("custom_pack_../evil.apk"))
+        assertFalse(ApkInstallProvider.isAllowedFileName("custom_pack_A.apk"))
+        assertFalse(ApkInstallProvider.isAllowedFileName("custom_pack_${"a".repeat(33)}.apk"))
+
+        val sha = "b".repeat(64)
+        ApkInstallProvider.markActiveInstallSha(sha)
+        assertTrue("$sha.apk" in ApkInstallProvider.activeInstallFileNames())
+        ApkInstallProvider.unmarkActiveInstallSha(sha)
+        assertFalse("$sha.apk" in ApkInstallProvider.activeInstallFileNames())
+    }
+
+    @Test
+    fun validatePackageNameTruncateSurrogateAndManifestBounds() {
+        assertEquals("com.alice.tusi.custom.toast", CustomApkPacker.validateCustomPackageName("com.alice.tusi.custom.toast"))
+        var threwPkg = false
+        try {
+            CustomApkPacker.validateCustomPackageName("invalid_single_segment")
+        } catch (_: IOException) {
+            threwPkg = true
+        }
+        assertTrue(threwPkg)
+
+        threwPkg = false
+        try {
+            CustomApkPacker.validateCustomPackageName("com." + "a".repeat(130))
+        } catch (_: IOException) {
+            threwPkg = true
+        }
+        assertTrue(threwPkg)
+
+        // Emoji surrogate pair at cut boundary must not leave dangling high surrogate.
+        val withEmoji = "a".repeat(63) + "\uD83D\uDE00"
+        val truncated = CustomApkPacker.truncateUtf16Safe(withEmoji, 64)
+        assertEquals(63, truncated.length)
+        assertFalse(Character.isHighSurrogate(truncated.last()))
+
+        // Out-of-bounds string pool offset must throw IOException rather than OOB crash.
+        val badAxml = ByteArray(64)
+        val bb = ByteBuffer.wrap(badAxml).order(ByteOrder.LITTLE_ENDIAN)
+        bb.putShort(0, 0x0003)
+        bb.putShort(2, 8)
+        bb.putInt(4, badAxml.size)
+        bb.putShort(8, 0x0001)
+        bb.putShort(10, 28)
+        bb.putInt(12, 48)
+        bb.putInt(16, 1) // stringCount
+        bb.putInt(20, 0) // stylesCount
+        bb.putInt(24, 0) // UTF-16
+        bb.putInt(28, 32) // stringsStart
+        bb.putInt(36, 9999) // bad offset
+        var threwBounds = false
+        try {
+            CustomApkPacker.patchManifestStrings(badAxml, mapOf("a" to "b"))
+        } catch (_: IOException) {
+            threwBounds = true
+        }
+        assertTrue(threwBounds)
+    }
+
+    @Test
+    fun pngBundleExporterRejectsUnsafeZipEntryNames() {
+        assertTrue(PngBundleExporter.isSafeEntryBase("com.tencent.mm"))
+        assertTrue(PngBundleExporter.isSafeEntryBase("com.example.app_v2-beta"))
+        assertFalse(PngBundleExporter.isSafeEntryBase("../evil"))
+        assertFalse(PngBundleExporter.isSafeEntryBase("com..evil"))
+        assertFalse(PngBundleExporter.isSafeEntryBase("a/b"))
+        assertFalse(PngBundleExporter.isSafeEntryBase("a\\b"))
+        assertFalse(PngBundleExporter.isSafeEntryBase("com.evil app"))
+        assertFalse(PngBundleExporter.isSafeEntryBase(""))
+    }
+
+    @Test
+    fun signApkUsesAtomicRenameAndDoesNotLeakTempOnCancel() {
+        val dir = Files.createTempDirectory("custom-apk-cancel-test").toFile()
+        try {
+            val unsigned = File(dir, "unsigned.apk").apply { writeBytes(ByteArray(32)) }
+            val signed = File(dir, "signed.apk")
+            val kp = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val now = System.currentTimeMillis()
+            val subject = X500Name("CN=toast-test, O=Toast")
+            val cert = JcaX509CertificateConverter().getCertificate(
+                JcaX509v3CertificateBuilder(
+                    subject, BigInteger.ONE, Date(now - 60_000L), Date(now + 86_400_000L), subject, kp.public,
+                ).build(JcaContentSignerBuilder("SHA256withRSA").build(kp.private)),
+            )
+            var threw = false
+            try {
+                CustomApkPacker.signApk(unsigned, signed, kp.private, cert.encoded, AtomicBoolean(true))
+            } catch (_: Exception) {
+                threw = true
+            }
+            assertTrue(threw)
+            assertFalse(signed.exists())
+            assertTrue(dir.listFiles().orEmpty().none { it.name.endsWith(".signing") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun loadAssetBatchHonorsCancellationFlag() {
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        var threw = false
+        try {
+            runBlocking {
+                CustomApkPacker.loadAssetBatchWithLoader(
+                    keys = listOf(com.alice.tusi.catalog.IconAssetKey("toast", IconAssetKind.MAIN, "toast_self")),
+                    cancelled = AtomicBoolean(true),
+                ) {
+                    calls.incrementAndGet()
+                    byteArrayOf(1)
+                }
+            }
+        } catch (_: IOException) {
+            threw = true
+        }
+        assertTrue(threw)
+        assertEquals(0, calls.get())
+    }
+
+    @Test
+    fun writeUnsignedApkMappedEmitsStaticMaskLayersAndAppFilterTags() {
+        val tplCandidates = listOf(
+            File("online/assets/custom_tusi.dat"),
+            File("src/main/assets/custom_tusi.dat"),
+            File("app/src/main/assets/custom_tusi.dat"),
+        )
+        val tplFile = tplCandidates.firstOrNull { it.isFile }
+        assertNotNull("custom_tusi.dat must exist", tplFile)
+        val bundle = tplFile!!.inputStream().use { CustomApkPacker.readTemplateBundle(it) }
+
+        val backPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 11)
+        val cutPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 22)
+        val uponPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 33)
+
+        val dir = Files.createTempDirectory("custom-apk-mask-test").toFile()
+        try {
+            // 1. Full 3-layer static mask
+            val fullOut = File(dir, "full_mask.apk")
+            CustomApkPacker.writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = fullOut,
+                launcherIconPng = bundle.placeholderPng,
+                slotPngs = listOf(bundle.placeholderPng),
+                componentToSlotIndex = mapOf("com.example.app/com.example.app.Main" to 0),
+                staticMask = CustomApkPacker.StaticMaskAssets(
+                    backPng = backPng,
+                    maskPng = cutPng,
+                    uponPng = uponPng,
+                    scaleFactor = "0.64",
+                ),
+            )
+            ZipFile(fullOut).use { zip ->
+                val afBytes = zip.getInputStream(zip.getEntry("assets/appfilter.xml")).readBytes()
+                val afText = afBytes.toString(Charsets.UTF_8)
+                assertTrue(afText.contains("""<iconback img1="toast_mask_back" />"""))
+                assertTrue(afText.contains("""<iconmask img1="toast_mask_cut" />"""))
+                assertTrue(afText.contains("""<iconupon img1="toast_mask_upon" />"""))
+                assertTrue(afText.contains("""<scale factor="0.64" />"""))
+
+                // Round-trip via PackMapping to confirm binary res/xml/appfilter.xml keeps all mask tags.
+                val roundTripped = PackMapping(
+                    ByteArrayInputStream(afBytes),
+                    emptyMap(),
+                    emptyMap(),
+                    emptySet(),
+                ).textXml().toString(Charsets.UTF_8)
+                assertTrue(roundTripped.contains("""<iconback img1="toast_mask_back""""))
+                assertTrue(roundTripped.contains("""<iconmask img1="toast_mask_cut""""))
+                assertTrue(roundTripped.contains("""<iconupon img1="toast_mask_upon""""))
+                assertTrue(roundTripped.contains("""<scale factor="0.64""""))
+
+                val binAf = zip.getInputStream(zip.getEntry("res/xml/appfilter.xml")).readBytes()
+                assertTrue("binary appfilter.xml must be non-empty AXML", binAf.size > 32)
+                val binAfUtf8 = binAf.toString(Charsets.UTF_8)
+                assertTrue(binAfUtf8.contains("iconback"))
+                assertTrue(binAfUtf8.contains("iconmask"))
+                assertTrue(binAfUtf8.contains("iconupon"))
+                assertTrue(binAfUtf8.contains("toast_mask_back"))
+                assertTrue(binAfUtf8.contains("toast_mask_cut"))
+                assertTrue(binAfUtf8.contains("toast_mask_upon"))
+
+                assertArrayEquals(backPng, zip.getInputStream(zip.getEntry("res/drawable-nodpi-v4/toast_mask_back.png")).readBytes())
+                assertArrayEquals(cutPng, zip.getInputStream(zip.getEntry("res/drawable-nodpi-v4/toast_mask_cut.png")).readBytes())
+                assertArrayEquals(uponPng, zip.getInputStream(zip.getEntry("res/drawable-nodpi-v4/toast_mask_upon.png")).readBytes())
+                assertFalse(backPng.contentEquals(bundle.placeholderPng))
+
+                val drawableText = zip.getInputStream(zip.getEntry("assets/drawable.xml")).bufferedReader().readText()
+                assertFalse("drawable.xml must not list mask slots", drawableText.contains("toast_mask_"))
+            }
+
+            // 2. Partial layers (no back layer)
+            val partialOut = File(dir, "partial_mask.apk")
+            CustomApkPacker.writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = partialOut,
+                launcherIconPng = bundle.placeholderPng,
+                slotPngs = listOf(bundle.placeholderPng),
+                componentToSlotIndex = mapOf("com.example.app/com.example.app.Main" to 0),
+                staticMask = CustomApkPacker.StaticMaskAssets(
+                    backPng = null,
+                    maskPng = cutPng,
+                    uponPng = uponPng,
+                    scaleFactor = "0.96",
+                ),
+            )
+            ZipFile(partialOut).use { zip ->
+                val afText = zip.getInputStream(zip.getEntry("assets/appfilter.xml")).bufferedReader().readText()
+                assertFalse(afText.contains("<iconback "))
+                assertTrue(afText.contains("""<iconmask img1="toast_mask_cut" />"""))
+                assertTrue(afText.contains("""<iconupon img1="toast_mask_upon" />"""))
+                assertTrue(afText.contains("""<scale factor="0.96" />"""))
+                assertArrayEquals(bundle.placeholderPng, zip.getInputStream(zip.getEntry("res/drawable-nodpi-v4/toast_mask_back.png")).readBytes())
+                assertArrayEquals(cutPng, zip.getInputStream(zip.getEntry("res/drawable-nodpi-v4/toast_mask_cut.png")).readBytes())
+                assertArrayEquals(uponPng, zip.getInputStream(zip.getEntry("res/drawable-nodpi-v4/toast_mask_upon.png")).readBytes())
+            }
+
+            // 3. No staticMask emits zero mask tags
+            val noMaskOut = File(dir, "no_mask.apk")
+            CustomApkPacker.writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = noMaskOut,
+                launcherIconPng = bundle.placeholderPng,
+                slotPngs = listOf(bundle.placeholderPng),
+                componentToSlotIndex = mapOf("com.example.app/com.example.app.Main" to 0),
+            )
+            ZipFile(noMaskOut).use { zip ->
+                val afText = zip.getInputStream(zip.getEntry("assets/appfilter.xml")).bufferedReader().readText()
+                assertFalse(afText.contains("<iconback "))
+                assertFalse(afText.contains("<iconmask "))
+                assertFalse(afText.contains("<iconupon "))
+                assertArrayEquals(bundle.placeholderPng, zip.getInputStream(zip.getEntry("res/drawable-nodpi-v4/toast_mask_back.png")).readBytes())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invertMaskAlphaPixelsConvertsPositiveMaskToDstOut() {
+        val pixels = intArrayOf(
+            0x00000000, // exterior (alpha=0) -> opaque black (0xFF000000)
+            0xFF123456.toInt(), // interior (alpha=255) -> transparent (0x00000000)
+            0x40ABCDEF, // semi-transparent (alpha=64) -> alpha=191 black (0xBF000000)
+        )
+        UnadaptedIconMask.invertMaskAlphaPixels(pixels)
+        assertEquals(0xFF000000.toInt(), pixels[0])
+        assertEquals(0x00000000, pixels[1])
+        assertEquals(0xBF000000.toInt(), pixels[2])
+    }
+
+    @Test
+    fun maskStyleEffectsCoversAll31StylesAndPreservesLegibility() {
+        val allStyles = listOf(
+            "blackgold", "braun", "clear", "clearvoxel", "crossstitch",
+            "dotmatrix", "doodle", "fangwu", "glass", "ios6",
+            "irasutoya", "kcute", "layer", "light", "line",
+            "liuli", "mac84", "minimal", "nook", "origami",
+            "perler", "plush", "push", "sketch", "spatial",
+            "stainedglass", "sticker", "sugar", "toast", "voxel", "win95",
+        )
+        assertTrue(com.alice.toast.MaskStyleEffects.preservesOwnPalette("blackgold"))
+        assertTrue(com.alice.toast.MaskStyleEffects.preservesOwnPalette("braun"))
+        assertTrue(com.alice.toast.MaskStyleEffects.preservesOwnPalette("clear"))
+        assertTrue(com.alice.toast.MaskStyleEffects.preservesOwnPalette("line"))
+        assertTrue(com.alice.toast.MaskStyleEffects.preservesOwnPalette("mac84"))
+        assertFalse(com.alice.toast.MaskStyleEffects.preservesOwnPalette("glass"))
+        assertFalse(com.alice.toast.MaskStyleEffects.preservesOwnPalette("toast"))
+        assertFalse(com.alice.toast.MaskStyleEffects.preservesOwnPalette("minimal"))
+
+        assertTrue(com.alice.toast.MaskStyleEffects.isPlatelessLocal("clear"))
+        assertTrue(com.alice.toast.MaskStyleEffects.isPlatelessLocal("line"))
+        assertTrue(com.alice.toast.MaskStyleEffects.isPlatelessLocal("glass"))
+        assertFalse(com.alice.toast.MaskStyleEffects.isPlatelessLocal("toast"))
+        assertFalse(com.alice.toast.MaskStyleEffects.isPlatelessLocal("blackgold"))
+
+        val w = 32
+        val h = 32
+        val unknown = IntArray(w * h) { 0xFFFF0000.toInt() }
+        assertFalse(com.alice.toast.MaskStyleEffects.applyStylePixels(unknown, w, h, "nonexistent_style"))
+
+        for (style in allStyles) {
+            val px = IntArray(w * h) { idx ->
+                val x = idx % w
+                val y = idx / w
+                if (x == 0 && y == 0) 0 else if (x in 12..19 && y in 12..19) 0xFFFFFFFF.toInt() else 0xFFE53935.toInt()
+            }
+            assertTrue("style $style must be handled", com.alice.toast.MaskStyleEffects.applyStylePixels(px, w, h, style))
+            if (style != "mac84") {
+                assertEquals("style $style must preserve alpha=0 corner", 0, (px[0] ushr 24) and 0xFF)
+            }
+        }
+
+        // Clear: strips solid red bg to alpha=0 and emits pure #FFFFFF foreground.
+        val clearPx = IntArray(w * h) { idx ->
+            val x = idx % w; val y = idx / w
+            if (x in 13..18 && y in 13..18) 0xFFFFFFFF.toInt() else 0xFFE53935.toInt()
+        }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(clearPx, w, h, "clear"))
+        assertEquals(0, (clearPx[2 * w + 2] ushr 24) and 0xFF)
+        assertTrue(((clearPx[15 * w + 15] ushr 24) and 0xFF) > 200)
+        assertEquals(0x00FFFFFF, clearPx[15 * w + 15] and 0x00FFFFFF)
+
+        // Line: extracts hollow pure-white edges leaving solid bg transparent.
+        val linePx = IntArray(w * h) { idx ->
+            val x = idx % w; val y = idx / w
+            if (x in 12..19 && y in 12..19) 0xFF1A1A1A.toInt() else 0xFFFFD000.toInt()
+        }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(linePx, w, h, "line"))
+        assertEquals(0, (linePx[2 * w + 2] ushr 24) and 0xFF)
+        assertEquals(0x00FFFFFF, linePx[12 * w + 15] and 0x00FFFFFF)
+
+        // Blackgold: strips ANY solid red bg and outputs champagne gold (r > g > b).
+        val bgPx = IntArray(w * h) { idx ->
+            val x = idx % w; val y = idx / w
+            if (x in 13..18 && y in 13..18) 0xFFFFFFFF.toInt() else 0xFFE53935.toInt()
+        }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(bgPx, w, h, "blackgold"))
+        assertEquals(0, (bgPx[2 * w + 2] ushr 24) and 0xFF)
+        val gfg = bgPx[15 * w + 15]
+        val gr = (gfg ushr 16) and 0xFF; val gg = (gfg ushr 8) and 0xFF; val gb = gfg and 0xFF
+        assertTrue("blackgold fg must be opaque champagne gold (r=$gr g=$gg b=$gb)", ((gfg ushr 24) and 0xFF) > 200 && gr > gg && gg > gb)
+
+        // Braun: strips solid yellow bg and outputs matte charcoal (#2C2E30 range).
+        val braunPx = IntArray(w * h) { idx ->
+            val x = idx % w; val y = idx / w
+            if (x in 13..18 && y in 13..18) 0xFF1A1A1A.toInt() else 0xFFFFD000.toInt()
+        }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(braunPx, w, h, "braun"))
+        assertEquals(0, (braunPx[2 * w + 2] ushr 24) and 0xFF)
+        val brFg = braunPx[15 * w + 15]
+        assertTrue(((brFg ushr 24) and 0xFF) > 200)
+        assertTrue("braun fg must be charcoal", ((brFg ushr 16) and 0xFF) < 70)
+
+        // Glass: stays bright vibrant (NO dark smoking!) and strips pure-white card bg.
+        val glassColorPx = IntArray(w * h) { 0xFFFF3366.toInt() }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(glassColorPx, w, h, "glass"))
+        val gc = glassColorPx[15 * w + 15]
+        assertTrue("glass must stay bright vivid red", ((gc ushr 16) and 0xFF) > 220)
+        val glassWhiteBgPx = IntArray(w * h) { idx ->
+            val x = idx % w; val y = idx / w
+            if (x in 13..18 && y in 13..18) 0xFF1890FF.toInt() else 0xFFFFFFFF.toInt()
+        }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(glassWhiteBgPx, w, h, "glass"))
+        assertEquals(0, (glassWhiteBgPx[2 * w + 2] ushr 24) and 0xFF)
+        assertTrue(((glassWhiteBgPx[15 * w + 15] ushr 24) and 0xFF) > 200)
+
+        // Irasutoya: strictly lineless (no dark outline added at strong interior boundary).
+        val iraPx = IntArray(w * h) { idx ->
+            val x = idx % w
+            if (x < w / 2) 0xFFFFD066.toInt() else 0xFFFFFFFF.toInt()
+        }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(iraPx, w, h, "irasutoya"))
+        val iraEdge = iraPx[16 * w + (w / 2)]
+        val iraLum = 0.299 * ((iraEdge ushr 16) and 0xFF) + 0.587 * ((iraEdge ushr 8) and 0xFF) + 0.114 * (iraEdge and 0xFF)
+        assertTrue("irasutoya edge must remain bright/lineless ($iraLum)", iraLum > 160.0)
+
+        // Nook: maps pure black to warm espresso cocoa (#463932 range, r > g > b > 0).
+        val nookPx = IntArray(w * h) { 0xFF000000.toInt() }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(nookPx, w, h, "nook"))
+        val nc = nookPx[15 * w + 15]
+        val nr = (nc ushr 16) and 0xFF; val ng = (nc ushr 8) and 0xFF; val nb = nc and 0xFF
+        assertTrue("nook black must lift toward warm cocoa (r=$nr g=$ng b=$nb)", nr > ng && ng >= nb && nr > 15)
+
+        // Origami: distinct flat facets with different brightness steps.
+        val origamiPx = IntArray(w * h) { 0xFF808080.toInt() }
+        assertTrue(com.alice.toast.MaskStyleEffects.applyStylePixels(origamiPx, w, h, "origami"))
+        val f1 = (origamiPx[4 * w + 24] ushr 16) and 0xFF
+        val f2 = (origamiPx[26 * w + 6] ushr 16) and 0xFF
+        assertTrue("origami facets must differ in brightness ($f1 vs $f2)", kotlin.math.abs(f1 - f2) > 12)
     }
 }

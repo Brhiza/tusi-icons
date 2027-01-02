@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -27,6 +28,7 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.ArrayList
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Dual-track unadapted icon harmonizer:
@@ -89,22 +91,70 @@ class UnadaptedIconMask private constructor() {
     )
 
     companion object {
-        private val BAYER_4X4: FloatArray = floatArrayOf(
-            0f / 16f,  8f / 16f,  2f / 16f, 10f / 16f,
-            12f / 16f, 4f / 16f, 14f / 16f,  6f / 16f,
-            3f / 16f, 11f / 16f,  1f / 16f,  9f / 16f,
-            15f / 16f, 7f / 16f, 13f / 16f,  5f / 16f
-        )
-
-        @Volatile
-        private var sBundledLoaded: Boolean = false
-        @Volatile
-        private var sBundledMask: BundledMask? = null
+        private val SAFE_STYLE_KEY_RE = Regex("^[a-z0-9_]+$")
+        private val sBundledCache = ConcurrentHashMap<String, BundledMask>()
+        private val sMissingBundled = ConcurrentHashMap.newKeySet<String>()
         private val sPreviewCache = LruCache<String, Bitmap>(48)
 
         @JvmStatic
         fun clearPreviewCache() {
             sPreviewCache.evictAll()
+        }
+
+        /**
+         * Inverts alpha values in-place to convert a positive mask (interior=255, exterior=0)
+         * into a standard launcher DST_OUT mask (interior=0 transparent, exterior=255 opaque black).
+         */
+        @JvmStatic
+        fun invertMaskAlphaPixels(pixels: IntArray) {
+            for (i in pixels.indices) {
+                val a = (pixels[i] ushr 24) and 0xFF
+                pixels[i] = (255 - a) shl 24
+            }
+        }
+
+        private fun invertMaskAlphaForLauncher(positiveMaskPng: ByteArray?): ByteArray? {
+            if (positiveMaskPng == null || positiveMaskPng.isEmpty()) return null
+            val src = BitmapFactory.decodeByteArray(positiveMaskPng, 0, positiveMaskPng.size) ?: return null
+            val w = src.width
+            val h = src.height
+            var out: Bitmap? = null
+            return try {
+                val pixels = IntArray(w * h)
+                src.getPixels(pixels, 0, w, 0, 0, w, h)
+                invertMaskAlphaPixels(pixels)
+                out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                out.setPixels(pixels, 0, w, 0, 0, w, h)
+                encodePng(out)
+            } finally {
+                if (out != null && !out.isRecycled) out.recycle()
+                if (!src.isRecycled) src.recycle()
+            }
+        }
+
+        private fun extractSolidSilhouette(src: Bitmap, targetSize: Int): ByteArray? {
+            val scaled = if (src.width == targetSize && src.height == targetSize) {
+                src
+            } else {
+                Bitmap.createScaledBitmap(src, targetSize, targetSize, true)
+            }
+            var out: Bitmap? = null
+            return try {
+                val w = scaled.width
+                val h = scaled.height
+                val pixels = IntArray(w * h)
+                scaled.getPixels(pixels, 0, w, 0, 0, w, h)
+                for (i in pixels.indices) {
+                    val a = (pixels[i] ushr 24) and 0xFF
+                    pixels[i] = a shl 24
+                }
+                out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                out.setPixels(pixels, 0, w, 0, 0, w, h)
+                encodePng(out)
+            } finally {
+                if (out != null && !out.isRecycled) out.recycle()
+                if (scaled !== src && !scaled.isRecycled) scaled.recycle()
+            }
         }
 
         @JvmStatic
@@ -149,34 +199,38 @@ class UnadaptedIconMask private constructor() {
             }
         }
 
-        private fun loadBundledMask(ctx: Context?): BundledMask? {
-            if (sBundledLoaded) return sBundledMask
-            if (ctx == null) return null
-            synchronized (UnadaptedIconMask::class.java) {
-                if (sBundledLoaded) return sBundledMask
-                val back = readAssetOrNull(ctx, "mask/back.png")
-                if (back == null) {
-                    sBundledMask = null
-                    sBundledLoaded = true
-                    return null
+        private fun loadBundledMaskFromDir(ctx: Context, dirPrefix: String): BundledMask? {
+            val back = readAssetOrNull(ctx, "$dirPrefix/back.png") ?: return null
+            val cut = readAssetOrNull(ctx, "$dirPrefix/cut.png")
+            val upon = readAssetOrNull(ctx, "$dirPrefix/upon.png")
+            var scale = 0.70f
+            var innerPad = 0.15f
+            val metaBytes = readAssetOrNull(ctx, "$dirPrefix/meta.json")
+            if (metaBytes != null) {
+                try {
+                    val obj = JSONObject(String(metaBytes, StandardCharsets.UTF_8))
+                    scale = obj.optDouble("scale", scale.toDouble()).toFloat().coerceIn(0.45f, 0.98f)
+                    innerPad = obj.optDouble("innerPad", innerPad.toDouble()).toFloat().coerceIn(0.01f, 0.30f)
+                } catch (ignored: Throwable) {
                 }
-                val cut = readAssetOrNull(ctx, "mask/cut.png")
-                val upon = readAssetOrNull(ctx, "mask/upon.png")
-                var scale = 0.74f
-                var innerPad = 0.04f
-                val metaBytes = readAssetOrNull(ctx, "mask/meta.json")
-                if (metaBytes != null) {
-                    try {
-                        val obj = JSONObject(String(metaBytes, StandardCharsets.UTF_8))
-                        scale = obj.optDouble("scale", scale.toDouble()).toFloat()
-                        innerPad = obj.optDouble("innerPad", innerPad.toDouble()).toFloat()
-                    } catch (ignored: Throwable) {
-                    }
-                }
-                sBundledMask = BundledMask(back, cut, upon, scale, innerPad)
-                sBundledLoaded = true
-                return sBundledMask
             }
+            return BundledMask(back, cut, upon, scale, innerPad)
+        }
+
+        private fun loadBundledMask(ctx: Context?, style: String?): BundledMask? {
+            if (ctx == null) return null
+            val key = normStyle(style)
+            if (!SAFE_STYLE_KEY_RE.matches(key)) return null
+            sBundledCache[key]?.let { return it }
+            if (key in sMissingBundled) return null
+            val loaded = loadBundledMaskFromDir(ctx, "masks/$key")
+                ?: if (key == normStyle(Product.STYLE)) loadBundledMaskFromDir(ctx, "mask") else null
+            if (loaded != null) {
+                sBundledCache[key] = loaded
+                return loaded
+            }
+            sMissingBundled.add(key)
+            return null
         }
 
         @Throws(IOException::class)
@@ -199,26 +253,32 @@ class UnadaptedIconMask private constructor() {
 
         private fun normStyle(style: String?): String {
             if (style == null || style.trim { it <= ' ' }.isEmpty()) return "toast"
-            return style.trim { it <= ' ' }.lowercase(Locale.ROOT)
+            val s = style.trim { it <= ' ' }.lowercase(Locale.ROOT)
+            return if (s == "crystal") "ios6" else s
         }
 
         private fun specFor(rawStyle: String?, globalBg: IconBackdrop?): StyleSpec {
             val s = normStyle(rawStyle)
-            when (s) {
-                "ios6" -> return StyleSpec(s, false, true, 0.96f, 4)
-                "liuli" -> return StyleSpec(s, false, true, 0.96f, 4)
-                "spatial" -> return StyleSpec(s, false, true, 0.96f, 4)
-                "kcute" -> return StyleSpec(s, false, true, 0.94f, 4)
-                "fangwu" -> return StyleSpec(s, false, true, 0.96f, 4)
-                "minimal" -> return StyleSpec(s, false, true, 0.96f, 4)
-                "blackgold" -> return StyleSpec(s, true, true, 0.80f, 4)
-                "glass", "line" -> {
-                    val hasUserPlate = globalBg != null && globalBg.hasPlate()
-                    return StyleSpec(s, true, !hasUserPlate, if (hasUserPlate) 0.82f else 0.80f, 4)
-                }
-                "sticker" -> return StyleSpec(s, true, false, 0.82f, 4)
-                "dotmatrix", "win95", "mac84" -> return StyleSpec(s, false, true, 0.86f, 4)
-                else -> return StyleSpec(s, true, true, 0.84f, 4)
+            val hasUserPlate = globalBg != null && globalBg.hasPlate()
+            if (hasUserPlate) {
+                return StyleSpec(s, true, false, 0.80f, 4)
+            }
+            return when (s) {
+                "ios6" -> StyleSpec(s, false, true, 0.96f, 4)
+                "liuli" -> StyleSpec(s, false, true, 0.96f, 4)
+                "spatial" -> StyleSpec(s, false, true, 0.96f, 4)
+                "kcute" -> StyleSpec(s, false, true, 0.94f, 4)
+                "fangwu" -> StyleSpec(s, false, true, 0.96f, 4)
+                "minimal" -> StyleSpec(s, false, true, 0.96f, 4)
+                "blackgold" -> StyleSpec(s, true, true, 0.80f, 4)
+                "glass", "line", "clearvoxel" -> StyleSpec(s, true, true, 0.80f, 4)
+                "clear" -> StyleSpec(s, true, true, 0.82f, 4)
+                "braun", "doodle", "layer", "nook" -> StyleSpec(s, true, true, 0.82f, 4)
+                "irasutoya" -> StyleSpec(s, true, true, 0.84f, 4)
+                "crossstitch", "perler", "push", "stainedglass" -> StyleSpec(s, true, true, 0.80f, 4)
+                "sticker" -> StyleSpec(s, true, false, 0.82f, 4)
+                "dotmatrix", "win95", "mac84" -> StyleSpec(s, false, true, 0.86f, 4)
+                else -> StyleSpec(s, true, true, 0.84f, 4)
             }
         }
 
@@ -249,6 +309,9 @@ class UnadaptedIconMask private constructor() {
         }
 
         private fun buildShapePath(rect: RectF, style: String?, globalBg: IconBackdrop?): Path {
+            if (globalBg != null && globalBg.hasPlate()) {
+                return BackdropRenderer.buildPlatePath(rect, globalBg.corner, globalBg.squircle)
+            }
             val s = normStyle(style)
             val side = Math.min(rect.width(), rect.height())
             val p = Path()
@@ -265,14 +328,13 @@ class UnadaptedIconMask private constructor() {
                 }
                 "kcute" -> return buildSuperellipsePath(rect, 3.4)
                 "fangwu" -> return buildSuperellipsePath(rect, 4.8)
-                "glass", "line" -> {
-                    if (globalBg != null && globalBg.hasPlate()) {
-                        return BackdropRenderer.buildPlatePath(rect, globalBg.corner, globalBg.squircle)
-                    }
-                    return buildSuperellipsePath(rect, 4.2)
-                }
                 "dotmatrix", "win95", "mac84" -> {
                     val r = side * 0.12f
+                    p.addRoundRect(rect, r, r, Path.Direction.CW)
+                    return p
+                }
+                "stainedglass" -> {
+                    val r = side * 0.018f
                     p.addRoundRect(rect, r, r, Path.Direction.CW)
                     return p
                 }
@@ -299,7 +361,7 @@ class UnadaptedIconMask private constructor() {
             val c = Canvas(bmp)
             val rect = plateRect(size, padPct)
             val s = normStyle(style)
-            if (("glass".equals(s) || "line".equals(s)) && globalBg != null && globalBg.hasPlate()) {
+            if (globalBg != null && globalBg.hasPlate()) {
                 BackdropRenderer.drawPlateMask(c, rect, globalBg)
                 return bmp
             }
@@ -315,7 +377,7 @@ class UnadaptedIconMask private constructor() {
             globalTone: IconTone?, accentColor: Int,
         ) {
             val s = normStyle(style)
-            if (("glass".equals(s) || "line".equals(s)) && globalBg != null && globalBg.hasPlate()) {
+            if (globalBg != null && globalBg.hasPlate()) {
                 BackdropRenderer.drawEmptyPlate(c, rect, globalBg, globalTone, accentColor)
                 return
             }
@@ -328,9 +390,67 @@ class UnadaptedIconMask private constructor() {
                             0xFF202328.toInt(), 0xFF141518.toInt(), Shader.TileMode.CLAMP))
                     c.drawPath(path, p)
                 }
-                "glass", "line" -> {
+                "stainedglass" -> {
                     p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
-                            0xCCF8FBFF.toInt(), 0xB8DCE6F5.toInt(), Shader.TileMode.CLAMP))
+                            0xFF1E222B.toInt(), 0xFF14171F.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "clear" -> {
+                    p.setColor(0x3DFFFFFF)
+                    c.drawPath(path, p)
+                }
+                "clearvoxel" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xD8FFFFFF.toInt(), 0xCCF1F5F9.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "glass" -> {
+                    p.setShader(LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
+                            0x57F8FBFF, 0x48E6EFFB, Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "line" -> {
+                    p.setColor(0x7012161E)
+                    c.drawPath(path, p)
+                }
+                "braun" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFECE9E2.toInt(), 0xFFDDD8CE.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "crossstitch" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFF8F4EA.toInt(), 0xFFEDE6D6.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "doodle" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFFFFDF7.toInt(), 0xFFF5EFE2.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "irasutoya" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFFFFDF8.toInt(), 0xFFF7F1E5.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "layer" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFFFFFFF.toInt(), 0xFFF1F5F9.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "nook" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFFAF4E8.toInt(), 0xFFEFE5D2.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "perler" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFFAF8F3.toInt(), 0xFFEDE9DF.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(path, p)
+                }
+                "push" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xFFFFFDF8.toInt(), 0xFFEDE4D6.toInt(), Shader.TileMode.CLAMP))
                     c.drawPath(path, p)
                 }
                 "sticker" -> {
@@ -454,12 +574,104 @@ class UnadaptedIconMask private constructor() {
                             null, Shader.TileMode.CLAMP))
                     c.drawPath(buildShapePath(innerFrame, s, globalBg), p)
                 }
-                "glass", "line" -> {
+                "glass" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 2.2f)
+                    p.setShader(LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
+                            intArrayOf(0xE6FFFFFF.toInt(), 0x6679B8FF, 0x99A8D4FF.toInt()),
+                            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP))
+                    c.drawPath(shape, p)
+                }
+                "line" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 2.8f)
+                    p.setColor(0xFFFFFFFF.toInt())
+                    c.drawPath(shape, p)
+                }
+                "clear" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 2.0f)
+                    p.setColor(0x94FFFFFF.toInt())
+                    c.drawPath(shape, p)
+                }
+                "clearvoxel" -> {
+                    val inner = RectF(rect)
+                    inner.inset(Math.min(w, h) * 0.045f, Math.min(w, h) * 0.045f)
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 1.5f)
+                    p.setColor(0x66FFFFFF)
+                    c.drawPath(buildShapePath(inner, s, globalBg), p)
+                    p.setStrokeWidth(px * 2.0f)
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xD4FFFFFF.toInt(), 0x667DA2CE.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(shape, p)
+                }
+                "braun" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 1.6f)
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            intArrayOf(0xCCFDFBF7.toInt(), 0x66B6B0A4, 0x88847E73.toInt()),
+                            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP))
+                    c.drawPath(shape, p)
+                }
+                "crossstitch" -> {
+                    val inner = RectF(rect)
+                    inner.inset(Math.min(w, h) * 0.055f, Math.min(w, h) * 0.055f)
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 1.8f)
+                    p.setColor(0xB39E8264.toInt())
+                    p.setPathEffect(DashPathEffect(floatArrayOf(px * 6f, px * 4.5f), 0f))
+                    c.drawPath(buildShapePath(inner, s, globalBg), p)
+                    p.setPathEffect(null)
+                    p.setStrokeWidth(px * 1.2f)
+                    p.setColor(0x448C7258)
+                    c.drawPath(shape, p)
+                }
+                "doodle" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 2.6f)
+                    p.setColor(0xD93B3630.toInt())
+                    c.drawPath(shape, p)
+                }
+                "irasutoya" -> {}
+                "layer" -> {
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.top + h * 0.24f,
+                            0x4DFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP))
+                    c.drawRect(rect.left, rect.top, rect.right, rect.top + h * 0.24f, p)
+                    p.setShader(null)
                     p.setStyle(Paint.Style.STROKE)
                     p.setStrokeWidth(px * 1.8f)
                     p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
-                            0xB8FFFFFF.toInt(), 0x5594A3B8, Shader.TileMode.CLAMP))
+                            intArrayOf(0xFFFFFFFF.toInt(), 0x55CBD5E1, 0x8094A3B8.toInt()),
+                            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP))
                     c.drawPath(shape, p)
+                }
+                "nook" -> {}
+                "perler" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 1.8f)
+                    p.setShader(LinearGradient(0f, rect.top, 0f, rect.bottom,
+                            0xCCFFFFFF.toInt(), 0x66B4AA99.toInt(), Shader.TileMode.CLAMP))
+                    c.drawPath(shape, p)
+                }
+                "push" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 3.4f)
+                    p.setColor(0xFF201E22.toInt())
+                    c.drawPath(shape, p)
+                }
+                "stainedglass" -> {
+                    p.setStyle(Paint.Style.STROKE)
+                    p.setStrokeWidth(px * 3.0f)
+                    p.setColor(0xFF0E1016.toInt())
+                    c.drawPath(shape, p)
+                    val inner = RectF(rect)
+                    inner.inset(Math.min(w, h) * 0.045f, Math.min(w, h) * 0.045f)
+                    p.setStrokeWidth(px * 1.6f)
+                    p.setShader(LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
+                            intArrayOf(0x99F8FAFC.toInt(), 0x5594A3B8, 0x80E2E8F0.toInt()),
+                            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP))
+                    c.drawPath(buildShapePath(inner, s, globalBg), p)
                 }
                 "dotmatrix", "win95" -> {
                     p.setStyle(Paint.Style.STROKE)
@@ -503,11 +715,14 @@ class UnadaptedIconMask private constructor() {
             globalBg: IconBackdrop?, globalTone: IconTone?, accentColor: Int,
         ): ByteArray? {
             if (slot == null || size <= 0) return null
-            val bundled = loadBundledMask(ctx)
-            if (bundled != null) {
-                if ("back".equals(slot)) return scalePngBytes(bundled.backPng, size)
-                if ("mask".equals(slot)) return scalePngBytes(if (bundled.cutPng != null) bundled.cutPng else bundled.backPng, size)
-                if ("upon".equals(slot)) return scalePngBytes(bundled.uponPng, size)
+            val hasUserPlate = globalBg != null && globalBg.hasPlate()
+            if (!hasUserPlate) {
+                val bundled = loadBundledMask(ctx, style)
+                if (bundled != null) {
+                    if ("back".equals(slot)) return scalePngBytes(bundled.backPng, size)
+                    if ("mask".equals(slot)) return scalePngBytes(if (bundled.cutPng != null) bundled.cutPng else bundled.backPng, size)
+                    if ("upon".equals(slot)) return scalePngBytes(bundled.uponPng, size)
+                }
             }
             val spec = specFor(style, globalBg)
             val rect = plateRect(size, spec.platePadPct)
@@ -546,6 +761,39 @@ class UnadaptedIconMask private constructor() {
             }
         }
 
+        /**
+         * Renders the full outer silhouette mask (~91–92% fill) for OriginOS launcher/icon_mask.png
+         * so stock/adapted icons are never cropped down to a narrow inner cutout window.
+         */
+        @JvmStatic
+        @Throws(IOException::class)
+        fun renderVivoOuterMask(
+            ctx: Context?, size: Int, style: String?, globalBg: IconBackdrop?,
+        ): ByteArray? {
+            if (size <= 0) return null
+            val hasUserPlate = globalBg != null && globalBg.hasPlate()
+            if (!hasUserPlate) {
+                val bundled = loadBundledMask(ctx, style)
+                if (bundled?.backPng != null) {
+                    val backBmp = BitmapFactory.decodeByteArray(bundled.backPng, 0, bundled.backPng.size)
+                    if (backBmp != null) {
+                        return try {
+                            extractSolidSilhouette(backBmp, size)
+                        } finally {
+                            if (!backBmp.isRecycled) backBmp.recycle()
+                        }
+                    }
+                }
+            }
+            val spec = specFor(style, globalBg)
+            val bmp = renderMaskBitmap(size, spec.key, globalBg, spec.platePadPct)
+            return try {
+                encodePng(bmp)
+            } finally {
+                if (!bmp.isRecycled) bmp.recycle()
+            }
+        }
+
         @JvmStatic
         @Throws(IOException::class)
         fun renderStaticLayers(
@@ -561,13 +809,19 @@ class UnadaptedIconMask private constructor() {
             ctx: Context?, size: Int, style: String?, globalBg: IconBackdrop?,
             globalTone: IconTone?, accentColor: Int,
         ): StaticLayers {
-            val bundled = loadBundledMask(ctx)
+            val hasUserPlate = globalBg != null && globalBg.hasPlate()
+            val bundled = if (hasUserPlate) null else loadBundledMask(ctx, style)
             val spec = specFor(style, globalBg)
             val back = renderVendorSlot(ctx, "back", size, spec.key, globalBg, globalTone, accentColor)
-            val mask = renderVendorSlot(ctx, "mask", size, spec.key, globalBg, globalTone, accentColor)
+            val positiveMask = renderVendorSlot(ctx, "mask", size, spec.key, globalBg, globalTone, accentColor)
+            val launcherMask = invertMaskAlphaForLauncher(positiveMask)
             val upon = renderVendorSlot(ctx, "upon", size, spec.key, globalBg, globalTone, accentColor)
-            val scale = if (bundled != null) bundled.scale else spec.scaleFactor
-            return StaticLayers(back, mask, upon, scale)
+            val scale = when {
+                hasUserPlate -> 0.80f
+                bundled != null -> bundled.scale
+                else -> spec.scaleFactor
+            }
+            return StaticLayers(back, launcherMask, upon, scale)
         }
 
         @JvmStatic
@@ -599,181 +853,6 @@ class UnadaptedIconMask private constructor() {
             }
         }
 
-        private fun remapChampagneGold(src: Bitmap): Bitmap {
-            val w = src.getWidth()
-            val h = src.getHeight()
-            val px = IntArray(w * h)
-            src.getPixels(px, 0, w, 0, 0, w, h)
-            // Sample border ring (~10% inset) to detect light low-saturation backgrounds (e.g. white cards).
-            var edgeCount = 0
-            var sumLum = 0.0
-            var sumSat = 0.0
-            val bx = Math.max(1, w / 10)
-            val by = Math.max(1, h / 10)
-            for (y in 0 until h) {
-                val row = y * w
-                val yEdge = y < by || y >= h - by
-                for (x in 0 until w) {
-                    if (!yEdge && x >= bx && x < w - bx) continue
-                    val c = px[row + x]
-                    if (((c ushr 24) and 0xFF) < 180) continue
-                    val r = (c ushr 16) and 0xFF
-                    val g = (c ushr 8) and 0xFF
-                    val b = c and 0xFF
-                    val hi = Math.max(r, Math.max(g, b))
-                    val lo = Math.min(r, Math.min(g, b))
-                    sumLum += (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-                    sumSat += if (hi == 0) 0.0 else (hi - lo) / hi.toDouble()
-                    edgeCount++
-                }
-            }
-            val lightBg = edgeCount > 0 && (sumLum / edgeCount) > 0.72 && (sumSat / edgeCount) < 0.22
-
-            for (i in 0 until px.size) {
-                val c = px[i]
-                val a = (c ushr 24) and 0xFF
-                if (a == 0) continue
-                val r = (c ushr 16) and 0xFF
-                val g = (c ushr 8) and 0xFF
-                val b = c and 0xFF
-                val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-                var t: Float
-                var outA = a
-                if (lightBg) {
-                    val hi = Math.max(r, Math.max(g, b))
-                    val lo = Math.min(r, Math.min(g, b))
-                    val sat = if (hi == 0) 0f else (hi - lo) / hi.toFloat()
-                    if (lum > 0.80f && sat < 0.18f) {
-                        // Suppress light neutral background so the obsidian plate shows through cleanly.
-                        px[i] = 0
-                        continue
-                    }
-                    val fgWeight = Math.min(1f, Math.max(0f, (1f - lum) * 0.85f + sat * 0.80f))
-                    t = Math.min(1f, Math.max(0f, 0.28f + fgWeight * 0.76f))
-                    outA = Math.min(255, Math.round(a * Math.min(1f, Math.max(0.18f, fgWeight * 1.45f))))
-                } else {
-                    t = Math.min(1f, Math.max(0f, lum * 1.08f))
-                }
-                var nr: Int
-                var ng: Int
-                var nb: Int
-                if (t < 0.55f) {
-                    val u = t / 0.55f
-                    nr = Math.round(110 + (214 - 110) * u)
-                    ng = Math.round(83 + (180 - 83) * u)
-                    nb = Math.round(34 + (108 - 34) * u)
-                } else {
-                    val u = (t - 0.55f) / 0.45f
-                    nr = Math.round(214 + (245 - 214) * u)
-                    ng = Math.round(180 + (223 - 180) * u)
-                    nb = Math.round(108 + (158 - 108) * u)
-                }
-                px[i] = ((((outA shl 24) or (nr shl 16)) or (ng shl 8)) or nb)
-            }
-            val dst = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            dst.setPixels(px, 0, w, 0, 0, w, h)
-            return dst
-        }
-
-        private fun pixelateAndPosterize(src: Bitmap, grid: Int, levels: Int): Bitmap {
-            val small = Bitmap.createScaledBitmap(src, grid, grid, true)
-            try {
-                if (levels > 1) {
-                    val w = small.getWidth()
-                    val h = small.getHeight()
-                    val px = IntArray(w * h)
-                    small.getPixels(px, 0, w, 0, 0, w, h)
-                    val step = 255f / (levels - 1)
-                    for (i in 0 until px.size) {
-                        val c = px[i]
-                        val a = (c ushr 24) and 0xFF
-                        if (a < 64) {
-                            px[i] = 0
-                            continue
-                        }
-                        val r = Math.round(Math.round(((c ushr 16) and 0xFF) / step) * step)
-                        val g = Math.round(Math.round(((c ushr 8) and 0xFF) / step) * step)
-                        val b = Math.round(Math.round((c and 0xFF) / step) * step)
-                        px[i] = (((0xFF000000.toInt() or (Math.min(255, r) shl 16)) or (Math.min(255, g) shl 8)) or Math.min(255, b))
-                    }
-                    small.setPixels(px, 0, w, 0, 0, w, h)
-                }
-                return Bitmap.createScaledBitmap(small, src.getWidth(), src.getHeight(), false)
-            } finally {
-                if (small !== src) small.recycle()
-            }
-        }
-
-        private fun ditherMac84(src: Bitmap, grid: Int): Bitmap {
-            val small = Bitmap.createScaledBitmap(src, grid, grid, true)
-            try {
-                val w = small.getWidth()
-                val h = small.getHeight()
-                val px = IntArray(w * h)
-                small.getPixels(px, 0, w, 0, 0, w, h)
-                for (y in 0 until h) {
-                    val row = y * w
-                    val by = (y and 3) * 4
-                    for (x in 0 until w) {
-                        val c = px[row + x]
-                        val a = (c ushr 24) and 0xFF
-                        if (a < 64) {
-                            px[row + x] = 0xFFFFFFFF.toInt()
-                            continue
-                        }
-                        val lum = (0.299f * ((c ushr 16) and 0xFF) +
-                                0.587f * ((c ushr 8) and 0xFF) +
-                                0.114f * (c and 0xFF)) / 255f
-                        val threshold = BAYER_4X4[by + (x and 3)]
-                        px[row + x] = if (lum > threshold) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
-                    }
-                }
-                small.setPixels(px, 0, w, 0, 0, w, h)
-                return Bitmap.createScaledBitmap(small, src.getWidth(), src.getHeight(), false)
-            } finally {
-                if (small !== src) small.recycle()
-            }
-        }
-
-        private fun softenKcute(src: Bitmap): Bitmap {
-            val dst = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888)
-            val c = Canvas(dst)
-            val p = Paint((Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            val sat = ColorMatrix()
-            sat.setSaturation(0.78f)
-            val warm = ColorMatrix(floatArrayOf(
-                1.02f, 0f, 0f, 0f, 10f,
-                0f, 1.00f, 0f, 0f, 8f,
-                0f, 0f, 0.96f, 0f, 6f,
-                0f, 0f, 0f, 1f, 0f
-            ))
-            sat.postConcat(warm)
-            p.setColorFilter(ColorMatrixColorFilter(sat))
-            c.drawBitmap(src, 0f, 0f, p)
-            return dst
-        }
-
-        private fun liftLineMonochrome(src: Bitmap): Bitmap {
-            val w = src.getWidth()
-            val h = src.getHeight()
-            val px = IntArray(w * h)
-            src.getPixels(px, 0, w, 0, 0, w, h)
-            for (i in 0 until px.size) {
-                val c = px[i]
-                val a = (c ushr 24) and 0xFF
-                if (a == 0) continue
-                val r = (c ushr 16) and 0xFF
-                val g = (c ushr 8) and 0xFF
-                val b = c and 0xFF
-                val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-                val v = Math.min(255, Math.round(190 + lum * 65))
-                px[i] = ((((a shl 24) or (v shl 16)) or (v shl 8)) or v)
-            }
-            val dst = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            dst.setPixels(px, 0, w, 0, 0, w, h)
-            return dst
-        }
-
         @JvmStatic
         fun stylizeAppIcon(
             rawApp: Bitmap?, targetSize: Int, inset: Int, style: String?,
@@ -782,14 +861,29 @@ class UnadaptedIconMask private constructor() {
             return stylizeAppIcon(null, rawApp, targetSize, inset, style, globalBg, globalTone, accentColor)
         }
 
+        private fun stylizeForegroundForStyle(rawApp: Bitmap, s: String): Bitmap? =
+            MaskStyleEffects.stylizeForeground(rawApp, s)
+
+        private fun centerCropRect(srcW: Int, srcH: Int, box: RectF): RectF {
+            val sw = srcW.coerceAtLeast(1).toFloat()
+            val sh = srcH.coerceAtLeast(1).toFloat()
+            val ratio = maxOf(box.width() / sw, box.height() / sh)
+            val rw = sw * ratio
+            val rh = sh * ratio
+            val cx = box.centerX()
+            val cy = box.centerY()
+            return RectF(cx - rw / 2f, cy - rh / 2f, cx + rw / 2f, cy + rh / 2f)
+        }
+
         @JvmStatic
         fun stylizeAppIcon(
             ctx: Context?, rawApp: Bitmap?, targetSize: Int, inset: Int, style: String?,
             globalBg: IconBackdrop?, globalTone: IconTone?, accentColor: Int,
         ): Bitmap? {
             if (rawApp == null || rawApp.isRecycled() || targetSize <= 0) return null
+            val hasUserPlate = globalBg != null && globalBg.hasPlate()
             val spec = specFor(style, globalBg)
-            val bundled = loadBundledMask(ctx)
+            val bundled = if (hasUserPlate) null else loadBundledMask(ctx, style)
             val out = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
             val outCanvas = Canvas(out)
             val innerSize = Math.max(1, targetSize - 2 * inset)
@@ -802,38 +896,48 @@ class UnadaptedIconMask private constructor() {
             var maskedFg: Bitmap? = null
             try {
                 val s = spec.key
-                if (("glass".equals(s) || "line".equals(s)) && globalBg != null && globalBg.hasPlate()) {
-                    val fgPaint = Paint((Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                    val fgSrc = if ("line".equals(s)) liftLineMonochrome(rawApp) else rawApp
-                    processed = if (fgSrc === rawApp) null else fgSrc
-                    BackdropRenderer.drawForegroundOnBackdrop(outCanvas, targetRect, fgSrc, globalTone, globalBg, fgPaint, null)
+                processed = stylizeForegroundForStyle(rawApp, s)
+                val drawSrc = processed ?: rawApp
+
+                if (hasUserPlate) {
+                    val fgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    BackdropRenderer.drawForegroundOnBackdrop(outCanvas, targetRect, drawSrc, globalTone, globalBg, fgPaint, null)
                     return out
                 }
 
-                if ("blackgold".equals(s)) {
-                    processed = remapChampagneGold(rawApp)
-                } else if ("kcute".equals(s)) {
-                    processed = softenKcute(rawApp)
-                } else if ("dotmatrix".equals(s)) {
-                    processed = pixelateAndPosterize(rawApp, 24, 6)
-                } else if ("win95".equals(s)) {
-                    processed = pixelateAndPosterize(rawApp, 28, 5)
-                } else if ("mac84".equals(s)) {
-                    processed = ditherMac84(rawApp, 32)
-                } else if ("line".equals(s)) {
-                    processed = liftLineMonochrome(rawApp)
+                val canGradeTone = globalTone != null && !globalTone.isDefault && !MaskStyleEffects.preservesOwnPalette(s)
+                val hasOverlay = globalBg != null && globalBg.hasOverlay()
+                val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+                // Plateless packs (clear, line, glass): draw stylized foreground directly onto transparent canvas
+                // so unadapted apps match the real adapted icons 1:1 without a fake frame.
+                if (MaskStyleEffects.isPlatelessLocal(s)) {
+                    if (canGradeTone) {
+                        p.setColorFilter(globalTone!!.filter)
+                    }
+                    val fgRatio = if (s == "glass") 0.94f else 0.90f
+                    val side = innerSize * fgRatio
+                    val cx = targetRect.centerX()
+                    val cy = targetRect.centerY()
+                    val box = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                    val dst = centerCropRect(drawSrc.width, drawSrc.height, box)
+                    outCanvas.drawBitmap(drawSrc, null, dst, p)
+                    if (hasOverlay) {
+                        val overlaid = IconTone.applyBitmap(out, null, globalBg, targetSize)
+                        if (overlaid !== out && !out.isRecycled) out.recycle()
+                        return overlaid
+                    }
+                    return out
                 }
 
-                val drawSrc = if (processed != null) processed else rawApp
-                val p = Paint((Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                if (globalTone != null && globalTone.filter != null && !"blackgold".equals(s) && !"mac84".equals(s)) {
-                    p.setColorFilter(globalTone.filter)
+                if (canGradeTone && bundled == null) {
+                    p.setColorFilter(globalTone!!.filter)
                 }
 
                 if (bundled != null && bundled.backPng != null) {
                     backBmp = BitmapFactory.decodeByteArray(bundled.backPng, 0, bundled.backPng.size)
                     if (backBmp != null) {
-                        val bp = Paint((Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                        val bp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                         outCanvas.drawBitmap(backBmp, null, targetRect, bp)
 
                         maskedFg = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
@@ -841,27 +945,27 @@ class UnadaptedIconMask private constructor() {
                         val side = innerSize * bundled.scale
                         val cx = targetRect.centerX()
                         val cy = targetRect.centerY()
-                        val dst = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                        val box = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                        val dst = centerCropRect(drawSrc.width, drawSrc.height, box)
                         if (bundled.cutPng != null) {
                             cutBmp = BitmapFactory.decodeByteArray(bundled.cutPng, 0, bundled.cutPng.size)
                         }
                         if (cutBmp != null) {
-                            val cp = Paint((Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                            val cp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                             fgCanvas.drawBitmap(cutBmp, null, targetRect, cp)
-                            val srcIn = Paint((Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                            if (p.getColorFilter() != null) srcIn.setColorFilter(p.getColorFilter())
+                            val srcIn = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                             srcIn.setXfermode(PorterDuffXfermode(PorterDuff.Mode.SRC_IN))
                             fgCanvas.drawBitmap(drawSrc, null, dst, srcIn)
                         } else {
                             val innerClip = Path()
                             val r = side * 0.22f
-                            innerClip.addRoundRect(dst, r, r, Path.Direction.CW)
+                            innerClip.addRoundRect(box, r, r, Path.Direction.CW)
                             fgCanvas.save()
                             fgCanvas.clipPath(innerClip)
                             fgCanvas.drawBitmap(drawSrc, null, dst, p)
                             fgCanvas.restore()
                         }
-                        val compP = Paint((Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                        val compP = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                         outCanvas.drawBitmap(maskedFg, 0f, 0f, compP)
 
                         if (bundled.uponPng != null) {
@@ -869,6 +973,16 @@ class UnadaptedIconMask private constructor() {
                             if (uponBmp != null) {
                                 outCanvas.drawBitmap(uponBmp, null, targetRect, compP)
                             }
+                        }
+                        if (canGradeTone || hasOverlay) {
+                            val graded = IconTone.applyBitmap(
+                                out,
+                                if (canGradeTone) globalTone else null,
+                                if (hasOverlay) globalBg else null,
+                                targetSize,
+                            )
+                            if (graded !== out && !out.isRecycled) out.recycle()
+                            return graded
                         }
                         return out
                     }
@@ -889,19 +1003,26 @@ class UnadaptedIconMask private constructor() {
                     val side = shapeRect.width() * spec.scaleFactor
                     val cx = shapeRect.centerX()
                     val cy = shapeRect.centerY()
-                    val dst = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                    val box = RectF(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                    val dst = centerCropRect(drawSrc.width, drawSrc.height, box)
                     outCanvas.drawBitmap(drawSrc, null, dst, p)
                 } else {
                     // Edge-to-edge fill inside the unified contour (scale gently slightly above 1.0 to hide rounded corners of raw icons).
                     val padOut = shapeRect.width() * 0.04f
-                    val dst = RectF(shapeRect.left - padOut, shapeRect.top - padOut,
+                    val box = RectF(shapeRect.left - padOut, shapeRect.top - padOut,
                             shapeRect.right + padOut, shapeRect.bottom + padOut)
+                    val dst = centerCropRect(drawSrc.width, drawSrc.height, box)
                     outCanvas.drawBitmap(drawSrc, null, dst, p)
                 }
                 outCanvas.restore()
 
                 if (spec.hasUponOverlay) {
                     drawUponOverlay(outCanvas, shapeRect, s, globalBg)
+                }
+                if (hasOverlay) {
+                    val overlaid = IconTone.applyBitmap(out, null, globalBg, targetSize)
+                    if (overlaid !== out && !out.isRecycled) out.recycle()
+                    return overlaid
                 }
                 return out
             } finally {

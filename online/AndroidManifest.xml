@@ -5,58 +5,17 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
-        <package android:name="com.alice.tusi.custom" />
-        <package android:name="com.alice.toast.assistant" />
-        <package android:name="com.bbk.theme" />
-        <package android:name="com.huawei.android.thememanager" />
-        <package android:name="com.hihonor.android.thememanager" />
-        <package android:name="com.android.thememanager" />
-        <package android:name="com.miui.themestore" />
-        <package android:name="com.heytap.themestore" />
-        <package android:name="com.nearme.themespace" />
-        <package android:name="com.oplus.themestore" />
-        <package android:name="com.oplus.uxdesign" />
-        <package android:name="com.oppo.launcher" />
-        <package android:name="com.oneplus.launcher" />
-
-        <package android:name="com.alice.toast" />
-        <package android:name="com.alice.toast.sugar" />
-        <package android:name="com.alice.toast.voxel" />
-        <package android:name="com.alice.toast.light" />
-        <package android:name="com.alice.toast.fangwu" />
-        <package android:name="com.alice.toast.glass" />
-        <package android:name="com.alice.toast.liuli" />
-        <package android:name="com.alice.toast.ios6" />
-        <package android:name="com.alice.toast.kcute" />
-        <package android:name="com.alice.toast.dotmatrix" />
-        <package android:name="com.alice.toast.sketch" />
-        <package android:name="com.alice.toast.sticker" />
-        <package android:name="com.alice.toast.blackgold" />
-        <package android:name="com.alice.toast.braun" />
-        <package android:name="com.alice.toast.clear" />
-        <package android:name="com.alice.toast.clearvoxel" />
-        <package android:name="com.alice.toast.crossstitch" />
-        <package android:name="com.alice.toast.doodle" />
-        <package android:name="com.alice.toast.irasutoya" />
-        <package android:name="com.alice.toast.layer" />
-        <package android:name="com.alice.toast.line" />
-        <package android:name="com.alice.toast.mac84" />
-        <package android:name="com.alice.toast.minimal" />
-        <package android:name="com.alice.toast.nook" />
-        <package android:name="com.alice.toast.origami" />
-        <package android:name="com.alice.toast.perler" />
-        <package android:name="com.alice.toast.plush" />
-        <package android:name="com.alice.toast.push" />
-        <package android:name="com.alice.toast.spatial" />
-        <package android:name="com.alice.toast.stainedglass" />
-        <package android:name="com.alice.toast.win95" />
-
-        <intent>
-            <action android:name="org.adw.launcher.THEMES" />
-        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/zip" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
         </intent>
     </queries>
 

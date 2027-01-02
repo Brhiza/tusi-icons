@@ -215,3 +215,34 @@ class PackDataTest(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             materialize(root, Product(root))
+
+    def test_style_mask_emits_appfilter_tags_without_polluting_drawable_xml(self):
+        root = self._setup_repo(smartisan=False)
+        # No mask dir -> zero mask tags
+        mat_no_mask = materialize(root, Product(root))
+        af_no_mask = ET.fromstring(mat_no_mask.appfilter_bytes)
+        self.assertIsNone(af_no_mask.find('iconback'))
+        self.assertIsNone(af_no_mask.find('iconmask'))
+        self.assertIsNone(af_no_mask.find('iconupon'))
+
+        # Add assets/masks/demo/ matching pack.json style="demo"
+        mask_dir = root / 'assets/masks/demo'
+        mask_dir.mkdir(parents=True)
+        for fn in ('back.png', 'cut.png', 'upon.png'):
+            _write_png(mask_dir / fn)
+        (mask_dir / 'meta.json').write_text('{"scale": 0.74, "innerPad": 0.13}\n', encoding='utf-8')
+        af_path = root / 'assets/appfilter.xml'
+        af_path.write_text(
+            '<resources>\n  <scale factor="1.0"/>\n' + af_path.read_text(encoding='utf-8').split('<resources>\n', 1)[1],
+            encoding='utf-8',
+        )
+
+        mat_masked = materialize(root, Product(root))
+        af_masked = ET.fromstring(mat_masked.appfilter_bytes)
+        self.assertEqual(af_masked.find('iconback').get('img1'), 'toast_mask_back')
+        self.assertEqual(af_masked.find('iconmask').get('img1'), 'toast_mask_cut')
+        self.assertEqual(af_masked.find('iconupon').get('img1'), 'toast_mask_upon')
+        scales = [n.get('factor') for n in af_masked.findall('scale')]
+        self.assertEqual(scales, ['0.74'])
+        drawable_text = mat_masked.drawable_xml_bytes.decode('utf-8')
+        self.assertNotIn('toast_mask_', drawable_text)
