@@ -9,6 +9,7 @@ dist/
 node_modules/
 .build.*/
 .template.*/
+.assistant-tpl.*/
 *.apk
 *.p12
 *.pem

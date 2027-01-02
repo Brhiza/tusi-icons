@@ -317,6 +317,7 @@ def create_pack(
             'smartisan': use_smartisan,
             'backdrop': use_backdrop,
             'release_mode': release_mode,
+            'tier': 'developing',
         }
         if originals_label:
             pack_cfg['originals_label'] = eff_label
