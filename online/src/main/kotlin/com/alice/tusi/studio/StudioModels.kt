@@ -9,6 +9,7 @@ import org.json.JSONObject
 private val SAFE_STUDIO_ID_RE = Regex("^[a-z0-9_]+$")
 private val SAFE_LOCAL_PNG_RE = Regex("^[A-Za-z0-9_-]+\\.png$")
 private val SAFE_PLATE_ASSET_RE = Regex("^(?:[a-z0-9_]+|custom:plate_[A-Za-z0-9_-]+\\.png)$")
+private val SAFE_EXPORT_PKG_RE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
 private const val MAX_RECIPE_NAME_LEN = 40
 
 enum class StudioPlateShape(val id: String, val label: String) {
@@ -258,6 +259,8 @@ data class MixRecipe(
     val backdrop: StudioBackdropConfig = StudioBackdropConfig(),
     val unadaptedMask: Boolean = false,
     val unadaptedMaskByStyle: Map<String, Boolean> = emptyMap(),
+    val exportAppLabel: String = "",
+    val exportPackageName: String = "",
     val updatedAtMs: Long = System.currentTimeMillis(),
 ) {
     fun appearanceCodeFor(styleId: String = primaryStyleId): String {
@@ -489,6 +492,8 @@ data class MixRecipe(
             .put("backdrop", bgObj)
             .put("unadaptedMask", activeMask)
             .put("unadaptedMaskByStyle", maskByStyleObj)
+            .put("exportAppLabel", exportAppLabel.trim())
+            .put("exportPackageName", exportPackageName.trim())
             .put("updatedAtMs", updatedAtMs)
             .toString(2)
     }
@@ -501,7 +506,8 @@ data class MixRecipe(
         val ac = appearanceCodeFor(primaryStyleId)
         val um = unadaptedMaskFor(primaryStyleId)
         val raw = "${primaryStyleId}|${ov.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }}|" +
-            "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$ac|$tone|$backdrop|$um"
+            "${sr.sorted().joinToString(",")}|$po|$enableRegionBadge|$ro|$ac|$tone|$backdrop|$um|" +
+            "${exportAppLabel.trim()}|${exportPackageName.trim()}"
         return SecurityIo.sha256Hex(raw).take(16)
     }
 
@@ -683,6 +689,13 @@ data class MixRecipe(
                 .replace(Regex("[^a-zA-Z0-9_-]"), "_")
             val name = SecurityIo.sanitizeDisplayText(obj.optString("name"), MAX_RECIPE_NAME_LEN)
                 .ifEmpty { "默认方案" }
+            val exportAppLabel = SecurityIo.sanitizeDisplayText(obj.optString("exportAppLabel"), MAX_RECIPE_NAME_LEN)
+            val rawExportPkg = obj.optString("exportPackageName").trim()
+            val exportPackageName = if (rawExportPkg.length <= 127 && SAFE_EXPORT_PKG_RE.matches(rawExportPkg)) {
+                rawExportPkg
+            } else {
+                ""
+            }
             return MixRecipe(
                 id = id,
                 name = name,
@@ -698,6 +711,8 @@ data class MixRecipe(
                 backdrop = bg,
                 unadaptedMask = maskByStyle[normPrimary] == true,
                 unadaptedMaskByStyle = maskByStyle,
+                exportAppLabel = exportAppLabel,
+                exportPackageName = exportPackageName,
                 updatedAtMs = obj.optLong("updatedAtMs", System.currentTimeMillis()),
             )
         }

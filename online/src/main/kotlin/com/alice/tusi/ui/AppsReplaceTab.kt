@@ -800,6 +800,7 @@ internal fun AppIconReplacePanel(
     var genericQuery by remember { mutableStateOf("") }
     var communityQuery by remember { mutableStateOf("") }
     var showMoreActions by remember { mutableStateOf(false) }
+    var showExternalPackPicker by remember(app.flatComponent) { mutableStateOf(false) }
     var showAllOriginals by remember(app.flatComponent) { mutableStateOf(false) }
     val orderedPacks = remember(catalog.packs) { catalog.packs.sortedBy { styleOrderIndex(it.id) } }
 
@@ -892,6 +893,15 @@ internal fun AppIconReplacePanel(
             ) {
                 OrangeChip(label = "相册选图", minHeight = 34.dp, onClick = onPickLocalIcon)
                 OrangeChip(
+                    label = "其他图标包",
+                    selected = showExternalPackPicker,
+                    minHeight = 34.dp,
+                    onClick = {
+                        showExternalPackPicker = !showExternalPackPicker
+                        if (showExternalPackPicker) showMoreActions = false
+                    },
+                )
+                OrangeChip(
                     label = "统一底板",
                     minHeight = 34.dp,
                     onClick = { applyAndMaybeClose(IconOverride.MaskedOriginal) },
@@ -942,24 +952,36 @@ internal fun AppIconReplacePanel(
                 }
             }
 
-            // Max 3 crisp tabs: 推荐 / 全部图库 / 社区
-            OrangeSegmentedTabRow(
-                tabs = sheetTabs.map { it.label },
-                selectedIndex = selectedTabIndex,
-                onTabSelected = { idx -> sheetTabs.getOrNull(idx)?.let { selectedTab = it } },
-                accentSelected = true,
-                height = 34.dp,
-                cornerRadius = 10.dp,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
             val listModifier = if (inlineMode) {
                 Modifier.fillMaxWidth().weight(1f)
             } else {
                 Modifier.fillMaxWidth().heightIn(max = 350.dp)
             }
 
-            when (effectiveTab) {
+            if (showExternalPackPicker) {
+                ExternalIconPackPickerSection(
+                    hub = hub,
+                    app = app,
+                    modifier = listModifier,
+                    onImported = {
+                        showExternalPackPicker = false
+                        if (!inlineMode) onClose()
+                    },
+                    onCancel = { showExternalPackPicker = false },
+                )
+            } else {
+                // Max 3 crisp tabs: 推荐 / 全部图库 / 社区
+                OrangeSegmentedTabRow(
+                    tabs = sheetTabs.map { it.label },
+                    selectedIndex = selectedTabIndex,
+                    onTabSelected = { idx -> sheetTabs.getOrNull(idx)?.let { selectedTab = it } },
+                    accentSelected = true,
+                    height = 34.dp,
+                    cornerRadius = 10.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                when (effectiveTab) {
                 ReplaceSheetTab.RECOMMENDED -> {
                     val genericIndex = remember(catalog) { IconSearchEngine.buildIndex(catalog) }
                     val primaryBit = catalog.packBitIndex(primaryStyle)
@@ -1412,6 +1434,7 @@ internal fun AppIconReplacePanel(
                         }
                     }
                 }
+            }
             }
         }
     }

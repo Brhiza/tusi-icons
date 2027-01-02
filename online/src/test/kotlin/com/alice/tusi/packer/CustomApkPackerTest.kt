@@ -47,7 +47,7 @@ class CustomApkPackerTest {
         assertNotNull("custom_tusi.dat must exist", tplFile)
 
         val bundle = tplFile!!.inputStream().use { CustomApkPacker.readTemplateBundle(it) }
-        assertEquals(1024, bundle.placeholderCount)
+        assertEquals(12288, bundle.placeholderCount)
         assertTrue(bundle.entries.any { it.first == "AndroidManifest.xml" })
         assertTrue(bundle.entries.any { it.first == "resources.arsc" })
         assertTrue("code-free custom pack template must not contain classes.dex", bundle.entries.none { it.first == "classes.dex" })
@@ -80,7 +80,7 @@ class CustomApkPackerTest {
                 assertNotNull(zip.getEntry("res/xml/appfilter.xml"))
                 assertNotNull(zip.getEntry("res/xml/drawable.xml"))
                 assertNotNull(zip.getEntry("res/drawable-nodpi-v4/toast_local_0.png"))
-                assertNotNull(zip.getEntry("res/drawable-nodpi-v4/toast_local_1023.png"))
+                assertNotNull(zip.getEntry("res/drawable-nodpi-v4/toast_local_12287.png"))
             }
 
             // Generate temporary self-signed RSA cert for v2 signing verification.
@@ -279,6 +279,155 @@ class CustomApkPackerTest {
             includeFullCatalog = true,
         )
         assertEquals(listOf("item_t1", "item_t2", "item_other"), fullExtras.map { it.itemId })
+    }
+
+    @Test
+    fun resolveCoreExtrasRanksComponentSystemAliasesAndDailyCategories() {
+        assertEquals(4000, CustomApkPacker.DEFAULT_COMMON_EXTRA_LIMIT)
+        val pack = CatalogPackMeta(
+            id = "toast",
+            name = "吐司拟物",
+            shortName = "拟物",
+            mode = "full",
+            mainCount = 8,
+            seriesCount = 1,
+            expectedSeriesCount = 1,
+            version = "1.0.0",
+            downloadUrl = "",
+            hasSeries = true,
+            isGlass = false,
+            isFangwu = false,
+            needsDarkBg = false,
+            bitIndex = 0,
+        )
+        val items = listOf(
+            CatalogItem("it_tool", "Tool", "工具", listOf("com.tool.x"), "", emptyList(), 1, null, 1L),
+            CatalogItem("it_social", "Social", "社交", listOf("com.social.x"), "", emptyList(), 1, null, 1L),
+            CatalogItem("it_alias", "Alias", "工具", listOf("com.alias.x"), "", listOf("别名"), 1, null, 1L),
+            CatalogItem("it_multi", "Multi", "工具", listOf("com.multi.x"), "", emptyList(), 1, null, 1L),
+            CatalogItem("it_series", "Series", "工具", listOf("com.series.x"), "", emptyList(), 1, CatalogSeriesRef("video", "影视", "s_video", 1), 1L),
+            CatalogItem("it_sys_comp", "SysComp", "工具", emptyList(), "", emptyList(), 1, null, 1L),
+            CatalogItem("it_t2", "T2", "工具", listOf("com.t2.x"), "T2", emptyList(), 1, null, 1L),
+            CatalogItem("it_t1", "T1", "工具", listOf("com.t1.x"), "T1", emptyList(), 1, null, 1L),
+        )
+        val catalog = CatalogData("", listOf(pack), emptyList(), emptyList(), items)
+        val mapping = MappingBundle(
+            schemaVersion = 1,
+            updatedAt = "",
+            componentToDrawable = mapOf(
+                "com.android.sysonly/Main" to "it_sys_comp",
+                "com.multi.x/A" to "it_multi",
+                "com.multi.x/B" to "it_multi",
+            ),
+            packageToDrawable = emptyMap(),
+            aliases = emptyMap(),
+            regionByPackage = emptyMap(),
+            brandColors = emptyMap(),
+        )
+        val recipe = MixRecipe(id = "r1", name = "默认", primaryStyleId = "toast")
+        val extras = CustomApkPacker.resolveCoreExtras(
+            recipe = recipe,
+            catalog = catalog,
+            mapping = mapping,
+            excludedComponents = emptySet(),
+            excludedPackages = emptySet(),
+        )
+        assertEquals(
+            listOf("it_t1", "it_t2", "it_sys_comp", "it_series", "it_multi", "it_alias", "it_social"),
+            extras.map { it.itemId },
+        )
+    }
+
+    @Test
+    fun keepOriginalExcludesAliasComponentsAndSuppressesGlobalApkMask() {
+        val clockApp = com.alice.tusi.catalog.InstalledAppEntry(
+            packageName = "com.android.BBKClock",
+            activityName = ".Timer",
+            label = "时钟",
+        )
+        val calApp = com.alice.tusi.catalog.InstalledAppEntry(
+            packageName = "com.bbk.calendar",
+            activityName = "com.bbk.calendar.MainActivity",
+            label = "日历",
+        )
+        val excl = CustomApkPacker.collectKeepOriginalExclusions(
+            listOf(
+                clockApp to ResolvedIconSource.KeepOriginal,
+                calApp to ResolvedIconSource.KeepOriginal,
+            ),
+        )
+        assertTrue(excl.hasKeepOriginal)
+        assertTrue("com.android.bbkclock" in excl.packagesLower)
+        assertTrue("com.android.deskclock" in excl.packagesLower)
+        assertTrue("com.bbk.calendar" in excl.packagesLower)
+        assertTrue("com.android.calendar" in excl.packagesLower)
+        assertTrue("com.android.bbkclock.timer" in excl.activitiesLower)
+
+        val pack = CatalogPackMeta(
+            id = "toast",
+            name = "吐司拟物",
+            shortName = "拟物",
+            mode = "full",
+            mainCount = 3,
+            seriesCount = 0,
+            expectedSeriesCount = 0,
+            version = "1.0.0",
+            downloadUrl = "",
+            hasSeries = false,
+            isGlass = false,
+            isFangwu = false,
+            needsDarkBg = false,
+            bitIndex = 0,
+        )
+        val items = listOf(
+            CatalogItem("it_clock", "时钟", "系统", listOf("com.android.deskclock"), "T1", emptyList(), 1, null, 1L),
+            CatalogItem("it_cal", "日历", "系统", listOf("com.bbk.calendar"), "T1", emptyList(), 1, null, 1L),
+            CatalogItem("it_ok", "其他", "社交", listOf("com.example.ok"), "T1", emptyList(), 1, null, 1L),
+        )
+        val catalog = CatalogData("", listOf(pack), emptyList(), emptyList(), items)
+        val mapping = MappingBundle(
+            schemaVersion = 1,
+            updatedAt = "",
+            componentToDrawable = mapOf(
+                "com.android.deskclock/com.android.BBKClock.Timer" to "it_clock",
+                "com.bbk.calendar/com.bbk.calendar.AltActivity" to "it_cal",
+                "com.example.ok/com.example.ok.Main" to "it_ok",
+            ),
+            packageToDrawable = mapOf(
+                "com.android.deskclock" to "it_clock",
+                "com.bbk.calendar" to "it_cal",
+                "com.example.ok" to "it_ok",
+            ),
+            aliases = emptyMap(),
+            regionByPackage = emptyMap(),
+            brandColors = emptyMap(),
+        )
+        val recipe = MixRecipe(id = "r1", name = "默认", primaryStyleId = "toast")
+        val commonExtras = CustomApkPacker.resolveCoreExtras(
+            recipe = recipe,
+            catalog = catalog,
+            mapping = mapping,
+            excludedComponents = emptySet(),
+            excludedPackages = excl.packagesLower,
+            includeFullCatalog = false,
+            excludedActivities = excl.activitiesLower,
+        )
+        assertEquals(listOf("it_ok"), commonExtras.map { it.itemId })
+
+        val fullExtras = CustomApkPacker.resolveCoreExtras(
+            recipe = recipe,
+            catalog = catalog,
+            mapping = mapping,
+            excludedComponents = emptySet(),
+            excludedPackages = excl.packagesLower,
+            includeFullCatalog = true,
+            excludedActivities = excl.activitiesLower,
+        )
+        assertEquals(listOf("it_ok"), fullExtras.map { it.itemId })
+
+        assertTrue(CustomApkPacker.shouldEmitGlobalApkMask(maskEnabled = true, hasKeepOriginal = false))
+        assertFalse(CustomApkPacker.shouldEmitGlobalApkMask(maskEnabled = true, hasKeepOriginal = true))
+        assertFalse(CustomApkPacker.shouldEmitGlobalApkMask(maskEnabled = false, hasKeepOriginal = false))
     }
 
     @Test
@@ -791,5 +940,206 @@ class CustomApkPackerTest {
         val f1 = (origamiPx[4 * w + 24] ushr 16) and 0xFF
         val f2 = (origamiPx[26 * w + 6] ushr 16) and 0xFF
         assertTrue("origami facets must differ in brightness ($f1 vs $f2)", kotlin.math.abs(f1 - f2) > 12)
+    }
+
+    @Test
+    fun writeUnsignedApkMappedSupportsMoreThan1024Slots() {
+        val tplCandidates = listOf(
+            File("online/assets/custom_tusi.dat"),
+            File("src/main/assets/custom_tusi.dat"),
+            File("app/src/main/assets/custom_tusi.dat"),
+        )
+        val tplFile = tplCandidates.firstOrNull { it.isFile }
+        assertNotNull("custom_tusi.dat must exist", tplFile)
+        val bundle = tplFile!!.inputStream().use { CustomApkPacker.readTemplateBundle(it) }
+        assertTrue("template must hold >1024 slots", bundle.placeholderCount >= 12288)
+
+        val dir = Files.createTempDirectory("custom-apk-1500-test").toFile()
+        try {
+            val unsigned = File(dir, "unsigned.apk")
+            val slotCount = 1500
+            val slotPngs = List(slotCount) { bundle.placeholderPng }
+            val mapping = LinkedHashMap<String, Int>(slotCount)
+            for (i in 0 until slotCount) {
+                mapping["com.demo.app$i/com.demo.app$i.Main"] = i
+            }
+            val written = CustomApkPacker.writeUnsignedApkMapped(
+                bundle = bundle,
+                unsignedOut = unsigned,
+                launcherIconPng = bundle.placeholderPng,
+                slotPngs = slotPngs,
+                componentToSlotIndex = mapping,
+            )
+            assertEquals(slotCount, written)
+            ZipFile(unsigned).use { zip ->
+                val appfilter = zip.getEntry("assets/appfilter.xml")
+                assertNotNull(appfilter)
+                val xml = zip.getInputStream(appfilter).bufferedReader().readText()
+                assertTrue(xml.contains("""drawable="toast_local_1499""""))
+                assertNotNull(zip.getEntry("res/drawable-nodpi-v4/toast_local_1499.png"))
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun resolveCoreExtrasExpandsCommonIconsBeyondT1T2ByPriority() {
+        val pack = CatalogPackMeta(
+            id = "toast",
+            name = "吐司拟物",
+            shortName = "拟物",
+            mode = "full",
+            mainCount = 6,
+            seriesCount = 1,
+            expectedSeriesCount = 1,
+            version = "1.0.0",
+            downloadUrl = "",
+            hasSeries = true,
+            isGlass = false,
+            isFangwu = false,
+            needsDarkBg = false,
+            bitIndex = 0,
+        )
+        val items = listOf(
+            CatalogItem("item_longtail", "LongTail", "工具", listOf("com.longtail"), "", emptyList(), 1, null, 1L),
+            CatalogItem("item_multicomp", "MultiComp", "工具", listOf("com.multi"), "", emptyList(), 1, null, 1L),
+            CatalogItem("item_series", "SeriesApp", "视频", listOf("com.ser"), "", emptyList(), 1, CatalogSeriesRef("video", "影视", "series_item_series", 1), 1L),
+            CatalogItem("item_sys", "SysApp", "系统", listOf("com.vivo.demo"), "", emptyList(), 1, null, 1L),
+            CatalogItem("item_t2", "T2App", "工具", listOf("com.t2"), "T2", emptyList(), 1, null, 1L),
+            CatalogItem("item_t1", "T1App", "社交", listOf("com.t1"), "T1", emptyList(), 1, null, 1L),
+        )
+        val catalog = CatalogData("", listOf(pack), emptyList(), emptyList(), items)
+        val mapping = MappingBundle(
+            schemaVersion = 1,
+            updatedAt = "",
+            componentToDrawable = mapOf(
+                "com.longtail/A" to "item_longtail",
+                "com.multi/A" to "item_multicomp",
+                "com.multi/B" to "item_multicomp",
+                "com.multi/C" to "item_multicomp",
+                "com.ser/A" to "item_series",
+                "com.vivo.demo/A" to "item_sys",
+                "com.t2/A" to "item_t2",
+                "com.t1/A" to "item_t1",
+            ),
+            packageToDrawable = emptyMap(),
+            aliases = emptyMap(),
+            regionByPackage = emptyMap(),
+            brandColors = emptyMap(),
+        )
+        val recipe = MixRecipe(id = "r1", name = "默认", primaryStyleId = "toast")
+
+        val allCommon = CustomApkPacker.resolveCoreExtras(
+            recipe = recipe,
+            catalog = catalog,
+            mapping = mapping,
+            excludedComponents = emptySet(),
+            excludedPackages = emptySet(),
+            includeFullCatalog = false,
+            commonExtraLimit = 10,
+        )
+        assertEquals(
+            listOf("item_t1", "item_t2", "item_sys", "item_multicomp", "item_series"),
+            allCommon.map { it.itemId },
+        )
+
+        val capped = CustomApkPacker.resolveCoreExtras(
+            recipe = recipe,
+            catalog = catalog,
+            mapping = mapping,
+            excludedComponents = emptySet(),
+            excludedPackages = emptySet(),
+            includeFullCatalog = false,
+            commonExtraLimit = 3,
+        )
+        assertEquals(listOf("item_t1", "item_t2", "item_sys"), capped.map { it.itemId })
+    }
+
+    @Test
+    fun customExportIdentityValidationSerializationAndApkPatching() {
+        val base = MixRecipe(
+            id = "r_coexist",
+            name = "暖阳方案",
+            primaryStyleId = "toast",
+            exportAppLabel = "拟物·暖阳",
+            exportPackageName = "com.demo.toast.warm",
+        )
+        val decoded = MixRecipe.fromJsonString(base.toJsonString(), fallbackId = "fallback")
+        assertEquals("拟物·暖阳", decoded.exportAppLabel)
+        assertEquals("com.demo.toast.warm", decoded.exportPackageName)
+        assertNotEquals(base.copy(exportPackageName = "").fingerprint(), base.fingerprint())
+        assertNotEquals(base.copy(exportAppLabel = "").fingerprint(), base.fingerprint())
+
+        val invalidJson = base.toJsonString().replace("com.demo.toast.warm", "bad_pkg")
+        assertEquals("", MixRecipe.fromJsonString(invalidJson).exportPackageName)
+
+        assertTrue(CustomApkPacker.validateExportPackageError("") == null)
+        assertTrue(CustomApkPacker.validateExportPackageError("com.alice.tusi.custom.toast_warm", "com.alice.tusi") == null)
+        assertTrue(CustomApkPacker.validateExportPackageError("com.demo.icons.glass", "com.alice.tusi") == null)
+        assertNotNull(CustomApkPacker.validateExportPackageError("com.alice.tusi", "com.alice.tusi"))
+        assertNotNull(CustomApkPacker.validateExportPackageError("com.alice.toast"))
+        assertNotNull(CustomApkPacker.validateExportPackageError("com.alice.toast.glass"))
+        assertNotNull(CustomApkPacker.validateExportPackageError("com.android.system"))
+        assertNotNull(CustomApkPacker.validateExportPackageError("com.example.default"))
+        assertNotNull(CustomApkPacker.validateExportPackageError("single"))
+        assertNotNull(CustomApkPacker.validateExportPackageError("com." + "a".repeat(130)))
+
+        val pack = CatalogPackMeta(
+            id = "toast",
+            name = "吐司拟物图标包",
+            shortName = "拟物",
+            mode = "full",
+            mainCount = 1,
+            seriesCount = 0,
+            expectedSeriesCount = 0,
+            version = "1.0.0",
+            downloadUrl = "",
+            hasSeries = false,
+            isGlass = false,
+            isFangwu = false,
+            needsDarkBg = false,
+            bitIndex = 0,
+        )
+        val catalog = CatalogData("", listOf(pack), emptyList(), emptyList(), emptyList())
+        assertEquals("拟物·暖阳", CustomApkPacker.resolveCustomAppLabel(base, catalog))
+        assertEquals("吐司拟物 · 自选", CustomApkPacker.resolveCustomAppLabel(base.copy(exportAppLabel = ""), catalog))
+        assertEquals("com.demo.toast.warm", CustomApkPacker.resolveTargetPackageName(base, "com.alice.tusi"))
+        assertEquals(
+            "com.alice.tusi.custom.toast_2",
+            CustomApkPacker.suggestCoexistPackageName(base, setOf("com.alice.tusi.custom.toast")),
+        )
+        val customSeg = CustomApkPacker.safeApkFileSegment("com.demo.toast.warm", "toast")
+        assertTrue(ApkInstallProvider.isCustomApkName("custom_pack_${customSeg}.apk"))
+
+        val tplCandidates = listOf(
+            File("online/assets/custom_tusi.dat"),
+            File("src/main/assets/custom_tusi.dat"),
+            File("app/src/main/assets/custom_tusi.dat"),
+        )
+        val tplFile = tplCandidates.firstOrNull { it.isFile }
+        assertNotNull("custom_tusi.dat must exist", tplFile)
+        val bundle = tplFile!!.inputStream().use { CustomApkPacker.readTemplateBundle(it) }
+        val dir = Files.createTempDirectory("custom-apk-identity-test").toFile()
+        try {
+            val unsigned = File(dir, "unsigned.apk")
+            CustomApkPacker.writeUnsignedApk(
+                bundle = bundle,
+                unsignedOut = unsigned,
+                launcherIconPng = bundle.placeholderPng,
+                componentToPng = mapOf("com.tencent.mm/com.tencent.mm.ui.LauncherUI" to bundle.placeholderPng),
+                appLabel = CustomApkPacker.resolveCustomAppLabel(base, catalog),
+                packageName = CustomApkPacker.resolveTargetPackageName(base, "com.alice.tusi"),
+            )
+            ZipFile(unsigned).use { zip ->
+                val manifestText = zip.getInputStream(zip.getEntry("AndroidManifest.xml")).readBytes().toString(Charsets.UTF_16LE)
+                val arscText = zip.getInputStream(zip.getEntry("resources.arsc")).readBytes().toString(Charsets.UTF_16LE)
+                assertTrue("manifest must contain custom label", manifestText.contains("拟物·暖阳"))
+                assertTrue("manifest must contain custom package", manifestText.contains("com.demo.toast.warm"))
+                assertTrue("resources.arsc must contain custom package", arscText.contains("com.demo.toast.warm"))
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }
