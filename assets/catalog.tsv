@@ -230,7 +230,7 @@ icone53e26f3	小布指令	系统	com.coloros.shortcuts
 icon4c1dcaff	小游戏	游戏	com.fdg.flashplay.farsee com.meizu.flyme.dsgame com.nearme.play com.oplus.play	
 icon642b8619	一加社区	社交	com.oneplus.bbs	
 icon891a20f7	云服务	办公	com.bbk.cloud com.heytap.cloud com.samsung.android.scloud com.smartisanos.cloudsync	s_b6904335831fdec580573252e2fd41de
-icon2ac7d03b	智能家居	生活服务	com.heytap.smarthome com.huawei.smarthome com.vivo.vhome	
+icon2ac7d03b	华为智慧生活	生活服务	com.heytap.smarthome com.huawei.smarthome	
 iconcafbfaaf	智行火车票	出行	com.yipiao	s_2a71643acfe07d62546e2f5b0bc60af9
 icon7168d3b6	中国建设银行	金融	com.chinamworld.main	s_3f8fa55a0df0e35440455a1b861ca982
 icond79aaee0	中国工商银行	金融	com.icbc	s_7add94881e0ceafb1ec56fdc50b5fb9d
@@ -9353,3 +9353,4 @@ app_gty_ios27_0c8787	IOS 27	个性化	com.gty.ios27
 app_pianomax_app_cd5311	PianoMax	音乐	com.pianomax.app	
 app_openselena_libreget_8b6df4	LibreGet	工具	com.openselena.libreget	
 app_filmvinyl_music_74e758	黑胶之声	音乐	com.filmvinyl.music	
+app_vivo_vhome	vivo 智慧生活	智能设备	com.vivo.vhome	

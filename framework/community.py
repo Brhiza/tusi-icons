@@ -147,7 +147,7 @@ def _read_zip_member_limited(zf: ZipFile, info, max_bytes: int, remaining_total:
 
 def _load_style_labels(root: Path) -> dict:
     labels = dict(DEFAULT_STYLES)
-    studio_styles = Path(root).parent / 'tusi-studio/studio/styles.json'
+    studio_styles = Path(root).parent / 'tusi-icons-studio/studio/styles.json'
     if studio_styles.is_file():
         try:
             raw = json.loads(studio_styles.read_text(encoding='utf-8'))
