@@ -36,8 +36,12 @@ class CheckCommunity {
         assert CommunityPolicy.inferPackageFromFilename("wechat.png") == null;
         assert CommunityPolicy.inferPackageFromFilename("icons/bad.txt") == null;
 
-        // Sanitization
+        // Sanitization (including C1 and BiDi controls)
         assert "阿吐".equals(CommunityPolicy.sanitizeAuthorName("  阿吐\n\t "));
+        assert "ab".equals(CommunityPolicy.sanitizeText("a\u0085\u202E\u2066\u200F\u061C\uFEFFb", 10));
+        assert !CommunityPolicy.isSafeZipEntryName("icons/a\u202Eb.png");
+        assert !CommunityPolicy.isSafeZipEntryName("icons/a\u009Bb.png");
+        assert !CommunityPolicy.isSafeZipEntryName("icons/" + "a".repeat(260) + ".png");
         assert CommunityPolicy.sanitizeAuthorName("a".repeat(40)).length() == CommunityPolicy.MAX_AUTHOR_NAME_LEN;
         assert "creator".equals(CommunityPolicy.safeFileSlug("!!!"));
         assert "alice-123".equals(CommunityPolicy.safeFileSlug("Alice 123"));

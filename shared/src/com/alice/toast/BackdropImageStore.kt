@@ -9,12 +9,16 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
 import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Collections
-import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
 
 /**
  * Loads, caches, analyzes, and manages built-in WebP material plates (assets/backdrops/)
@@ -291,20 +295,18 @@ class BackdropImageStore private constructor() {
                 try {
                     val lum = measureCenterLuminance(normalized)
                     val isDark = lum < 128f
-                    val id = String.format(Locale.US, "p%d_%x", System.currentTimeMillis(), abs(uri.toString().hashCode()) and 0xFFF)
+                    val id = "p_${UUID.randomUUID().toString().replace("-", "").take(12)}"
                     val label = sanitizeLabel(queryDisplayName(ctx, uri))
                     val dir = customDir(ctx)
                     if (!dir.isDirectory && !dir.mkdirs()) return null
                     val outFile = File(dir, "$id.png")
+                    val bos = ByteArrayOutputStream()
+                    if (!normalized.compress(Bitmap.CompressFormat.PNG, 100, bos)) {
+                        return null
+                    }
                     try {
-                        outFile.outputStream().use { output ->
-                            if (!normalized.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                                outFile.delete()
-                                return null
-                            }
-                        }
+                        writeAtomicBytes(outFile, bos.toByteArray())
                     } catch (_: IOException) {
-                        outFile.delete()
                         return null
                     }
                     val existing = ArrayList(listCustomPlates(ctx))
@@ -391,6 +393,35 @@ class BackdropImageStore private constructor() {
                     .append(if (info.isDark) '1' else '0')
             }
             ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putString(PREF_INDEX, sb.toString()).apply()
+        }
+
+        private fun writeAtomicBytes(dest: File, bytes: ByteArray) {
+            val parent = dest.parentFile ?: throw IOException("Invalid target directory")
+            if (!parent.isDirectory && !parent.mkdirs()) {
+                throw IOException("Cannot create custom backdrop directory")
+            }
+            val tmp = File.createTempFile(".${dest.name}.", ".tmp", parent)
+            try {
+                FileOutputStream(tmp).use { fos ->
+                    fos.write(bytes)
+                    fos.flush()
+                    runCatching { fos.fd.sync() }
+                }
+                try {
+                    Files.move(
+                        tmp.toPath(),
+                        dest.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    if (!tmp.renameTo(dest)) {
+                        throw IOException("Atomic replace failed")
+                    }
+                }
+            } finally {
+                if (tmp.exists()) tmp.delete()
+            }
         }
 
         private fun customDir(ctx: Context): File = File(ctx.filesDir, CUSTOM_DIR)

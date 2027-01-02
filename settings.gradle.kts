@@ -23,7 +23,17 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven { url = uri("https://brhiza.github.io/orange-ui/maven") }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
 rootProject.name = "tusi-icons"
+include(
+    ":core-iconkit",
+    ":core-design",
+    ":core-deploy",
+    ":core-studio",
+    ":app-online",
+    ":app-offline",
+    ":app-assistant",
+)

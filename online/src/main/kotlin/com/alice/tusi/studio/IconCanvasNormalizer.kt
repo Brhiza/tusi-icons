@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import com.alice.tusi.catalog.SecurityIo
 import iconkit.ThemeArchive
 import iconkit.ThemeVendorRules
 import java.io.ByteArrayOutputStream
@@ -22,6 +23,35 @@ object IconCanvasNormalizer {
     const val ALPHA_CUTOFF = 12
     const val MIN_REAL_SIDE = 16
     const val IDEMPOTENT_TOLERANCE_PX = 4
+    private const val MAX_DECODE_EDGE = 8192
+    private const val MAX_MEASURE_PIXELS = 4_096L * 4_096L
+
+    internal fun decodeBoundedBitmap(bytes: ByteArray, targetMaxPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (
+            bounds.outWidth <= 0 ||
+            bounds.outHeight <= 0 ||
+            bounds.outWidth > MAX_DECODE_EDGE ||
+            bounds.outHeight > MAX_DECODE_EDGE
+        ) {
+            return null
+        }
+        val sample = SecurityIo.computeSampleSize(
+            outWidth = bounds.outWidth,
+            outHeight = bounds.outHeight,
+            maxPx = targetMaxPx,
+            maxDecodedPixels = MAX_MEASURE_PIXELS,
+        )
+        return runCatching {
+            BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = sample },
+            )
+        }.getOrNull()
+    }
 
     data class NormalizedGeometry(
         val srcLeft: Int,
@@ -41,7 +71,10 @@ object IconCanvasNormalizer {
         height: Int,
         alphaCutoff: Int = ALPHA_CUTOFF,
     ): IntArray? {
-        if (width <= 0 || height <= 0 || pixels.size < width * height) return null
+        val totalPixels = width.toLong() * height.toLong()
+        if (width <= 0 || height <= 0 || totalPixels > MAX_MEASURE_PIXELS || pixels.size.toLong() < totalPixels) {
+            return null
+        }
         var minX = width
         var minY = height
         var maxX = -1
@@ -144,7 +177,7 @@ object IconCanvasNormalizer {
     private fun measureOpaqueBounds(bmp: Bitmap): IntArray? {
         val w = bmp.width
         val h = bmp.height
-        if (w <= 0 || h <= 0) return null
+        if (w <= 0 || h <= 0 || w.toLong() * h.toLong() > MAX_MEASURE_PIXELS) return null
         val px = IntArray(w * h)
         bmp.getPixels(px, 0, w, 0, 0, w, h)
         return computeOpaqueBounds(px, w, h, ALPHA_CUTOFF)
@@ -155,7 +188,7 @@ object IconCanvasNormalizer {
      * Already-normalized 280/288 icons are returned untouched without re-encoding.
      */
     fun normalizePngBytesTo288(rawBytes: ByteArray): ByteArray {
-        val raw = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return rawBytes
+        val raw = decodeBoundedBitmap(rawBytes, targetMaxPx = STANDARD_CANVAS * 2) ?: return rawBytes
         var outBmp: Bitmap? = null
         return try {
             val geom = computeNormalizedGeometry(

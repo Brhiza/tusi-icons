@@ -147,7 +147,8 @@ class CheckThemes {
         check("one".equals(rescued.get("c.d.One")) && "two".equals(rescued.get("c.d.Two")), "多图包应产出完整 Activity 名");
         check("contacts".equals(rescued.get("e.f")), "多图包单槽兜底应避开拨号入口");
         check("dial".equals(rescued.get("e.f.DialerActivity")), "拨号入口应保留独立 Activity 映射");
-        check("local".equals(rescued.get("m.n.New")), "手动自选入口支持 Activity 名时应同时输出启动类");
+        check("local".equals(rescued.get("m.n")) && !rescued.containsKey("m.n.New"),
+                "手动自选单图入口只应输出包名、不输出多余启动类: " + rescued);
 
         // Verify device-only single-icon apps, hidden installed system packages, and shared SDK class protection.
         String devXml = "<resources>"
@@ -172,11 +173,11 @@ class CheckThemes {
         LinkedHashMap<String, String> devDeduped = ThemeVendorRules.deduplicateDeviceEntries(
                 ThemeArchive.Format.ITZ, devResolved, devVisible, devInstalled);
         check("ico_single".equals(devDeduped.get("com.demo.single"))
-                && "ico_single".equals(devDeduped.get("com.demo.single.MainActivity")),
-                "仅本机单图应用应同时输出包名与启动类: " + devDeduped);
+                && !devDeduped.containsKey("com.demo.single.MainActivity"),
+                "仅本机单图应用只应输出包名、不输出多余启动类: " + devDeduped);
         check("ico_hidden".equals(devDeduped.get("com.vivo.hidden"))
-                && "ico_hidden".equals(devDeduped.get("com.vivo.hidden.MainEmptyActivity")),
-                "已安装的隐藏系统包应同时输出包名与启动类: " + devDeduped);
+                && !devDeduped.containsKey("com.vivo.hidden.MainEmptyActivity"),
+                "已安装的隐藏系统单图包只应输出包名、不输出多余启动类: " + devDeduped);
         check("ico_game_a".equals(devDeduped.get("com.game.a"))
                 && "ico_game_b".equals(devDeduped.get("com.game.b"))
                 && !devDeduped.containsKey("com.unity3d.player.UnityPlayerActivity"),
@@ -230,8 +231,9 @@ class CheckThemes {
                 && "toast_red_comic".equals(dragonRes.get("com.kylin.read"))
                 && !dragonRes.containsKey("com.dragon.read.pages.splash.SplashActivity"),
                 "共享 SplashActivity 在手选覆盖时仍绝不能输出类名键: " + dragonRes);
-        check("ico_solo".equals(dragonRes.get("com.solo.app.MainActivity")),
-                "独享启动类应正常输出类名键: " + dragonRes);
+        check("ico_solo".equals(dragonRes.get("com.solo.app"))
+                && !dragonRes.containsKey("com.solo.app.MainActivity"),
+                "普通单图应用只应输出包名、不输出多余启动类: " + dragonRes);
         check(dragonRules.isActivityClassUsedByOtherPackage("com.dragon.read", "com.dragon.read.pages.splash.SplashActivity")
                 && dragonRules.isActivityClassUsedByOtherPackage("com.other.pkg", "com.dragon.read.pages.splash.SplashActivity")
                 && !dragonRules.isActivityClassUsedByOtherPackage("com.solo.app", "com.solo.app.MainActivity"),
@@ -319,9 +321,10 @@ class CheckThemes {
                 && "icon1d297775".equals(nsRes.get("com.reddit.frontpage"))
                 && !nsRes.containsKey("launcher.default"),
                 "短/混淆启动类不应输出为独立类名键: " + nsRes);
-        check("icondd7cdd81".equals(nsRes.get("com.byd.aeri.splash.module_splash.activity.LaunchActivity"))
-                && "icondd7cdd81".equals(nsRes.get("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity")),
-                "无主子命名空间多别名应继续放行: " + nsRes);
+        check("icondd7cdd81".equals(nsRes.get("com.byd.aeri.caranywhere"))
+                && !nsRes.containsKey("com.byd.aeri.splash.module_splash.activity.LaunchActivity")
+                && !nsRes.containsKey("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity"),
+                "单图标多别名应用只应输出包名、不输出多余启动类: " + nsRes);
         check(nsRules.isActivityClassUsedByOtherPackage("com.ucmobile.lite", "com.UCMobile.main.Activity18thLaunch")
                 && nsRules.isActivityClassUsedByOtherPackage("nu.gpu.nagram", "org.telegram.messenger.BlueIcon")
                 && nsRules.isActivityClassUsedByOtherPackage("com.topjohnwu.magisk", "a.c")
@@ -369,10 +372,22 @@ class CheckThemes {
         Map<String, String> guardInput = new LinkedHashMap<>();
         guardInput.put("com.ss.android.ugc.aweme", "douyin");
         guardInput.put("com.ss.android.ugc.lifeservices", "dss");
+        guardInput.put("io.legado.app.release", "legado");
+        guardInput.put("io.legado.app.Archive", "legado");
+        guardInput.put("com.alice.toast.sugar", "sugar");
+        guardInput.put("com.follow.clash.dev", "clash");
+        guardInput.put("com.sinyee.babybus.world", "babybus");
+        guardInput.put("io.dcloud.H514D19D6", "dcloud");
+        guardInput.put("org.chromium.webapk.a05fa3d75fbd3c674_v2", "webapk");
+        guardInput.put("com.chaozh.iReader.dj", "ireader");
         guardInput.put("com.ss.android.ugc.aweme.splash.SplashActivity", "douyin");
         guardInput.put("com.dragon.read.pages.splash.SplashActivity", "fanqie");
         guardInput.put("com.unity3d.player.UnityPlayerActivity", "game");
+        guardInput.put("io.legado.app.ui.welcome.WelcomeActivity", "legado");
         guardInput.put("com.alice.toast.MainActivity", "self");
+        guardInput.put("io.dcloud.PandoraEntry", "dcloud");
+        guardInput.put("org.chromium.webapk.shell_apk.MainActivity", "webapk");
+        guardInput.put("com.chaozh.iReader.ui.activity.WelcomeActivity", "ireader");
         guardInput.put("android.app.AppDetailsActivity", "details");
         ThemeArchive.Renderer guardRenderer = new ThemeArchive.Renderer() {
             @Override public void icon(String key, OutputStream out) throws IOException {
@@ -385,26 +400,60 @@ class CheckThemes {
         ByteArrayOutputStream itzGuardOut = new ByteArrayOutputStream();
         ThemeArchive.write(itzGuardOut, ThemeArchive.Format.ITZ, "Guard", "Guard", "Brhiza", "1.0.0", guardInput, guardRenderer, null);
         Set<String> itzGuardNames = entries(itzGuardOut.toByteArray(), "ITZ_GUARD").keySet();
-        check(itzGuardNames.contains("icons/com.ss.android.ugc.aweme.png")
-                && itzGuardNames.contains("icons/com.ss.android.ugc.lifeservices.png")
-                && !itzGuardNames.contains("icons/com.ss.android.ugc.aweme.splash.SplashActivity.png")
-                && !itzGuardNames.contains("icons/com.dragon.read.pages.splash.SplashActivity.png")
-                && !itzGuardNames.contains("icons/com.unity3d.player.UnityPlayerActivity.png")
-                && !itzGuardNames.contains("icons/com.alice.toast.MainActivity.png")
-                && !itzGuardNames.contains("icons/android.app.AppDetailsActivity.png"),
-                "ThemeArchive.write ITZ 兜底未拦截共享 SDK/引擎类名");
+        for (String pkg : new String[]{
+                "com.ss.android.ugc.aweme", "com.ss.android.ugc.lifeservices",
+                "io.legado.app.release", "io.legado.app.Archive", "com.alice.toast.sugar",
+                "com.follow.clash.dev", "com.sinyee.babybus.world", "io.dcloud.H514D19D6",
+                "org.chromium.webapk.a05fa3d75fbd3c674_v2", "com.chaozh.iReader.dj"}) {
+            check(itzGuardNames.contains("icons/" + pkg + ".png"), "ThemeArchive.write ITZ 误删包名: " + pkg);
+        }
+        for (String cls : new String[]{
+                "com.ss.android.ugc.aweme.splash.SplashActivity",
+                "com.dragon.read.pages.splash.SplashActivity",
+                "com.unity3d.player.UnityPlayerActivity",
+                "io.legado.app.ui.welcome.WelcomeActivity",
+                "com.alice.toast.MainActivity",
+                "io.dcloud.PandoraEntry",
+                "org.chromium.webapk.shell_apk.MainActivity",
+                "com.chaozh.iReader.ui.activity.WelcomeActivity",
+                "android.app.AppDetailsActivity"}) {
+            check(!itzGuardNames.contains("icons/" + cls + ".png"), "ThemeArchive.write ITZ 兜底未拦截共享 SDK/引擎类名: " + cls);
+        }
         ByteArrayOutputStream mtzGuardOut = new ByteArrayOutputStream();
         ThemeArchive.write(mtzGuardOut, ThemeArchive.Format.MTZ, "Guard", "Guard", "Brhiza", "1.0.0", guardInput, guardRenderer, null);
         Map<String, byte[]> mtzGuardOuter = entries(mtzGuardOut.toByteArray(), "MTZ_GUARD_OUTER");
         check(mtzGuardOuter.containsKey("icons"), "MTZ 缺少 icons");
         Set<String> mtzGuardIcons = entries(mtzGuardOuter.get("icons"), "MTZ_GUARD_ICONS").keySet();
-        check(mtzGuardIcons.contains("res/drawable-xxhdpi/com.ss.android.ugc.aweme.png")
-                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.ss.android.ugc.aweme.splash.SplashActivity.png")
-                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.dragon.read.pages.splash.SplashActivity.png")
-                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.unity3d.player.UnityPlayerActivity.png")
-                && !mtzGuardIcons.contains("res/drawable-xxhdpi/com.alice.toast.MainActivity.png")
-                && !mtzGuardIcons.contains("res/drawable-xxhdpi/android.app.AppDetailsActivity.png"),
-                "ThemeArchive.write MTZ 兜底未拦截共享 SDK/引擎类名");
+        for (String pkg : new String[]{
+                "com.ss.android.ugc.aweme", "com.ss.android.ugc.lifeservices",
+                "io.legado.app.release", "io.legado.app.Archive", "com.alice.toast.sugar",
+                "com.follow.clash.dev", "com.sinyee.babybus.world", "io.dcloud.H514D19D6",
+                "org.chromium.webapk.a05fa3d75fbd3c674_v2", "com.chaozh.iReader.dj"}) {
+            check(mtzGuardIcons.contains("res/drawable-xxhdpi/" + pkg + ".png"), "ThemeArchive.write MTZ 误删包名: " + pkg);
+        }
+        for (String cls : new String[]{
+                "com.ss.android.ugc.aweme.splash.SplashActivity",
+                "com.dragon.read.pages.splash.SplashActivity",
+                "com.unity3d.player.UnityPlayerActivity",
+                "io.legado.app.ui.welcome.WelcomeActivity",
+                "com.alice.toast.MainActivity",
+                "io.dcloud.PandoraEntry",
+                "org.chromium.webapk.shell_apk.MainActivity",
+                "com.chaozh.iReader.ui.activity.WelcomeActivity",
+                "android.app.AppDetailsActivity"}) {
+            check(!mtzGuardIcons.contains("res/drawable-xxhdpi/" + cls + ".png"), "ThemeArchive.write MTZ 兜底未拦截共享 SDK/引擎类名: " + cls);
+        }
+        Map<String, String> protectedInput = new LinkedHashMap<>();
+        protectedInput.put("com.unity3d.player.custompkg", "custom");
+        protectedInput.put("com.unity3d.player.UnityPlayerActivity", "game");
+        ByteArrayOutputStream protOut = new ByteArrayOutputStream();
+        ThemeArchive.write(protOut, ThemeArchive.Format.ITZ, "Prot", "Prot", "Brhiza", "1.0.0",
+                ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, protectedInput, guardRenderer, null,
+                null, false, false, false, false, true, 17, Set.of("com.unity3d.player.custompkg"));
+        Set<String> protNames = entries(protOut.toByteArray(), "ITZ_PROTECTED").keySet();
+        check(protNames.contains("icons/com.unity3d.player.custompkg.png")
+                && !protNames.contains("icons/com.unity3d.player.UnityPlayerActivity.png"),
+                "protectedPackages 结构豁免异常: " + protNames);
 
         // Verify camera packet shortcut never steals package-level fallback from stock camera.
         String cameraPacketXml = "<resources>"
@@ -512,12 +561,13 @@ class CheckThemes {
         hyperSrc.put("com.android.calendar", "cal");
         hyperSrc.put("com.miui.supermarket", "explicit_market");
         LinkedHashMap<String, String> mtzExpanded = ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, hyperSrc);
-        check(mtzExpanded.size() == 40, "HyperOS 应补齐 24 个缺失别名（含 com.xiaomi.calendar 与 OS4 v17 别名）并保留显式映射，实际 " + mtzExpanded.size());
+        check(mtzExpanded.size() == 41, "HyperOS 应补齐 25 个缺失别名（含 com.xiaomi.calendar 与 OS4 v17/安全中心扫描别名）并保留显式映射，实际 " + mtzExpanded.size());
         check("explicit_market".equals(mtzExpanded.get("com.miui.supermarket")), "已有显式别名不应被覆盖");
         check("weather".equals(mtzExpanded.get("com.miui.weather"))
                 && "sec".equals(mtzExpanded.get("com.miui.securitycenter"))
                 && "sec".equals(mtzExpanded.get("com.miui.securitycenter.Main"))
                 && "sec".equals(mtzExpanded.get("com.miui.securitycenter.MainActivity"))
+                && "sec".equals(mtzExpanded.get("com.miui.securityscan.MainActivity"))
                 && "theme".equals(mtzExpanded.get("com.miui.thememanagerstore.ThemeResourceTabActivity"))
                 && "settings".equals(mtzExpanded.get("com.android.settings.wifi.WifiProvider"))
                 && "dial".equals(mtzExpanded.get("com.android.phone"))
@@ -533,7 +583,7 @@ class CheckThemes {
                 ThemeArchive.Format.MTZ, Map.of("com.android.thememanager", "theme_fb"));
         check("theme_fb".equals(themeRev.get("com.miui.themestore")), "com.android.thememanager 应反向补齐 com.miui.themestore");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.MTZ, mtzExpanded).equals(mtzExpanded), "HyperOS 别名扩展须幂等");
-        check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK, hyperSrc).size() == 40, "MAGISK 应扩展 HyperOS 别名");
+        check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK, hyperSrc).size() == 41, "MAGISK 应扩展 HyperOS 别名");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.MAGISK_VIVO, hyperSrc).size() == hyperSrc.size(),
                 "MAGISK_VIVO 不应扩展 HyperOS 别名");
         check(ThemeArchive.expandAliases(ThemeArchive.Format.ZIP, hyperSrc).size() == hyperSrc.size(),
@@ -2208,7 +2258,7 @@ class CheckThemes {
                     "MTZ com.android.settings 缺少新增 HyperOS 设置图标: " + name);
         }
 
-        // Single-icon multi-alias package (e.g. BYD Dynasty/Sea icon switcher) emits unambiguous sibling classes.
+        // Single-icon multi-alias packages emit only the package name; multi-icon packages keep unambiguous activity classes.
         String aliasXml = "<resources>"
                 + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.LaunchActivity}' drawable='icondd7cdd81'/>"
                 + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity}' drawable='icondd7cdd81'/>"
@@ -2222,18 +2272,31 @@ class CheckThemes {
                 Map.of(), Map.of(), Set.of());
         Map<String, String> fullAliasMap = aliasRules.themeEntries(null, true, new TreeSet<>());
         check("icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.caranywhere"))
-                && "icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.splash.module_splash.activity.LaunchActivity"))
-                && "icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity"))
-                && "icondd7cdd81".equals(fullAliasMap.get("com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity"))
+                && !fullAliasMap.containsKey("com.byd.aeri.splash.module_splash.activity.LaunchActivity")
+                && !fullAliasMap.containsKey("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity")
+                && !fullAliasMap.containsKey("com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity")
                 && !fullAliasMap.containsKey("a.b.Main")
                 && !fullAliasMap.containsKey("com.unity3d.player.UnityPlayerActivity"),
-                "完整图库应补写单图标多别名 Activity 且排除单入口与撞名 SDK 类: " + fullAliasMap);
+                "单图标多别名包只应输出包名、不输出多余启动类: " + fullAliasMap);
         Set<String> bydVis = Set.of("com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.LaunchActivity");
         Set<String> bydInst = Set.of("com.byd.aeri.caranywhere");
         Map<String, String> devAliasMap = aliasRules.themeEntries(bydVis, bydInst, true, new TreeSet<>());
-        check("icondd7cdd81".equals(devAliasMap.get("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity"))
-                && "icondd7cdd81".equals(devAliasMap.get("com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity")),
-                "仅本机模式下已装多别名单图标包也应保留全部同图标切换别名: " + devAliasMap);
+        check("icondd7cdd81".equals(devAliasMap.get("com.byd.aeri.caranywhere"))
+                && !devAliasMap.containsKey("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity")
+                && !devAliasMap.containsKey("com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity"),
+                "仅本机模式下单图标多别名包也只应输出包名: " + devAliasMap);
+        String bydMultiXml = "<resources>"
+                + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity}' drawable='app_byd_dynasty'/>"
+                + "<item component='ComponentInfo{com.byd.aeri.caranywhere/com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity}' drawable='app_byd_sea'/>"
+                + "</resources>";
+        PackMapping bydMultiRules = new PackMapping(
+                new ByteArrayInputStream(bydMultiXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), Map.of(), Set.of());
+        Map<String, String> bydMultiMap = bydMultiRules.themeEntries(null, true, new TreeSet<>());
+        check("app_byd_dynasty".equals(bydMultiMap.get("com.byd.aeri.caranywhere"))
+                && "app_byd_dynasty".equals(bydMultiMap.get("com.byd.aeri.splash.module_splash.activity.DynastyLaunchActivity"))
+                && "app_byd_sea".equals(bydMultiMap.get("com.byd.aeri.splash.module_splash.activity.SeaLaunchActivity")),
+                "多图标比亚迪切换包应保留安全 Activity 类名: " + bydMultiMap);
 
         // #58 OS auto-detection helpers + explicit miuiUiVersion overload.
         check(ThemeArchive.detectVivoLegacy1x1ClockHands("OriginOS 5", "15.0.1.462", true, 35), "Vivo OS5 应返回 legacy=true");
@@ -2600,6 +2663,124 @@ class CheckThemes {
                 Set.of("com.sukisu.nova/com.sukisu.nova.ui.zzrandom1234ActivityAliasDefaultStatic"),
                 true, new TreeSet<>()).get("com.sukisu.nova")),
                 "com.sukisu.nova 随机别名应通过包级兜底命中 toast_root_sukisu_nova");
+
+        // Partial manual override on single-icon multi-entry packages must not overwrite sibling entries.
+        String dualXml = "<resources>"
+                + "<item component='ComponentInfo{com.demo.dual/com.demo.dual.A}' drawable='ico_orig'/>"
+                + "<item component='ComponentInfo{com.demo.dual/com.demo.dual.B}' drawable='ico_orig'/>"
+                + "<item component='ComponentInfo{com.demo.dual2/com.demo.dual2.A}' drawable='ico_orig'/>"
+                + "</resources>";
+        Set<String> dualVis = Set.of(
+                "com.demo.dual/com.demo.dual.A",
+                "com.demo.dual/com.demo.dual.B",
+                "com.demo.dual2/com.demo.dual2.A",
+                "com.demo.dual2/com.demo.dual2.B",
+                "com.demo.dual3/com.demo.dual3.A",
+                "com.demo.dual3/com.demo.dual3.B");
+        Map<String, String> dualChoices = Map.of(
+                "com.demo.dual/com.demo.dual.A", "ico_custom",
+                "com.demo.dual2/com.demo.dual2.A", "ico_custom",
+                "com.demo.dual3/com.demo.dual3.A", "ico_custom");
+        PackMapping dualRules = new PackMapping(
+                new ByteArrayInputStream(dualXml.getBytes(StandardCharsets.UTF_8)),
+                Map.of(), dualChoices, dualVis);
+        Map<String, String> dualFull = dualRules.themeEntries(null, true, new TreeSet<>());
+        check("ico_orig".equals(dualFull.get("com.demo.dual"))
+                && "ico_custom".equals(dualFull.get("com.demo.dual.A"))
+                && "ico_orig".equals(dualFull.get("com.demo.dual.B")),
+                "全量模式单图双入口只手选1枚不应覆盖兄弟入口: " + dualFull);
+        Map<String, String> dualDev = dualRules.themeEntries(dualVis, true, new TreeSet<>());
+        check("ico_orig".equals(dualDev.get("com.demo.dual"))
+                && "ico_custom".equals(dualDev.get("com.demo.dual.A"))
+                && "ico_orig".equals(dualDev.get("com.demo.dual.B")),
+                "本机模式单图双入口只手选1枚不应覆盖兄弟入口: " + dualDev);
+        check("ico_orig".equals(dualDev.get("com.demo.dual2"))
+                && "ico_custom".equals(dualDev.get("com.demo.dual2.A")),
+                "含未适配兄弟入口时包级兜底应保留原图且仅手选类名输出新图: " + dualDev);
+        check(!dualDev.containsKey("com.demo.dual3")
+                && "ico_custom".equals(dualDev.get("com.demo.dual3.A")),
+                "原本未适配双入口仅手选1枚不应输出包级槽位波及未适配兄弟: " + dualDev);
+
+        // Fixed-point vendor alias closure, new safe vendor aliases, and removed cross-package hijack aliases.
+        LinkedHashMap<String, String> fmExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.MTZ, Map.of("com.miui.fmradio", "ico_fm"));
+        check("ico_fm".equals(fmExp.get("com.miui.fm"))
+                && "ico_fm".equals(fmExp.get("com.miui.fmservice")),
+                "HyperOS fmradio 应固定点展开 fm 与 fmservice: " + fmExp);
+        LinkedHashMap<String, String> calcExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.ITZ, Map.of("com.android.bbkcalculator", "ico_calc"));
+        check("ico_calc".equals(calcExp.get("com.vivo.calculator"))
+                && "ico_calc".equals(calcExp.get("com.bbk.calculator")),
+                "vivo bbkcalculator 应固定点展开 vivo.calculator 与 bbk.calculator: " + calcExp);
+        LinkedHashMap<String, String> walletExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.MTZ, Map.of("com.mipay.wallet", "ico_wallet"));
+        check(!walletExp.containsKey("com.xiaomi.jr.app.MiFinanceActivity"),
+                "HyperOS 不得将 com.mipay.wallet 展开到冲突类名 com.xiaomi.jr.app.MiFinanceActivity: " + walletExp);
+        LinkedHashMap<String, String> shopExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.MTZ, Map.of("com.xiaomi.shop", "ico_shop"));
+        check(!shopExp.containsKey("com.xiaomi.shop.activity.MainTabActivity"),
+                "HyperOS 不得将 com.xiaomi.shop 展开到跨包冲突类名 MainTabActivity: " + shopExp);
+        LinkedHashMap<String, String> hwFlashExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.HWT, Map.of("com.huawei.HwMultiScreenShot", "ico_flash"));
+        check("ico_flash".equals(hwFlashExp.get("com.android.systemui.flashlight.FlashlightActivity")),
+                "HWT 应展开 com.huawei.HwMultiScreenShot -> FlashlightActivity: " + hwFlashExp);
+        LinkedHashMap<String, String> vivoGalleryExp = ThemeArchive.expandAliases(
+                ThemeArchive.Format.ITZ, Map.of("com.vivo.gallery", "ico_gallery"));
+        check("ico_gallery".equals(vivoGalleryExp.get("com.android.gallery3d.vivo.GalleryTabActivity")),
+                "ITZ 应展开 com.vivo.gallery -> GalleryTabActivity: " + vivoGalleryExp);
+        LinkedHashMap<String, String> colorStkSupp = ThemeArchive.supplementSystemSlots(
+                ThemeArchive.Format.COLOR, Map.of(), id -> "icon6c952945".equals(id) ? id : null,
+                Set.of("com.android.stk"));
+        check("icon6c952945".equals(colorStkSupp.get("com.android.stk")),
+                "COLOR 兜底应包含 com.android.stk -> icon6c952945: " + colorStkSupp);
+
+        // io.dcloud.uniapp. SDK prefix guard + Result.sdkSkipped counter.
+        check(PackMapping.isSharedSdkActivityName("io.dcloud.uniapp.UniAppActivity"),
+                "SHARED_SDK_ACTIVITY_PREFIXES 应包含 io.dcloud.uniapp.");
+        Map<String, String> uniProtInput = new LinkedHashMap<>();
+        uniProtInput.put("io.dcloud.uniapp.custompkg", "custom_uni");
+        uniProtInput.put("io.dcloud.uniapp.UniAppActivity", "uni_act");
+        ByteArrayOutputStream uniProtOut = new ByteArrayOutputStream();
+        ThemeArchive.Result uniProtRes = ThemeArchive.write(
+                uniProtOut, ThemeArchive.Format.ITZ, "UniProt", "UniProt", "Brhiza", "1.0.0",
+                ThemeArchive.DEFAULT_COLOR_EDITOR_VERSION, uniProtInput, guardRenderer, null,
+                null, false, false, false, false, true, 17, Set.of("io.dcloud.uniapp.custompkg"));
+        Set<String> uniProtNames = entries(uniProtOut.toByteArray(), "ITZ_UNI_PROT").keySet();
+        check(uniProtNames.contains("icons/io.dcloud.uniapp.custompkg.png")
+                && !uniProtNames.contains("icons/io.dcloud.uniapp.UniAppActivity.png")
+                && uniProtRes.sdkSkipped == 1,
+                "protectedPackages 豁免与 sdkSkipped 计数异常: skipped=" + uniProtRes.sdkSkipped + " names=" + uniProtNames);
+
+        // deduplicateDeviceEntries with underscores in package/class names and size variant suffixes.
+        Map<String, String> usEntries = new LinkedHashMap<>();
+        usEntries.put("com.lenovo.menu_assistant", "ico_lenovo");
+        usEntries.put("com.lenovo.menu_assistant.EntryA", "ico_lenovo_alt");
+        usEntries.put("com.lenovo.menu_assistant.LongerEntryB", "ico_lenovo_alt");
+        usEntries.put("com.byd.aeri.splash.module_splash", "ico_byd");
+        usEntries.put("com.byd.aeri.splash.module_splash.activity.ActA", "ico_byd_alt");
+        usEntries.put("com.byd.aeri.splash.module_splash.activity.LongerActB", "ico_byd_alt");
+        usEntries.put("com.foo_bar.app", "ico_foo");
+        usEntries.put("com.foo_bar.app_single_2x2", "ico_foo_var");
+        usEntries.put("com.foo_bar.app_b_s0_2x1", "ico_foo_var");
+        LinkedHashMap<String, String> usDedup = ThemeVendorRules.deduplicateDeviceEntries(
+                ThemeArchive.Format.ITZ,
+                usEntries,
+                Set.of("com.lenovo.menu_assistant/com.lenovo.menu_assistant.Main",
+                        "com.byd.aeri.splash.module_splash/com.byd.aeri.splash.module_splash.Main",
+                        "com.foo_bar.app/com.foo_bar.app.Main"),
+                Set.of("com.lenovo.menu_assistant", "com.byd.aeri.splash.module_splash", "com.foo_bar.app"));
+        check(usDedup.containsKey("com.lenovo.menu_assistant")
+                && usDedup.containsKey("com.lenovo.menu_assistant.EntryA")
+                && !usDedup.containsKey("com.lenovo.menu_assistant.LongerEntryB"),
+                "含下划线包名 deduplicateDeviceEntries 去重异常: " + usDedup);
+        check(usDedup.containsKey("com.byd.aeri.splash.module_splash")
+                && usDedup.containsKey("com.byd.aeri.splash.module_splash.activity.ActA")
+                && !usDedup.containsKey("com.byd.aeri.splash.module_splash.activity.LongerActB"),
+                "含下划线类名路径 deduplicateDeviceEntries 去重异常: " + usDedup);
+        check(usDedup.containsKey("com.foo_bar.app")
+                && usDedup.containsKey("com.foo_bar.app_b_s0_2x1")
+                && !usDedup.containsKey("com.foo_bar.app_single_2x2"),
+                "尺寸变体后缀归属含下划线包名异常: " + usDedup);
 
         System.out.println("主题映射、合规 ZIP 头、完整主题壳、完整全局主题、Activity 救回、大小写去重、动态图标、纯配色控制中心、紧凑状态栏与上限校验通过");
     }

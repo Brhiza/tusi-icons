@@ -1403,9 +1403,9 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         with ZipFile(out) as zf:
             icons = {n for n in zf.namelist() if n.startswith("icons/") and n.endswith(".png")}
             self.assertIn("icons/com.ss.android.ugc.aweme.png", icons)
-            self.assertIn("icons/com.ss.android.ugc.aweme.main.MainActivity.png", icons)
+            self.assertNotIn("icons/com.ss.android.ugc.aweme.main.MainActivity.png", icons)
             self.assertIn("icons/com.xingin.xhs.png", icons)
-            self.assertIn("icons/com.xingin.xhs.index.v2.IndexActivityV2.png", icons)
+            self.assertNotIn("icons/com.xingin.xhs.index.v2.IndexActivityV2.png", icons)
             self.assertIn("icons/com.demo.gamea.png", icons)
             self.assertIn("icons/com.demo.gameb.png", icons)
             self.assertNotIn("icons/com.unity3d.player.UnityPlayerActivity.png", icons)
@@ -2663,10 +2663,15 @@ class ThemeExportAndAuditTests(unittest.TestCase):
 
         py_full, _ = resolve_entries(pkg_keys, pkg_items, True, None)
         py_dev, _ = resolve_entries(pkg_keys, pkg_items, True, set(all_pkgs_lower.keys()))
+        py_pkg_full, _ = resolve_entries(pkg_keys, pkg_items, False, None)
+        py_pkg_dev, _ = resolve_entries(pkg_keys, pkg_items, False, set(all_pkgs_lower.keys()))
         assert_zero_hijack("py_full", py_full)
         assert_zero_hijack("py_dev", py_dev)
 
-        # Also validate Java PackMapping.themeEntries against real assets/appfilter.xml.
+        py_pkg_hits = [p for p in sorted(all_pkgs) if _is_shared_sdk_activity_name(p)]
+        self.assertEqual(py_pkg_hits, [], f"Python SDK prefix matched real packages: {py_pkg_hits[:20]}")
+
+        # Also validate Java PackMapping.themeEntries and isSharedSdkActivityName against real assets/appfilter.xml.
         java_dir = self.root / "real_audit_java"
         java_dir.mkdir(exist_ok=True)
         driver = java_dir / "RealAppFilterAudit.java"
@@ -2691,9 +2696,22 @@ public class RealAppFilterAudit {
         try (InputStream in = new FileInputStream(args[0])) {
             raw = PackMapping.parse(in);
         }
-        PackMapping fullRules = new PackMapping(raw, Map.of(), Map.of(), Set.of(), new PackMapping.Labels());
-        Map<String, String> fullMap = fullRules.themeEntries(null, true, new TreeSet<>());
-        writeMap(args[2], fullMap, aliases);
+        Set<String> allPkgs = new TreeSet<>(raw.packagesMap().keySet());
+        for (String comp : raw.itemsMap().keySet()) {
+            if (comp.startsWith("ComponentInfo{") && comp.indexOf('/') > 14) {
+                allPkgs.add(comp.substring(14, comp.indexOf('/')));
+            }
+        }
+        List<String> javaPkgHits = new ArrayList<>();
+        for (String pkg : allPkgs) {
+            if (PackMapping.isSharedSdkActivityName(pkg)) javaPkgHits.add(pkg);
+        }
+        if (!javaPkgHits.isEmpty()) {
+            throw new AssertionError("Java SDK prefix matched real packages: " + javaPkgHits);
+        }
+        PackMapping fullRules = new PackMapping(raw, aliases, Map.of(), Set.of(), new PackMapping.Labels());
+        writeMap(args[2], fullRules.themeEntries(null, true, new TreeSet<>()));
+        writeMap(args[4], fullRules.themeEntries(null, false, new TreeSet<>()));
 
         Set<String> allVisible = new LinkedHashSet<>();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(args[0]), StandardCharsets.UTF_8))) {
@@ -2706,16 +2724,15 @@ public class RealAppFilterAudit {
                 }
             }
         }
-        PackMapping devRules = new PackMapping(raw, Map.of(), Map.of(), allVisible, new PackMapping.Labels());
-        Map<String, String> devMap = devRules.themeEntries(allVisible, true, new TreeSet<>());
-        writeMap(args[3], devMap, aliases);
+        PackMapping devRules = new PackMapping(raw, aliases, Map.of(), allVisible, new PackMapping.Labels());
+        writeMap(args[3], devRules.themeEntries(allVisible, allPkgs, true, new TreeSet<>()));
+        writeMap(args[5], devRules.themeEntries(allVisible, allPkgs, false, new TreeSet<>()));
     }
 
-    private static void writeMap(String path, Map<String, String> map, Map<String, String> aliases) throws IOException {
+    private static void writeMap(String path, Map<String, String> map) throws IOException {
         try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(path), StandardCharsets.UTF_8))) {
             for (Map.Entry<String, String> e : map.entrySet()) {
-                String v = aliases.getOrDefault(e.getValue(), e.getValue());
-                bw.write(e.getKey() + "\\t" + v + "\\n");
+                bw.write(e.getKey() + "\\t" + e.getValue() + "\\n");
             }
         }
     }
@@ -2732,17 +2749,255 @@ public class RealAppFilterAudit {
         )
         java_full_out = java_dir / "full.tsv"
         java_dev_out = java_dir / "dev.tsv"
+        java_pkg_full_out = java_dir / "pkg_full.tsv"
+        java_pkg_dev_out = java_dir / "pkg_dev.tsv"
         subprocess.run(
             ["java", "-ea", "-cp", str(java_dir), "RealAppFilterAudit",
-             str(xml_path), str(aliases_path), str(java_full_out), str(java_dev_out)],
+             str(xml_path), str(aliases_path),
+             str(java_full_out), str(java_dev_out),
+             str(java_pkg_full_out), str(java_pkg_dev_out)],
             check=True, capture_output=True, text=True,
         )
-        for label, out_path in (("java_full", java_full_out), ("java_dev", java_dev_out)):
+        for label, out_path, py_expected in (
+            ("java_full", java_full_out, py_full),
+            ("java_dev", java_dev_out, py_dev),
+            ("java_pkg_full", java_pkg_full_out, py_pkg_full),
+            ("java_pkg_dev", java_pkg_dev_out, py_pkg_dev),
+        ):
             parsed = {}
             for line in out_path.read_text(encoding="utf-8").splitlines():
                 k, v = line.split("\t", 1)
                 parsed[k] = v
-            assert_zero_hijack(label, parsed)
+            if "pkg" not in label:
+                assert_zero_hijack(label, parsed)
+            if label in ("java_dev", "java_pkg_dev"):
+                # Java PackMapping collapses a <package>+<item> conflict to the exact item when the
+                # device exposes only that single visible launcher entry (e.g. com.heytap.vip).
+                only_py = sorted(set(py_expected.keys()) - set(parsed.keys()))
+                only_java = sorted(set(parsed.keys()) - set(py_expected.keys()))
+                if label == "java_dev":
+                    self.assertEqual(only_java, [], f"java_dev unexpected extra keys vs Python: {only_java[:10]}")
+                    self.assertEqual(
+                        only_py,
+                        ["com.platform.usercenter.vip.UCVIPMainActivity"],
+                        f"java_dev unexpected missing keys vs Python: {only_py[:10]}",
+                    )
+                else:
+                    self.assertEqual(only_py, [], f"java_pkg_dev unexpected missing keys vs Python: {only_py[:10]}")
+                    self.assertEqual(
+                        only_java,
+                        ["com.heytap.vip"],
+                        f"java_pkg_dev unexpected extra keys vs Python: {only_java[:10]}",
+                    )
+                self.assertEqual(parsed.get("com.heytap.vip"), "iconbaba5f1d")
+                diff_vals = [
+                    (k, parsed[k], py_expected[k])
+                    for k in sorted(set(parsed.keys()) & set(py_expected.keys()))
+                    if parsed[k] != py_expected[k]
+                ]
+                self.assertEqual(diff_vals, [], f"{label} value mismatch vs Python: {diff_vals[:10]}")
+                continue
+            self.assertEqual(
+                set(parsed.keys()),
+                set(py_expected.keys()),
+                f"{label} key mismatch vs Python: +java={sorted(set(parsed) - set(py_expected))[:10]} +py={sorted(set(py_expected) - set(parsed))[:10]}",
+            )
+            diff_vals = [(k, parsed[k], py_expected[k]) for k in sorted(parsed) if parsed[k] != py_expected[k]]
+            self.assertEqual(diff_vals, [], f"{label} value mismatch vs Python: {diff_vals[:10]}")
+
+    def test_previously_dropped_packages_and_vendor_specials_exported(self):
+        apk = self.root / "pkg_preserve_and_vendors.apk"
+        appfilter = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item component="ComponentInfo{io.legado.app.release/io.legado.app.ui.welcome.WelcomeActivity}" drawable="ico_legado" />
+  <item component="ComponentInfo{com.alice.toast.sugar/com.alice.toast.MainActivity}" drawable="ico_sugar" />
+  <item component="ComponentInfo{com.follow.clash.dev/com.follow.clash.MainActivity}" drawable="ico_clash" />
+  <item component="ComponentInfo{com.sinyee.babybus.world/com.sinyee.babybus.SplashAct}" drawable="ico_babybus" />
+  <item component="ComponentInfo{io.dcloud.H514D19D6/io.dcloud.PandoraEntry}" drawable="ico_dcloud" />
+  <item component="ComponentInfo{org.chromium.webapk.a05fa3d75fbd3c674_v2/org.chromium.webapk.shell_apk.MainActivity}" drawable="ico_webapk" />
+  <item component="ComponentInfo{com.chaozh.iReader.dj/com.chaozh.iReader.ui.activity.WelcomeActivity}" drawable="ico_ireader" />
+  <item component="ComponentInfo{com.miui.securitycenter/com.miui.securitycenter.MainActivity}" drawable="ico_sec" />
+  <item component="ComponentInfo{com.miui.securityadd/com.miui.gamebooster.GameBoosterLauncherAlias}" drawable="ico_game" />
+  <item component="ComponentInfo{com.mipay.wallet/com.xiaomi.jr.app.MiFinanceActivity}" drawable="ico_wallet" />
+  <item component="ComponentInfo{com.xiaomi.loan/com.xiaomi.jr.app.MiFinanceActivity}" drawable="ico_loan" />
+  <item component="ComponentInfo{com.huawei.HwMultiScreenShot/com.android.systemui.flashlight.FlashlightActivity}" drawable="ico_flash" />
+  <item component="ComponentInfo{com.vivo.gallery/com.android.gallery3d.vivo.GalleryTabActivity}" drawable="ico_gallery" />
+  <item component="ComponentInfo{com.android.stk/com.android.stk.StkMain}" drawable="icon6c952945" />
+  <item component="ComponentInfo{com.android.stk/com.android.stk.OplusStkLauncherActivity1}" drawable="ico_stk1" />
+  <item component="ComponentInfo{uni.app.UNI5ABB5F5/io.dcloud.uniapp.UniAppActivity}" drawable="ico_uniapp" />
+  <item component="ComponentInfo{com.heytap.vip/com.platform.usercenter.vip.UCVIPMainActivity}" drawable="iconbaba5f1d" />
+  <package name="com.heytap.vip" drawable="icon0e5540ee" />
+  <item component="ComponentInfo{com.android.contacts/com.android.contacts.activities.PeopleActivity}" drawable="icon051c2cc1" />
+  <item component="ComponentInfo{com.android.contacts/com.android.contacts.activities.DialtactsActivity}" drawable="ico_dialer" />
+  <item component="ComponentInfo{com.solo.vendorcheck/com.solo.vendorcheck.MainActivity}" drawable="ico_solo" />
+</resources>
+"""
+        drawables = {
+            "ico_legado": _make_png((200, 60, 60, 255)),
+            "ico_sugar": _make_png((220, 140, 80, 255)),
+            "ico_clash": _make_png((80, 140, 220, 255)),
+            "ico_babybus": _make_png((240, 200, 60, 255)),
+            "ico_dcloud": _make_png((60, 190, 140, 255)),
+            "ico_webapk": _make_png((100, 100, 220, 255)),
+            "ico_ireader": _make_png((180, 80, 180, 255)),
+            "ico_sec": _make_png((40, 170, 220, 255)),
+            "ico_game": _make_png((220, 80, 120, 255)),
+            "ico_wallet": _make_png((230, 150, 40, 255)),
+            "ico_loan": _make_png((240, 90, 60, 255)),
+            "ico_flash": _make_png((250, 220, 50, 255)),
+            "ico_gallery": _make_png((60, 140, 240, 255)),
+            "icon6c952945": _make_png((90, 180, 120, 255)),
+            "ico_stk1": _make_png((110, 160, 210, 255)),
+            "ico_uniapp": _make_png((140, 90, 200, 255)),
+            "iconbaba5f1d": _make_png((30, 180, 90, 255)),
+            "icon0e5540ee": _make_png((220, 40, 40, 255)),
+            "icon051c2cc1": _make_png((70, 130, 200, 255)),
+            "ico_dialer": _make_png((70, 200, 110, 255)),
+            "ico_solo": _make_png((130, 130, 130, 255)),
+        }
+        with ZipFile(apk, "w", compression=ZIP_DEFLATED) as zf:
+            zf.writestr("assets/appfilter.xml", appfilter.encode("utf-8"))
+            for key, raw in drawables.items():
+                zf.writestr(f"res/drawable-nodpi-v4/{key}.png", raw)
+
+        expected_pkgs = (
+            "io.legado.app.release",
+            "com.alice.toast.sugar",
+            "com.follow.clash.dev",
+            "com.sinyee.babybus.world",
+            "io.dcloud.H514D19D6",
+            "org.chromium.webapk.a05fa3d75fbd3c674_v2",
+            "com.chaozh.iReader.dj",
+            "com.miui.securitycenter",
+            "com.miui.securityadd",
+            "com.mipay.wallet",
+            "com.xiaomi.loan",
+            "com.huawei.HwMultiScreenShot",
+            "com.vivo.gallery",
+            "uni.app.UNI5ABB5F5",
+            "com.android.contacts",
+            "com.solo.vendorcheck",
+        )
+        for suffix, nested_icons, prefix in (
+            ("mtz", "icons", "res/drawable-xxhdpi/"),
+            ("itz", None, "icons/"),
+            ("hwt", "icons", ""),
+            ("hnt", "icons", ""),
+            ("theme", "icons", "res/drawable-xxhdpi/"),
+        ):
+            out = self.root / f"preserve.{suffix}"
+            subprocess.run(
+                [sys.executable, str(EXPORT_SCRIPT), str(apk), str(out),
+                 "--title", "PreserveTest", "--author", "Brhiza", "--version", "1.0.0"],
+                check=True, capture_output=True, text=True,
+            )
+            with ZipFile(out) as zf:
+                if nested_icons is None:
+                    raw_names = set(zf.namelist())
+                    present = {n[len(prefix):-4] for n in raw_names if n.startswith(prefix) and n.endswith(".png")}
+                else:
+                    with ZipFile(BytesIO(zf.read(nested_icons))) as izf:
+                        if suffix == "theme":
+                            idx = ET.fromstring(izf.read("allApps.xml"))
+                            present = {el.attrib["package"] for el in idx}
+                        else:
+                            raw_names = set(izf.namelist())
+                            present = {n[len(prefix):-4] for n in raw_names if n.startswith(prefix) and n.endswith(".png")}
+            for pkg in expected_pkgs:
+                self.assertIn(pkg, present, f"{suffix} missing package {pkg}")
+            self.assertNotIn("com.solo.vendorcheck.MainActivity", present, f"{suffix} emitted redundant single-icon activity")
+            self.assertNotIn("io.legado.app.ui.welcome.WelcomeActivity", present, f"{suffix} leaked shared legado activity")
+            self.assertNotIn("com.alice.toast.MainActivity", present, f"{suffix} leaked shared toast activity")
+            self.assertNotIn("com.xiaomi.jr.app.MiFinanceActivity", present, f"{suffix} leaked cross-package MiFinanceActivity")
+            self.assertNotIn("io.dcloud.uniapp.UniAppActivity", present, f"{suffix} leaked shared UniAppActivity")
+            if suffix == "theme":
+                self.assertIn("com.heytap.vip", present)
+                self.assertIn("com.android.stk", present)
+                self.assertNotIn("com.android.contacts.activities.PeopleActivity", present)
+                self.assertNotIn("com.android.contacts.activities.DialtactsActivity", present)
+            else:
+                self.assertIn("com.android.contacts.activities.PeopleActivity", present, f"{suffix} dropped multi-icon contacts activity")
+                self.assertIn("com.android.contacts.activities.DialtactsActivity", present, f"{suffix} dropped multi-icon dialer activity")
+            if suffix == "mtz":
+                self.assertIn("com.miui.securityscan.MainActivity", present)
+                self.assertIn("com.miui.gamebooster.GameBoosterLauncherAlias", present)
+            if suffix == "hwt":
+                self.assertIn("com.android.systemui.flashlight.FlashlightActivity", present)
+            if suffix == "itz":
+                self.assertIn("com.android.gallery3d.vivo.GalleryTabActivity", present)
+
+    def test_cli_theme_export_writes_static_mask_layers_and_passes_audit(self):
+        from PIL import ImageDraw
+        # Build a synthetic APK carrying assets/mask/{back,cut,upon}.png
+        mask_apk = self.root / "masked_source.apk"
+        back_im = Image.new("RGBA", (288, 288), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(back_im)
+        bd.rounded_rectangle([14, 14, 274, 274], radius=56, fill=(242, 236, 224, 255))
+        back_buf = BytesIO()
+        back_im.save(back_buf, "PNG")
+        back_bytes = back_buf.getvalue()
+
+        cut_im = Image.new("RGBA", (288, 288), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(cut_im)
+        cd.rounded_rectangle([42, 42, 246, 246], radius=44, fill=(0, 0, 0, 255))
+        cut_buf = BytesIO()
+        cut_im.save(cut_buf, "PNG")
+        cut_bytes = cut_buf.getvalue()
+
+        upon_im = Image.new("RGBA", (288, 288), (0, 0, 0, 0))
+        ud = ImageDraw.Draw(upon_im)
+        ud.rounded_rectangle([42, 42, 246, 246], radius=44, outline=(255, 255, 255, 160), width=4)
+        upon_buf = BytesIO()
+        upon_im.save(upon_buf, "PNG")
+        upon_bytes = upon_buf.getvalue()
+
+        with ZipFile(self.apk, "r") as src, ZipFile(mask_apk, "w", compression=ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                dst.writestr(item, src.read(item.filename))
+            dst.writestr("assets/mask/back.png", back_bytes)
+            dst.writestr("assets/mask/cut.png", cut_bytes)
+            dst.writestr("assets/mask/upon.png", upon_bytes)
+
+        for fmt_name in ("mtz", "theme", "hwt", "hnt", "itz"):
+            out = self.root / f"masked_cli.{fmt_name}"
+            subprocess.run(
+                [sys.executable, str(EXPORT_SCRIPT), str(mask_apk), str(out),
+                 "--title", "MaskedCli", "--author", "Brhiza", "--version", "1.0.0"],
+                check=True, capture_output=True, text=True,
+            )
+            rep = audit_theme(out)
+            self.assertTrue(rep["ok"], f"{fmt_name} masked CLI errors: {rep['errors']}")
+            with ZipFile(out) as zf:
+                if fmt_name == "itz":
+                    names = set(zf.namelist())
+                    for key in ("launcher/icon_mask.png", "launcher/icon_bg_default.png",
+                                "launcher/icon_bg_one.png", "launcher/icon_pattern.png", "launcher/icon_cover.png"):
+                        self.assertIn(key, names)
+                    with Image.open(BytesIO(zf.read("launcher/icon_mask.png"))) as mim:
+                        self.assertEqual(mim.size, (168, 168))
+                        bb = mim.getchannel("A").getbbox()
+                        self.assertIsNotNone(bb)
+                        self.assertGreaterEqual((bb[2] - bb[0]) / 168.0, 0.80)
+                else:
+                    with ZipFile(BytesIO(zf.read("icons"))) as inner:
+                        inames = set(inner.namelist())
+                        if fmt_name == "mtz":
+                            for key in ("res/drawable-xxhdpi/icon_mask.png", "res/drawable-xxhdpi/icon_pattern.png",
+                                        "res/drawable-xxhdpi/icon_background.png", "res/drawable-xxhdpi/icon_border.png"):
+                                self.assertIn(key, inames)
+                        elif fmt_name == "theme":
+                            for key in ("res/drawable-xxhdpi/icon_mask.png", "res/drawable-xxhdpi/icon_bg.png",
+                                        "res/drawable-xxhdpi/icon_border.png"):
+                                self.assertIn(key, inames)
+                            xml_text = inner.read("allApps.xml").decode("utf-8")
+                            self.assertNotIn("icon_mask", xml_text)
+                            self.assertNotIn("icon_bg", xml_text)
+                            self.assertNotIn("icon_border", xml_text)
+                        else:
+                            for key in ("icon_mask.png", "icon_background.png", "icon_border.png"):
+                                self.assertIn(key, inames)
+                            if fmt_name == "hnt":
+                                self.assertFalse(any(n.startswith("icon_masks/") for n in inames))
 
 
 if __name__ == "__main__":

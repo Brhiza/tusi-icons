@@ -27,17 +27,21 @@ import com.alice.tusi.catalog.RemoteCatalogRepository
 import com.alice.tusi.catalog.RemoteIndex
 import com.alice.tusi.catalog.SyncMode
 import com.alice.tusi.catalog.normalizeStyleId
+import com.alice.tusi.deploy.ThemeArchiveValidator
+import com.alice.tusi.deploy.VendorThemeFormat
 import com.alice.tusi.feedback.AppAdaptBucket
 import com.alice.tusi.feedback.ScannedAppFeedbackRow
 import com.alice.tusi.feedback.UnifiedFeedbackManager
 import com.alice.tusi.feedback.WaitlistItem
 import com.alice.tusi.packer.CustomApkPacker
 import com.alice.tusi.packer.CustomPackSnapshot
+import com.alice.tusi.packer.DirectThemeDirectoryWriter
 import com.alice.tusi.packer.OnlineThemeExporter
 import com.alice.tusi.packer.PngBundleExporter
 import com.alice.tusi.packer.ResolvedIconSource
 import com.alice.tusi.packer.ThemeExportOptions
 import com.alice.tusi.packer.ThemeExportTarget
+import com.alice.tusi.provider.ApkInstallProvider
 import com.alice.tusi.provider.FeedbackFileProvider
 import com.alice.tusi.studio.IconOverride
 import com.alice.tusi.studio.MixRecipe
@@ -66,6 +70,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.URI
+import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -74,11 +80,13 @@ private const val THEME_ASSISTANT_PKG = "com.alice.toast.assistant"
 private const val MAX_DIY_UNDO_ENTRIES = 20
 private const val DIY_UNDO_COALESCE_MS = 900L
 private const val RECIPE_SAVE_DEBOUNCE_MS = 300L
+private val SAFE_SLUG_RE = Regex("^[a-z0-9_-]{1,64}$")
 
 data class AutoAdaptBackup(
     val recipeId: String,
     val styleId: String,
     val prevOverrides: Map<String, IconOverride>,
+    val prevUnadaptedMask: Boolean = false,
 )
 
 data class ExportCompletionState(
@@ -87,6 +95,7 @@ data class ExportCompletionState(
     val guideHint: String,
     val verifiedInstalled: Boolean = false,
     val installedPackageName: String? = null,
+    val directWrittenPath: String? = null,
 )
 
 private data class PendingInstallVerify(
@@ -137,6 +146,7 @@ class HubState(
     private val pendingRecipeSaves = LinkedHashMap<String, MixRecipe>()
     private val recipeRevision = AtomicLong(0L)
     private val packingTaskToken = AtomicLong(0L)
+    private val waitlistVersion = AtomicLong(0L)
     @Volatile
     private var lastLocalRefreshAtMs: Long = 0L
 
@@ -238,6 +248,8 @@ class HubState(
     // Waitlist & feedback
     var waitlist by mutableStateOf<List<WaitlistItem>>(feedbackManager.loadWaitlist())
         private set
+    var feedbackSending by mutableStateOf(false)
+        private set
     val arrivedWaitlistCount: Int
         get() = waitlist.count { it.arrived }
 
@@ -271,6 +283,10 @@ class HubState(
 
     var needsUnknownSourcePrompt by mutableStateOf(false)
     var certMismatchPackage by mutableStateOf<String?>(null)
+    var directStorageGranted by mutableStateOf(DirectThemeDirectoryWriter.hasDirectStorageAccess(appContext))
+        private set
+    var directStoragePromptTarget by mutableStateOf<ThemeExportTarget?>(null)
+    var pendingDirectStorageExportTarget by mutableStateOf<ThemeExportTarget?>(null)
     var pendingCompareApp by mutableStateOf<InstalledAppEntry?>(null)
     var pendingReplaceInitialTab by mutableIntStateOf(-1)
     var pendingCommunityApply by mutableStateOf<CommunityIconEntry?>(null)
@@ -396,9 +412,10 @@ class HubState(
             assetStore.syncCatalogRevisions(catalogData)
         }
 
-        // Cleanup unreferenced local icons off the main thread.
+        // Cleanup unreferenced local icons and stale packer temp files off the main thread.
         scope.launch(Dispatchers.IO) {
             runCatching { studioRepo.cleanupOrphanLocalIcons(recipes) }
+            CustomApkPacker.cleanupStaleTempFiles(appContext)
         }
 
         refreshAll(forceRemote = !config.useLocalAssetsOnly, quiet = true)
@@ -481,6 +498,31 @@ class HubState(
         }
     }
 
+    fun refreshDirectStorageAccess() {
+        directStorageGranted = DirectThemeDirectoryWriter.hasDirectStorageAccess(appContext)
+    }
+
+    fun requestDirectVendorExport(target: ThemeExportTarget) {
+        refreshDirectStorageAccess()
+        if (!DirectThemeDirectoryWriter.supportsDirectDirectoryExport(target)) return
+        if (directStorageGranted) {
+            exportOnlineTheme(target = target, writeDirectToVendorDir = true)
+        } else {
+            directStoragePromptTarget = target
+        }
+    }
+
+    fun onLegacyStoragePermissionResult(granted: Boolean) {
+        refreshDirectStorageAccess()
+        val pending = pendingDirectStorageExportTarget
+        pendingDirectStorageExportTarget = null
+        if (granted && directStorageGranted && pending != null) {
+            exportOnlineTheme(target = pending, writeDirectToVendorDir = true)
+        } else if (!granted) {
+            toast("未获得存储权限，可改用「另存为」导出")
+        }
+    }
+
     private fun checkThemeAssistantInstalled(): Boolean = runCatching {
         appContext.packageManager.getPackageInfo(THEME_ASSISTANT_PKG, 0)
         true
@@ -535,7 +577,9 @@ class HubState(
         refreshing = true
         lastError = null
         // Community catalog is detached so offline/404 never blocks core sync.
-        refreshCommunity(force = forceRemote, silent = true)
+        if (!config.useLocalAssetsOnly) {
+            refreshCommunity(force = forceRemote, silent = true)
+        }
         scope.launch {
             refreshMutex.withLock {
                 try {
@@ -557,15 +601,18 @@ class HubState(
 
                     if (config.localCatalogLoader != null) {
                         val loaded = withContext(Dispatchers.IO) {
-                            val pair = runCatching { config.localCatalogLoader.invoke(appContext) }.getOrNull()
+                            val pairRes = runCatching { config.localCatalogLoader.invoke(appContext) }
                             val scannedApps = catalogRepo.scanInstalledLauncherApps()
-                            pair to scannedApps
+                            pairRes to scannedApps
                         }
-                        loaded.first?.let { (c, m) ->
+                        loaded.first.onSuccess { (c, m) ->
                             cat = c
                             map = m
                             catalogData = c
                             mappingBundle = m
+                        }.onFailure { e ->
+                            if (e is CancellationException) throw e
+                            errMsg = e.message?.takeIf { it.isNotBlank() } ?: "本地图库加载失败，请重试"
                         }
                         apps = loaded.second
                     } else {
@@ -634,6 +681,7 @@ class HubState(
                         deltaMode = synced?.mode == SyncMode.DELTA
                     }
 
+                    val wlVerSnap = waitlistVersion.get()
                     val local = withContext(Dispatchers.Default) {
                         val snap = computeLocalSnapshot(apps, idx, cat, map, recipeSnap)
                         val reconciled = if (cat != null && map != null) {
@@ -653,7 +701,11 @@ class HubState(
                     }
                     installedCustomPacks = snap.customPacks
                     isThemeAssistantInstalled = snap.assistantInstalled
-                    waitlist = reconciled
+                    waitlist = if (waitlistVersion.get() == wlVerSnap) {
+                        reconciled
+                    } else {
+                        feedbackManager.loadWaitlist()
+                    }
                     if (recipeRevision.get() == revSnap) {
                         lastCustomBuildMeta = snap.buildMeta
                         pendingRefreshAppsCount = snap.pendingRefresh
@@ -663,6 +715,7 @@ class HubState(
 
                     if (!quiet) {
                         when {
+                            config.localCatalogLoader != null && errMsg != null -> toast("本地图库加载失败：$errMsg")
                             config.localCatalogLoader != null -> toast("已刷新本地图库")
                             errMsg != null -> toast("同步失败：$errMsg")
                             dataUpdated && deltaMode -> toast("已增量同步最新图库")
@@ -671,11 +724,12 @@ class HubState(
                         }
                     }
 
-                    // Quiet self-update check for bundled offline packs (non-blocking, outside refreshing gate)
-                    if (config.isOfflinePack && config.updateAppId.isNotBlank()) {
+                    // Quiet self-update check only when online updates are allowed (never when useLocalAssetsOnly=true).
+                    val safeUpdateAppId = config.updateAppId.trim().lowercase(Locale.ROOT)
+                    if (config.isOfflinePack && !config.useLocalAssetsOnly && SAFE_SLUG_RE.matches(safeUpdateAppId)) {
                         scope.launch {
                             val found = runCatching {
-                                catalogRepo.fetchLatestArtifact(config.updateAppId)?.takeIf {
+                                catalogRepo.fetchLatestArtifact(safeUpdateAppId)?.takeIf {
                                     it.packageName == appContext.packageName && it.versionCode > appVersionCode
                                 }
                             }.getOrNull()
@@ -761,8 +815,8 @@ class HubState(
     }
 
     fun openPackDownloadPage(packId: String) {
-        val safeId = packId.trim()
-        if (safeId.isEmpty()) {
+        val safeId = packId.trim().lowercase(Locale.ROOT)
+        if (!SAFE_SLUG_RE.matches(safeId)) {
             openExternalUrl("https://tusi.cc/icons")
             return
         }
@@ -775,7 +829,12 @@ class HubState(
         scope.launch {
             try {
                 if (config.isOfflinePack) {
-                    val found = catalogRepo.fetchLatestArtifact(config.updateAppId)?.takeIf {
+                    val safeUpdateAppId = config.updateAppId.trim().lowercase(Locale.ROOT)
+                    if (!SAFE_SLUG_RE.matches(safeUpdateAppId)) {
+                        toast("更新标识无效")
+                        return@launch
+                    }
+                    val found = catalogRepo.fetchLatestArtifact(safeUpdateAppId)?.takeIf {
                         it.packageName == appContext.packageName && it.versionCode > appVersionCode
                     }
                     selfUpdate = found
@@ -903,8 +962,9 @@ class HubState(
 
             res.onSuccess { file ->
                 downloadPercent = 100
-                when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName)) {
+                when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName, expectedVersionCode = artifact.versionCode)) {
                     is InstallOutcome.SystemPromptLaunched -> {
+                        ApkInstallProvider.markActiveInstallSha(artifact.sha256)
                         pendingInstallAfterPermission = null
                         if (fromBatch && batchUpdate.active) {
                             batchQueue.markAwaitingInstall()
@@ -913,6 +973,7 @@ class HubState(
                         toast(outcome.message)
                     }
                     is InstallOutcome.NeedsUnknownSourcePermission -> {
+                        ApkInstallProvider.markActiveInstallSha(artifact.sha256)
                         pendingInstallAfterPermission = file to artifact
                         needsUnknownSourcePrompt = true
                         toast(outcome.message)
@@ -983,6 +1044,16 @@ class HubState(
     }
 
     fun onAppResumed() {
+        refreshDirectStorageAccess()
+        val pendingDirect = pendingDirectStorageExportTarget
+        if (pendingDirect != null) {
+            pendingDirectStorageExportTarget = null
+            if (directStorageGranted) {
+                exportOnlineTheme(target = pendingDirect, writeDirectToVendorDir = true)
+                return
+            }
+        }
+
         // 1. Auto-resume custom APK installation once unknown-sources permission is granted.
         if (pendingCustomApkPermission != null && installManager.canRequestPackageInstalls()) {
             val pending = pendingCustomApkPermission!!
@@ -1049,7 +1120,7 @@ class HubState(
             }
         }
 
-        // 4. Advance batch update queue if awaiting install.
+        // 4. Advance batch update queue only when installation actually finished (avoid skipping in split-screen).
         val cur = batchUpdate.current ?: return
         if (!batchUpdate.active || !batchUpdate.awaitingInstall || activeDownloadArtifactId != null) return
         scope.launch {
@@ -1058,14 +1129,35 @@ class HubState(
             updated[cur.id] = snap
             installStatusById = updated
 
-            val next = batchQueue.completeCurrentInstall(snap.status == PackInstallStatus.UP_TO_DATE)
-            batchUpdate = batchQueue.snapshot()
-            if (next != null) {
-                downloadAndInstallArtifact(next, fromBatch = true)
+            if (snap.status == PackInstallStatus.UP_TO_DATE) {
+                ApkInstallProvider.unmarkActiveInstallSha(cur.sha256)
+                val next = batchQueue.completeCurrentInstall(true)
+                batchUpdate = batchQueue.snapshot()
+                if (next != null) {
+                    downloadAndInstallArtifact(next, fromBatch = true)
+                } else {
+                    refreshLocalState(force = true)
+                    toast(batchQueue.summaryText())
+                }
             } else {
-                refreshLocalState(force = true)
-                toast(batchQueue.summaryText())
+                showUndoToast("${cur.name} 尚未完成安装", actionLabel = "跳过") {
+                    skipCurrentBatchInstall()
+                }
             }
+        }
+    }
+
+    fun skipCurrentBatchInstall() {
+        val cur = batchUpdate.current ?: return
+        if (!batchUpdate.active || !batchUpdate.awaitingInstall || activeDownloadArtifactId != null) return
+        ApkInstallProvider.unmarkActiveInstallSha(cur.sha256)
+        val next = batchQueue.completeCurrentInstall(false)
+        batchUpdate = batchQueue.snapshot()
+        if (next != null) {
+            downloadAndInstallArtifact(next, fromBatch = true)
+        } else {
+            refreshLocalState(force = true)
+            toast(batchQueue.summaryText())
         }
     }
 
@@ -1074,8 +1166,9 @@ class HubState(
         if (!installManager.canRequestPackageInstalls()) return
         pendingInstallAfterPermission = null
         val (file, artifact) = pending
-        when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName)) {
+        when (val outcome = installManager.installVerifiedApk(file, artifact.sha256, artifact.packageName, expectedVersionCode = artifact.versionCode)) {
             is InstallOutcome.SystemPromptLaunched -> {
+                ApkInstallProvider.markActiveInstallSha(artifact.sha256)
                 if (batchUpdate.active && batchUpdate.current?.id == artifact.id) {
                     batchQueue.markAwaitingInstall()
                     batchUpdate = batchQueue.snapshot()
@@ -1411,11 +1504,16 @@ class HubState(
     fun applyMaskChoicesBatch(apps: List<InstalledAppEntry>) {
         if (apps.isEmpty()) return
         val sid = normalizeStyleId(activeRecipe.primaryStyleId)
-        lastAutoAdaptBackup = AutoAdaptBackup(activeRecipe.id, sid, LinkedHashMap(activeRecipe.overridesFor(sid)))
+        lastAutoAdaptBackup = AutoAdaptBackup(
+            recipeId = activeRecipe.id,
+            styleId = sid,
+            prevOverrides = LinkedHashMap(activeRecipe.overridesFor(sid)),
+            prevUnadaptedMask = activeRecipe.unadaptedMaskFor(sid),
+        )
         updateActiveRecipe { r ->
             val next = LinkedHashMap(r.overridesFor(sid))
             apps.forEach { next[it.flatComponent] = IconOverride.MaskedOriginal }
-            r.withOverridesFor(sid, next)
+            r.withOverridesFor(sid, next).withUnadaptedMaskFor(sid, true)
         }
         markHandledInPending(apps.map { it.flatComponent })
         showUndoToast("已为 ${apps.size} 款统一底板") { undoLastAutoAdapt() }
@@ -1449,7 +1547,7 @@ class HubState(
     }
 
     fun refreshCommunity(force: Boolean = true, silent: Boolean = false) {
-        if (communityLoading) return
+        if (config.useLocalAssetsOnly || communityLoading) return
         communityLoading = true
         scope.launch {
             try {
@@ -1529,9 +1627,17 @@ class HubState(
             toast("没有未适配应用需要处理")
             return
         }
-        lastAutoAdaptBackup = AutoAdaptBackup(activeRecipe.id, sid, prevOverrides)
+        lastAutoAdaptBackup = AutoAdaptBackup(
+            recipeId = activeRecipe.id,
+            styleId = sid,
+            prevOverrides = prevOverrides,
+            prevUnadaptedMask = activeRecipe.unadaptedMaskFor(sid),
+        )
         markHandledInPending(changedKeys)
-        updateActiveRecipe { r -> r.withOverridesFor(sid, merged) }
+        updateActiveRecipe { r ->
+            val updated = r.withOverridesFor(sid, merged)
+            if (stillUnadapted.isNotEmpty()) updated.withUnadaptedMaskFor(sid, true) else updated
+        }
 
         val matchedCount = plan.newOverrides.size
         val plateCount = stillUnadapted.size
@@ -1557,7 +1663,12 @@ class HubState(
             toast("暂无可自动匹配项，建议申请适配或点「一键补齐」")
             return
         }
-        lastAutoAdaptBackup = AutoAdaptBackup(activeRecipe.id, sid, prevOverrides)
+        lastAutoAdaptBackup = AutoAdaptBackup(
+            recipeId = activeRecipe.id,
+            styleId = sid,
+            prevOverrides = prevOverrides,
+            prevUnadaptedMask = activeRecipe.unadaptedMaskFor(sid),
+        )
         markHandledInPending(plan.newOverrides.keys)
         updateActiveRecipe { r ->
             val merged = LinkedHashMap(r.overridesFor(sid))
@@ -1582,7 +1693,10 @@ class HubState(
             return
         }
         // Delta-only restore: keeps any subsequent DIY appearance or other-style edits intact.
-        updateActiveRecipe { r -> r.withOverridesFor(backup.styleId, backup.prevOverrides) }
+        updateActiveRecipe { r ->
+            r.withOverridesFor(backup.styleId, backup.prevOverrides)
+                .withUnadaptedMaskFor(backup.styleId, backup.prevUnadaptedMask)
+        }
         toast("已撤销上次批量操作")
     }
 
@@ -1699,6 +1813,7 @@ class HubState(
         target: ThemeExportTarget,
         destUri: Uri? = null,
         sendToAssistant: Boolean = false,
+        writeDirectToVendorDir: Boolean = false,
     ) {
         flushPendingRecipeSaveSync()
         val cat = catalogData
@@ -1743,7 +1858,38 @@ class HubState(
                     return@launch
                 }
                 val guide = deviceApplyGuideHintForFormat(target.extension, isApk = false, isVendorTheme = target.isVendorTheme)
-                if (destUri != null) {
+                if (writeDirectToVendorDir && DirectThemeDirectoryWriter.supportsDirectDirectoryExport(target)) {
+                    val expectedFormat = if (target == ThemeExportTarget.HONOR_HNT) VendorThemeFormat.HNT else VendorThemeFormat.HWT
+                    val report = withContext(Dispatchers.IO) {
+                        ThemeArchiveValidator.inspect(built.outputFile, expectedFormat)
+                    }
+                    if (report.hasFatalError) {
+                        toast("主题包校验未通过：${report.issues.firstOrNull()?.message ?: "文件异常"}")
+                        return@launch
+                    }
+                    val directRes = withContext(Dispatchers.IO) {
+                        DirectThemeDirectoryWriter.writeToExternalStorage(
+                            context = appContext,
+                            target = target,
+                            sourceFile = built.outputFile,
+                            rawFileName = target.suggestedFileName(recipeSnap.primaryStyleId),
+                        )
+                    }
+                    if (directRes.ok) {
+                        val msg = "已直出 ${directRes.relativePath}（${built.iconCount} 枚图标 · ${formatBytes(built.outputBytes)}）"
+                        val warnNote = report.issues.firstOrNull()?.let { " · 注意：${it.message}" }.orEmpty()
+                        val directGuide = "打开系统「主题」→ 我的 → 混搭 → 图标应用（未出现时彻底关闭主题 App 重开）$warnNote"
+                        exportCompletion = ExportCompletionState(
+                            target = target,
+                            message = msg,
+                            guideHint = directGuide,
+                            directWrittenPath = directRes.relativePath,
+                        )
+                        toast("已写入 ${directRes.relativePath}")
+                    } else {
+                        toast("写入失败：${directRes.message}，可改用底部「另存为」")
+                    }
+                } else if (destUri != null) {
                     val writeRes = withContext(Dispatchers.IO) {
                         runCatching {
                             appContext.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
@@ -1891,6 +2037,14 @@ class HubState(
         summaryMessage: String,
         snapshotToCommit: CustomPackSnapshot?,
     ) {
+        val archivePkg = runCatching {
+            appContext.packageManager.getPackageArchiveInfo(apkFile.path, 0)?.packageName
+        }.getOrNull()
+        if (archivePkg == null || archivePkg != targetPkg) {
+            toast("安装包校验失败（期望 $targetPkg，实际 ${archivePkg ?: "未知"}），请重新打包")
+            return
+        }
+
         // Pre-check signing certificate mismatch (e.g. after reinstalling this app with a new AndroidKeyStore key).
         if (customPacker.checkInstalledCertMismatch(targetPkg)) {
             pendingCustomApkPermission = PendingCustomApkPermission(
@@ -2019,37 +2173,59 @@ class HubState(
     }
 
     fun sendFeedbackZip(selectedApps: List<InstalledAppEntry>) {
+        if (feedbackSending) return
         if (selectedApps.isEmpty()) {
             toast("请先选择应用")
             return
         }
-        val styleId = activeRecipe.primaryStyleId
-        val packInfo = remoteIndex?.packs?.firstOrNull { it.styleId == styleId }
+        val styleId = normalizeStyleId(activeRecipe.primaryStyleId)
+        val packInfo = remoteIndex?.packs?.firstOrNull { normalizeStyleId(it.styleId) == styleId }
         val styleName = packInfo?.name ?: catalogData?.packById?.get(styleId)?.name ?: "吐司图标"
         val slug = packInfo?.id ?: config.updateAppId.ifBlank { "tusi-app" }
+        val manualOverrideKeys = activeRecipe.overridesFor(styleId).keys
+        feedbackSending = true
         scope.launch {
-            feedbackManager.packFeedbackZip(
-                selectedApps = selectedApps,
-                styleId = styleId,
-                styleDisplayName = styleName,
-                updateSlug = slug,
-                assistantVersion = appVersionName,
-            ).onSuccess { result ->
-                waitlist = feedbackManager.loadWaitlist()
-                showFeedbackSheet = false
-                runCatching {
-                    appContext.startActivity(feedbackManager.buildMailIntent(result, styleName))
-                }.onFailure {
-                    toast("未找到邮箱应用，已加入等待清单（${result.entryCount}）")
+            try {
+                feedbackManager.packFeedbackZip(
+                    selectedApps = selectedApps,
+                    styleId = styleId,
+                    styleDisplayName = styleName,
+                    updateSlug = slug,
+                    assistantVersion = appVersionName,
+                    mapping = mappingBundle,
+                    allInstalledApps = installedApps,
+                    manualOverrideKeys = manualOverrideKeys,
+                ).onSuccess { result ->
+                    waitlistVersion.incrementAndGet()
+                    waitlist = feedbackManager.loadWaitlist()
+                    showFeedbackSheet = false
+                    when {
+                        feedbackManager.canHandleSendZipIntent(result, styleName) -> {
+                            runCatching {
+                                appContext.startActivity(feedbackManager.buildMailIntent(result, styleName))
+                            }.onFailure {
+                                toast("无法打开邮箱应用，请手动发送至 ${UnifiedFeedbackManager.FEEDBACK_EMAIL}（已记入等待清单 ${result.entryCount} 项）")
+                            }
+                        }
+                        feedbackManager.hasMailtoHandler() -> {
+                            toast("未找到支持附件的邮箱应用，请手动发送至 ${UnifiedFeedbackManager.FEEDBACK_EMAIL}（已记入等待清单 ${result.entryCount} 项）")
+                        }
+                        else -> {
+                            toast("未找到邮箱应用，已记入等待清单（${result.entryCount} 项），可复制 ${UnifiedFeedbackManager.FEEDBACK_EMAIL} 反馈")
+                        }
+                    }
+                }.onFailure { e ->
+                    toast("打包反馈失败：${e.message ?: "请重试"}")
                 }
-            }.onFailure { e ->
-                toast("打包反馈失败：${e.message ?: "请重试"}")
+            } finally {
+                feedbackSending = false
             }
         }
     }
 
-    fun removeWaitlistItem(packageName: String) {
-        waitlist = feedbackManager.removeFromWaitlist(packageName)
+    fun removeWaitlistItem(packageName: String, activityName: String) {
+        waitlistVersion.incrementAndGet()
+        waitlist = feedbackManager.removeFromWaitlist(packageName, activityName)
     }
 
     fun copyText(label: String, value: String, toastMessage: String) {
@@ -2073,8 +2249,18 @@ class HubState(
     }
 
     fun openExternalUrl(url: String) {
+        val clean = url.trim()
+        val parsed = runCatching { URI(clean) }.getOrNull()
+        val safe = parsed != null &&
+            parsed.scheme?.equals("https", ignoreCase = true) == true &&
+            !parsed.host.isNullOrBlank() &&
+            parsed.rawUserInfo == null
+        if (!safe) {
+            toast("已拦截非安全链接")
+            return
+        }
         runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(clean)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(intent)
         }.onFailure { toast("无法打开链接") }
     }
