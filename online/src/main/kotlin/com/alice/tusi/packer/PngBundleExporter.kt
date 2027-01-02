@@ -99,7 +99,8 @@ object PngBundleExporter {
         mapping: MappingBundle,
         assetStore: HybridIconAssetStore,
         studioRepo: StudioRepository,
-        includeCoreApps: Boolean = false,
+        includeCoreApps: Boolean = true,
+        includeFullCatalog: Boolean = false,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         onProgress: (String, Int) -> Unit = { _, _ -> },
     ): Result<Int> = withContext(Dispatchers.IO) {
@@ -127,6 +128,7 @@ object PngBundleExporter {
                     mapping = mapping,
                     excludedComponents = emptySet(),
                     excludedPackages = installedPkgSet,
+                    includeFullCatalog = includeFullCatalog,
                 )
             } else {
                 emptyList()

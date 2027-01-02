@@ -61,10 +61,14 @@ internal object OfflinePackCatalogLoader {
                     mask = 1,
                 )
             }
-            val tier = when {
-                items.size < 200 -> "T1"
-                items.size < 600 -> "T2"
-                else -> "T3"
+            val tier = if (snap.coreTiers.isNotEmpty()) {
+                snap.coreTiers[id].orEmpty()
+            } else {
+                when {
+                    items.size < 200 -> "T1"
+                    items.size < 600 -> "T2"
+                    else -> "T3"
+                }
             }
             items.add(
                 CatalogItem(

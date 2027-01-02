@@ -647,7 +647,16 @@ internal fun DiyStudioContent(
                         onSelectSavedPreset(saved)
                     } else {
                         val nextBd = if (hasBackdrop) saved.backdrop
-                        else IconBackdrop.NONE.withOverlay(saved.backdrop.plateOverlay, saved.backdrop.plateOverlayStrength)
+                        else {
+                            val base = IconBackdrop.NONE.withOverlay(saved.backdrop.plateOverlay, saved.backdrop.plateOverlayStrength)
+                            if (saved.backdrop.hasCornerClip()) {
+                                base.withCornerClip(saved.backdrop.corner, saved.backdrop.squircle, true)
+                            } else if (backdrop.hasCornerClip()) {
+                                base.withCornerClip(backdrop.corner, backdrop.squircle, true)
+                            } else {
+                                base
+                            }
+                        }
                         onEmit(nextBd, saved.tone.copy(scale = tone.scale))
                     }
                 },
@@ -661,7 +670,14 @@ internal fun DiyStudioContent(
                         val mergedBd = if (hasBackdrop) {
                             p.backdrop
                         } else {
-                            IconBackdrop.NONE.withOverlay(p.backdrop.plateOverlay, p.backdrop.plateOverlayStrength)
+                            val base = IconBackdrop.NONE.withOverlay(p.backdrop.plateOverlay, p.backdrop.plateOverlayStrength)
+                            if (p.backdrop.hasCornerClip()) {
+                                base.withCornerClip(p.backdrop.corner, p.backdrop.squircle, true)
+                            } else if (backdrop.hasCornerClip()) {
+                                base.withCornerClip(backdrop.corner, backdrop.squircle, true)
+                            } else {
+                                base
+                            }
                         }
                         onEmit(mergedBd, mergedTone)
                     }
@@ -745,7 +761,11 @@ private fun DiyCuratedPresetsTab(
         if (savedPresets.isNotEmpty()) {
             items(savedPresets, key = { "saved_${it.id}" }) { saved ->
                 val previewBd = if (hasBackdrop) saved.backdrop
-                else IconBackdrop.NONE.withOverlay(saved.backdrop.plateOverlay, saved.backdrop.plateOverlayStrength)
+                else {
+                    val base = IconBackdrop.NONE.withOverlay(saved.backdrop.plateOverlay, saved.backdrop.plateOverlayStrength)
+                    if (saved.backdrop.hasCornerClip()) base.withCornerClip(saved.backdrop.corner, saved.backdrop.squircle, true)
+                    else base
+                }
                 DiyRenderedSampleCard(
                     label = saved.name,
                     selected = saved.matches(backdrop, tone),

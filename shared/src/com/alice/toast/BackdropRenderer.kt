@@ -8,7 +8,9 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
@@ -98,6 +100,71 @@ class BackdropRenderer private constructor() {
                 path.close()
             }
             return path
+        }
+
+        @JvmStatic
+        internal fun computeNormalizedOpaqueBounds(
+            pixels: IntArray,
+            width: Int,
+            height: Int,
+            cornerPct: Int,
+        ): FloatArray {
+            if (width <= 0 || height <= 0 || pixels.size < width * height) {
+                return floatArrayOf(0f, 0f, 1f, 1f)
+            }
+            fun scan(threshold: Int, inclusive: Boolean): IntArray? {
+                var minX = width
+                var minY = height
+                var maxX = -1
+                var maxY = -1
+                for (y in 0 until height) {
+                    val row = y * width
+                    for (x in 0 until width) {
+                        val a = (pixels[row + x] ushr 24) and 0xFF
+                        val hit = if (inclusive) a >= threshold else a > threshold
+                        if (hit) {
+                            if (x < minX) minX = x
+                            if (x > maxX) maxX = x
+                            if (y < minY) minY = y
+                            if (y > maxY) maxY = y
+                        }
+                    }
+                }
+                return if (maxX >= minX && maxY >= minY) intArrayOf(minX, minY, maxX, maxY) else null
+            }
+            val found = scan(160, inclusive = true) ?: scan(12, inclusive = false)
+                ?: return floatArrayOf(0f, 0f, 1f, 1f)
+            val visL = found[0].toFloat() / width.toFloat()
+            val visT = found[1].toFloat() / height.toFloat()
+            val visR = (found[2] + 1).toFloat() / width.toFloat()
+            val visB = (found[3] + 1).toFloat() / height.toFloat()
+            if (cornerPct >= 48) {
+                val side = Math.min(visR - visL, visB - visT)
+                val cx = (visL + visR) * 0.5f
+                val cy = (visT + visB) * 0.5f
+                val half = side * 0.5f
+                return floatArrayOf(cx - half, cy - half, cx + half, cy + half)
+            }
+            return floatArrayOf(visL, visT, visR, visB)
+        }
+
+        @JvmStatic
+        internal fun computeOpaqueClipRect(
+            pixels: IntArray,
+            width: Int,
+            height: Int,
+            dest: RectF,
+            cornerPct: Int,
+        ): RectF {
+            val norm = computeNormalizedOpaqueBounds(pixels, width, height, cornerPct)
+            val dw = dest.width()
+            val dh = dest.height()
+            return RectF(
+                dest.left + norm[0] * dw,
+                dest.top + norm[1] * dh,
+                dest.left + norm[2] * dw,
+                dest.top + norm[3] * dh,
+            )
         }
 
         private fun computeSquircleUnitVertices(cornerPct: Int): FloatArray {
@@ -703,10 +770,35 @@ class BackdropRenderer private constructor() {
                 } else if (lightShadow) {
                     paint.setShadowLayer(card.width() * 0.022f, 0f, card.width() * 0.011f, 0x380B1729)
                 }
-                canvas.drawBitmap(drawn, null, dest, paint)
-                if (!hasPlate && plateCfg.hasOverlay()) {
-                    StylizedPlateRenderer.drawTopOverlayEffect(
-                            canvas, bounds, card, plate, Paint(Paint.ANTI_ALIAS_FLAG), plateCfg, drawn, dest)
+                if (!hasPlate && plateCfg.hasCornerClip()) {
+                    val sw = source.width
+                    val sh = source.height
+                    val srcPixels = IntArray(sw * sh)
+                    source.getPixels(srcPixels, 0, sw, 0, 0, sw, sh)
+                    val clipRect = computeOpaqueClipRect(srcPixels, sw, sh, dest, plateCfg.corner)
+                    val clipPath = buildPlatePath(clipRect, plateCfg.corner, plateCfg.squircle)
+                    val clipLayer = canvas.saveLayer(bounds, null)
+                    try {
+                        canvas.drawBitmap(drawn, null, dest, paint)
+                        if (plateCfg.hasOverlay()) {
+                            StylizedPlateRenderer.drawTopOverlayEffect(
+                                canvas, bounds, clipRect, clipPath, Paint(Paint.ANTI_ALIAS_FLAG), plateCfg, drawn, dest,
+                            )
+                        }
+                        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+                        maskPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+                        maskPaint.color = Color.WHITE
+                        maskPaint.style = Paint.Style.FILL
+                        canvas.drawPath(clipPath, maskPaint)
+                    } finally {
+                        canvas.restoreToCount(clipLayer)
+                    }
+                } else {
+                    canvas.drawBitmap(drawn, null, dest, paint)
+                    if (!hasPlate && plateCfg.hasOverlay()) {
+                        StylizedPlateRenderer.drawTopOverlayEffect(
+                                canvas, bounds, card, plate, Paint(Paint.ANTI_ALIAS_FLAG), plateCfg, drawn, dest)
+                    }
                 }
                 } finally {
                     canvas.restoreToCount(checkpoint)
