@@ -1,1 +1,7 @@
-{"style":"sugar","updates":"toast-sugar","grade":false,"smartisan":false}
+{
+  "style": "sugar",
+  "updates": "toast-sugar",
+  "grade": false,
+  "smartisan": false,
+  "tier": "release"
+}
