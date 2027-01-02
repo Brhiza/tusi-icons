@@ -123,6 +123,37 @@ class TusiCliTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 tusi_cli.bump_manifest(mf, 'not_a_ver')
 
+    def test_audit_selector_resolution(self):
+        with tempfile.TemporaryDirectory() as td:
+            p_toast = Path(td) / 'toast'
+            p_sugar = Path(td) / 'sugar'
+            p_dir = Path(td) / 'custom'
+            p_toast.mkdir()
+            p_sugar.mkdir()
+            p_dir.mkdir()
+            seen = []
+
+            def fake_resolve(_root, tokens):
+                if tokens == ['release']:
+                    return [('toast', p_toast), ('sugar', p_sugar)]
+                if tokens == ['all']:
+                    return [('toast', p_toast)]
+                raise AssertionError(f'unexpected tokens: {tokens}')
+
+            def fake_run(cmd, cwd=None, check=None):
+                seen.append(cmd)
+
+            with patch.object(tusi_cli, '_resolve_targets', side_effect=fake_resolve), \
+                 patch.object(tusi_cli.subprocess, 'run', side_effect=fake_run):
+                tusi_cli.main(['audit', 'release', str(p_dir), 'release'])
+                tusi_cli.main(['audit'])
+
+            self.assertEqual(
+                seen[0][2:],
+                [str(p_toast.resolve()), str(p_sugar.resolve()), str(p_dir.resolve())],
+            )
+            self.assertEqual(seen[1][2:], [str(p_toast.resolve())])
+
 
 if __name__ == '__main__':
     unittest.main()
