@@ -492,7 +492,7 @@ fun TusiAppHost(
                         hubState.directStoragePromptTarget = null
                         if (target != null) {
                             hubState.pendingThemeTargetName = target.name
-                            exportThemeLauncher.launch(target.suggestedFileName(hubState.activeRecipe.primaryStyleId))
+                            exportThemeLauncher.launch(target.suggestedFileName(hubState.activeRecipe))
                         }
                     },
                 ) {

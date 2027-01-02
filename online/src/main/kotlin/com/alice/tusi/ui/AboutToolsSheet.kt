@@ -103,6 +103,7 @@ internal fun AboutToolsSheet(
     val recipe = hub.activeRecipe
     var showNewRecipeDialog by remember { mutableStateOf(false) }
     var pendingDeleteRecipe by remember { mutableStateOf<com.alice.tusi.studio.MixRecipe?>(null) }
+    var editingIdentityRecipe by remember { mutableStateOf<com.alice.tusi.studio.MixRecipe?>(null) }
     var newRecipeName by remember { mutableStateOf("") }
     var expandedSteps by remember { mutableStateOf(emptySet<Int>()) }
 
@@ -284,6 +285,10 @@ internal fun AboutToolsSheet(
                             if (ovCnt > 0) add("替换 $ovCnt")
                             if (serCnt > 0) add("系列 $serCnt")
                             if (hasDiy) add("已 DIY")
+                            if (item.exportAppLabel.isNotBlank()) add("名称:${item.exportAppLabel}")
+                            if (item.exportPackageName.isNotBlank()) {
+                                add("包:${item.exportPackageName.substringAfterLast('.')}")
+                            }
                         }.joinToString(" · ").ifEmpty { "默认配置" }
                         OrangePreferenceDivider()
                         Row(
@@ -325,6 +330,11 @@ internal fun AboutToolsSheet(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 if (isActive) {
+                                    OrangeChip(
+                                        label = "包名",
+                                        minHeight = 32.dp,
+                                        onClick = { editingIdentityRecipe = item },
+                                    )
                                     OrangeChip(
                                         label = "导出",
                                         minHeight = 32.dp,
@@ -495,6 +505,15 @@ internal fun AboutToolsSheet(
             onValueChange = { newRecipeName = it },
             placeholder = "方案名称",
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    val identityTarget = editingIdentityRecipe
+    if (identityTarget != null) {
+        RecipeExportIdentityDialog(
+            hub = hub,
+            recipe = identityTarget,
+            onDismiss = { editingIdentityRecipe = null },
         )
     }
 

@@ -1,6 +1,7 @@
 package com.alice.tusi.updater
 
 import android.content.Context
+import com.alice.tusi.catalog.MirrorRouter
 import com.alice.tusi.catalog.MirrorSource
 import com.alice.tusi.catalog.RemoteArtifactInfo
 import com.alice.tusi.catalog.SecurityIo
@@ -25,6 +26,7 @@ data class DownloadRoute(
     val label: String,
     val url: String,
     val allowedRedirectDomains: Set<String> = emptySet(),
+    val routerKey: String? = null,
 )
 
 data class DownloadProgress(
@@ -96,12 +98,12 @@ object ApkUpdateDownloader {
             ok
         }
 
-        fun add(label: String, url: String, allowedDomains: Set<String>) {
+        fun add(label: String, url: String, allowedDomains: Set<String>, routerKey: String? = null) {
             val clean = url.trim()
             if (SecurityIo.isTrustedHttpsUrl(clean) { h -> allowedDomains.any { SecurityIo.isHostOrSubdomain(h, it) } } &&
                 seen.add(clean)
             ) {
-                routes.add(DownloadRoute(label = label, url = clean, allowedRedirectDomains = allowedDomains))
+                routes.add(DownloadRoute(label = label, url = clean, allowedRedirectDomains = allowedDomains, routerKey = routerKey))
             }
         }
 
@@ -110,9 +112,10 @@ object ApkUpdateDownloader {
             SecurityIo.isTrustedHttpsUrl(fallback) { it == "github.com" }
         if (hasValidGhFallback) {
             val mirrorAllow = validMirrorHosts + setOf("github.com", "githubusercontent.com")
-            for (mirror in validMirrors) {
+            val orderedMirrors = MirrorRouter.shared.orderByHealth(validMirrors, { it.prefix.trim() })
+            for (mirror in orderedMirrors) {
                 val prefix = mirror.prefix.trim()
-                add(mirror.name.trim(), prefix + fallback, mirrorAllow)
+                add(mirror.name.trim(), prefix + fallback, mirrorAllow, routerKey = prefix)
             }
         }
         val primary = artifact.apkUrl.trim()
@@ -120,7 +123,7 @@ object ApkUpdateDownloader {
             add("吐司加速", primary, setOf("download.tusi.cc", "tusi.cc"))
         }
         if (hasValidGhFallback) {
-            add("GitHub 直链", fallback, setOf("github.com", "githubusercontent.com"))
+            add("GitHub 直链", fallback, setOf("github.com", "githubusercontent.com"), routerKey = MirrorRouter.DIRECT_RAW_KEY)
         }
         return routes
     }
@@ -251,6 +254,7 @@ object ApkUpdateDownloader {
                     throw CancellationException("已取消下载")
                 }
                 val partFile = File.createTempFile(".${targetFile.name}.", ".part", parentDir)
+                val startedAtMs = System.currentTimeMillis()
                 try {
                     openStreamWithRoute(route).use { resp ->
                         val ct = resp.contentType?.lowercase().orEmpty()
@@ -325,6 +329,9 @@ object ApkUpdateDownloader {
                             throw IOException("安装包 SHA-256 校验失败")
                         }
                         SecurityIo.atomicReplace(partFile, targetFile)
+                        route.routerKey?.let { key ->
+                            MirrorRouter.shared.recordSuccess(key, System.currentTimeMillis() - startedAtMs)
+                        }
                         onProgress(DownloadProgress(downloaded, total.takeIf { it > 0L } ?: downloaded, route.label))
                         return@withLock targetFile
                     }
@@ -332,7 +339,14 @@ object ApkUpdateDownloader {
                     throw ce
                 } catch (t: Throwable) {
                     if (t is Error) throw t
-                    lastError = "${route.label}：${t.message ?: "连接失败"}"
+                    val msg = t.message
+                    if (route.routerKey != null && msg != "HTTP 404") {
+                        MirrorRouter.shared.recordFailure(
+                            route.routerKey,
+                            rateLimited = msg?.contains("429") == true || msg?.contains("403") == true,
+                        )
+                    }
+                    lastError = "${route.label}：${msg ?: "连接失败"}"
                 } finally {
                     if (partFile.exists()) partFile.delete()
                 }

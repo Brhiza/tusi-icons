@@ -25,6 +25,7 @@ import com.alice.tusi.catalog.PackCoverageStats
 import com.alice.tusi.catalog.RemoteArtifactInfo
 import com.alice.tusi.catalog.RemoteCatalogRepository
 import com.alice.tusi.catalog.RemoteIndex
+import com.alice.tusi.catalog.SecurityIo
 import com.alice.tusi.catalog.SyncMode
 import com.alice.tusi.catalog.normalizeStyleId
 import com.alice.tusi.deploy.ThemeArchiveValidator
@@ -191,9 +192,63 @@ class HubState(
         private set
     var installedCustomPacks by mutableStateOf<List<InstalledCustomPackInfo>>(emptyList())
         private set
+    val activeTargetPackageName: String
+        get() = CustomApkPacker.previewTargetPackageName(activeRecipe, appContext.packageName)
+
+    fun targetPackageNameFor(recipe: MixRecipe): String =
+        CustomApkPacker.previewTargetPackageName(recipe, appContext.packageName)
+
+    fun validateExportPackage(raw: String): String? =
+        CustomApkPacker.validateExportPackageError(raw, appContext.packageName)
+
+    private fun knownCustomPackages(): Set<String> {
+        val saved = exportPrefs.getStringSet("known_custom_packages", emptySet()).orEmpty()
+        val out = LinkedHashSet<String>(saved)
+        for (r in recipes) {
+            val raw = r.exportPackageName.trim()
+            if (raw.isNotEmpty() && validateExportPackage(raw) == null) {
+                out.add(raw)
+            }
+        }
+        return out
+    }
+
+    private fun recordKnownCustomPackage(packageName: String) {
+        val clean = packageName.trim()
+        if (clean.isEmpty() || validateExportPackage(clean) != null) return
+        val next = LinkedHashSet<String>(exportPrefs.getStringSet("known_custom_packages", emptySet()).orEmpty())
+        if (next.add(clean)) {
+            exportPrefs.edit().putStringSet("known_custom_packages", next).apply()
+        }
+    }
+
+    fun suggestCoexistPackageFor(recipe: MixRecipe): String {
+        val existing = LinkedHashSet<String>()
+        existing.addAll(knownCustomPackages())
+        installedCustomPacks.forEach { existing.add(it.packageName) }
+        recipes.forEach { existing.add(targetPackageNameFor(it)) }
+        return CustomApkPacker.suggestCoexistPackageName(recipe, existing)
+    }
+
+    fun updateRecipeExportIdentity(recipeId: String, appLabel: String, packageName: String): String? {
+        val pkgClean = packageName.trim()
+        validateExportPackage(pkgClean)?.let { return it }
+        val labelClean = SecurityIo.sanitizeDisplayText(appLabel, 40)
+        if (recipeId == activeRecipe.id) {
+            updateActiveRecipe { it.copy(exportAppLabel = labelClean, exportPackageName = pkgClean) }
+            if (pkgClean.isNotEmpty()) recordKnownCustomPackage(pkgClean)
+            return null
+        }
+        val target = recipes.firstOrNull { it.id == recipeId } ?: return "未找到目标方案"
+        val updated = studioRepo.saveRecipe(target.copy(exportAppLabel = labelClean, exportPackageName = pkgClean))
+        recipes = recipes.map { if (it.id == updated.id) updated else it }
+        if (pkgClean.isNotEmpty()) recordKnownCustomPackage(pkgClean)
+        return null
+    }
+
     val customPackSnapshot: InstalledArtifactSnapshot?
         get() {
-            val targetPkg = CustomApkPacker.customPackageNameForStyle(activeRecipe.primaryStyleId)
+            val targetPkg = activeTargetPackageName
             val match = installedCustomPacks.firstOrNull { it.packageName == targetPkg } ?: return null
             return InstalledArtifactSnapshot(
                 packageName = match.packageName,
@@ -237,6 +292,30 @@ class HubState(
     var vivoCompat192 by mutableStateOf(false)
     var miuiUiVersion by mutableIntStateOf(OnlineThemeExporter.defaultMiuiUiVersion())
     var colorEditorVersion by mutableStateOf(OnlineThemeExporter.defaultColorEditorVersion())
+    var includeDynamicIcons by mutableStateOf(
+        exportPrefs.getBoolean("export_include_dynamic_icons", true),
+    )
+        private set
+
+    fun updateIncludeDynamicIcons(enabled: Boolean) {
+        includeDynamicIcons = enabled
+        exportPrefs.edit().putBoolean("export_include_dynamic_icons", enabled).apply()
+    }
+
+    var hasLocalFullAssetsForPrimary by mutableStateOf(config.isOfflinePack)
+        private set
+    var offlineExportFullCatalog by mutableStateOf(
+        exportPrefs.getBoolean("offline_export_full_catalog", true),
+    )
+        private set
+
+    fun updateOfflineExportFullCatalog(full: Boolean) {
+        offlineExportFullCatalog = full
+        exportPrefs.edit().putBoolean("offline_export_full_catalog", full).apply()
+    }
+
+    private val shouldExportFullCatalog: Boolean
+        get() = if (config.isOfflinePack) offlineExportFullCatalog else hasLocalFullAssetsForPrimary
 
     // Waitlist & feedback
     var waitlist by mutableStateOf<List<WaitlistItem>>(feedbackManager.loadWaitlist())
@@ -282,6 +361,7 @@ class HubState(
     var pendingDirectStorageExportTarget by mutableStateOf<ThemeExportTarget?>(null)
     var pendingCompareApp by mutableStateOf<InstalledAppEntry?>(null)
     var pendingReplaceInitialTab by mutableIntStateOf(-1)
+    var pendingLibrarySelection by mutableStateOf<LibraryPreviewSelection?>(null)
     var pendingCommunityApply by mutableStateOf<CommunityIconEntry?>(null)
 
     var pendingLocalIconTarget: InstalledAppEntry? = null
@@ -378,6 +458,7 @@ class HubState(
             vivoCompat192 = vivoCompat192,
             miuiUiVersion = miuiUiVersion,
             colorEditorVersion = colorEditorVersion,
+            includeDynamicIcons = includeDynamicIcons,
         )
 
     init {
@@ -403,6 +484,7 @@ class HubState(
         if (!config.useLocalAssetsOnly) {
             assetStore.syncOfficialPackVersions(remoteIndex)
             assetStore.syncCatalogRevisions(catalogData)
+            communityRepo.updateMirrors(activeMirrorPrefixes)
         }
 
         // Cleanup unreferenced local icons and stale packer temp files off the main thread.
@@ -436,6 +518,7 @@ class HubState(
         if (config.useLocalAssetsOnly) return
         val nextBase = idx.imageBaseUrl.ifBlank { RemoteCatalogRepository.DEFAULT_IMAGE_BASE_URL }
         val nextMirrors = idx.mirrors.map { it.prefix }.ifEmpty { HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES }
+        communityRepo.updateMirrors(nextMirrors)
         if (nextBase != activeImageBaseUrl || nextMirrors != activeMirrorPrefixes) {
             activeImageBaseUrl = nextBase
             activeMirrorPrefixes = nextMirrors
@@ -553,6 +636,7 @@ class HubState(
                 if (recipeRevision.get() == revSnap) {
                     lastCustomBuildMeta = local.buildMeta
                     pendingRefreshAppsCount = local.pendingRefresh
+                    hasLocalFullAssetsForPrimary = local.hasLocalFullAssets
                 }
                 lastLocalRefreshAtMs = System.currentTimeMillis()
             } catch (e: CancellationException) {
@@ -702,6 +786,7 @@ class HubState(
                     if (recipeRevision.get() == revSnap) {
                         lastCustomBuildMeta = snap.buildMeta
                         pendingRefreshAppsCount = snap.pendingRefresh
+                        hasLocalFullAssetsForPrimary = snap.hasLocalFullAssets
                     }
                     lastLocalRefreshAtMs = System.currentTimeMillis()
                     lastError = errMsg
@@ -762,6 +847,7 @@ class HubState(
         val assistantInstalled: Boolean,
         val buildMeta: CustomPackSnapshot?,
         val pendingRefresh: Int,
+        val hasLocalFullAssets: Boolean,
     )
 
     private fun computeLocalSnapshot(
@@ -787,14 +873,15 @@ class HubState(
                 it.packageName == appContext.packageName && it.versionCode > appVersionCode
             }
         }
-        val customPacks = installManager.inspectAllInstalledCustomPacks()
+        val customPacks = installManager.inspectAllInstalledCustomPacks(knownCustomPackages())
         val assistantInstalled = checkThemeAssistantInstalled()
-        val buildMeta = customPacker.loadSnapshot(recipeSnap.primaryStyleId)
+        val buildMeta = customPacker.loadSnapshot(targetPackageNameFor(recipeSnap))
         val pendingRefresh = if (cat != null && map != null) {
             customPacker.countPendingRefreshApps(apps, recipeSnap, cat, map)
         } else {
             0
         }
+        val hasLocalFull = config.isOfflinePack || assetStore.hasInstalledOfficialPack(recipeSnap.primaryStyleId)
         return LocalSnapshot(
             apps = apps,
             coverage = cov,
@@ -804,6 +891,7 @@ class HubState(
             assistantInstalled = assistantInstalled,
             buildMeta = buildMeta,
             pendingRefresh = pendingRefresh,
+            hasLocalFullAssets = hasLocalFull,
         )
     }
 
@@ -1075,11 +1163,12 @@ class HubState(
                 val afterTs = withContext(Dispatchers.IO) { installManager.lastUpdateTimeOf(verify.packageName) }
                 val installed = afterTs > 0L && afterTs != verify.beforeUpdateTimeMs
                 if (installed) {
+                    recordKnownCustomPackage(verify.packageName)
                     if (verify.snapshotToCommit != null) {
                         withContext(Dispatchers.IO) {
-                            customPacker.saveSnapshot(verify.styleId, verify.snapshotToCommit)
+                            customPacker.saveSnapshot(verify.packageName, verify.snapshotToCommit)
                         }
-                        if (normalizeStyleId(activeRecipe.primaryStyleId) == normalizeStyleId(verify.styleId)) {
+                        if (activeTargetPackageName == verify.packageName) {
                             lastCustomBuildMeta = verify.snapshotToCommit
                             pendingRefreshAppsCount = 0
                         }
@@ -1718,6 +1807,30 @@ class HubState(
         }
     }
 
+    fun importLocalIconBytesForApp(
+        app: InstalledAppEntry,
+        pngBytes: ByteArray,
+        prefix: String = "extpack",
+        onResult: (Boolean) -> Unit = {},
+    ) {
+        scope.launch {
+            studioRepo.importLocalIconBytes(pngBytes, prefix)
+                .onSuccess { fileName ->
+                    setAppOverride(
+                        flatComponent = app.flatComponent,
+                        override = IconOverride.LocalImage(fileName),
+                        showUndo = true,
+                        appLabel = app.label,
+                    )
+                    onResult(true)
+                }
+                .onFailure { e ->
+                    toast("导入图标失败：${e.message ?: "请重试"}")
+                    onResult(false)
+                }
+        }
+    }
+
     fun exportActiveRecipeToUri(uri: Uri) {
         flushPendingRecipeSaveSync()
         val snapshot = activeRecipe
@@ -1772,16 +1885,20 @@ class HubState(
         val cat = catalogData
         val map = mappingBundle
         scope.launch(Dispatchers.Default) {
-            val buildMeta = customPacker.loadSnapshot(recipeSnap.primaryStyleId)
+            val buildMeta = customPacker.loadSnapshot(targetPackageNameFor(recipeSnap))
             val delta = if (cat != null && map != null) {
                 customPacker.countPendingRefreshApps(apps, recipeSnap, cat, map)
             } else {
                 0
             }
+            val hasLocalFull = withContext(Dispatchers.IO) {
+                config.isOfflinePack || assetStore.hasInstalledOfficialPack(recipeSnap.primaryStyleId)
+            }
             withContext(Dispatchers.Main) {
                 if (recipeRevision.get() == revSnap) {
                     lastCustomBuildMeta = buildMeta
                     pendingRefreshAppsCount = delta
+                    hasLocalFullAssetsForPrimary = hasLocalFull
                 }
             }
         }
@@ -1843,7 +1960,7 @@ class HubState(
                     assetStore = assetStore,
                     studioRepo = studioRepo,
                     includeCoreApps = true,
-                    includeFullCatalog = config.isOfflinePack,
+                    includeFullCatalog = shouldExportFullCatalog,
                     cancelled = cancelFlag,
                     onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
                 )
@@ -1866,11 +1983,12 @@ class HubState(
                             context = appContext,
                             target = target,
                             sourceFile = built.outputFile,
-                            rawFileName = target.suggestedFileName(recipeSnap.primaryStyleId),
+                            rawFileName = target.suggestedFileName(recipeSnap),
                         )
                     }
                     if (directRes.ok) {
-                        val msg = "已直出 ${directRes.relativePath}（${built.iconCount} 枚图标 · ${formatBytes(built.outputBytes)}）"
+                        val dynNote = if (built.dynamicWritten > 0) " · 动态图标 ${built.dynamicWritten} 组" else ""
+                        val msg = "已直出 ${directRes.relativePath}（${built.iconCount} 枚图标$dynNote · ${formatBytes(built.outputBytes)}）"
                         val warnNote = report.issues.firstOrNull()?.let { " · 注意：${it.message}" }.orEmpty()
                         val directGuide = "打开系统「主题」→ 我的 → 混搭 → 图标应用（未出现时彻底关闭主题 App 重开）$warnNote"
                         exportCompletion = ExportCompletionState(
@@ -1892,7 +2010,8 @@ class HubState(
                         }
                     }
                     writeRes.onSuccess {
-                        val msg = "已导出 ${built.iconCount} 枚图标（${formatBytes(built.outputBytes)}）"
+                        val dynNote = if (built.dynamicWritten > 0) " · 动态图标 ${built.dynamicWritten} 组" else ""
+                        val msg = "已导出 ${built.iconCount} 枚图标$dynNote（${formatBytes(built.outputBytes)}）"
                         exportCompletion = ExportCompletionState(target, msg, guide)
                         toast(msg)
                     }.onFailure { e ->
@@ -1910,9 +2029,10 @@ class HubState(
                     runCatching {
                         appContext.startActivity(intent)
                         keepTempForAssistant = true
+                        val dynNote = if (built.dynamicWritten > 0) "（含动态图标 ${built.dynamicWritten} 组）" else ""
                         exportCompletion = ExportCompletionState(
                             target = target,
-                            message = "已发送 ${built.iconCount} 枚图标到主题助手",
+                            message = "已发送 ${built.iconCount} 枚图标到主题助手$dynNote",
                             guideHint = "请在主题助手中确认导入",
                         )
                         toast("已发送到主题助手")
@@ -1945,6 +2065,11 @@ class HubState(
             toast("请先同步图库")
             return
         }
+        val recipeSnap = activeRecipe
+        validateExportPackage(recipeSnap.exportPackageName)?.let { err ->
+            toast(err)
+            return
+        }
         if (packingBusy) return
         val token = packingTaskToken.incrementAndGet()
         packingBusy = true
@@ -1952,7 +2077,6 @@ class HubState(
         packingPercent = 0
         val cancelFlag = AtomicBoolean(false)
         packingCancelFlag = cancelFlag
-        val recipeSnap = activeRecipe
         val appsSnap = installedApps
 
         scope.launch {
@@ -1965,7 +2089,7 @@ class HubState(
                     assetStore = assetStore,
                     studioRepo = studioRepo,
                     includeCoreApps = true,
-                    includeFullCatalog = config.isOfflinePack,
+                    includeFullCatalog = shouldExportFullCatalog,
                     commitSnapshot = saveCopyUri != null,
                     cancelled = cancelFlag,
                     onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
@@ -1986,7 +2110,9 @@ class HubState(
                         }
                     }
                     copyRes.onSuccess {
-                        lastCustomBuildMeta = built.pendingSnapshot ?: customPacker.loadSnapshot(recipeSnap.primaryStyleId)
+                        val targetPkg = built.targetPackageName.ifBlank { targetPackageNameFor(recipeSnap) }
+                        recordKnownCustomPackage(targetPkg)
+                        lastCustomBuildMeta = built.pendingSnapshot ?: customPacker.loadSnapshot(targetPkg)
                         pendingRefreshAppsCount = 0
                         exportCompletion = ExportCompletionState(
                             target = ThemeExportTarget.CUSTOM_APK,
@@ -2001,9 +2127,7 @@ class HubState(
                     return@launch
                 }
 
-                val targetPkg = built.targetPackageName.ifBlank {
-                    CustomApkPacker.customPackageNameForStyle(recipeSnap.primaryStyleId)
-                }
+                val targetPkg = built.targetPackageName.ifBlank { targetPackageNameFor(recipeSnap) }
                 launchCustomApkInstaller(
                     apkFile = built.outputFile,
                     targetPkg = targetPkg,
@@ -2115,7 +2239,7 @@ class HubState(
                     assetStore = assetStore,
                     studioRepo = studioRepo,
                     includeCoreApps = true,
-                    includeFullCatalog = config.isOfflinePack,
+                    includeFullCatalog = shouldExportFullCatalog,
                     cancelled = cancelFlag,
                     onProgress = { phase, pct -> emitPackingProgress(token, phase, pct) },
                 )
