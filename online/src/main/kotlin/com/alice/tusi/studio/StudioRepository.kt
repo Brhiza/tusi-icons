@@ -7,11 +7,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import com.alice.tusi.catalog.SecurityIo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
@@ -36,6 +36,8 @@ class StudioRepository(
         const val DEFAULT_RECIPE_ID = "default"
         private const val LOCAL_ICON_EDGE = 288
         private const val MAX_IMPORT_IMAGE_BYTES = 12L * 1024L * 1024L
+        private const val MAX_ZIP_ENTRIES = 128
+        private const val MAX_ZIP_TOTAL_BYTES = 40L * 1024L * 1024L
         const val MAX_RECIPE_IMPORT_BYTES = 2 * 1024 * 1024
         private val SAFE_ICON_FILE_RE = Regex("^[A-Za-z0-9_-]+\\.png$")
     }
@@ -86,19 +88,14 @@ class StudioRepository(
     }
 
     fun setActiveRecipeId(id: String) {
-        activeIdFile.writeText(sanitizeId(id), StandardCharsets.UTF_8)
+        SecurityIo.writeAtomicText(activeIdFile, sanitizeId(id))
     }
 
     fun saveRecipe(recipe: MixRecipe): MixRecipe {
         val safeId = sanitizeId(recipe.id)
         val normalized = recipe.copy(id = safeId, updatedAtMs = System.currentTimeMillis())
         val dest = File(recipesDir, "$safeId.json")
-        val tmp = File(recipesDir, "$safeId.json.tmp")
-        tmp.writeText(normalized.toJsonString(), StandardCharsets.UTF_8)
-        if (!tmp.renameTo(dest)) {
-            tmp.copyTo(dest, overwrite = true)
-            tmp.delete()
-        }
+        SecurityIo.writeAtomicText(dest, normalized.toJsonString())
         return normalized
     }
 
@@ -157,7 +154,15 @@ class StudioRepository(
         }
         val parsed = MixRecipe.fromJsonString(jsonText)
         val newId = "imp_${UUID.randomUUID().toString().replace("-", "").take(8)}"
-        saveRecipe(parsed.copy(id = newId))
+        // Standalone JSON carries no embedded PNGs; drop LocalImage overrides to avoid binding local files.
+        val stripped = parsed.copy(
+            id = newId,
+            overrides = parsed.overrides.filterValues { it !is IconOverride.LocalImage },
+            overridesByStyle = parsed.overridesByStyle.mapValues { (_, m) ->
+                m.filterValues { it !is IconOverride.LocalImage }
+            },
+        )
+        saveRecipe(stripped)
     }
 
     fun importRecipeStream(input: InputStream): Result<MixRecipe> = runCatching {
@@ -179,69 +184,96 @@ class StudioRepository(
         }
         var recipeJson: String? = null
         val importedIcons = HashMap<String, String>()
-        ZipInputStream(raw.inputStream()).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                val name = entry.name
-                if (!entry.isDirectory && !name.contains("..") && !name.contains('\\')) {
-                    if (name == "recipe.json") {
-                        val bos = ByteArrayOutputStream()
-                        val chunk = ByteArray(8 * 1024)
-                        var sz = 0
-                        while (true) {
-                            val r = zis.read(chunk)
-                            if (r <= 0) break
-                            sz += r
-                            if (sz > MAX_RECIPE_IMPORT_BYTES) throw IllegalArgumentException("方案 JSON 过大")
-                            bos.write(chunk, 0, r)
-                        }
-                        recipeJson = String(bos.toByteArray(), StandardCharsets.UTF_8)
-                    } else if (name.startsWith("icons/")) {
-                        val baseName = name.removePrefix("icons/")
-                        if (SAFE_ICON_FILE_RE.matches(baseName)) {
+        val writtenFiles = ArrayList<File>()
+        var entryCount = 0
+        var totalUncompressedBytes = 0L
+        try {
+            ZipInputStream(raw.inputStream()).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    entryCount++
+                    if (entryCount > MAX_ZIP_ENTRIES) {
+                        throw IllegalArgumentException("方案压缩包条目过多")
+                    }
+                    val name = entry.name
+                    if (!entry.isDirectory && !name.contains("..") && !name.contains('\\')) {
+                        if (name == "recipe.json") {
                             val bos = ByteArrayOutputStream()
                             val chunk = ByteArray(8 * 1024)
-                            var sz = 0L
+                            var sz = 0
                             while (true) {
                                 val r = zis.read(chunk)
                                 if (r <= 0) break
                                 sz += r
-                                if (sz > MAX_IMPORT_IMAGE_BYTES) throw IllegalArgumentException("内嵌图片过大")
+                                totalUncompressedBytes += r
+                                if (sz > MAX_RECIPE_IMPORT_BYTES || totalUncompressedBytes > MAX_ZIP_TOTAL_BYTES) {
+                                    throw IllegalArgumentException("方案压缩包解压后超出大小上限")
+                                }
                                 bos.write(chunk, 0, r)
                             }
-                            val savedName = if (File(localIconsDir, baseName).exists()) {
-                                val newName = "imp_${UUID.randomUUID().toString().replace("-", "").take(10)}.png"
-                                File(localIconsDir, newName).writeBytes(bos.toByteArray())
-                                newName
-                            } else {
-                                File(localIconsDir, baseName).writeBytes(bos.toByteArray())
-                                baseName
+                            recipeJson = String(bos.toByteArray(), StandardCharsets.UTF_8)
+                        } else if (name.startsWith("icons/")) {
+                            val baseName = name.removePrefix("icons/")
+                            if (SAFE_ICON_FILE_RE.matches(baseName)) {
+                                val bos = ByteArrayOutputStream()
+                                val chunk = ByteArray(8 * 1024)
+                                var sz = 0L
+                                while (true) {
+                                    val r = zis.read(chunk)
+                                    if (r <= 0) break
+                                    sz += r
+                                    totalUncompressedBytes += r
+                                    if (sz > MAX_IMPORT_IMAGE_BYTES || totalUncompressedBytes > MAX_ZIP_TOTAL_BYTES) {
+                                        throw IllegalArgumentException("方案压缩包解压后超出大小上限")
+                                    }
+                                    bos.write(chunk, 0, r)
+                                }
+                                val imgBytes = bos.toByteArray()
+                                if (!SecurityIo.looksLikePngOrWebp(imgBytes)) {
+                                    throw IllegalArgumentException("压缩包内嵌图片格式无效")
+                                }
+                                // Always store under a freshly generated imp_* name to block plate_* injection and prefix leaks.
+                                importedIcons.remove(baseName)?.let { prev ->
+                                    val prevFile = File(localIconsDir, prev)
+                                    prevFile.delete()
+                                    writtenFiles.remove(prevFile)
+                                }
+                                val newName = "imp_${UUID.randomUUID().toString().replace("-", "").take(12)}.png"
+                                val dest = File(localIconsDir, newName)
+                                SecurityIo.writeAtomicBytes(dest, imgBytes)
+                                writtenFiles.add(dest)
+                                importedIcons[baseName] = newName
                             }
-                            importedIcons[baseName] = savedName
                         }
                     }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
                 }
-                zis.closeEntry()
-                entry = zis.nextEntry
             }
+            val jsonText = recipeJson ?: throw IllegalArgumentException("方案压缩包缺少 recipe.json")
+            val parsed = MixRecipe.fromJsonString(jsonText)
+            fun remapAndFilterMap(map: Map<String, IconOverride>): Map<String, IconOverride> {
+                val out = LinkedHashMap<String, IconOverride>()
+                for ((comp, ov) in map) {
+                    if (ov is IconOverride.LocalImage) {
+                        val mapped = importedIcons[ov.fileName] ?: continue
+                        out[comp] = IconOverride.LocalImage(mapped)
+                    } else {
+                        out[comp] = ov
+                    }
+                }
+                return out
+            }
+            val remapped = parsed.copy(
+                id = "imp_${UUID.randomUUID().toString().replace("-", "").take(8)}",
+                overrides = remapAndFilterMap(parsed.overrides),
+                overridesByStyle = parsed.overridesByStyle.mapValues { (_, m) -> remapAndFilterMap(m) },
+            )
+            saveRecipe(remapped)
+        } catch (t: Throwable) {
+            writtenFiles.forEach { it.delete() }
+            throw t
         }
-        val jsonText = recipeJson ?: throw IllegalArgumentException("方案压缩包缺少 recipe.json")
-        val parsed = MixRecipe.fromJsonString(jsonText)
-        fun remapMap(map: Map<String, IconOverride>): Map<String, IconOverride> =
-            map.mapValues { (_, ov) ->
-                if (ov is IconOverride.LocalImage) {
-                    val mapped = importedIcons[ov.fileName]
-                    if (mapped != null) IconOverride.LocalImage(mapped) else ov
-                } else {
-                    ov
-                }
-            }
-        val remapped = parsed.copy(
-            id = "imp_${UUID.randomUUID().toString().replace("-", "").take(8)}",
-            overrides = remapMap(parsed.overrides),
-            overridesByStyle = parsed.overridesByStyle.mapValues { (_, m) -> remapMap(m) },
-        )
-        saveRecipe(remapped)
     }
 
     fun cleanupOrphanLocalIcons(allRecipes: List<MixRecipe>): Int {
@@ -268,10 +300,11 @@ class StudioRepository(
             .orEmpty()
 
     fun localIconFile(fileName: String): File? {
-        if (fileName.isBlank() || fileName.contains('/') || fileName.contains('\\') || fileName.contains("..")) {
-            return null
-        }
+        if (!SAFE_ICON_FILE_RE.matches(fileName)) return null
         val f = File(localIconsDir, fileName)
+        val rootPath = runCatching { localIconsDir.canonicalFile.path }.getOrNull() ?: return null
+        val filePath = runCatching { f.canonicalFile.path }.getOrNull() ?: return null
+        if (!filePath.startsWith(rootPath + File.separator)) return null
         return if (f.isFile) f else null
     }
 
@@ -303,8 +336,8 @@ class StudioRepository(
     }
 
     private fun normalizeAndSavePng(bytes: ByteArray, prefix: String): String {
-        val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            ?: throw IllegalArgumentException("图片格式不支持或已损坏")
+        val src = IconCanvasNormalizer.decodeBoundedBitmap(bytes, targetMaxPx = LOCAL_ICON_EDGE * 2)
+            ?: throw IllegalArgumentException("图片格式不支持、尺寸超限或已损坏")
         val canvasBmp = Bitmap.createBitmap(LOCAL_ICON_EDGE, LOCAL_ICON_EDGE, Bitmap.Config.ARGB_8888)
         return try {
             val canvas = Canvas(canvasBmp)
@@ -318,11 +351,11 @@ class StudioRepository(
             val safePrefix = prefix.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifEmpty { "local" }
             val fileName = "${safePrefix}_${UUID.randomUUID().toString().replace("-", "").take(10)}.png"
             val dest = File(localIconsDir, fileName)
-            FileOutputStream(dest).use { fos ->
-                if (!canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, fos)) {
-                    throw IllegalStateException("PNG 编码失败")
-                }
+            val bos = ByteArrayOutputStream()
+            if (!canvasBmp.compress(Bitmap.CompressFormat.PNG, 100, bos)) {
+                throw IllegalStateException("PNG 编码失败")
             }
+            SecurityIo.writeAtomicBytes(dest, bos.toByteArray())
             fileName
         } finally {
             canvasBmp.recycle()

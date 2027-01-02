@@ -10,6 +10,14 @@ public final class Product {
 
     private Product() {}
 
+    public static void configureOffline(String style, boolean backdrop, boolean smartisan) {
+        String s = style == null ? "toast" : style.trim().toLowerCase();
+        if ("crystal".equals(s)) s = "ios6";
+        STYLE = s;
+        BACKDROP = backdrop;
+        SMARTISAN = smartisan;
+    }
+
     public static void setActiveStyle(String styleId) {
         String s = styleId == null ? "toast" : styleId.trim().toLowerCase();
         if ("crystal".equals(s)) s = "ios6";

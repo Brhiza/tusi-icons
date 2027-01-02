@@ -264,12 +264,25 @@ class BuildTests(unittest.TestCase):
             pkgs = [n.get(f'{ns}name') for n in root.findall('queries/package')]
             self.assertEqual(pkgs.count('com.alice.toast.demo.custom'), 1)
             self.assertEqual(pkgs.count('com.alice.toast.assistant'), 1)
+            self.assertEqual(pkgs.count('com.alice.tusi.custom'), 1)
+            self.assertEqual(pkgs.count('com.bbk.theme'), 1)
+            self.assertEqual(pkgs.count('com.oplus.themestore'), 1)
+            self.assertEqual(pkgs.count('com.huawei.android.thememanager'), 1)
             actions = [
                 a.get(f'{ns}name')
                 for i in root.findall('queries/intent')
                 for a in i.findall('action')
             ]
             self.assertEqual(actions.count('vivo.intent.component.LAUNCHER'), 1)
+            self.assertEqual(actions.count('org.adw.launcher.THEMES'), 1)
+            self.assertEqual(actions.count('android.intent.action.SEND'), 1)
+            self.assertEqual(actions.count('android.intent.action.SENDTO'), 1)
+            home_intents = [
+                i for i in root.findall('queries/intent')
+                if [a.get(f'{ns}name') for a in i.findall('action')] == ['android.intent.action.MAIN']
+                and [c.get(f'{ns}name') for c in i.findall('category')] == ['android.intent.category.HOME']
+            ]
+            self.assertEqual(len(home_intents), 1)
             bare_main = [
                 i for i in root.findall('queries/intent')
                 if [a.get(f'{ns}name') for a in i.findall('action')] == ['android.intent.action.MAIN']
@@ -285,8 +298,17 @@ class BuildTests(unittest.TestCase):
                     '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>'
                     '<queries><package android:name="com.alice.toast.demo.custom"/>'
                     '<package android:name="com.alice.toast.assistant"/>'
+                    '<package android:name="com.alice.tusi.custom"/>'
+                    '<package android:name="com.bbk.theme"/>'
                     '<intent><action android:name="android.intent.action.MAIN"/>'
                     '<category android:name="android.intent.category.LAUNCHER"/></intent>'
+                    '<intent><action android:name="android.intent.action.MAIN"/>'
+                    '<category android:name="android.intent.category.HOME"/></intent>'
+                    '<intent><action android:name="org.adw.launcher.THEMES"/></intent>'
+                    '<intent><action android:name="android.intent.action.SEND"/>'
+                    '<data android:mimeType="application/zip"/></intent>'
+                    '<intent><action android:name="android.intent.action.SENDTO"/>'
+                    '<data android:scheme="mailto"/></intent>'
                     '<intent><action android:name="vivo.intent.component.LAUNCHER"/></intent>'
                     '<intent><action android:name="android.intent.action.MAIN"/></intent></queries>'
                     '<application',
@@ -303,12 +325,17 @@ class BuildTests(unittest.TestCase):
             pkgs2 = [n.get(f'{ns}name') for n in root2.findall('queries/package')]
             self.assertEqual(pkgs2.count('com.alice.toast.demo.custom'), 1)
             self.assertEqual(pkgs2.count('com.alice.toast.assistant'), 1)
+            self.assertEqual(pkgs2.count('com.alice.tusi.custom'), 1)
+            self.assertEqual(pkgs2.count('com.bbk.theme'), 1)
             actions2 = [
                 a.get(f'{ns}name')
                 for i in root2.findall('queries/intent')
                 for a in i.findall('action')
             ]
             self.assertEqual(actions2.count('vivo.intent.component.LAUNCHER'), 1)
+            self.assertEqual(actions2.count('org.adw.launcher.THEMES'), 1)
+            self.assertEqual(actions2.count('android.intent.action.SEND'), 1)
+            self.assertEqual(actions2.count('android.intent.action.SENDTO'), 1)
             bare_main2 = [
                 i for i in root2.findall('queries/intent')
                 if [a.get(f'{ns}name') for a in i.findall('action')] == ['android.intent.action.MAIN']

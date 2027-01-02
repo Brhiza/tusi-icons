@@ -3,6 +3,7 @@ package com.alice.tusi.updater
 import android.content.Context
 import com.alice.tusi.catalog.MirrorSource
 import com.alice.tusi.catalog.RemoteArtifactInfo
+import com.alice.tusi.catalog.SecurityIo
 import com.alice.tusi.provider.ApkInstallProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,14 +13,18 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 data class DownloadRoute(
     val label: String,
     val url: String,
+    val allowedRedirectDomains: Set<String> = emptySet(),
 )
 
 data class DownloadProgress(
@@ -39,19 +44,41 @@ internal interface RouteStreamResponse : AutoCloseable {
 
 /**
  * Multi-route streaming APK downloader with strict HTTPS redirect validation,
- * ZIP magic header checking, SHA-256 verification, and atomic cache promotion.
+ * ZIP magic header checking, SHA-256 verification, per-SHA locking, and atomic cache promotion.
  */
 object ApkUpdateDownloader {
     private val GITHUB_RELEASE_APK_RE =
         Regex("^https://github\\.com/Brhiza/tusi-icons/releases/download/[\\w.-]+/[\\w.-]+\\.apk$")
-    private val MIRROR_PREFIX_RE = Regex("^https://[a-z0-9.-]+/$")
+    private val PRIMARY_APK_PATH_RE =
+        Regex("^/apps/[a-z0-9][a-z0-9_-]{0,63}/android/[0-9A-Za-z._-]+/[A-Za-z0-9_][A-Za-z0-9_.-]*\\.apk$")
     private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 25_000
-    private const val MAX_REDIRECTS = 5
     private const val MAX_HARD_BYTES = 450L * 1024L * 1024L
     private const val EXTRA_ALLOWANCE_BYTES = 1024L * 1024L
     private const val PROGRESS_INTERVAL_MS = 100L
+    private const val STALE_TEMP_AGE_MS = 30L * 60L * 1000L
+    private const val STALE_APK_AGE_MS = 2L * 60L * 60L * 1000L
+    private val shaLocks = ConcurrentHashMap<String, ReentrantLock>()
+
+    private fun lockForSha(sha: String): ReentrantLock =
+        shaLocks.computeIfAbsent(sha) { ReentrantLock() }
+
+    private fun hostOf(urlStr: String): String =
+        runCatching { SecurityIo.normalizeHost(URI.create(urlStr).host) }.getOrDefault("")
+
+    private fun isValidPrimaryApkUrl(urlStr: String): Boolean {
+        val clean = urlStr.trim()
+        if (!SecurityIo.isTrustedHttpsUrl(clean) { it == "download.tusi.cc" }) return false
+        return runCatching {
+            val uri = URI.create(clean)
+            val path = uri.rawPath.orEmpty()
+            uri.rawQuery == null &&
+                uri.rawFragment == null &&
+                !path.contains("..") &&
+                PRIMARY_APK_PATH_RE.matches(path)
+        }.getOrDefault(false)
+    }
 
     fun buildCandidateRoutes(
         artifact: RemoteArtifactInfo,
@@ -59,29 +86,41 @@ object ApkUpdateDownloader {
     ): List<DownloadRoute> {
         val seen = LinkedHashSet<String>()
         val routes = ArrayList<DownloadRoute>()
-        fun add(label: String, url: String) {
+        val validMirrorHosts = LinkedHashSet<String>()
+        val validMirrors = mirrors.filter { mirror ->
+            val prefix = mirror.prefix.trim()
+            val ok = mirror.name.isNotBlank() && SecurityIo.isValidMirrorPrefix(prefix)
+            if (ok) {
+                hostOf(prefix).takeIf { it.isNotEmpty() }?.let { validMirrorHosts.add(it) }
+            }
+            ok
+        }
+
+        fun add(label: String, url: String, allowedDomains: Set<String>) {
             val clean = url.trim()
-            if (clean.startsWith("https://") && seen.add(clean)) {
-                routes.add(DownloadRoute(label = label, url = clean))
+            if (SecurityIo.isTrustedHttpsUrl(clean) { h -> allowedDomains.any { SecurityIo.isHostOrSubdomain(h, it) } } &&
+                seen.add(clean)
+            ) {
+                routes.add(DownloadRoute(label = label, url = clean, allowedRedirectDomains = allowedDomains))
             }
         }
 
         val fallback = artifact.fallbackUrl.trim()
-        val hasValidGhFallback = GITHUB_RELEASE_APK_RE.matches(fallback)
+        val hasValidGhFallback = GITHUB_RELEASE_APK_RE.matches(fallback) &&
+            SecurityIo.isTrustedHttpsUrl(fallback) { it == "github.com" }
         if (hasValidGhFallback) {
-            for (mirror in mirrors) {
+            val mirrorAllow = validMirrorHosts + setOf("github.com", "githubusercontent.com")
+            for (mirror in validMirrors) {
                 val prefix = mirror.prefix.trim()
-                if (mirror.name.isNotBlank() && MIRROR_PREFIX_RE.matches(prefix)) {
-                    add(mirror.name.trim(), prefix + fallback)
-                }
+                add(mirror.name.trim(), prefix + fallback, mirrorAllow)
             }
         }
         val primary = artifact.apkUrl.trim()
-        if (primary.startsWith("https://download.tusi.cc/")) {
-            add("吐司加速", primary)
+        if (isValidPrimaryApkUrl(primary)) {
+            add("吐司加速", primary, setOf("download.tusi.cc", "tusi.cc"))
         }
         if (hasValidGhFallback) {
-            add("GitHub 直链", fallback)
+            add("GitHub 直链", fallback, setOf("github.com", "githubusercontent.com"))
         }
         return routes
     }
@@ -92,7 +131,7 @@ object ApkUpdateDownloader {
         expectedSize: Long,
     ): Boolean {
         val cleanSha = expectedSha256.trim().lowercase()
-        if (cleanSha.length != 64 || !file.isFile) return false
+        if (!SecurityIo.isValidSha256Hex(cleanSha) || !file.isFile) return false
         val len = file.length()
         if (len < ZIP_MAGIC.size.toLong()) return false
         if (expectedSize > 0L && len != expectedSize) return false
@@ -113,6 +152,23 @@ object ApkUpdateDownloader {
         }.getOrDefault(false)
     }
 
+    private fun cleanupExpiredUpdates(dir: File, keepSha256: String) {
+        val keepName = "$keepSha256.apk"
+        val now = System.currentTimeMillis()
+        dir.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            val name = file.name
+            if (name == ApkInstallProvider.CUSTOM_APK_NAME || name == keepName) return@forEach
+            val age = now - file.lastModified()
+            // Avoid deleting an APK or in-flight temp file that another installer/download may still read.
+            if (name.endsWith(".part") && age >= STALE_TEMP_AGE_MS) {
+                file.delete()
+            } else if (ApkInstallProvider.isAllowedFileName(name) && age >= STALE_APK_AGE_MS) {
+                file.delete()
+            }
+        }
+    }
+
     suspend fun downloadVerifiedApk(
         context: Context,
         artifact: RemoteArtifactInfo,
@@ -127,21 +183,17 @@ object ApkUpdateDownloader {
             if (routes.isEmpty()) {
                 throw IOException("未找到可用的安全下载地址")
             }
-            if (!verifyFileSha256AndZipMagic(targetFile, cleanSha, artifact.apkSize)) {
-                ApkInstallProvider.cleanupStaleVerifiedApks(context, keepSha256 = null)
-            } else {
-                ApkInstallProvider.cleanupStaleVerifiedApks(context, keepSha256 = cleanSha)
-            }
+            targetFile.parentFile?.let { cleanupExpiredUpdates(it, cleanSha) }
             downloadToVerifiedFile(
                 targetFile = targetFile,
                 expectedSha256 = cleanSha,
                 expectedSize = artifact.apkSize,
                 routes = routes,
                 cancelled = cancelled,
-                openStream = ::openHttpsStreamWithRedirects,
+                openStreamWithRoute = { route -> openHttpsStreamWithRedirects(route) },
                 onProgress = onProgress,
             )
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     internal fun downloadToVerifiedFile(
@@ -152,172 +204,169 @@ object ApkUpdateDownloader {
         cancelled: AtomicBoolean,
         openStream: (String) -> RouteStreamResponse,
         onProgress: (DownloadProgress) -> Unit,
+    ): File = downloadToVerifiedFile(
+        targetFile = targetFile,
+        expectedSha256 = expectedSha256,
+        expectedSize = expectedSize,
+        routes = routes,
+        cancelled = cancelled,
+        openStreamWithRoute = { route -> openStream(route.url) },
+        onProgress = onProgress,
+    )
+
+    private fun downloadToVerifiedFile(
+        targetFile: File,
+        expectedSha256: String,
+        expectedSize: Long,
+        routes: List<DownloadRoute>,
+        cancelled: AtomicBoolean,
+        openStreamWithRoute: (DownloadRoute) -> RouteStreamResponse,
+        onProgress: (DownloadProgress) -> Unit,
     ): File {
         val cleanSha = expectedSha256.trim().lowercase()
-        if (verifyFileSha256AndZipMagic(targetFile, cleanSha, expectedSize)) {
-            val total = if (expectedSize > 0L) expectedSize else targetFile.length()
-            onProgress(DownloadProgress(downloadedBytes = total, totalBytes = total, routeLabel = "本地缓存"))
-            return targetFile
+        if (!SecurityIo.isValidSha256Hex(cleanSha)) {
+            throw IOException("安装包校验值无效")
         }
-
-        val maxAllowed = if (expectedSize > 0L) {
-            minOf(MAX_HARD_BYTES, expectedSize + EXTRA_ALLOWANCE_BYTES)
-        } else {
-            MAX_HARD_BYTES
-        }
-        val partFile = File(targetFile.parentFile, "${targetFile.name}.part")
-        targetFile.parentFile?.mkdirs()
-
-        var lastError: String? = null
-        for (route in routes) {
-            if (cancelled.get()) {
-                partFile.delete()
-                throw CancellationException("已取消下载")
+        return lockForSha(cleanSha).withLock {
+            if (verifyFileSha256AndZipMagic(targetFile, cleanSha, expectedSize)) {
+                val total = if (expectedSize > 0L) expectedSize else targetFile.length()
+                targetFile.setLastModified(System.currentTimeMillis())
+                onProgress(DownloadProgress(downloadedBytes = total, totalBytes = total, routeLabel = "本地缓存"))
+                return@withLock targetFile
             }
-            partFile.delete()
-            try {
-                openStream(route.url).use { resp ->
-                    val ct = resp.contentType?.lowercase().orEmpty()
-                    if (ct.startsWith("text/html") || ct.startsWith("text/plain") || ct.startsWith("application/json")) {
-                        throw IOException("返回内容非安装包")
-                    }
-                    val total = when {
-                        expectedSize > 0L -> expectedSize
-                        resp.contentLength > 0L -> resp.contentLength
-                        else -> 0L
-                    }
-                    val md = MessageDigest.getInstance("SHA-256")
-                    var downloaded = 0L
-                    var headerChecked = false
-                    var headerBuf = ByteArray(0)
-                    var lastEmit = 0L
-                    val buf = ByteArray(32 * 1024)
 
-                    onProgress(DownloadProgress(0L, total, route.label))
-                    FileOutputStream(partFile).use { out ->
-                        while (true) {
-                            if (cancelled.get()) {
-                                throw CancellationException("已取消下载")
-                            }
-                            val n = resp.inputStream.read(buf)
-                            if (n < 0) break
-                            if (n == 0) continue
-                            downloaded += n
-                            if (downloaded > maxAllowed) {
-                                throw IOException("下载文件超出预期大小")
-                            }
-                            if (!headerChecked) {
-                                val combined = ByteArray(headerBuf.size + n)
-                                System.arraycopy(headerBuf, 0, combined, 0, headerBuf.size)
-                                System.arraycopy(buf, 0, combined, headerBuf.size, n)
-                                headerBuf = combined
-                                if (headerBuf.size >= 4) {
-                                    if (
-                                        headerBuf[0] != ZIP_MAGIC[0] ||
-                                        headerBuf[1] != ZIP_MAGIC[1] ||
-                                        headerBuf[2] != ZIP_MAGIC[2] ||
-                                        headerBuf[3] != ZIP_MAGIC[3]
-                                    ) {
-                                        throw IOException("下载内容不是有效 APK 文件")
+            val maxAllowed = if (expectedSize > 0L) {
+                minOf(MAX_HARD_BYTES, expectedSize + EXTRA_ALLOWANCE_BYTES)
+            } else {
+                MAX_HARD_BYTES
+            }
+            val parentDir = targetFile.parentFile ?: throw IOException("缓存目录无效")
+            if (!parentDir.exists() && !parentDir.mkdirs()) {
+                throw IOException("无法创建缓存目录")
+            }
+
+            var lastError: String? = null
+            for (route in routes) {
+                if (cancelled.get()) {
+                    throw CancellationException("已取消下载")
+                }
+                val partFile = File.createTempFile(".${targetFile.name}.", ".part", parentDir)
+                try {
+                    openStreamWithRoute(route).use { resp ->
+                        val ct = resp.contentType?.lowercase().orEmpty()
+                        if (ct.startsWith("text/html") || ct.startsWith("text/plain") || ct.startsWith("application/json")) {
+                            throw IOException("返回内容非安装包")
+                        }
+                        if (resp.contentLength > maxAllowed) {
+                            throw IOException("下载文件超出预期大小")
+                        }
+                        val total = when {
+                            expectedSize > 0L -> expectedSize
+                            resp.contentLength > 0L -> resp.contentLength
+                            else -> 0L
+                        }
+                        val md = MessageDigest.getInstance("SHA-256")
+                        var downloaded = 0L
+                        var headerChecked = false
+                        var headerBuf = ByteArray(0)
+                        var lastEmit = 0L
+                        val buf = ByteArray(32 * 1024)
+
+                        onProgress(DownloadProgress(0L, total, route.label))
+                        FileOutputStream(partFile).use { out ->
+                            while (true) {
+                                if (cancelled.get()) {
+                                    throw CancellationException("已取消下载")
+                                }
+                                val n = resp.inputStream.read(buf)
+                                if (n < 0) break
+                                if (n == 0) continue
+                                downloaded += n
+                                if (downloaded > maxAllowed) {
+                                    throw IOException("下载文件超出预期大小")
+                                }
+                                if (!headerChecked) {
+                                    val combined = ByteArray(headerBuf.size + n)
+                                    System.arraycopy(headerBuf, 0, combined, 0, headerBuf.size)
+                                    System.arraycopy(buf, 0, combined, headerBuf.size, n)
+                                    headerBuf = combined
+                                    if (headerBuf.size >= 4) {
+                                        if (
+                                            headerBuf[0] != ZIP_MAGIC[0] ||
+                                            headerBuf[1] != ZIP_MAGIC[1] ||
+                                            headerBuf[2] != ZIP_MAGIC[2] ||
+                                            headerBuf[3] != ZIP_MAGIC[3]
+                                        ) {
+                                            throw IOException("下载内容不是有效 APK 文件")
+                                        }
+                                        headerChecked = true
+                                        headerBuf = ByteArray(0)
                                     }
-                                    headerChecked = true
-                                    headerBuf = ByteArray(0)
+                                }
+                                md.update(buf, 0, n)
+                                out.write(buf, 0, n)
+                                val now = System.currentTimeMillis()
+                                if (now - lastEmit >= PROGRESS_INTERVAL_MS || (total > 0L && downloaded >= total)) {
+                                    lastEmit = now
+                                    onProgress(DownloadProgress(downloaded, total, route.label))
                                 }
                             }
-                            md.update(buf, 0, n)
-                            out.write(buf, 0, n)
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmit >= PROGRESS_INTERVAL_MS || (total > 0L && downloaded >= total)) {
-                                lastEmit = now
-                                onProgress(DownloadProgress(downloaded, total, route.label))
-                            }
+                            out.flush()
+                            runCatching { out.fd.sync() }
                         }
-                        out.flush()
+                        if (!headerChecked) {
+                            throw IOException("下载内容为空或已截断")
+                        }
+                        if (expectedSize > 0L && downloaded != expectedSize) {
+                            throw IOException("安装包大小校验不通过")
+                        }
+                        val actualSha = bytesToHex(md.digest())
+                        if (actualSha != cleanSha) {
+                            throw IOException("安装包 SHA-256 校验失败")
+                        }
+                        SecurityIo.atomicReplace(partFile, targetFile)
+                        onProgress(DownloadProgress(downloaded, total.takeIf { it > 0L } ?: downloaded, route.label))
+                        return@withLock targetFile
                     }
-                    if (!headerChecked) {
-                        throw IOException("下载内容为空或已截断")
-                    }
-                    if (expectedSize > 0L && downloaded != expectedSize) {
-                        throw IOException("安装包大小校验不通过")
-                    }
-                    val actualSha = bytesToHex(md.digest())
-                    if (actualSha != cleanSha) {
-                        throw IOException("安装包 SHA-256 校验失败")
-                    }
-                    if (targetFile.exists()) targetFile.delete()
-                    if (!partFile.renameTo(targetFile)) {
-                        partFile.copyTo(targetFile, overwrite = true)
-                        partFile.delete()
-                    }
-                    onProgress(DownloadProgress(downloaded, total.takeIf { it > 0L } ?: downloaded, route.label))
-                    return targetFile
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    if (t is Error) throw t
+                    lastError = "${route.label}：${t.message ?: "连接失败"}"
+                } finally {
+                    if (partFile.exists()) partFile.delete()
                 }
-            } catch (ce: CancellationException) {
-                partFile.delete()
-                throw ce
-            } catch (e: Exception) {
-                partFile.delete()
-                lastError = "${route.label}：${e.message ?: "连接失败"}"
             }
+            throw IOException(lastError ?: "所有下载线路均不可用，请稍后重试或使用浏览器下载")
         }
-        throw IOException(lastError ?: "所有下载线路均不可用，请稍后重试或使用浏览器下载")
     }
 
-    private fun openHttpsStreamWithRedirects(startUrl: String): RouteStreamResponse {
-        var current = startUrl
-        repeat(MAX_REDIRECTS + 1) { hop ->
-            val url = URL(current)
-            if (!url.protocol.equals("https", ignoreCase = true)) {
-                throw IOException("仅允许 HTTPS 下载地址")
-            }
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
-                requestMethod = "GET"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                setRequestProperty("User-Agent", "ToastIconAssistant/1.0")
-                setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*")
-            }
-            val code = try {
-                conn.responseCode
-            } catch (e: Exception) {
-                conn.disconnect()
-                throw e
-            }
-            if (code in listOf(301, 302, 303, 307, 308)) {
-                val loc = conn.getHeaderField("Location")?.trim().orEmpty()
-                conn.disconnect()
-                if (loc.isEmpty() || hop >= MAX_REDIRECTS) {
-                    throw IOException("下载重定向次数过多或地址为空")
-                }
-                val resolved = URL(url, loc).toString()
-                if (!resolved.startsWith("https://", ignoreCase = true)) {
-                    throw IOException("拒绝非 HTTPS 重定向")
-                }
-                current = resolved
-                return@repeat
-            }
-            if (code != HttpURLConnection.HTTP_OK) {
-                conn.disconnect()
-                throw IOException("HTTP $code")
-            }
-            val stream = try {
-                conn.inputStream
-            } catch (e: Exception) {
-                conn.disconnect()
-                throw e
-            }
-            return object : RouteStreamResponse {
-                override val contentLength: Long = conn.contentLengthLong
-                override val contentType: String? = conn.contentType
-                override val inputStream: InputStream = stream
-                override fun close() {
-                    runCatching { stream.close() }
-                    conn.disconnect()
-                }
-            }
+    private fun openHttpsStreamWithRedirects(route: DownloadRoute): RouteStreamResponse {
+        val allowedDomains = if (route.allowedRedirectDomains.isNotEmpty()) {
+            route.allowedRedirectDomains
+        } else {
+            val h = hostOf(route.url)
+            if (h.isNotEmpty()) setOf(h) else emptySet()
         }
-        throw IOException("下载重定向失败")
+        val stream = SecurityIo.openHttpsWithRedirects(
+            startUrl = route.url,
+            connectTimeoutMs = CONNECT_TIMEOUT_MS,
+            readTimeoutMs = READ_TIMEOUT_MS,
+            accept = "application/vnd.android.package-archive,application/octet-stream,*/*",
+            userAgent = "ToastIconAssistant/1.0",
+            allowedHost = { host -> allowedDomains.any { SecurityIo.isHostOrSubdomain(host, it) } },
+        )
+        if (stream.code != HttpURLConnection.HTTP_OK || stream.inputStream == null) {
+            val code = stream.code
+            stream.close()
+            throw IOException("HTTP $code")
+        }
+        return object : RouteStreamResponse {
+            override val contentLength: Long = stream.contentLength
+            override val contentType: String? = stream.contentType
+            override val inputStream: InputStream = stream.inputStream
+            override fun close() = stream.close()
+        }
     }
 
     private fun bytesToHex(bytes: ByteArray): String {

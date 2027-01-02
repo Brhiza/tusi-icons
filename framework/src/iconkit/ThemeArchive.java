@@ -374,22 +374,28 @@ public final class ThemeArchive {
         public final long bytes;
         public final int dynamicWritten;
         public final int fullThemeModules;
+        public final int sdkSkipped;
 
         Result(int written, int caseSkipped, int limitSkipped, long bytes) {
-            this(written, caseSkipped, limitSkipped, bytes, 0, 0);
+            this(written, caseSkipped, limitSkipped, bytes, 0, 0, 0);
         }
 
         Result(int written, int caseSkipped, int limitSkipped, long bytes, int dynamicWritten) {
-            this(written, caseSkipped, limitSkipped, bytes, dynamicWritten, 0);
+            this(written, caseSkipped, limitSkipped, bytes, dynamicWritten, 0, 0);
         }
 
         Result(int written, int caseSkipped, int limitSkipped, long bytes, int dynamicWritten, int fullThemeModules) {
+            this(written, caseSkipped, limitSkipped, bytes, dynamicWritten, fullThemeModules, 0);
+        }
+
+        Result(int written, int caseSkipped, int limitSkipped, long bytes, int dynamicWritten, int fullThemeModules, int sdkSkipped) {
             this.written = written;
             this.caseSkipped = caseSkipped;
             this.limitSkipped = limitSkipped;
             this.bytes = bytes;
             this.dynamicWritten = dynamicWritten;
             this.fullThemeModules = fullThemeModules;
+            this.sdkSkipped = sdkSkipped;
         }
     }
 
@@ -809,12 +815,17 @@ public final class ThemeArchive {
         for (String key : out.keySet()) {
             existingLower.add(key.toLowerCase(Locale.ROOT));
         }
-        for (String[] pair : pairs) {
-            String src = pair[0];
-            String alias = pair[1];
-            String value = out.get(src);
-            if (value != null && existingLower.add(alias.toLowerCase(Locale.ROOT))) {
-                out.put(alias, value);
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (String[] pair : pairs) {
+                String src = pair[0];
+                String alias = pair[1];
+                String value = out.get(src);
+                if (value != null && existingLower.add(alias.toLowerCase(Locale.ROOT))) {
+                    out.put(alias, value);
+                    changed = true;
+                }
             }
         }
         if (format == Format.COLOR) {
@@ -1314,7 +1325,8 @@ public final class ThemeArchive {
     private static int[] writeIcons(ThemeZip z, Format format, Map<String, String> icons,
                                     Renderer renderer, long maxArchiveBytes,
                                     BooleanSupplier cancelled, boolean useDynamicIcon,
-                                    boolean legacyMiuiTransform) throws IOException {
+                                    boolean legacyMiuiTransform,
+                                    Set<String> protectedPackagesLower) throws IOException {
         int maxIcons = format.maxIcons();
         long xmlReserve = format == Format.COLOR
                 ? Math.min(2L * MIB, 65536L + icons.size() * 128L)
@@ -1326,7 +1338,8 @@ public final class ThemeArchive {
         Map<String, String> colorKeyToFile = format == Format.COLOR ? new HashMap<>() : null;
         StringBuilder index = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<iconinfo>\n");
         ByteArrayOutputStream buffer = new ByteArrayOutputStream(32768);
-        int[] counters = new int[3]; // written, caseSkipped, limitSkipped
+        int[] counters = new int[4]; // written, caseSkipped, limitSkipped, sdkSkipped
+        List<String> sdkSkippedSamples = new ArrayList<>(5);
         boolean hitLimit = false;
         List<Map.Entry<String, String>> pending = new ArrayList<>(12);
         List<String> batchKeys = new ArrayList<>(12);
@@ -1338,7 +1351,13 @@ public final class ThemeArchive {
             if (!VALID_NAME.matcher(name).matches()) {
                 throw new IOException("无法使用此包名导出主题");
             }
-            if (PackMapping.isSharedSdkActivityName(name)) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            boolean isProtectedPkg = protectedPackagesLower != null && protectedPackagesLower.contains(lower);
+            if (!isProtectedPkg && PackMapping.isSharedSdkActivityName(name)) {
+                counters[3]++;
+                if (sdkSkippedSamples.size() < 5) {
+                    sdkSkippedSamples.add(name);
+                }
                 continue;
             }
             if (hitLimit || counters[0] + pending.size() >= maxIcons) {
@@ -1346,7 +1365,6 @@ public final class ThemeArchive {
                 counters[2]++;
                 continue;
             }
-            String lower = name.toLowerCase(Locale.ROOT);
             if (!seenLower.add(lower)) {
                 counters[1]++;
                 continue;
@@ -1369,6 +1387,11 @@ public final class ThemeArchive {
                 flushIconBatch(z, format, pending, batchKeys, renderer, buffer, index,
                         colorKeyToFile, iconByteCap, cancelled, counters);
             }
+        }
+        if (counters[3] > 0) {
+            java.util.logging.Logger.getLogger(ThemeArchive.class.getName()).warning(
+                    "ThemeArchive.writeIcons 拦截了 " + counters[3] + " 个共享 SDK/模板条目（示例: "
+                            + String.join(", ", sdkSkippedSamples) + "）");
         }
         if (format == Format.COLOR) {
             requirePutBytes(z, "allApps.xml", index.append("</iconinfo>\n").toString().getBytes(StandardCharsets.UTF_8), true);
@@ -1495,10 +1518,32 @@ public final class ThemeArchive {
                                boolean includeDynamicIcons, boolean fullTheme,
                                boolean legacySw360NpTc, boolean legacyMiuiTransform,
                                boolean vivoLegacy1x1ClockHands, int miuiUiVersion) throws IOException {
+        return write(destination, format, name, asciiTitle, author, version,
+                colorEditorVersion, icons, renderer, tempDir, cancelled,
+                includeDynamicIcons, fullTheme, legacySw360NpTc, legacyMiuiTransform,
+                vivoLegacy1x1ClockHands, miuiUiVersion, null);
+    }
+
+    public static Result write(OutputStream destination, Format format, String name, String asciiTitle,
+                               String author, String version, String colorEditorVersion, Map<String, String> icons,
+                               Renderer renderer, File tempDir, BooleanSupplier cancelled,
+                               boolean includeDynamicIcons, boolean fullTheme,
+                               boolean legacySw360NpTc, boolean legacyMiuiTransform,
+                               boolean vivoLegacy1x1ClockHands, int miuiUiVersion,
+                               Set<String> protectedPackages) throws IOException {
         int resolvedUi = miuiUiVersion > 0 ? miuiUiVersion : (legacyMiuiTransform ? 14 : 15);
         boolean resolvedLegacyMiui = resolvedUi < 15;
         if (icons.isEmpty()) {
             throw new IOException("没有可导出的图标，请手选图标或切换到完整图库");
+        }
+        Set<String> protectedLower = null;
+        if (protectedPackages != null && !protectedPackages.isEmpty()) {
+            protectedLower = new HashSet<>(protectedPackages.size() * 2 + 1);
+            for (String pkg : protectedPackages) {
+                if (pkg != null && !pkg.isEmpty()) {
+                    protectedLower.add(pkg.toLowerCase(Locale.ROOT));
+                }
+            }
         }
         String safeAscii = (asciiTitle == null || asciiTitle.trim().isEmpty())
                 ? defaultAscii(name, version) : asciiTitle.trim();
@@ -1527,7 +1572,7 @@ public final class ThemeArchive {
                     dynamicWritten = ThemeDynamicIcons.writeVivoDynamic(
                             outer, format, renderer, cancelled, vivoLegacy1x1ClockHands);
                 }
-                stats = writeIcons(outer, format, effectiveIcons, renderer, iconCap, cancelled, false, legacyMiuiTransform);
+                stats = writeIcons(outer, format, effectiveIcons, renderer, iconCap, cancelled, false, legacyMiuiTransform, protectedLower);
                 if (stats[0] == 0) {
                     throw new IOException("没有可导出的图标，请手选图标或切换到仅本机应用");
                 }
@@ -1706,7 +1751,7 @@ public final class ThemeArchive {
                         dynamicWritten = outcome.groupsWritten;
                         needDeferredLauncher = outcome.needsHuaweiHonorLauncher;
                     }
-                    stats = writeIcons(inner, format, effectiveIcons, renderer, remaining, cancelled, dynamicWritten > 0, resolvedLegacyMiui);
+                    stats = writeIcons(inner, format, effectiveIcons, renderer, remaining, cancelled, dynamicWritten > 0, resolvedLegacyMiui, protectedLower);
                     if (stats[0] == 0) {
                         throw new IOException("没有可导出的图标，请手选图标或切换到仅本机应用");
                     }
@@ -1731,13 +1776,13 @@ public final class ThemeArchive {
                     throw new IOException("导出主题包超过厂商单包容量上限，请选择「仅本机应用」重试");
                 }
             } else {
-                stats = writeIcons(outer, format, effectiveIcons, renderer, format.maxBytes(), cancelled, false, resolvedLegacyMiui);
+                stats = writeIcons(outer, format, effectiveIcons, renderer, format.maxBytes(), cancelled, false, resolvedLegacyMiui, protectedLower);
                 if (stats[0] == 0) {
                     throw new IOException("没有可导出的图标，请手选图标或切换到仅本机应用");
                 }
             }
             outer.finish();
-            return new Result(stats[0], stats[1], stats[2], outer.size(), dynamicWritten, fullModules);
+            return new Result(stats[0], stats[1], stats[2], outer.size(), dynamicWritten, fullModules, stats[3]);
         } catch (Throwable t) {
             outer.abort();
             throw t;

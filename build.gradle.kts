@@ -1,169 +1,93 @@
-import groovy.json.JsonSlurper
-import java.io.File
+import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.LibraryExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 plugins {
-    id("com.android.application") version "8.13.0"
-    id("org.jetbrains.kotlin.android") version "2.1.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21"
+    id("com.android.application") version "8.13.0" apply false
+    id("com.android.library") version "8.13.0" apply false
+    id("org.jetbrains.kotlin.android") version "2.1.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.1.21" apply false
 }
 
-val toastMode = providers.gradleProperty("toastMode").orElse("offline").get()
-if (toastMode != "offline" && toastMode != "online") {
-    throw GradleException("Unsupported toastMode: $toastMode (expected offline or online)")
-}
-val isOnline = toastMode == "online"
+val tusiCompileSdk = 36
+val tusiMinSdk = 26
+val tusiTargetSdk = 34
+val sharedResourceExcludes = setOf(
+    "META-INF/AL2.0",
+    "META-INF/LGPL2.1",
+    "META-INF/*.kotlin_module",
+    "META-INF/*.version",
+    "META-INF/com/android/build/gradle/app-metadata.properties",
+    "META-INF/version-control-info.textproto",
+    "kotlin-tooling-metadata.json",
+    "kotlin/**/*.kotlin_builtins",
+    "DebugProbesKt.bin",
+)
 
-val onlineMeta: Map<String, Any> = if (isOnline) {
-    @Suppress("UNCHECKED_CAST")
-    JsonSlurper().parse(file("online/app.json")) as Map<String, Any>
-} else {
-    emptyMap()
-}
-val defaultAppId = if (isOnline) onlineMeta["package"] as String else "com.alice.toast"
-val defaultVersionCode = if (isOnline) (onlineMeta["versionCode"] as Number).toInt() else 1
-val defaultVersionName = if (isOnline) onlineMeta["versionName"] as String else "1.0.0"
-
-val stageDir = file(providers.gradleProperty("toastStageDir").orElse(".gradle-stage").get())
-val toastAppId = providers.gradleProperty("toastAppId").orElse(defaultAppId).get()
-val toastVersionCode = providers.gradleProperty("toastVersionCode").orElse(defaultVersionCode.toString()).get().toInt()
-val toastVersionName = providers.gradleProperty("toastVersionName").orElse(defaultVersionName).get()
-val orangeVersion = "0.5.0-alpha04"
-
-if (isOnline) {
-    configurations.all {
-        exclude(group = "androidx.profileinstaller")
-    }
+ext {
+    set("tusiCompileSdk", tusiCompileSdk)
+    set("tusiMinSdk", tusiMinSdk)
+    set("tusiTargetSdk", tusiTargetSdk)
+    set("orangeVersion", "0.5.0-alpha04")
+    set("shizukuVersion", "13.1.5")
 }
 
-val onlineAssetsDir = layout.buildDirectory.dir("online-assets")
-val stageOnlineAssets = tasks.register<Sync>("stageOnlineAssets") {
-    description = "Stage canonical shared assets plus online-exclusive assets."
-    into(onlineAssetsDir)
-    from("assets") {
-        include("backdrops/**", "overlays/**", "masks/**", "brand-colors.tsv", "glass-icon-tuning.tsv")
-    }
-    from("online/assets")
-}
-
-if (isOnline) {
-    tasks.matching { it.name == "preBuild" }.configureEach {
-        dependsOn(stageOnlineAssets)
-    }
-}
-
-android {
-    namespace = if (isOnline) "com.alice.tusi" else "com.alice.toast"
-    compileSdk = 36
-
-    defaultConfig {
-        applicationId = toastAppId
-        minSdk = 26
-        targetSdk = 34
-        versionCode = toastVersionCode
-        versionName = toastVersionName
-
-        if (isOnline) {
-            ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+subprojects {
+    plugins.withId("com.android.library") {
+        extensions.configure<LibraryExtension> {
+            compileSdk = tusiCompileSdk
+            defaultConfig {
+                minSdk = tusiMinSdk
             }
-            androidResources {
-                localeFilters += listOf("zh", "zh-rCN", "en")
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
             }
         }
     }
 
-    buildFeatures {
-        compose = true
-        buildConfig = isOnline
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                if (isOnline) "online/proguard-rules.pro" else "proguard-rules.pro",
-            )
-            isShrinkResources = isOnline
-            isCrunchPngs = isOnline
-            signingConfig = null
-            if (isOnline) {
-                vcsInfo {
-                    include = false
+    plugins.withId("com.android.application") {
+        extensions.configure<ApplicationExtension> {
+            compileSdk = tusiCompileSdk
+            defaultConfig {
+                minSdk = tusiMinSdk
+                targetSdk = tusiTargetSdk
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+            dependenciesInfo {
+                includeInApk = false
+                includeInBundle = false
+            }
+            packaging {
+                resources {
+                    excludes += sharedResourceExcludes
                 }
             }
         }
     }
 
-    dependenciesInfo {
-        includeInApk = false
-        includeInBundle = false
-    }
-
-    packaging {
-        resources {
-            excludes += setOf(
-                "META-INF/AL2.0",
-                "META-INF/LGPL2.1",
-                "META-INF/*.kotlin_module",
-                "META-INF/*.version",
-                "META-INF/com/android/build/gradle/app-metadata.properties",
-                "META-INF/version-control-info.textproto",
-                "kotlin-tooling-metadata.json",
-                "kotlin/**/*.kotlin_builtins",
-                "DebugProbesKt.bin",
-            )
-        }
-    }
-
-    sourceSets {
-        if (isOnline) {
-            getByName("main") {
-                manifest.srcFile("online/AndroidManifest.xml")
-                java.setSrcDirs(listOf("framework/src", "shared/src", "online/src/main/java", "online/src/main/kotlin"))
-                res.setSrcDirs(listOf("online/res"))
-                assets.setSrcDirs(listOf(onlineAssetsDir.get().asFile))
-            }
-            getByName("test") {
-                java.setSrcDirs(listOf("online/src/test/kotlin"))
-            }
-        } else {
-            getByName("main") {
-                manifest.srcFile(File(stageDir, "AndroidManifest.xml"))
-                java.setSrcDirs(listOf("framework/src", "shared/src", "online/src/main/kotlin", "src", File(stageDir, "gen")))
-                res.setSrcDirs(listOf(File(stageDir, "res")))
-                assets.setSrcDirs(listOf(File(stageDir, "assets"), file("online/assets")))
+    plugins.withId("org.jetbrains.kotlin.android") {
+        extensions.configure<KotlinAndroidProjectExtension> {
+            compilerOptions {
+                jvmTarget.set(JvmTarget.JVM_17)
             }
         }
     }
 }
 
-dependencies {
-    implementation("io.github.brhiza:orange-core:$orangeVersion")
-    implementation("io.github.brhiza:orange-glass:$orangeVersion")
-    implementation("io.github.brhiza:orange-ui:$orangeVersion")
-    implementation("io.github.brhiza:orange-preference:$orangeVersion")
-    implementation("io.github.brhiza:orange-navigation:$orangeVersion")
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.animation:animation")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-
-    if (isOnline) {
-        testImplementation("junit:junit:4.13.2")
-        testImplementation("org.json:json:20240303")
-        testImplementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
-    }
+tasks.register("verifyUnified") {
+    group = "verification"
+    description = "Run all unified unit tests and compile checks across online and assistant apps."
+    dependsOn(
+        ":core-iconkit:test",
+        ":core-deploy:testDebugUnitTest",
+        ":core-studio:testDebugUnitTest",
+        ":app-assistant:testDebugUnitTest",
+        ":app-online:compileDebugKotlin",
+        ":app-assistant:compileDebugKotlin",
+    )
 }
