@@ -292,16 +292,34 @@ def _cmd_status(args):
         print(f'{style:<8} {ver:<12} {mode_txt:<5} {ab_txt:<9} {dirty:<4} {f"{png_count}/{master_count}":<13} {t1_txt:<9} {ser_count:<6} {doc_txt:<6}')
 
 
+def _cmd_theme(args):
+    script = ROOT / ('framework/export_themes.py' if args.action == 'export' else 'tools/audit_themes.py')
+    subprocess.run([sys.executable, str(script), *args.rest], cwd=ROOT, check=True)
+
+
+def _cmd_assets(args):
+    mapping = {
+        'brand-colors': 'tools/generate_brand_colors.py',
+        'tune-glass': 'tools/tune_glass_icons.py',
+        'assistant-template': 'tools/build_assistant_template.py',
+    }
+    script = ROOT / mapping[args.action]
+    subprocess.run([sys.executable, str(script), *args.rest], cwd=ROOT, check=True)
+
+
 def _cmd_verify(args):
     targets = _resolve_targets(ROOT, args.targets)
     toast_ws = _worktrees(ROOT).get('toast')
     jobs = max(1, int(getattr(args, 'jobs', 1) or 1))
+    skip_canvas = bool(getattr(args, 'skip_canvas', False))
 
     def _verify_one(item):
         style, path = item
         print(f'=== 校验 pack/{style} ===', flush=True)
         subprocess.run([sys.executable, 'tools/catalog.py'], cwd=path, check=True)
         subprocess.run([sys.executable, 'framework/oem.py'], cwd=path, check=True)
+        if not skip_canvas and (path / 'tools/check_canvas_scale.py').is_file():
+            subprocess.run([sys.executable, 'tools/check_canvas_scale.py'], cwd=path, check=True)
         if style != 'toast':
             cmd = [sys.executable, 'tools/check_pack_sources.py', style]
             if args.require_complete:
@@ -649,8 +667,19 @@ def build_parser():
     pv.add_argument('targets', nargs='*', default=['all'])
     pv.add_argument('--require-complete', action='store_true')
     pv.add_argument('--require-release', action='store_true')
+    pv.add_argument('--skip-canvas', action='store_true', help='跳过画布填充比例校验')
     pv.add_argument('--jobs', type=int, default=1, help='并发校验任务数')
     pv.set_defaults(func=_cmd_verify)
+
+    ptm = sub.add_parser('theme', help='统一主题导出与独立体检入口')
+    ptm.add_argument('action', choices=['export', 'audit'])
+    ptm.add_argument('rest', nargs=argparse.REMAINDER)
+    ptm.set_defaults(func=_cmd_theme)
+
+    pas = sub.add_parser('assets', help='统一共享资产生成工具（品牌色/玻璃精调/自选模板）')
+    pas.add_argument('action', choices=['brand-colors', 'tune-glass', 'assistant-template'])
+    pas.add_argument('rest', nargs=argparse.REMAINDER)
+    pas.set_defaults(func=_cmd_assets)
 
     ps = sub.add_parser('sync', help='将 main 公共改动同步到产品分支')
     ps.add_argument('targets', nargs='*', default=['all'], help='all / release / developing / 风格键')
