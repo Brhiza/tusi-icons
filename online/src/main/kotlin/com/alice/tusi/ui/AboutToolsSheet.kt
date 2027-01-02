@@ -1,5 +1,7 @@
 package com.alice.tusi.ui
 
+import com.alice.tusi.design.BackIcon
+import com.alice.tusi.design.RefreshIcon
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -39,6 +41,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -61,6 +64,7 @@ import com.alice.toast.ToastAppearanceBridge
 import com.alice.tusi.catalog.OriginalsCatalogStore
 import com.alice.tusi.catalog.styleOrderIndex
 import com.alice.tusi.feedback.AppAdaptBucket
+import com.alice.tusi.feedback.UnifiedFeedbackManager
 import com.alice.tusi.updater.PackInstallStatus
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
@@ -86,7 +90,6 @@ import kotlinx.coroutines.withContext
 private const val AUTHOR_SITE_URL = "https://lk.sydf.cc"
 private const val AUTHOR_COOLAPK_URL = "https://www.coolapk.com/u/813779"
 private const val AUTHOR_REPO_URL = "https://github.com/Brhiza/tusi-icons"
-private const val FEEDBACK_EMAIL = "tusiicon@163.com"
 private const val REWARD_QR_FILE_NAME = "toast-reward-qr.png"
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -163,7 +166,7 @@ internal fun AboutToolsSheet(
             // 2. Compact 2-column quick link grid (no duplicate sponsor links)
             val linkRows = listOf(
                 ("官网" to "tusi.cc") to ("酷安 @吃饭没" to "coolapk.com/u/813779"),
-                ("反馈邮箱" to FEEDBACK_EMAIL) to ("开源仓库" to "Brhiza/tusi-icons · MIT"),
+                ("反馈邮箱" to UnifiedFeedbackManager.FEEDBACK_EMAIL) to ("开源仓库" to "Brhiza/tusi-icons · MIT"),
             )
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 linkRows.forEachIndexed { rIdx, (left, right) ->
@@ -178,7 +181,11 @@ internal fun AboutToolsSheet(
                             onClick = {
                                 when (rIdx) {
                                     0 -> hub.openExternalUrl("https://tusi.cc/")
-                                    else -> hub.copyText("反馈邮箱", FEEDBACK_EMAIL, "已复制 $FEEDBACK_EMAIL")
+                                    else -> hub.copyText(
+                                        "反馈邮箱",
+                                        UnifiedFeedbackManager.FEEDBACK_EMAIL,
+                                        "已复制 ${UnifiedFeedbackManager.FEEDBACK_EMAIL}",
+                                    )
                                 }
                             },
                         )
@@ -220,7 +227,7 @@ internal fun AboutToolsSheet(
                     )
                     add(
                         "反馈、方案与常见问题" to
-                            "· 缺图可点下方「提交反馈」打包发送至 $FEEDBACK_EMAIL，已提交应用会自动记入等待清单。\n· 下方「方案管理」支持新建多套配置，导出为包含本地图片的 ZIP 压缩包（同时兼容旧版 JSON 导入）。\n· 安装图标包 APK 如遇签名冲突，先卸载旧包即可。",
+                            "· 缺图可点下方「提交反馈」打包发送至 ${UnifiedFeedbackManager.FEEDBACK_EMAIL}，打包即记入等待清单。\n· 下方「方案管理」支持新建多套配置，导出为包含本地图片的 ZIP 压缩包（同时兼容旧版 JSON 导入）。\n· 安装图标包 APK 如遇签名冲突，先卸载旧包即可。",
                     )
                 }
             }
@@ -346,7 +353,11 @@ internal fun AboutToolsSheet(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         OrangeText(
-                            text = "全系列未适配 $unadaptedAll · 缺图 $missingCur",
+                            text = if (hub.catalogData == null || hub.mappingBundle == null) {
+                                "图库加载中…"
+                            } else {
+                                "全系列未适配 $unadaptedAll · 缺图 $missingCur"
+                            },
                             fontSize = 11.5.sp,
                             color = colors.textSecondary,
                             modifier = Modifier.weight(1f),
@@ -430,9 +441,17 @@ internal fun AboutToolsSheet(
                                     text = "移除",
                                     fontSize = 11.sp,
                                     color = colors.textTertiary,
-                                    modifier = Modifier.clickable { hub.removeWaitlistItem(w.packageName) },
+                                    modifier = Modifier.clickable { hub.removeWaitlistItem(w.packageName, w.activityName) },
                                 )
                             }
+                        }
+                        val remainingWaitlist = hub.waitlist.size - 10
+                        if (remainingWaitlist > 0) {
+                            OrangeText(
+                                text = "还有 $remainingWaitlist 项未展开",
+                                fontSize = 11.sp,
+                                color = colors.textTertiary,
+                            )
                         }
                     }
                 }
@@ -1136,23 +1155,43 @@ internal fun SelfUpdateSheet(hub: HubState) {
 @Composable
 internal fun FeedbackPickerSheet(hub: HubState) {
     val colors = OrangeTheme.colors
+    val catalogReady = hub.catalogData != null && hub.mappingBundle != null
+    val maxItems = UnifiedFeedbackManager.MAX_REPORT_ITEMS
     val rows = remember(hub.installedApps, hub.activeRecipe.primaryStyleId, hub.catalogData, hub.mappingBundle) {
         hub.classifyForFeedback().filter { it.bucket != AppAdaptBucket.ADAPTED }
     }
-    var selected by remember(rows) {
-        mutableStateOf(rows.take(50).map { it.app.flatComponent }.toSet())
+    var initializedSelection by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(catalogReady, rows) {
+        if (catalogReady && rows.isNotEmpty() && !initializedSelection) {
+            selected = rows.take(UnifiedFeedbackManager.RECOMMENDED_MAX_ENTRIES)
+                .map { it.app.flatComponent }
+                .toSet()
+            initializedSelection = true
+        }
     }
+    val activeSelected = remember(selected, rows) {
+        rows.filter { it.app.flatComponent in selected }.map { it.app }
+    }
+    val sending = hub.feedbackSending
 
     OrangeBottomSheet(
         visible = true,
         onDismissRequest = { hub.showFeedbackSheet = false },
-        title = "选择未适配应用（${selected.size}）",
+        title = if (catalogReady) "选择未适配应用（${activeSelected.size}/$maxItems）" else "选择未适配应用",
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (rows.isEmpty()) {
+            if (!catalogReady) {
+                OrangeText(
+                    text = "加载中…",
+                    fontSize = 13.sp,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+            } else if (rows.isEmpty()) {
                 OrangeText(
                     text = "暂无未适配应用",
                     fontSize = 13.sp,
@@ -1162,19 +1201,36 @@ internal fun FeedbackPickerSheet(hub: HubState) {
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     OrangeButton(
                         text = "前 50",
                         style = OrangeButtonStyle.Ghost,
                         minHeight = 26.dp,
-                        onClick = { selected = rows.take(50).map { it.app.flatComponent }.toSet() },
+                        enabled = !sending,
+                        onClick = {
+                            initializedSelection = true
+                            selected = rows.take(UnifiedFeedbackManager.RECOMMENDED_MAX_ENTRIES)
+                                .map { it.app.flatComponent }
+                                .toSet()
+                        },
                     )
                     OrangeButton(
                         text = "清空",
                         style = OrangeButtonStyle.Ghost,
                         minHeight = 26.dp,
-                        onClick = { selected = emptySet() },
+                        enabled = !sending,
+                        onClick = {
+                            initializedSelection = true
+                            selected = emptySet()
+                        },
+                    )
+                    Box(modifier = Modifier.weight(1f))
+                    OrangeText(
+                        text = "打包即记入等待清单",
+                        fontSize = 11.sp,
+                        color = colors.textTertiary,
                     )
                 }
                 LazyColumn(
@@ -1186,9 +1242,16 @@ internal fun FeedbackPickerSheet(hub: HubState) {
                         OrangeCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    selected = if (isSel) selected - row.app.flatComponent
-                                    else selected + row.app.flatComponent
+                                .clickable(enabled = !sending) {
+                                    initializedSelection = true
+                                    selected = when {
+                                        isSel -> selected - row.app.flatComponent
+                                        activeSelected.size >= maxItems -> {
+                                            hub.toast("单次最多选择 $maxItems 项，请分批提交")
+                                            selected
+                                        }
+                                        else -> selected + row.app.flatComponent
+                                    }
                                 },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
                         ) {
@@ -1214,14 +1277,11 @@ internal fun FeedbackPickerSheet(hub: HubState) {
                     }
                 }
                 OrangeButton(
-                    text = "发送反馈（${selected.size}）",
+                    text = if (sending) "打包中…" else "发送反馈（${activeSelected.size}）",
                     minHeight = 36.dp,
-                    enabled = selected.isNotEmpty(),
+                    enabled = !sending && activeSelected.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        val list = rows.filter { it.app.flatComponent in selected }.map { it.app }
-                        hub.sendFeedbackZip(list)
-                    },
+                    onClick = { hub.sendFeedbackZip(activeSelected) },
                 )
             }
         }

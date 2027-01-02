@@ -1,6 +1,7 @@
 """Single source of truth for materializing full or sparse icon-pack staging metadata."""
 from collections import defaultdict
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
@@ -55,11 +56,43 @@ def _inject_self_catalog(master_catalog, product):
     return out
 
 
-def _build_appfilter_root(src_root, product, active_drawables, calendars_ready):
+def load_style_mask_meta(root, style):
+    """Return (has_back, has_cut, has_upon, scale_str) for assets/masks/<style>/, or None."""
+    key = 'ios6' if style == 'crystal' else str(style or '').strip().lower()
+    if not key or not re.fullmatch('[a-z0-9_]+', key):
+        return None
+    mask_dir = Path(root) / 'assets/masks' / key
+    if not mask_dir.is_dir():
+        return None
+    has_back = (mask_dir / 'back.png').is_file()
+    has_cut = (mask_dir / 'cut.png').is_file()
+    has_upon = (mask_dir / 'upon.png').is_file()
+    if not (has_back or has_cut or has_upon):
+        return None
+    scale = 0.70
+    meta_path = mask_dir / 'meta.json'
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding='utf-8'))
+            scale = float(meta.get('scale', scale))
+        except Exception:
+            pass
+    scale = max(0.45, min(0.98, scale))
+    return (has_back, has_cut, has_upon, f'{scale:.2f}')
+
+
+def _build_appfilter_root(src_root, product, active_drawables, calendars_ready, mask_meta=None):
     root = ET.Element('resources')
+    if mask_meta is not None:
+        has_back, has_cut, has_upon, scale_str = mask_meta
+        if has_back:
+            ET.SubElement(root, 'iconback', img1='toast_mask_back')
+        if has_cut:
+            ET.SubElement(root, 'iconmask', img1='toast_mask_cut')
+        if has_upon:
+            ET.SubElement(root, 'iconupon', img1='toast_mask_upon')
+        ET.SubElement(root, 'scale', factor=scale_str)
     self_comp = f'ComponentInfo{{{product.package}/com.alice.toast.MainActivity}}'
-    seen_items = set()
-    seen_pkgs = set()
     for node in src_root:
         if node.tag == 'item':
             comp = node.get('component', '')
@@ -68,7 +101,6 @@ def _build_appfilter_root(src_root, product, active_drawables, calendars_ready):
                 continue
             if drawable in active_drawables:
                 ET.SubElement(root, 'item', component=comp, drawable=drawable)
-                seen_items.add(comp)
         elif node.tag == 'package':
             name = node.get('name', '')
             drawable = node.get('drawable', '')
@@ -76,10 +108,11 @@ def _build_appfilter_root(src_root, product, active_drawables, calendars_ready):
                 continue
             if drawable in active_drawables:
                 ET.SubElement(root, 'package', name=name, drawable=drawable)
-                seen_pkgs.add(name)
         elif node.tag == 'calendar':
             if calendars_ready:
                 ET.SubElement(root, 'calendar', dict(node.attrib))
+        elif mask_meta is not None and node.tag in ('scale', 'iconback', 'iconmask', 'iconupon'):
+            continue
         else:
             child = ET.Element(node.tag, dict(node.attrib))
             child.text = node.text
@@ -168,7 +201,8 @@ def materialize(root, product, require_complete=False):
     calendars_ready = (CALENDAR_PAGES <= available) or dynamic_calendar_ready
 
     src_af_root = ET.parse(assets / 'appfilter.xml').getroot()
-    af_root = _build_appfilter_root(src_af_root, product, active_drawables, calendars_ready)
+    mask_meta = load_style_mask_meta(root, product.style)
+    af_root = _build_appfilter_root(src_af_root, product, active_drawables, calendars_ready, mask_meta=mask_meta)
     appfilter_bytes = ET.tostring(af_root, encoding='utf-8', xml_declaration=True)
 
     active_items, active_packages = _parse_nodes(af_root)

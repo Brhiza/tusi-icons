@@ -115,6 +115,8 @@ object StudioAssetsStore {
         "floppy_disk", "win95_window", "led_dot_panel", "y2k_ice_box",
     )
 
+    private val SAFE_ASSET_KEY_RE = Regex("^[a-z0-9_]+$")
+    private val SAFE_CUSTOM_PLATE_FILE_RE = Regex("^plate_[A-Za-z0-9_-]+\\.png$")
     private val PLATE_BY_ID = BUILTIN_PLATES.associateBy { it.id }
 
     @Volatile
@@ -150,12 +152,13 @@ object StudioAssetsStore {
         val bmp = runCatching {
             if (plateAssetId.startsWith(CUSTOM_PREFIX)) {
                 val fileName = plateAssetId.removePrefix(CUSTOM_PREFIX)
+                if (!SAFE_CUSTOM_PLATE_FILE_RE.matches(fileName)) return@runCatching null
                 val f = studioRepoRef?.localIconFile(fileName) ?: return@runCatching null
                 BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply {
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 })
             } else {
-                if (plateAssetId.contains('/') || plateAssetId.contains("..")) return@runCatching null
+                if (!SAFE_ASSET_KEY_RE.matches(plateAssetId)) return@runCatching null
                 ctx.assets.open("backdrops/$plateAssetId.webp").use { ins ->
                     BitmapFactory.decodeStream(ins, null, BitmapFactory.Options().apply {
                         inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -183,40 +186,64 @@ object StudioAssetsStore {
         return bmp
     }
 
-    fun loadStyleMask(styleId: String): StyleMaskBundle? {
-        val key = when (normalizeStyleId(styleId)) {
-            "crystal" -> "ios6"
-            else -> normalizeStyleId(styleId)
-        }
-        if (key in missingMasks) return null
-        maskCache[key]?.let { if (!it.back.isRecycled) return it }
-        val ctx = appContext ?: return null
-        val bundle = runCatching {
-            val back = ctx.assets.open("masks/$key/back.png").use {
+    private fun loadMaskBundleFromDir(ctx: Context, dirPrefix: String): StyleMaskBundle? {
+        var back: Bitmap? = null
+        var cut: Bitmap? = null
+        var upon: Bitmap? = null
+        return try {
+            val loadedBack = ctx.assets.open("$dirPrefix/back.png").use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
-            } ?: return@runCatching null
-            val cut = runCatching {
-                ctx.assets.open("masks/$key/cut.png").use {
+            } ?: return null
+            back = loadedBack
+            cut = runCatching {
+                ctx.assets.open("$dirPrefix/cut.png").use {
                     BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
                 }
             }.getOrNull()
-            val upon = runCatching {
-                ctx.assets.open("masks/$key/upon.png").use {
+            upon = runCatching {
+                ctx.assets.open("$dirPrefix/upon.png").use {
                     BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
                 }
             }.getOrNull()
             var scale = 0.68f
             var innerPad = 0.16f
             runCatching {
-                ctx.assets.open("masks/$key/meta.json").use { ins ->
+                ctx.assets.open("$dirPrefix/meta.json").use { ins ->
                     val text = ins.readBytes().toString(StandardCharsets.UTF_8)
                     val obj = JSONObject(text)
                     scale = obj.optDouble("scale", 0.68).toFloat().coerceIn(0.45f, 0.92f)
                     innerPad = obj.optDouble("innerPad", 0.16).toFloat().coerceIn(0.04f, 0.30f)
                 }
             }
-            StyleMaskBundle(back, cut, upon, scale, innerPad)
-        }.getOrNull()
+            StyleMaskBundle(loadedBack, cut, upon, scale, innerPad)
+        } catch (_: Exception) {
+            upon?.takeIf { !it.isRecycled }?.recycle()
+            cut?.takeIf { !it.isRecycled }?.recycle()
+            back?.takeIf { !it.isRecycled }?.recycle()
+            null
+        } catch (_: OutOfMemoryError) {
+            upon?.takeIf { !it.isRecycled }?.recycle()
+            cut?.takeIf { !it.isRecycled }?.recycle()
+            back?.takeIf { !it.isRecycled }?.recycle()
+            null
+        }
+    }
+
+    fun loadStyleMask(styleId: String): StyleMaskBundle? {
+        val key = when (normalizeStyleId(styleId)) {
+            "crystal" -> "ios6"
+            else -> normalizeStyleId(styleId)
+        }
+        if (!SAFE_ASSET_KEY_RE.matches(key)) return null
+        if (key in missingMasks) return null
+        maskCache[key]?.let { if (!it.back.isRecycled) return it }
+        val ctx = appContext ?: return null
+        val bundle = loadMaskBundleFromDir(ctx, "masks/$key")
+            ?: if (normalizeStyleId(key) == normalizeStyleId(com.alice.toast.Product.STYLE)) {
+                loadMaskBundleFromDir(ctx, "mask")
+            } else {
+                null
+            }
         if (bundle == null) {
             missingMasks.add(key)
             return null
