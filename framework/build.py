@@ -152,6 +152,9 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
     brand_colors_path = ROOT / 'assets/brand-colors.tsv'
     if brand_colors_path.is_file():
         shutil.copyfile(brand_colors_path, assets / 'brand-colors.tsv')
+    core_apps_path = ROOT / 'design/core-apps.tsv'
+    if core_apps_path.is_file():
+        shutil.copyfile(core_apps_path, assets / 'core-apps.tsv')
     backdrops_dir = ROOT / 'assets/backdrops'
     if product.backdrop and backdrops_dir.is_dir():
         backdrops_out = assets / 'backdrops'

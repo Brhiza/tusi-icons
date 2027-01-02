@@ -300,6 +300,60 @@ class HybridIconAssetStore(
         }
     }
 
+    val isLocalOnly: Boolean get() = localOnly
+
+    private val seriesAssetNames: Set<String> by lazy {
+        runCatching { appContext.assets.list("series")?.toHashSet().orEmpty() }.getOrDefault(emptySet())
+    }
+    private val originalAssetNames: Set<String> by lazy {
+        runCatching { appContext.assets.list("smartisan")?.toHashSet().orEmpty() }.getOrDefault(emptySet())
+    }
+    private val ownApkEntries: Set<String> by lazy {
+        val sourceDir = appContext.applicationInfo?.sourceDir ?: return@lazy emptySet()
+        val apkFile = File(sourceDir)
+        if (!apkFile.isFile || !apkFile.canRead()) return@lazy emptySet()
+        runCatching {
+            ZipFile(apkFile).use { zip ->
+                val out = HashSet<String>(16_384)
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    out.add(entries.nextElement().name)
+                }
+                out
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    internal fun hasLocalAsset(key: IconAssetKey): Boolean {
+        if (!isSafeAssetKey(key)) return false
+        return when (key.kind) {
+            IconAssetKind.SERIES ->
+                "${key.iconId}.webp" in seriesAssetNames || "${key.iconId}.png" in seriesAssetNames
+            IconAssetKind.ORIGINAL ->
+                "${key.iconId}.webp" in originalAssetNames || "${key.iconId}.png" in originalAssetNames
+            IconAssetKind.MAIN -> {
+                val entries = ownApkEntries
+                if (key.iconId == "toast_self") {
+                    "res/mipmap-xxhdpi-v4/ic_launcher.png" in entries ||
+                        "res/mipmap-xxhdpi/ic_launcher.png" in entries ||
+                        "res/mipmap-xxxhdpi-v4/ic_launcher.png" in entries
+                } else if (entries.isNotEmpty()) {
+                    "res/drawable-nodpi-v4/${key.iconId}.webp" in entries ||
+                        "res/drawable-nodpi-v4/${key.iconId}.png" in entries ||
+                        "res/drawable-nodpi/${key.iconId}.webp" in entries ||
+                        "res/drawable-nodpi/${key.iconId}.png" in entries
+                } else {
+                    appContext.resources.getIdentifier(key.iconId, "drawable", appContext.packageName) != 0
+                }
+            }
+        }
+    }
+
+    internal fun loadLocalBytesBlocking(key: IconAssetKey): ByteArray? {
+        if (!isSafeAssetKey(key)) return null
+        return readFromOwnApk(key)
+    }
+
     private fun readFromOwnApk(key: IconAssetKey): ByteArray? {
         when (key.kind) {
             IconAssetKind.SERIES -> {
