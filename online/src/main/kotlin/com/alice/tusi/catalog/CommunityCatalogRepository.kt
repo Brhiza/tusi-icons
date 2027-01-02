@@ -9,9 +9,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 data class CommunityAuthor(
     val id: String,
@@ -66,6 +69,7 @@ data class CommunityCatalog(
  */
 class CommunityCatalogRepository(
     context: Context? = null,
+    private val mirrorRouter: MirrorRouter = MirrorRouter.shared,
 ) {
     private val appContext = context?.applicationContext
     private val indexFile: File? = appContext?.let {
@@ -80,6 +84,15 @@ class CommunityCatalogRepository(
 
     @Volatile
     private var activeBaseUrl: String = DEFAULT_ASSET_BASE_URL
+    @Volatile
+    private var mirrorPrefixes: List<String> = HybridIconAssetStore.DEFAULT_MIRROR_PREFIXES
+
+    fun updateMirrors(mirrors: List<String>) {
+        val valid = mirrors.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }.distinct()
+        if (valid.isNotEmpty()) {
+            mirrorPrefixes = valid
+        }
+    }
 
     fun loadCachedCatalog(): CommunityCatalog {
         val f = indexFile ?: return CommunityCatalog.EMPTY
@@ -94,22 +107,103 @@ class CommunityCatalogRepository(
         return CommunityCatalog.EMPTY
     }
 
+    private data class CandidateTarget(
+        val url: String,
+        val mirrorPrefix: String?,
+        val routeKey: String?,
+    )
+
+    private fun buildRuntimeTargets(relPath: String, allowJsDelivr: Boolean): List<CandidateTarget> {
+        val rawUrl = "$GITHUB_RAW_BASE$relPath"
+        val pool = ArrayList<CandidateTarget>(mirrorPrefixes.size + MirrorRouter.JSDELIVR_HOSTS.size)
+        for (prefix in mirrorPrefixes.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }.distinct()) {
+            pool.add(CandidateTarget(prefix + rawUrl, prefix, prefix))
+        }
+        if (allowJsDelivr) {
+            for (host in MirrorRouter.JSDELIVR_HOSTS) {
+                val cdnUrl = MirrorRouter.buildJsDelivrGithubUrl(host, "Brhiza", "tusi-community", "main", relPath)
+                pool.add(CandidateTarget(cdnUrl, null, MirrorRouter.jsDelivrKey(host)))
+            }
+        }
+        val selected = mirrorRouter.selectRoutes(pool, { it.routeKey.orEmpty() }, maxAttempts = 4)
+        val out = ArrayList<CandidateTarget>(selected.size + 4)
+        val seen = HashSet<String>()
+        fun add(target: CandidateTarget) {
+            if (seen.add(target.url)) out.add(target)
+        }
+        for (target in selected) add(target)
+        if (!mirrorRouter.isCooledDown(MirrorRouter.DIRECT_RAW_KEY)) {
+            add(CandidateTarget(rawUrl, null, MirrorRouter.DIRECT_RAW_KEY))
+        }
+        val base = if (isValidAssetBaseUrl(activeBaseUrl)) activeBaseUrl else DEFAULT_ASSET_BASE_URL
+        add(CandidateTarget("$base$relPath", null, null))
+        add(CandidateTarget("$DEFAULT_ASSET_BASE_URL$relPath", null, null))
+        add(CandidateTarget("https://download.tusi.cc/community/$relPath", null, null))
+        return out
+    }
+
+    private fun fetchCandidateBytes(relPath: String, maxBytes: Int, validate: (ByteArray) -> Boolean): ByteArray? {
+        var lastErr: Throwable? = null
+        for (target in buildRuntimeTargets(relPath, allowJsDelivr = true)) {
+            val t0 = System.currentTimeMillis()
+            val res = runCatching {
+                val body = httpGetBytes(target.url, maxBytes, target.mirrorPrefix)
+                if (!validate(body)) throw IOException("校验未通过")
+                body
+            }.onFailure { if (it is CancellationException) throw it }
+            val elapsed = System.currentTimeMillis() - t0
+            val bytes = res.getOrNull()
+            if (bytes != null) {
+                if (target.routeKey != null) {
+                    mirrorRouter.recordSuccess(target.routeKey, elapsed)
+                }
+                return bytes
+            }
+            val err = res.exceptionOrNull()
+            lastErr = err
+            val msg = err?.message
+            if (target.routeKey != null && msg != "HTTP 404") {
+                mirrorRouter.recordFailure(target.routeKey, rateLimited = msg == "HTTP 429" || msg == "HTTP 403")
+            }
+        }
+        if (lastErr != null) {
+            throw lastErr
+        }
+        return null
+    }
+
     suspend fun fetchCatalog(forceRefresh: Boolean = true): Result<CommunityCatalog> = withContext(Dispatchers.IO) {
         val cached = loadCachedCatalog()
         if (!forceRefresh && cached.icons.isNotEmpty()) return@withContext Result.success(cached)
 
         var lastErr: Throwable? = null
-        for (url in INDEX_URLS) {
+        var parsedResult: CommunityCatalog? = null
+        for (target in buildRuntimeTargets("index.json", allowJsDelivr = false)) {
+            val t0 = System.currentTimeMillis()
             val res = runCatching {
-                val body = httpGetBytes(url, MAX_INDEX_BYTES)
+                val body = httpGetBytes(target.url, MAX_INDEX_BYTES, target.mirrorPrefix)
                 val parsed = parseCatalogJson(String(body, StandardCharsets.UTF_8))
                 indexFile?.let { file -> SecurityIo.writeAtomicBytes(file, body) }
                 activeBaseUrl = if (isValidAssetBaseUrl(parsed.assetBaseUrl)) parsed.assetBaseUrl else DEFAULT_ASSET_BASE_URL
                 parsed
             }.onFailure { if (it is CancellationException) throw it }
-            if (res.isSuccess) return@withContext res
-            lastErr = res.exceptionOrNull()
+            val elapsed = System.currentTimeMillis() - t0
+            val parsed = res.getOrNull()
+            if (parsed != null) {
+                if (target.routeKey != null) {
+                    mirrorRouter.recordSuccess(target.routeKey, elapsed)
+                }
+                parsedResult = parsed
+                break
+            }
+            val err = res.exceptionOrNull()
+            lastErr = err
+            val msg = err?.message
+            if (target.routeKey != null && msg != "HTTP 404") {
+                mirrorRouter.recordFailure(target.routeKey, rateLimited = msg == "HTTP 429" || msg == "HTTP 403")
+            }
         }
+        if (parsedResult != null) return@withContext Result.success(parsedResult)
         if (cached.icons.isNotEmpty()) Result.success(cached)
         else Result.failure(lastErr ?: IllegalStateException("社区图库暂不可用"))
     }
@@ -126,22 +220,18 @@ class CommunityCatalogRepository(
             }
             cacheFile.delete()
         }
-        val candidates = buildAssetUrls(entry.iconPath)
-        for (url in candidates) {
-            val bytes = runCatching { httpGetBytes(url, MAX_ICON_BYTES) }
-                .onFailure { if (it is CancellationException) throw it }
-                .getOrNull() ?: continue
-            if (!SecurityIo.looksLikePngOrWebp(bytes)) continue
-            if (sha256Hex(bytes) != cleanSha) continue
-            cacheFile?.let { f ->
-                runCatching {
-                    SecurityIo.writeAtomicBytes(f, bytes)
-                    trimIconCacheIfNeeded()
-                }
+        val bytes = runCatching {
+            fetchCandidateBytes(entry.iconPath, MAX_ICON_BYTES) { candidate ->
+                SecurityIo.looksLikePngOrWebp(candidate) && sha256Hex(candidate) == cleanSha
             }
-            return@withContext bytes
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return@withContext null
+        cacheFile?.let { f ->
+            runCatching {
+                SecurityIo.writeAtomicBytes(f, bytes)
+                trimIconCacheIfNeeded()
+            }
         }
-        null
+        bytes
     }
 
     suspend fun loadIconBitmap(entry: CommunityIconEntry, maxPx: Int = 160): Bitmap? = withContext(Dispatchers.IO) {
@@ -195,27 +285,28 @@ class CommunityCatalogRepository(
         }
     }
 
-    private fun buildAssetUrls(relPath: String): List<String> {
-        val base = if (isValidAssetBaseUrl(activeBaseUrl)) activeBaseUrl else DEFAULT_ASSET_BASE_URL
-        return listOf(
-            "$base$relPath",
-            "$DEFAULT_ASSET_BASE_URL$relPath",
-            "https://download.tusi.cc/community/$relPath",
-            "https://raw.githubusercontent.com/Brhiza/tusi-community/main/$relPath",
-        ).distinct()
+    private fun isAllowedCommunityHost(host: String, mirrorPrefix: String?): Boolean {
+        if (
+            SecurityIo.isTrustedTusiHost(host) ||
+            SecurityIo.isTrustedGithubAssetHost(host) ||
+            SecurityIo.isTrustedJsDelivrHost(host)
+        ) {
+            return true
+        }
+        val mirrorHost = mirrorPrefix?.let {
+            runCatching { SecurityIo.normalizeHost(URI.create(it).host) }.getOrNull()
+        }
+        return mirrorHost != null && SecurityIo.isHostOrSubdomain(host, mirrorHost)
     }
 
-    private fun isAllowedCommunityHost(host: String): Boolean =
-        SecurityIo.isTrustedTusiHost(host) || SecurityIo.isTrustedGithubAssetHost(host)
-
-    private fun httpGetBytes(urlStr: String, maxBytes: Int): ByteArray {
+    private fun httpGetBytes(urlStr: String, maxBytes: Int, mirrorPrefix: String? = null): ByteArray {
         SecurityIo.openHttpsWithRedirects(
             startUrl = urlStr,
             connectTimeoutMs = 4_000,
             readTimeoutMs = 6_000,
             accept = "*/*",
             userAgent = "TusiApp/1.0",
-            allowedHost = ::isAllowedCommunityHost,
+            allowedHost = { host -> isAllowedCommunityHost(host, mirrorPrefix) },
         ).use { resp ->
             val ct = resp.contentType.orEmpty().lowercase(Locale.ROOT)
             if ("text/html" in ct) throw IOException("返回异常页面")
@@ -227,6 +318,7 @@ class CommunityCatalogRepository(
 
     companion object {
         const val DEFAULT_ASSET_BASE_URL = "https://tusi.cc/community/"
+        private const val GITHUB_RAW_BASE = "https://raw.githubusercontent.com/Brhiza/tusi-community/main/"
         private const val SUPPORTED_SCHEMA_VERSION = 1
         private const val MAX_INDEX_BYTES = 2 * 1024 * 1024
         private const val MAX_ICON_BYTES = 512 * 1024
@@ -244,11 +336,22 @@ class CommunityCatalogRepository(
         private val VALID_PACKAGE_RE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
         private val VALID_AUTHOR_ID_RE = Regex("^[a-z0-9][a-z0-9_-]{1,31}$")
         private val SHA256_LOWER_RE = Regex("^[a-f0-9]{64}$")
-        private val INDEX_URLS = listOf(
-            "https://tusi.cc/community/index.json",
-            "https://download.tusi.cc/community/index.json",
-            "https://raw.githubusercontent.com/Brhiza/tusi-community/main/index.json",
-        )
+        internal fun buildCandidateUrls(
+            relPath: String,
+            mirrors: List<String>,
+            fallbackAssetBaseUrl: String = DEFAULT_ASSET_BASE_URL,
+        ): List<String> {
+            val rawUrl = "$GITHUB_RAW_BASE$relPath"
+            val validMirrors = mirrors.map { it.trim() }.filter { SecurityIo.isValidMirrorPrefix(it) }.distinct()
+            val safeFallback = if (isValidAssetBaseUrl(fallbackAssetBaseUrl)) fallbackAssetBaseUrl else DEFAULT_ASSET_BASE_URL
+            return buildList {
+                for (prefix in validMirrors) add(prefix + rawUrl)
+                add(rawUrl)
+                add("$safeFallback$relPath")
+                add("$DEFAULT_ASSET_BASE_URL$relPath")
+                add("https://download.tusi.cc/community/$relPath")
+            }.distinct()
+        }
 
         fun isValidAssetBaseUrl(assetBaseUrl: String?): Boolean =
             assetBaseUrl == "https://tusi.cc/community/" ||

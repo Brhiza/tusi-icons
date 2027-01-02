@@ -28,12 +28,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +52,7 @@ import com.alice.tusi.packer.DirectThemeDirectoryWriter
 import com.alice.tusi.packer.OnlineThemeExporter
 import com.alice.tusi.packer.ThemeExportTarget
 import com.alice.tusi.studio.IconTransformEngine
+import com.alice.tusi.studio.MixRecipe
 import com.orange.core.motion.orangeOverScroll
 import com.orange.core.shape.G2RoundedCornerShape
 import com.orange.core.theme.OrangeTheme
@@ -57,12 +61,14 @@ import com.orange.ui.OrangeButton
 import com.orange.ui.OrangeButtonStyle
 import com.orange.ui.OrangeCard
 import com.orange.ui.OrangeChip
+import com.orange.ui.OrangeDialog
 import com.orange.ui.OrangeDivider
 import com.orange.ui.OrangeLinearProgressIndicator
 import com.orange.ui.OrangeSwitch
 import com.orange.ui.OrangeTag
 import com.orange.ui.OrangeTagTone
 import com.orange.ui.OrangeText
+import com.orange.ui.OrangeTextField
 
 /**
  * Step 4: Device-aware Export Center with pinned completion banner & verified "去启用" CTA.
@@ -88,6 +94,11 @@ internal fun ExportCenterScreen(
     val isApkRecommended = recommendedTarget == ThemeExportTarget.CUSTOM_APK
     val selected = hub.selectedExportTarget
     val completion = hub.exportCompletion
+    var showIdentityDialog by remember { mutableStateOf(false) }
+    var showThemeNameDialog by remember { mutableStateOf(false) }
+    val resolvedThemeTitle = remember(recipe, hub.catalogData) {
+        OnlineThemeExporter.resolveThemeTitle(recipe, hub.catalogData)
+    }
 
     val vendorTargets = remember(deviceTarget, knownVendor) {
         val base = listOf(
@@ -125,9 +136,9 @@ internal fun ExportCenterScreen(
     fun executePrimary() {
         when {
             selected == ThemeExportTarget.CUSTOM_APK -> hub.buildAndInstallCustomApk()
-            selected == ThemeExportTarget.PNG_ZIP -> onExportPngZip(selected.suggestedFileName(recipe.primaryStyleId))
+            selected == ThemeExportTarget.PNG_ZIP -> onExportPngZip(selected.suggestedFileName(recipe))
             DirectThemeDirectoryWriter.supportsDirectDirectoryExport(selected) -> onDirectExportVendorTheme(selected)
-            else -> onExportThemeFile(selected, selected.suggestedFileName(recipe.primaryStyleId))
+            else -> onExportThemeFile(selected, selected.suggestedFileName(recipe))
         }
     }
 
@@ -158,6 +169,9 @@ internal fun ExportCenterScreen(
         }
         if (recipe.unadaptedMaskFor()) {
             append(" · 遮罩开")
+        }
+        if ((selected.isVendorTheme || selected == ThemeExportTarget.MAGISK) && hub.includeDynamicIcons) {
+            append(" · 动态开")
         }
     }
 
@@ -220,12 +234,49 @@ internal fun ExportCenterScreen(
                         enter = expandVertically(),
                         exit = shrinkVertically(),
                     ) {
-                        val currentPkg = CustomApkPacker.customPackageNameForStyle(recipe.primaryStyleId)
+                        val currentPkg = hub.activeTargetPackageName
+                        val resolvedLabel = remember(recipe, hub.catalogData) {
+                            val cat = hub.catalogData
+                            if (cat != null) {
+                                CustomApkPacker.resolveCustomAppLabel(recipe, cat)
+                            } else {
+                                recipe.exportAppLabel.trim().ifEmpty { "吐司图标 · 自选" }
+                            }
+                        }
                         Column(modifier = Modifier.fillMaxWidth()) {
                             OrangeDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    OrangeText(
+                                        text = "应用名称：$resolvedLabel",
+                                        fontSize = 11.5.sp,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    OrangeText(
+                                        text = "包名：$currentPkg",
+                                        fontSize = 11.sp,
+                                        color = colors.textTertiary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                OrangeChip(
+                                    label = "改名/包名",
+                                    minHeight = 30.dp,
+                                    cornerRadius = 8.dp,
+                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                                    onClick = { showIdentityDialog = true },
+                                )
+                            }
                             OrangeText(
                                 text = if (isApkRecommended) {
-                                    "纯资源无代码、各风格可共存，安装后在桌面设置 → 图标风格 / 图标包中启用。"
+                                    "纯资源无代码、不同包名可多开共存，安装后在桌面设置 → 图标风格 / 图标包中启用。"
                                 } else {
                                     "注意：本机系统桌面可能不支持第三方图标包，建议优先使用上方推荐的厂商主题文件（或改用第三方桌面）。"
                                 },
@@ -339,6 +390,40 @@ internal fun ExportCenterScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 OrangeDivider(modifier = Modifier.padding(top = 8.dp, bottom = 1.dp))
+                                val displayThemeFile = if (DirectThemeDirectoryWriter.supportsDirectDirectoryExport(t)) {
+                                    DirectThemeDirectoryWriter.sanitizeDirectFileName(t.suggestedFileName(recipe), t.extension)
+                                } else {
+                                    t.suggestedFileName(recipe)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        OrangeText(
+                                            text = "主题名称：$resolvedThemeTitle",
+                                            fontSize = 11.5.sp,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        OrangeText(
+                                            text = "文件名：$displayThemeFile",
+                                            fontSize = 11.sp,
+                                            color = colors.textTertiary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    OrangeChip(
+                                        label = "改名",
+                                        minHeight = 30.dp,
+                                        cornerRadius = 8.dp,
+                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                                        onClick = { showThemeNameDialog = true },
+                                    )
+                                }
                                 when (t) {
                                     ThemeExportTarget.VIVO_ITZ -> {
                                         Row(
@@ -476,6 +561,63 @@ internal fun ExportCenterScreen(
                         )
                     }
 
+                    if (hub.config.isOfflinePack) {
+                        val scopeCountHint = when {
+                            !hub.offlineExportFullCatalog -> "本机 + 常用"
+                            selected == ThemeExportTarget.VIVO_ITZ -> "上限 2,000 枚"
+                            else -> {
+                                val mainCount = primaryMeta?.mainCount ?: 0
+                                if (mainCount > 0) "约 $mainCount 枚" else "全部图标"
+                            }
+                        }
+                        OrangeCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    OrangeText(
+                                        text = "导出范围",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                    )
+                                    OrangeText(
+                                        text = scopeCountHint,
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OrangeChip(
+                                        label = "全部",
+                                        selected = hub.offlineExportFullCatalog,
+                                        minHeight = 32.dp,
+                                        cornerRadius = 9.dp,
+                                        onClick = { hub.updateOfflineExportFullCatalog(true) },
+                                    )
+                                    OrangeChip(
+                                        label = "常用",
+                                        selected = !hub.offlineExportFullCatalog,
+                                        minHeight = 32.dp,
+                                        cornerRadius = 9.dp,
+                                        onClick = { hub.updateOfflineExportFullCatalog(false) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     val ctx = LocalContext.current
                     val maskEnabled = recipe.unadaptedMaskFor()
                     val effAppearance = recipe.appearanceCodeFor()
@@ -562,6 +704,44 @@ internal fun ExportCenterScreen(
                         }
                     }
 
+                    AnimatedVisibility(
+                        visible = selected.isVendorTheme || selected == ThemeExportTarget.MAGISK,
+                        enter = expandVertically(),
+                        exit = shrinkVertically(),
+                    ) {
+                        OrangeCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .sizeIn(minHeight = 40.dp)
+                                    .clickable { hub.updateIncludeDynamicIcons(!hub.includeDynamicIcons) },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    OrangeText(
+                                        text = "动态图标",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                    )
+                                    OrangeText(
+                                        text = if (hub.includeDynamicIcons) "包含动态日历、时钟与天气（已手选替换或保留原标的项自动跳过）" else "关闭后仅导出静态图标",
+                                        fontSize = 11.5.sp,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                OrangeSwitch(
+                                    checked = hub.includeDynamicIcons,
+                                    onCheckedChange = { hub.updateIncludeDynamicIcons(it) },
+                                )
+                            }
+                        }
+                    }
+
                     if (hub.packingBusy) {
                         OrangeCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
@@ -618,26 +798,68 @@ internal fun ExportCenterScreen(
                             contentPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp),
                             onClick = { hub.selectedExportTarget = t },
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                PackageIcon(tint = if (isSelected) colors.primary else colors.textSecondary)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    OrangeText(
-                                        text = t.label,
-                                        fontSize = 14.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = if (isSelected) colors.primary else colors.textPrimary,
-                                    )
-                                    OrangeText(
-                                        text = targetSubtitle(t),
-                                        fontSize = 11.5.sp,
-                                        color = colors.textSecondary,
-                                    )
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    PackageIcon(tint = if (isSelected) colors.primary else colors.textSecondary)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        OrangeText(
+                                            text = t.label,
+                                            fontSize = 14.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = if (isSelected) colors.primary else colors.textPrimary,
+                                        )
+                                        OrangeText(
+                                            text = targetSubtitle(t),
+                                            fontSize = 11.5.sp,
+                                            color = colors.textSecondary,
+                                        )
+                                    }
+                                    if (isSelected) CheckIcon(tint = colors.primary)
                                 }
-                                if (isSelected) CheckIcon(tint = colors.primary)
+                                if (t == ThemeExportTarget.MAGISK) {
+                                    AnimatedVisibility(
+                                        visible = isSelected,
+                                        enter = expandVertically(),
+                                        exit = shrinkVertically(),
+                                    ) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            OrangeDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    OrangeText(
+                                                        text = "模块名称：$resolvedThemeTitle",
+                                                        fontSize = 11.5.sp,
+                                                        color = colors.textPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    OrangeText(
+                                                        text = "文件名：${t.suggestedFileName(recipe)}",
+                                                        fontSize = 11.sp,
+                                                        color = colors.textTertiary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                                OrangeChip(
+                                                    label = "改名",
+                                                    minHeight = 30.dp,
+                                                    cornerRadius = 8.dp,
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                                                    onClick = { showThemeNameDialog = true },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -707,7 +929,7 @@ internal fun ExportCenterScreen(
                 when {
                     isVerifiedApkDone -> executePrimary()
                     DirectThemeDirectoryWriter.supportsDirectDirectoryExport(selected) ->
-                        onExportThemeFile(selected, selected.suggestedFileName(recipe.primaryStyleId))
+                        onExportThemeFile(selected, selected.suggestedFileName(recipe))
                     else -> hub.exportOnlineTheme(ThemeExportTarget.VIVO_ITZ, sendToAssistant = true)
                 }
             },
@@ -718,5 +940,155 @@ internal fun ExportCenterScreen(
                 bottom = contentPadding.calculateBottomPadding() + 8.dp,
             ),
         )
+    }
+
+    if (showIdentityDialog) {
+        RecipeExportIdentityDialog(
+            hub = hub,
+            recipe = recipe,
+            onDismiss = { showIdentityDialog = false },
+        )
+    }
+    if (showThemeNameDialog) {
+        RecipeExportIdentityDialog(
+            hub = hub,
+            recipe = recipe,
+            themeOnly = true,
+            previewTarget = selected,
+            onDismiss = { showThemeNameDialog = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RecipeExportIdentityDialog(
+    hub: HubState,
+    recipe: MixRecipe,
+    themeOnly: Boolean = false,
+    previewTarget: ThemeExportTarget? = null,
+    onDismiss: () -> Unit,
+) {
+    val colors = OrangeTheme.colors
+    val defaultPkg = remember(recipe.primaryStyleId) {
+        CustomApkPacker.customPackageNameForStyle(recipe.primaryStyleId)
+    }
+    val defaultLabel = remember(recipe.primaryStyleId, hub.catalogData) {
+        val cat = hub.catalogData
+        if (cat != null) {
+            CustomApkPacker.resolveCustomAppLabel(recipe.copy(exportAppLabel = ""), cat)
+        } else {
+            "吐司图标 · 自选"
+        }
+    }
+    val defaultThemeTitle = remember(recipe, hub.catalogData) {
+        OnlineThemeExporter.resolveThemeTitle(recipe.copy(exportAppLabel = ""), hub.catalogData)
+    }
+    var appLabel by remember(recipe.id, themeOnly) { mutableStateOf(recipe.exportAppLabel) }
+    var packageName by remember(recipe.id, themeOnly) { mutableStateOf(recipe.exportPackageName) }
+    val pkgError = remember(packageName, themeOnly) {
+        if (themeOnly) null else hub.validateExportPackage(packageName)
+    }
+    val effectivePkg = packageName.trim().ifEmpty { defaultPkg }
+    val duplicateRecipe = remember(effectivePkg, hub.recipes, recipe.id, themeOnly) {
+        if (themeOnly) null
+        else hub.recipes.firstOrNull { it.id != recipe.id && hub.targetPackageNameFor(it).equals(effectivePkg, ignoreCase = true) }
+    }
+    val previewFileName = remember(previewTarget, recipe, appLabel) {
+        val t = previewTarget ?: return@remember null
+        val previewRecipe = recipe.copy(exportAppLabel = appLabel)
+        if (DirectThemeDirectoryWriter.supportsDirectDirectoryExport(t)) {
+            DirectThemeDirectoryWriter.sanitizeDirectFileName(t.suggestedFileName(previewRecipe), t.extension)
+        } else {
+            t.suggestedFileName(previewRecipe)
+        }
+    }
+
+    OrangeDialog(
+        visible = true,
+        onDismissRequest = onDismiss,
+        title = if (themeOnly) "修改主题名称" else "导出名称与包名",
+        confirmText = "保存",
+        dismissText = "取消",
+        onConfirm = {
+            val targetPkg = if (themeOnly) recipe.exportPackageName else packageName
+            val err = hub.updateRecipeExportIdentity(recipe.id, appLabel, targetPkg)
+            if (err != null) {
+                hub.toast(err)
+            } else {
+                hub.toast(if (themeOnly) "已保存主题名称" else "已保存导出名称与包名")
+                onDismiss()
+            }
+        },
+        onDismiss = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (themeOnly) {
+                OrangeTextField(
+                    value = appLabel,
+                    onValueChange = { appLabel = it },
+                    placeholder = "主题名称（留空默认：$defaultThemeTitle）",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (previewFileName != null) {
+                    OrangeText(
+                        text = "导出文件：$previewFileName",
+                        fontSize = 11.5.sp,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OrangeChip(
+                    label = "恢复默认",
+                    minHeight = 30.dp,
+                    onClick = { appLabel = "" },
+                )
+            } else {
+                OrangeTextField(
+                    value = appLabel,
+                    onValueChange = { appLabel = it },
+                    placeholder = "应用 / 主题名称（留空默认：$defaultLabel）",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OrangeTextField(
+                    value = packageName,
+                    onValueChange = { packageName = it },
+                    placeholder = "包名（留空默认：$defaultPkg）",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OrangeChip(
+                        label = "生成共存包名",
+                        minHeight = 30.dp,
+                        onClick = { packageName = hub.suggestCoexistPackageFor(recipe) },
+                    )
+                    OrangeChip(
+                        label = "恢复默认",
+                        minHeight = 30.dp,
+                        onClick = {
+                            appLabel = ""
+                            packageName = ""
+                        },
+                    )
+                }
+                if (pkgError != null) {
+                    OrangeText(
+                        text = pkgError,
+                        fontSize = 11.5.sp,
+                        color = Color(0xFFD93025),
+                    )
+                } else if (duplicateRecipe != null) {
+                    OrangeText(
+                        text = "与方案「${duplicateRecipe.name}」包名相同，导出会覆盖它",
+                        fontSize = 11.5.sp,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+        }
     }
 }

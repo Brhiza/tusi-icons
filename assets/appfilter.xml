@@ -14420,4 +14420,49 @@
   <item component="ComponentInfo{com.pianomax.app/com.pianomax.app.MainActivity}" drawable="app_pianomax_app_cd5311" />
   <item component="ComponentInfo{com.openselena.libreget/com.openselena.libreget.app.MainActivity}" drawable="app_openselena_libreget_8b6df4" />
   <item component="ComponentInfo{com.filmvinyl.music/com.filmvinyl.music.MainActivity}" drawable="app_filmvinyl_music_74e758" />
+  <item component="ComponentInfo{com.mercury.xiaoaiimport/android.app.AppDetailsActivity}" drawable="app_mercury_xiaoaiimport_d745b0" />
+  <item component="ComponentInfo{com.yueme.itv/com.chinatelecom.smarthome.LauncherClassical}" drawable="icon958bda11" />
+  <item component="ComponentInfo{com.sec.android.app.music/com.sec.android.app.music.AyraLauncherMusic}" drawable="iconeb4af34d" />
+  <item component="ComponentInfo{com.apple.android.music/com.apple.android.music.RecoveryActivity}" drawable="icon4104a097" />
+  <item component="ComponentInfo{moe.shizuku.privileged.api/moe.shizuku.manager.pager.PagerActivity}" drawable="icond5d6f462" />
+  <item component="ComponentInfo{com.example.sheep_flutter.ds/com.aster.comic.app.view.WelcomeActivity}" drawable="app_paokeji_yiqu_dcbef8" />
+  <item component="ComponentInfo{com.mukele.carlife/com.baidu.carlifevehicle.CarlifeActivity}" drawable="app_baidu_carlifevehicle" />
+  <item component="ComponentInfo{cn.quarkdrive.lite/cn.quarkdrive.lite.MainActivity}" drawable="cn_qdrive" />
+  <item component="ComponentInfo{cmc.utxdqut.sxyqhi/com.example.manwa4.MainActivity}" drawable="app_abwxzeq_dbffge" />
+  <item component="ComponentInfo{com.ds.dsyx.apex/com.ds.dsyx.apex.MainActivity}" drawable="app_mjy_agriculture_midm" />
+  <item component="ComponentInfo{io.github.qqglassnav.replica/io.github.qqglassnav.replica.MainActivity}" drawable="app_qqglassnav_replica" />
+  <item component="ComponentInfo{com.wmdhs.juzi/com.wmdhs.juzi.MainActivity}" drawable="app_wmdhs_juzi" />
+  <item component="ComponentInfo{com.DazzleHM.BNO/com.unity3d.player.UnityPlayerActivity}" drawable="app_dazzlehem_bno" />
+  <item component="ComponentInfo{com.mapsoft.bustrip_tianjin/com.mapsoft.bustrip_tianjin.MainActivity}" drawable="app_bustrip_tianjin" />
+  <item component="ComponentInfo{com.kernelelevate.main.release/com.kernelelevate.main.ui.MainActivity}" drawable="app_kernelelevate_main" />
+  <item component="ComponentInfo{com.kernelelevate.kernelrebirth.release/com.kernelelevate.kernelrebirth.ui.MainActivity}" drawable="app_kernelrebirth" />
+  <item component="ComponentInfo{io.liuqiuyu.app/io.liuqiuyu.app.SettingsActivity}" drawable="app_liuqiuyu" />
+  <item component="ComponentInfo{com.talkin.learn/com.talk.inapp.activity.SplashActivity}" drawable="app_talkin_learn" />
+  <item component="ComponentInfo{com.Gameplier.TheGhost/com.unity3d.player.UnityPlayerActivity}" drawable="app_gameplier_theghost" />
+  <item component="ComponentInfo{com.slay.workshopnative/com.slay.workshopnative.MainActivity}" drawable="app_slay_workshopnative" />
+  <item component="ComponentInfo{com.nb666.quiz/com.nb666.quiz.SplashActivity}" drawable="app_nb666_quiz" />
+  <item component="ComponentInfo{com.hmap.app/com.litemap.app.MainActivity}" drawable="app_hmap_app" />
+  <item component="ComponentInfo{com.okinc.okex.gp/com.okinc.core.ok_app.homepage.ui.welcome.WelcomeActivity}" drawable="app_okinc_okex" />
+  <item component="ComponentInfo{com.eusoft.recite.de/com.eusoft.dict.activity.SplashActivity}" drawable="app_eusoft_recite_de" />
+  <item component="ComponentInfo{com.eusoft.recite.en/com.eusoft.dict.activity.SplashActivity}" drawable="app_eusoft_recite_en" />
+  <item component="ComponentInfo{com.eusoft.ting.fr/com.eusoft.ting.ui.v2.TabActivityV2}" drawable="app_eusoft_ting_fr" />
+  <item component="ComponentInfo{com.eusoft.ting.es/com.eusoft.ting.ui.v2.TabActivityV2}" drawable="app_eusoft_ting_es" />
+  <item component="ComponentInfo{com.eusoft.recite.fr/com.eusoft.dict.activity.SplashActivity}" drawable="app_eusoft_recite_fr" />
+  <item component="ComponentInfo{com.eusoft.eshelper/com.eusoft.dict.activity.SplashActivity}" drawable="app_eusoft_eshelper" />
+  <item component="ComponentInfo{com.eusoft.recite.es/com.eusoft.dict.activity.SplashActivity}" drawable="app_eusoft_recite_es" />
+  <item component="ComponentInfo{com.idreamsky.klbqm/com.ms.sdk.plugin.explain.ExplainActivity}" drawable="app_idreamsky_klbqm" />
+  <item component="ComponentInfo{com.srvr.mobile.virtumic/com.srvr.mobile.MainActivity}" drawable="app_srvr_virtumic" />
+  <item component="ComponentInfo{com.bj.ldschool/com.bj.ldschool.MainActivity}" drawable="app_bj_ldschool" />
+  <item component="ComponentInfo{com.android.williamplayer/io.dcloud.PandoraEntry}" drawable="app_williamplayer" />
+  <item component="ComponentInfo{com.AndtmiOS.He/dev.idroid.panel.HomeActivity}" drawable="app_andtmios_he" />
+  <item component="ComponentInfo{com.brouken.player/com.brouken.player.PlayerActivity}" drawable="app_just_player" />
+  <item component="ComponentInfo{com.gripsense.caller/com.gripsense.caller.MainActivity}" drawable="app_gripsense_caller" />
+  <item component="ComponentInfo{eu.kanade.tachiyomi/eu.kanade.tachiyomi.ui.main.MainActivity}" drawable="app_kanade_tachiyomi" />
+  <item component="ComponentInfo{net.apex_designs.pb3.byfendiy/com.byfen.archiver.plugin.PluginEntryActivity}" drawable="app_pb3_byfendiy" />
+  <item component="ComponentInfo{cn.qingjing.camera/cn.qingjing.camera.MainActivity}" drawable="app_qingjing_camera" />
+  <item component="ComponentInfo{com.atk0.re3r/com.atk0.re3r.Launcher}" drawable="app_atk0_re3r" />
+  <item component="ComponentInfo{com.kuaipu.vue/io.dcloud.PandoraEntry}" drawable="app_kuaipu_vue" />
+  <item component="ComponentInfo{com.dm.metro/com.wm.dmall.LaunchActivity}" drawable="app_dm_metro" />
+  <item component="ComponentInfo{com.seculink.app/activity.StartActivity}" drawable="app_seculink_app" />
+  <item component="ComponentInfo{com.ovopark.fxcf.lazy/com.lanfun.app.lanfun.presentation.screens.gate.GateActivity}" drawable="app_ovopark_lanfun" />
 </resources>
