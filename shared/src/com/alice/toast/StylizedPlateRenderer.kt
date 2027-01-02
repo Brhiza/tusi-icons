@@ -113,7 +113,7 @@ object StylizedPlateRenderer {
                 return p
             }
             IconBackdrop.STYLE_KEYCAP, IconBackdrop.STYLE_BEZEL, IconBackdrop.STYLE_ACRYLIC, IconBackdrop.STYLE_PRISM -> return BackdropRenderer.buildPlatePath(inner, 22, true)
-            IconBackdrop.STYLE_POP -> return BackdropRenderer.buildPlatePath(inner, 20, true)
+            IconBackdrop.STYLE_POP -> return BackdropRenderer.buildPlatePath(inner, b.corner, b.squircle)
             IconBackdrop.STYLE_FRAME, IconBackdrop.STYLE_STAMP -> return BackdropRenderer.buildPlatePath(inner, 8, false)
             IconBackdrop.STYLE_CARTRIDGE -> {
                 val w = card.width()
@@ -390,8 +390,8 @@ object StylizedPlateRenderer {
         val pop = popCardRect(card, b)
         val shRect = RectF(pop)
         shRect.offset(off, off)
-        val shPath = BackdropRenderer.buildPlatePath(shRect, 22, true)
-        val popPath = BackdropRenderer.buildPlatePath(pop, 22, true)
+        val shPath = BackdropRenderer.buildPlatePath(shRect, b.corner, b.squircle)
+        val popPath = BackdropRenderer.buildPlatePath(pop, b.corner, b.squircle)
 
         // Zero-blur solid hard black offset shadow
         paint.setStyle(Paint.Style.FILL)
@@ -431,7 +431,7 @@ object StylizedPlateRenderer {
         val border = pop.width() * (0.044f + 0.016f * ((b.plateDepth - 50) / 50f))
         val rimRect = RectF(pop)
         rimRect.inset(border * 0.5f, border * 0.5f)
-        val rimPath = BackdropRenderer.buildPlatePath(rimRect, 22, true)
+        val rimPath = BackdropRenderer.buildPlatePath(rimRect, b.corner, b.squircle)
         paint.setStyle(Paint.Style.STROKE)
         paint.setStrokeWidth(border)
         paint.setColor(0xFF111318.toInt())
@@ -1256,7 +1256,7 @@ object StylizedPlateRenderer {
     @JvmStatic
     fun shouldClipImagePlate(b: IconBackdrop?): Boolean {
         if (b == null || !b.isImagePlate()) return false
-        return b.squircle || !BackdropImageStore.hasNativeAlpha(b)
+        return b.clipShape || b.squircle || !BackdropImageStore.hasNativeAlpha(b)
     }
 
     @JvmStatic
@@ -1271,7 +1271,7 @@ object StylizedPlateRenderer {
     ) {
         val entry: BackdropImageStore.PlateEntry? = BackdropImageStore.resolve(b)
         val dark: Boolean = if (entry != null) entry.isDark else BackdropImageStore.isDark(b)
-        val clipToShape = b.squircle || (entry != null && !entry.hasNativeAlpha)
+        val clipToShape = b.clipShape || b.squircle || (entry != null && !entry.hasNativeAlpha)
         val shStrength = b.shadow / 100f
 
         if (entry == null || entry.bitmap == null || entry.bitmap.isRecycled()) {
@@ -1307,10 +1307,9 @@ object StylizedPlateRenderer {
                 if (shStrength > 0f) {
                     BackdropRenderer.drawPlateShadow(canvas, bounds, card, plate!!, paint!!, shStrength)
                 }
-                val cp = canvas.save()
-                canvas.clipPath(plate!!)
-                canvas.drawBitmap(plateBmp, null, card, imgPaint)
-                canvas.restoreToCount(cp)
+                BackdropRenderer.drawClippedLayer(canvas, bounds, plate!!) {
+                    canvas.drawBitmap(plateBmp, null, card, imgPaint)
+                }
                 if (b.rim > 0) {
                     val rimStrength = b.rim / 100f
                     val platePaint = paint!!
@@ -1381,7 +1380,7 @@ object StylizedPlateRenderer {
         if (b.specularSweep <= 0) return
         val s = IconForegroundPipeline.limit(b.specularSweep, 0, 100) / 100f
         val entry: BackdropImageStore.PlateEntry? = BackdropImageStore.resolve(b)
-        val clipToShape = b.squircle || (entry != null && !entry.hasNativeAlpha)
+        val clipToShape = b.clipShape || b.squircle || (entry != null && !entry.hasNativeAlpha)
         val isResin = b.plateImageKey.isEmpty() && b.plateVariant == 2
         val isJade = b.plateImageKey.isEmpty() && b.plateVariant == 1
         val isCeramic = b.plateImageKey.isEmpty() && (b.plateVariant == 3 || b.plateVariant == 13)
@@ -2004,8 +2003,8 @@ object StylizedPlateRenderer {
             IconBackdrop.OVERLAY_LIQUID_GLASS -> {
                 val angle = if (b.hasPlate()) b.lightAngle else IconBackdrop.DEFAULT_LIGHT_ANGLE
                 val lv = IconForegroundPipeline.lightVector(angle)
-                val cornerPct = if (b.hasPlate()) b.corner else 24
-                val squircle = if (b.hasPlate()) b.squircle else true
+                val cornerPct = if (b.hasPlate() || b.hasCornerClip()) b.corner else 24
+                val squircle = if (b.hasPlate() || b.hasCornerClip()) b.squircle else true
                 val platePath = BackdropRenderer.buildPlatePath(card, cornerPct, squircle)
                 // 1) Directional crystal surface sheen + opposing corner Fresnel caustic blooms
                 val cpTop = canvas.save()
@@ -2183,8 +2182,8 @@ object StylizedPlateRenderer {
         if (half < 2f || s <= 0.01f) return
         val cx = card.centerX()
         val cy = card.centerY()
-        val cornerPct = if (b.hasPlate()) b.corner else 29
-        val squircle = if (b.hasPlate()) b.squircle else true
+        val cornerPct = if (b.hasPlate() || b.hasCornerClip()) b.corner else 29
+        val squircle = if (b.hasPlate() || b.hasCornerClip()) b.squircle else true
         val platePath = BackdropRenderer.buildPlatePath(card, cornerPct, squircle)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val cp = canvas.save()

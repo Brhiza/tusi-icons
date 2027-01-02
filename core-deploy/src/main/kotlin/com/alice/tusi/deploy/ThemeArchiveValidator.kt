@@ -41,7 +41,7 @@ data class VendorThemeReport(
  * Shared validator for Huawei (.hwt), Honor (.hnt), and ColorOS (.theme) archives.
  */
 object ThemeArchiveValidator {
-    private const val MAX_TOTAL_ENTRIES = 12_000
+    private const val MAX_TOTAL_ENTRIES = 20_000
     private const val MAX_XML_BYTES = 512 * 1024
     private const val MAX_NESTED_ICONS_BYTES = 256L * 1024 * 1024
     private const val HWT_MAX_BYTES = 192L * 1024 * 1024

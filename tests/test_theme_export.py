@@ -954,7 +954,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
         self.assertFalse((res_dir / "drawable-nodpi").exists())
 
     def test_styled_font_and_weather_pill_export(self):
-        font_path = Path(__file__).resolve().parents[2] / "tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf"
+        font_path = Path(__file__).resolve().parents[2] / "tusi-icons-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf"
         if not font_path.is_file():
             self.skipTest("缺少私有工作室测试字体 silkscreen-bold-digits.ttf")
         font_bytes = font_path.read_bytes()
@@ -1836,11 +1836,14 @@ class ThemeExportAndAuditTests(unittest.TestCase):
             self.assertLessEqual(max(widths.values()) - min(widths.values()), 2, f"{fmt_name} mismatch: {widths}")
 
     def test_itz_icons_before_lockscreen_and_iconkit_sync(self):
-        sync_res = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "sync_iconkit.py"), "--check", "--exclude", "ApkV2Signer.java"],
-            capture_output=True, text=True,
-        )
-        self.assertEqual(sync_res.returncode, 0, sync_res.stdout + sync_res.stderr)
+        # Verify single-source iconkit wiring inside the unified Gradle workspace.
+        core_gradle = (ROOT / "core-iconkit" / "build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn('java.setSrcDirs(listOf("../framework/src"))', core_gradle)
+        assistant_gradle = (ROOT / "app-assistant" / "build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn('implementation(project(":core-iconkit"))', assistant_gradle)
+        assistant_src = ROOT / "app-assistant" / "src"
+        dup_iconkit = [p for p in assistant_src.rglob("iconkit") if p.is_dir()] if assistant_src.is_dir() else []
+        self.assertEqual(dup_iconkit, [], f"Duplicate iconkit dir under app-assistant/src: {dup_iconkit}")
 
         wall_buf = BytesIO()
         Image.new("RGB", (320, 640), (242, 232, 218)).save(wall_buf, "WEBP", quality=80)
@@ -2002,7 +2005,7 @@ class ThemeExportAndAuditTests(unittest.TestCase):
                     self.assertEqual("<PointsMapping>" in tc, want_points)
 
         # 3. stage_apk_dynamic_resources honors digits.ttf, calendarDateX, calendar_bg_dark.png, weatherTextSize.
-        font_path = Path(__file__).resolve().parents[2] / "tusi-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf"
+        font_path = Path(__file__).resolve().parents[2] / "tusi-icons-studio/studio/dynamic_fonts/silkscreen-bold-digits.ttf"
         dyn_src = self.root / "apk_dyn_phase2"
         dyn_src.mkdir()
         (dyn_src / "calendar_bg.png").write_bytes(_make_png((245, 245, 245, 255), size=128))

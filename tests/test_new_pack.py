@@ -80,12 +80,12 @@ class NewPackTest(unittest.TestCase):
             repo = base / 'main'
             repo.mkdir()
             subprocess.run(['git', '-C', str(repo), 'init', '-b', 'main'], check=True, stdout=subprocess.DEVNULL)
-            studio_root = base / 'tusi-studio' / 'studio'
+            studio_root = base / 'tusi-icons-studio' / 'studio'
             studio_root.mkdir(parents=True)
             styles_file = studio_root / 'styles.json'
             styles_file.write_text('{}\n', encoding='utf-8')
             old = os.environ.get('TUSI_STUDIO')
-            os.environ['TUSI_STUDIO'] = str(base / 'tusi-studio')
+            os.environ['TUSI_STUDIO'] = str(base / 'tusi-icons-studio')
             try:
                 sha = hashlib.sha256(b'fake').hexdigest()
                 _register_studio(
