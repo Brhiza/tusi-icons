@@ -304,6 +304,10 @@ def stage(product, work, cache, use_cache, release=False, webp_method=None):
                     dst_out.save(nodpi_out / 'toast_mask_cut.png', format='PNG', optimize=True)
             if upon_src.is_file():
                 shutil.copyfile(upon_src, nodpi_out / 'toast_mask_upon.png')
+            for mask_name in ('toast_mask_back.png', 'toast_mask_cut.png', 'toast_mask_upon.png'):
+                mask_out = nodpi_out / mask_name
+                if mask_out.is_file():
+                    shutil.copyfile(mask_out, graded / mask_name)
         if product.smartisan and mat.smartisan_refs:
             pack(work / 'smartisan_src', assets / 'smartisan', cache,
                  apk_prefix='assets/smartisan/', quality=product.webp_quality, method=method,
