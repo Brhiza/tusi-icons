@@ -180,13 +180,21 @@ def _cmd_check(args):
 
 
 def _cmd_audit(args):
-    if args.dirs:
-        dirs = [str(Path(d).resolve()) for d in args.dirs]
-    else:
-        targets = _resolve_targets(ROOT, ['all'])
-        if not targets:
-            raise SystemExit('未发现任何 pack/* 产品工作区')
-        dirs = [str(p) for _, p in targets]
+    tokens = args.dirs or ['all']
+    dirs = []
+    seen = set()
+    for tok in tokens:
+        cand = Path(tok)
+        if cand.is_dir():
+            resolved = [cand.resolve()]
+        else:
+            resolved = [p.resolve() for _, p in _resolve_targets(ROOT, [tok])]
+        for p in resolved:
+            if p not in seen:
+                seen.add(p)
+                dirs.append(str(p))
+    if not dirs:
+        raise SystemExit('未发现任何 pack/* 产品工作区')
     subprocess.run([sys.executable, str(ROOT / 'framework/audit.py'), *dirs], cwd=ROOT, check=True)
 
 
@@ -656,7 +664,7 @@ def build_parser():
     sub.add_parser('check', help='运行公共框架与 Python/Java 校验').set_defaults(func=_cmd_check)
 
     pa = sub.add_parser('audit', help='核对各产品工作区公共文件与身份')
-    pa.add_argument('dirs', nargs='*', help='可选产品目录（默认自动发现全部 pack/* 工作区）')
+    pa.add_argument('dirs', nargs='*', help='可选产品目录或层级/风格选择器（all / release / developing / 风格键）')
     pa.set_defaults(func=_cmd_audit)
 
     pst = sub.add_parser('status', help='一屏总览全部产品工作区状态')
