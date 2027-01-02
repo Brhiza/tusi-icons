@@ -226,12 +226,12 @@ class PackInstallManager(context: Context) {
      * Discovers all installed coexisting custom packs (com.alice.tusi.custom.* and legacy com.alice.tusi.custom)
      * via the ADW theme intent query so future icon packs are detected automatically without manifest edits.
      */
-    fun inspectAllInstalledCustomPacks(): List<InstalledCustomPackInfo> {
+    fun inspectAllInstalledCustomPacks(extraKnownPackages: Set<String> = emptySet()): List<InstalledCustomPackInfo> {
         val pm = appContext.packageManager
         val discovered = LinkedHashMap<String, InstalledCustomPackInfo>()
 
         fun addIfPresent(pkg: String) {
-            if (!CustomApkPacker.isCustomPackPackage(pkg) || discovered.containsKey(pkg)) return
+            if (!(CustomApkPacker.isCustomPackPackage(pkg) || pkg in extraKnownPackages) || discovered.containsKey(pkg)) return
             val info = runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull() ?: return
             val label = runCatching {
                 info.applicationInfo?.loadLabel(pm)?.toString()?.trim().orEmpty()
@@ -253,6 +253,7 @@ class PackInstallManager(context: Context) {
             }
         }
         addIfPresent(CustomApkPacker.TEMPLATE_PACKAGE_NAME)
+        extraKnownPackages.forEach { addIfPresent(it) }
 
         return discovered.values.sortedWith(
             compareBy<InstalledCustomPackInfo> { it.isLegacy }

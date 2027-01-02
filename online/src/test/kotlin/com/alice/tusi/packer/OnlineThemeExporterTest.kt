@@ -1,6 +1,8 @@
 package com.alice.tusi.packer
 
 import com.alice.tusi.catalog.MappingBundle
+import com.alice.tusi.studio.MixRecipe
+import com.alice.tusi.studio.StudioRepository
 import iconkit.ThemeArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -399,6 +401,16 @@ class OnlineThemeExporterTest {
         assertFalse(onlineHnt.compressInstalled)
         assertFalse(onlineHnt.compressExtras)
 
+        // Expanded online common extras (>600) compress extras while keeping installed lossless.
+        val expandedOnline = OnlineThemeExporter.planThemeCompression(
+            format = ThemeArchive.Format.MTZ,
+            installedUniqueCount = 150,
+            extraUniqueCount = 1_200,
+            includeFullCatalog = false,
+        )
+        assertFalse(expandedOnline.compressInstalled)
+        assertTrue(expandedOnline.compressExtras)
+
         // Offline full catalog keeps installed lossless while compressing extras into PNG8.
         for (fmt in listOf(
             ThemeArchive.Format.HNT,
@@ -471,5 +483,395 @@ class OnlineThemeExporterTest {
         assertTrue("First valid icon should stay", "icons/com.example.app0.png" in entries)
         assertTrue("2000th valid icon should be included", "icons/com.example.app1999.png" in entries)
         assertFalse("2001st valid icon must be capped", "icons/com.example.app2000.png" in entries)
+    }
+
+    @Test
+    fun planCoreExtrasForThemeCapsToMaxIconsBeforeFetch() {
+        val deduped = linkedMapOf(
+            "com.installed.a" to "r:a",
+            "com.installed.b" to "r:b",
+        )
+        val extras = (0 until 3_000).map { i ->
+            CoreExtraEntry(
+                itemId = "item_$i",
+                key = com.alice.tusi.catalog.IconAssetKey(
+                    styleId = "toast",
+                    kind = com.alice.tusi.catalog.IconAssetKind.MAIN,
+                    iconId = "item_$i",
+                ),
+                brandHex = null,
+                components = emptyList(),
+                packages = listOf("com.extra.app$i"),
+            )
+        }
+        val itzPlanned = OnlineThemeExporter.planCoreExtrasForTheme(
+            dedupedKeys = deduped,
+            coreExtras = extras,
+            maxThemeEntries = ThemeArchive.Format.ITZ.maxIcons(),
+        )
+        assertEquals(ThemeArchive.Format.ITZ.maxIcons() - deduped.size, itzPlanned.size)
+        assertEquals(listOf("com.extra.app0"), itzPlanned.first().second)
+
+        val mtzPlanned = OnlineThemeExporter.planCoreExtrasForTheme(
+            dedupedKeys = deduped,
+            coreExtras = extras,
+            maxThemeEntries = ThemeArchive.Format.MTZ.maxIcons(),
+        )
+        assertEquals(3_000, mtzPlanned.size)
+    }
+
+    @Test
+    fun themeIdentityAndFileNameSupportCoexistenceAndInPlaceUpdate() {
+        val def = MixRecipe(id = StudioRepository.DEFAULT_RECIPE_ID, name = "默认方案", primaryStyleId = "toast")
+        assertEquals("tusi-toast.hwt", ThemeExportTarget.HUAWEI_HWT.suggestedFileName(def))
+        assertEquals("tusi-toast", OnlineThemeExporter.resolveThemeAsciiTitle(def))
+
+        val zh = def.copy(exportAppLabel = "暗夜玻璃")
+        val en = def.copy(exportAppLabel = "Glass Dark")
+        val zhName = ThemeExportTarget.HUAWEI_HWT.suggestedFileName(zh)
+        val enName = ThemeExportTarget.HUAWEI_HWT.suggestedFileName(en)
+        assertEquals(zhName, DirectThemeDirectoryWriter.sanitizeDirectFileName(zhName, "hwt"))
+        assertEquals(enName, DirectThemeDirectoryWriter.sanitizeDirectFileName(enName, "hwt"))
+        assertTrue(zhName != enName)
+        assertTrue(zhName != ThemeExportTarget.HUAWEI_HWT.suggestedFileName(def))
+        assertEquals(zhName, ThemeExportTarget.HUAWEI_HWT.suggestedFileName(zh.copy()))
+        assertTrue(OnlineThemeExporter.resolveThemeAsciiTitle(zh) != OnlineThemeExporter.resolveThemeAsciiTitle(en))
+
+        val r1 = MixRecipe(id = "r_one", name = "方案一", primaryStyleId = "toast")
+        val r2 = MixRecipe(id = "r_two", name = "方案二", primaryStyleId = "toast")
+        assertTrue(ThemeExportTarget.HUAWEI_HWT.suggestedFileName(r1) != ThemeExportTarget.HUAWEI_HWT.suggestedFileName(r2))
+        assertTrue(OnlineThemeExporter.resolveThemeAsciiTitle(r1) != OnlineThemeExporter.resolveThemeAsciiTitle(r2))
+    }
+
+    @Test
+    fun writeThemeArchiveUsesStableVendorIdsAndDistinctMagiskIds() {
+        val tinyPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1)
+        val renderer = object : ThemeArchive.Renderer {
+            override fun icon(key: String, out: OutputStream) {
+                out.write(tinyPng)
+            }
+            override fun preview(o: Int, c: Int, r: Int, w: Int, h: Int, png: Boolean, out: OutputStream) {
+                out.write(tinyPng)
+            }
+        }
+        val icons = linkedMapOf("com.example.demo" to "r:demo")
+
+        fun readEntries(
+            format: ThemeArchive.Format,
+            title: String,
+            asciiTitle: String,
+            themeIdKey: String?,
+        ): Map<String, String> {
+            val out = ByteArrayOutputStream()
+            OnlineThemeExporter.writeThemeArchive(
+                out = out,
+                format = format,
+                title = title,
+                asciiTitle = asciiTitle,
+                author = "Tusi",
+                version = "1.0.0",
+                options = ThemeExportOptions(),
+                iconKeys = icons,
+                renderer = renderer,
+                archiveDir = null,
+                cancelled = AtomicBoolean(false),
+                protectedPackages = setOf("com.example.demo"),
+                themeIdKey = themeIdKey,
+            )
+            val map = LinkedHashMap<String, String>()
+            ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zis ->
+                while (true) {
+                    val e = zis.nextEntry ?: break
+                    if (e.name.endsWith(".xml") || e.name == "module.prop") {
+                        map[e.name] = zis.readBytes().toString(Charsets.UTF_8)
+                    }
+                }
+            }
+            return map
+        }
+
+        val tagValue = { xml: String, tag: String ->
+            Regex("<$tag>([^<]+)</$tag>").find(xml)?.groupValues?.get(1)
+        }
+
+        val itzA1 = readEntries(ThemeArchive.Format.ITZ, "暗夜A", "tusi-toast-v1234567", "tusi-toast-v1234567")["description.xml"]!!
+        val itzA2 = readEntries(ThemeArchive.Format.ITZ, "暗夜A", "tusi-toast-v1234567", "tusi-toast-v1234567")["description.xml"]!!
+        val itzB = readEntries(ThemeArchive.Format.ITZ, "暗夜B", "tusi-toast-v7654321", "tusi-toast-v7654321")["description.xml"]!!
+        assertEquals(tagValue(itzA1, "id"), tagValue(itzA2, "id"))
+        assertEquals(tagValue(itzA1, "id"), tagValue(itzA1, "id3"))
+        assertEquals(tagValue(itzA1, "id"), tagValue(itzA1, "uid"))
+        assertTrue(tagValue(itzA1, "id") != tagValue(itzB, "id"))
+
+        val colorA1 = readEntries(ThemeArchive.Format.COLOR, "暗夜A", "tusi-toast-v1234567", "tusi-toast-v1234567")["themeInfo.xml"]!!
+        val colorA2 = readEntries(ThemeArchive.Format.COLOR, "暗夜A", "tusi-toast-v1234567", "tusi-toast-v1234567")["themeInfo.xml"]!!
+        val colorB = readEntries(ThemeArchive.Format.COLOR, "暗夜B", "tusi-toast-v7654321", "tusi-toast-v7654321")["themeInfo.xml"]!!
+        assertEquals(tagValue(colorA1, "UUID"), tagValue(colorA2, "UUID"))
+        assertEquals(tagValue(colorA1, "UUID"), tagValue(colorA1, "PackageName"))
+        assertTrue(tagValue(colorA1, "UUID") != tagValue(colorB, "UUID"))
+
+        val hwt = readEntries(ThemeArchive.Format.HWT, "暗夜玻璃", "tusi-toast-v1234567", "tusi-toast-v1234567")["description.xml"]!!
+        assertEquals("tusi-toast-v1234567", tagValue(hwt, "title"))
+        assertEquals("暗夜玻璃", tagValue(hwt, "title-cn"))
+
+        val magiskA = readEntries(ThemeArchive.Format.MAGISK, "暗夜A", "tusi-toast-v1234567", "tusi-toast-v1234567")["module.prop"]!!
+        val magiskB = readEntries(ThemeArchive.Format.MAGISK, "暗夜B", "tusi-toast-v7654321", "tusi-toast-v7654321")["module.prop"]!!
+        val idA = magiskA.lineSequence().first { it.startsWith("id=") }
+        val idB = magiskB.lineSequence().first { it.startsWith("id=") }
+        assertTrue(idA != idB)
+    }
+
+    @Test
+    fun planCoreExtrasForThemePrioritizesPrimaryPackagesForTightCaps() {
+        val deduped = linkedMapOf("com.installed.a" to "r:a")
+        val extras = listOf(
+            CoreExtraEntry(
+                itemId = "it_1",
+                key = com.alice.tusi.catalog.IconAssetKey("toast", com.alice.tusi.catalog.IconAssetKind.MAIN, "it_1"),
+                brandHex = null,
+                components = emptyList(),
+                packages = listOf("com.app1.main", "com.app1.alt", "com.app1.third"),
+            ),
+            CoreExtraEntry(
+                itemId = "it_2",
+                key = com.alice.tusi.catalog.IconAssetKey("toast", com.alice.tusi.catalog.IconAssetKind.MAIN, "it_2"),
+                brandHex = null,
+                components = emptyList(),
+                packages = listOf("com.app2.main", "com.app2.alt"),
+            ),
+            CoreExtraEntry(
+                itemId = "it_3",
+                key = com.alice.tusi.catalog.IconAssetKey("toast", com.alice.tusi.catalog.IconAssetKind.MAIN, "it_3"),
+                brandHex = null,
+                components = emptyList(),
+                packages = listOf("com.app3.main"),
+            ),
+        )
+        val planned = OnlineThemeExporter.planCoreExtrasForTheme(
+            dedupedKeys = deduped,
+            coreExtras = extras,
+            maxThemeEntries = 5,
+        )
+        assertEquals(3, planned.size)
+        // Pass 1 takes primary pkg from all 3 apps; Pass 2 adds the 2nd pkg of app1 to hit 5 total entries.
+        assertEquals(listOf("com.app1.main", "com.app1.alt"), planned[0].second)
+        assertEquals(listOf("com.app2.main"), planned[1].second)
+        assertEquals(listOf("com.app3.main"), planned[2].second)
+    }
+
+    @Test
+    fun estimateSafeExtraIconBudgetCapsHonorAndLeavesMagiskUnbounded() {
+        val hntBudget = OnlineThemeExporter.estimateSafeExtraIconBudget(
+            format = ThemeArchive.Format.HNT,
+            installedUniqueCount = 200,
+            includeFullCatalog = true,
+        )
+        assertTrue("Honor 96 MiB budget should be positive and below 9000, got $hntBudget", hntBudget in 1..8_999)
+        assertEquals(
+            Int.MAX_VALUE,
+            OnlineThemeExporter.estimateSafeExtraIconBudget(
+                format = ThemeArchive.Format.MAGISK,
+                installedUniqueCount = 200,
+                includeFullCatalog = true,
+            ),
+        )
+
+        val extras = (0 until 10).map { i ->
+            CoreExtraEntry(
+                itemId = "u_$i",
+                key = com.alice.tusi.catalog.IconAssetKey("toast", com.alice.tusi.catalog.IconAssetKind.MAIN, "u_$i"),
+                brandHex = null,
+                components = emptyList(),
+                packages = listOf("com.unique.app$i"),
+            )
+        }
+        val capped = OnlineThemeExporter.planCoreExtrasForTheme(
+            dedupedKeys = emptyMap(),
+            coreExtras = extras,
+            maxThemeEntries = 100,
+            maxUniqueExtras = 4,
+        )
+        assertEquals(4, capped.size)
+    }
+
+    @Test
+    fun keepOriginalBlocksSupplementSystemSlotsAndAliasReinjection() {
+        val excludedItz = ThemeArchive.expandExcludedKeys(
+            ThemeArchive.Format.ITZ,
+            setOf("com.bbk.calendar", "com.vivo.weather"),
+        )
+        assertTrue("com.bbk.calendar" in excludedItz)
+        assertTrue("com.android.calendar" in excludedItz)
+        assertTrue("com.vivo.weather" in excludedItz)
+        assertTrue("com.vivo.weather.weathermain" in excludedItz)
+
+        val supplemented = ThemeArchive.supplementSystemSlots(
+            ThemeArchive.Format.ITZ,
+            emptyMap(),
+            { it },
+            setOf("com.bbk.calendar", "com.vivo.weather", "com.vivo.browser"),
+            excludedItz,
+        )
+        assertTrue("com.vivo.browser" in supplemented)
+        assertFalse("com.bbk.calendar" in supplemented)
+        assertFalse("com.vivo.weather" in supplemented)
+
+        val excludedMtz = ThemeArchive.expandExcludedKeys(
+            ThemeArchive.Format.MTZ,
+            setOf("com.xiaomi.calendar"),
+        )
+        assertTrue("com.android.calendar" in excludedMtz)
+        val tinyPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1)
+        val renderer = object : ThemeArchive.Renderer {
+            override fun icon(key: String, out: OutputStream) {
+                out.write(tinyPng)
+            }
+            override fun preview(o: Int, c: Int, r: Int, w: Int, h: Int, png: Boolean, out: OutputStream) {
+                out.write(tinyPng)
+            }
+        }
+        val out = ByteArrayOutputStream()
+        OnlineThemeExporter.writeThemeArchive(
+            out = out,
+            format = ThemeArchive.Format.MTZ,
+            title = "KeepOrigTest",
+            asciiTitle = "tusi-toast",
+            author = "Tusi",
+            version = "1.0.0",
+            options = ThemeExportOptions(),
+            iconKeys = linkedMapOf(
+                "com.android.calendar" to "r:cal",
+                "com.example.ok" to "r:ok",
+            ),
+            renderer = renderer,
+            archiveDir = null,
+            cancelled = AtomicBoolean(false),
+            protectedPackages = setOf("com.example.ok"),
+            excludedIconKeys = excludedMtz,
+        )
+        val innerIcons = ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zis ->
+            var innerBytes: ByteArray? = null
+            while (true) {
+                val e = zis.nextEntry ?: break
+                if (e.name == "icons") {
+                    innerBytes = zis.readBytes()
+                    break
+                }
+            }
+            ZipInputStream(ByteArrayInputStream(innerBytes!!)).use { inner ->
+                generateSequence { inner.nextEntry?.name }.toSet()
+            }
+        }
+        assertTrue("res/drawable-xxhdpi/com.example.ok.png" in innerIcons)
+        assertFalse("res/drawable-xxhdpi/com.android.calendar.png" in innerIcons)
+        assertFalse("res/drawable-xxhdpi/com.xiaomi.calendar.png" in innerIcons)
+    }
+
+    @Test
+    fun resolveDynamicSlotAllowFlagsDisablesOverriddenAndKeepOriginalSlots() {
+        val def = MixRecipe(id = "r1", name = "默认", primaryStyleId = "toast")
+        val allOn = OnlineThemeExporter.resolveDynamicSlotAllowFlags(def)
+        assertTrue(allOn.calendar)
+        assertTrue(allOn.clock)
+        assertTrue(allOn.weather)
+
+        val partial = def.copy(
+            overridesByStyle = mapOf(
+                "toast" to mapOf(
+                    "com.bbk.calendar/com.bbk.calendar.MainActivity" to com.alice.tusi.studio.IconOverride.KeepOriginal,
+                    "com.vivo.weather/com.vivo.weather.WeatherMain" to com.alice.tusi.studio.IconOverride.StyleIcon("toast", "custom_w"),
+                ),
+            ),
+        )
+        val flags = OnlineThemeExporter.resolveDynamicSlotAllowFlags(partial)
+        assertFalse(flags.calendar)
+        assertTrue(flags.clock)
+        assertFalse(flags.weather)
+
+        val originals = def.copy(
+            preferOriginalsByStyle = mapOf("toast" to true),
+        )
+        val origFlags = OnlineThemeExporter.resolveDynamicSlotAllowFlags(originals)
+        assertFalse(origFlags.calendar)
+        assertFalse(origFlags.clock)
+        assertFalse(origFlags.weather)
+    }
+
+    @Test
+    fun writeThemeArchiveRespectsIncludeDynamicIconsAndSlotAllowFlags() {
+        val tinyPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1)
+        val dynKeys = setOf(
+            "dynamic/meta.json",
+            "dynamic/digits.ttf",
+            "dynamic/calendar_bg.png",
+            "dynamic/clock_dial.png",
+            "dynamic/clock_hour.png",
+            "dynamic/clock_minute.png",
+            "dynamic/clock_second.png",
+        )
+        val renderer = object : ThemeArchive.Renderer {
+            override fun icon(key: String, out: OutputStream) {
+                out.write(tinyPng)
+            }
+            override fun preview(o: Int, c: Int, r: Int, w: Int, h: Int, png: Boolean, out: OutputStream) {
+                out.write(tinyPng)
+            }
+            override fun allowDynamicSlot(slot: String?): Boolean = slot == "clock"
+            override fun hasDynamicAsset(relPath: String?): Boolean = relPath in dynKeys
+            override fun readDynamicMeta(): ByteArray = "{}".toByteArray(Charsets.UTF_8)
+            override fun readDynamicFont(): ByteArray = ByteArray(128)
+            override fun dynamicAsset(relPath: String, size: Int, inset: Int, out: OutputStream) {
+                out.write(tinyPng)
+            }
+        }
+        val icons = linkedMapOf("com.example.ok" to "r:ok")
+
+        val outOn = ByteArrayOutputStream()
+        val resOn = OnlineThemeExporter.writeThemeArchive(
+            out = outOn,
+            format = ThemeArchive.Format.MTZ,
+            title = "DynOn",
+            asciiTitle = "tusi-toast",
+            author = "Tusi",
+            version = "1.0.0",
+            options = ThemeExportOptions(includeDynamicIcons = true),
+            iconKeys = icons,
+            renderer = renderer,
+            archiveDir = null,
+            cancelled = AtomicBoolean(false),
+            protectedPackages = setOf("com.example.ok"),
+        )
+        assertTrue("Expected dynamic clock group written, got ${resOn.dynamicWritten}", resOn.dynamicWritten > 0)
+        val innerOn = ZipInputStream(ByteArrayInputStream(outOn.toByteArray())).use { zis ->
+            var innerBytes: ByteArray? = null
+            while (true) {
+                val e = zis.nextEntry ?: break
+                if (e.name == "icons") {
+                    innerBytes = zis.readBytes()
+                    break
+                }
+            }
+            ZipInputStream(ByteArrayInputStream(innerBytes!!)).use { inner ->
+                generateSequence { inner.nextEntry?.name }.toSet()
+            }
+        }
+        assertTrue(innerOn.any { it.startsWith("fancy_icons/com.android.deskclock/") })
+        assertFalse(innerOn.any { it.startsWith("fancy_icons/com.android.calendar/") })
+
+        val outOff = ByteArrayOutputStream()
+        val resOff = OnlineThemeExporter.writeThemeArchive(
+            out = outOff,
+            format = ThemeArchive.Format.MTZ,
+            title = "DynOff",
+            asciiTitle = "tusi-toast",
+            author = "Tusi",
+            version = "1.0.0",
+            options = ThemeExportOptions(includeDynamicIcons = false),
+            iconKeys = icons,
+            renderer = renderer,
+            archiveDir = null,
+            cancelled = AtomicBoolean(false),
+            protectedPackages = setOf("com.example.ok"),
+        )
+        assertEquals(0, resOff.dynamicWritten)
     }
 }
