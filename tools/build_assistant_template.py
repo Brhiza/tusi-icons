@@ -2,7 +2,7 @@
 """Build the generic self-pack TPL1 template bundled into online app (`online/assets/custom_tusi.dat`).
 
 Generates online/assets/custom_tusi.dat containing compiled skeleton
-resources (resources.arsc, AndroidManifest.xml) with 1,024 local
+resources (resources.arsc, AndroidManifest.xml) with 12,288 local
 icon slots and 3 mask layer slots so the app can synthesize and v2-sign
 code-free resource-only custom icon pack APKs directly on device without installing
 any full icon pack APK.
@@ -25,7 +25,7 @@ from common import link_or_copy, sdk_tools  # noqa: E402
 from templates import TINY, write_bundle  # noqa: E402
 
 NS = "{http://schemas.android.com/apk/res/android}"
-LOCAL_SLOT_COUNT = 1024
+LOCAL_SLOT_COUNT = 12288
 PACKAGE_NAME = "com.alice.tusi.custom"
 PKG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$")
 APP_LABEL = "吐司自选"
